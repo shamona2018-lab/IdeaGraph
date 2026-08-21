@@ -11,7 +11,7 @@ cfg.MODEL = 'DeepSeek-V3.2-Speciale'
 
 import db
 db.init_db()
-user_id = db.login_user('zo01x', 'Muha9999!')
+user_id = db.login_user('zo01x', os.environ["IDEAGRAPH_PASSWORD"])
 
 print(f"[{tag}] Starting: {topic[:70]}...")
 start = time.time()

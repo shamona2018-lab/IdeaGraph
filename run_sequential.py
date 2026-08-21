@@ -59,7 +59,7 @@ print(f"SEQUENTIAL BATCH DONE: {total_new} new ideas")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db
 db.init_db()
-uid = db.login_user('zo01x', 'Muha9999!')
+uid = db.login_user('zo01x', os.environ["IDEAGRAPH_PASSWORD"])
 results = db.get_user_results(uid)
 grand = sum(r['ideas_count'] for r in results)
 print(f"zo01x TOTAL: {len(results)} runs, {grand} ideas")

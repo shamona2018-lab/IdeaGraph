@@ -13,7 +13,7 @@ from models.idea import Idea
 from agents.debate_arena import DebateArena
 from agents.agent_memory import AgentMemoryManager
 
-uid = db.login_user('zo01x', 'Muha9999!')
+uid = db.login_user('zo01x', os.environ["IDEAGRAPH_PASSWORD"])
 print(f"Logged in as zo01x (uid={uid})")
 
 # Load top 24 ideas

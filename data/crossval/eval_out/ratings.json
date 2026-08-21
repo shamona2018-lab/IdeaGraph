@@ -2,28 +2,28 @@
   "per_item": {
     "b001": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 5,
+        "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 3,
+        "novelty": 3,
+        "feasibility": 4,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 4,
-        "feasibility": 3,
+        "novelty": 2,
+        "feasibility": 4,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b002": {
@@ -36,17 +36,17 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 5,
+        "novelty": 3,
+        "feasibility": 3,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 5,
-        "clarity": 5,
+        "feasibility": 3,
+        "clarity": 4,
         "significance": 3,
         "excitement": 3,
         "overall": 3
@@ -55,7 +55,7 @@
     "b003": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
+        "feasibility": 4,
         "clarity": 4,
         "significance": 4,
         "excitement": 4,
@@ -64,9 +64,9 @@
       "kimi/kimi-k2.5": {
         "novelty": 2,
         "feasibility": 5,
-        "clarity": 2,
+        "clarity": 3,
         "significance": 2,
-        "excitement": 1,
+        "excitement": 2,
         "overall": 2
       },
       "kimi/kimi-k2.6": {
@@ -74,34 +74,34 @@
         "feasibility": 5,
         "clarity": 3,
         "significance": 2,
-        "excitement": 2,
+        "excitement": 1,
         "overall": 2
       }
     },
     "b004": {
       "kimi/moonshot-v1-32k": {
+        "novelty": 5,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
         "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
         "significance": 4,
         "excitement": 5,
-        "overall": 5
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 3,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       }
     },
     "b005": {
@@ -122,7 +122,7 @@
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
         "clarity": 4,
         "significance": 3,
@@ -144,12 +144,12 @@
         "feasibility": 4,
         "clarity": 4,
         "significance": 4,
-        "excitement": 3,
+        "excitement": 4,
         "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 3,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
@@ -161,25 +161,25 @@
         "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 4,
+        "significance": 5,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 3,
-        "feasibility": 3,
-        "clarity": 3,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 4,
         "feasibility": 3,
-        "clarity": 3,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       }
     },
     "b008": {
@@ -193,15 +193,15 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 5,
+        "feasibility": 4,
         "clarity": 5,
         "significance": 3,
         "excitement": 3,
-        "overall": 3
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 5,
+        "feasibility": 4,
         "clarity": 5,
         "significance": 3,
         "excitement": 3,
@@ -212,26 +212,26 @@
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
         "feasibility": 4,
-        "clarity": 4,
+        "clarity": 5,
         "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b010": {
@@ -271,8 +271,8 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 2,
-        "feasibility": 4,
-        "clarity": 4,
+        "feasibility": 3,
+        "clarity": 3,
         "significance": 3,
         "excitement": 2,
         "overall": 3
@@ -289,27 +289,27 @@
     "b012": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 1,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b013": {
@@ -323,7 +323,7 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 2,
-        "feasibility": 4,
+        "feasibility": 5,
         "clarity": 2,
         "significance": 2,
         "excitement": 1,
@@ -331,10 +331,10 @@
       },
       "kimi/kimi-k2.6": {
         "novelty": 2,
-        "feasibility": 5,
+        "feasibility": 4,
         "clarity": 2,
         "significance": 2,
-        "excitement": 1,
+        "excitement": 2,
         "overall": 2
       }
     },
@@ -348,12 +348,12 @@
         "overall": 4
       },
       "kimi/kimi-k2.5": {
-        "novelty": 3,
+        "novelty": 4,
         "feasibility": 3,
         "clarity": 3,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
@@ -383,7 +383,7 @@
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 5,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
@@ -392,28 +392,28 @@
     },
     "b016": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 5,
+        "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 5,
-        "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
       },
       "kimi/kimi-k2.6": {
-        "novelty": 4,
-        "feasibility": 5,
-        "clarity": 5,
-        "significance": 4,
-        "excitement": 3,
-        "overall": 4
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b017": {
@@ -426,16 +426,16 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 3,
-        "feasibility": 4,
+        "novelty": 4,
+        "feasibility": 3,
         "clarity": 5,
         "significance": 4,
         "excitement": 4,
         "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
-        "feasibility": 5,
+        "novelty": 4,
+        "feasibility": 3,
         "clarity": 5,
         "significance": 4,
         "excitement": 4,
@@ -462,7 +462,7 @@
       "kimi/kimi-k2.6": {
         "novelty": 2,
         "feasibility": 5,
-        "clarity": 2,
+        "clarity": 3,
         "significance": 2,
         "excitement": 2,
         "overall": 2
@@ -478,7 +478,7 @@
         "overall": 4
       },
       "kimi/kimi-k2.5": {
-        "novelty": 3,
+        "novelty": 2,
         "feasibility": 5,
         "clarity": 3,
         "significance": 3,
@@ -486,38 +486,38 @@
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 5,
+        "novelty": 3,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b020": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "novelty": 5,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 1,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b021": {
@@ -530,20 +530,20 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
+        "novelty": 4,
         "feasibility": 3,
-        "clarity": 2,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 2,
+        "clarity": 4,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b022": {
@@ -551,13 +551,13 @@
         "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 2,
+        "feasibility": 3,
         "clarity": 5,
         "significance": 3,
         "excitement": 3,
@@ -565,7 +565,7 @@
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 2,
+        "feasibility": 4,
         "clarity": 5,
         "significance": 3,
         "excitement": 3,
@@ -575,27 +575,27 @@
     "b023": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 1,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b024": {
@@ -617,7 +617,7 @@
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 3,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
@@ -635,8 +635,8 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 2,
-        "feasibility": 4,
-        "clarity": 3,
+        "feasibility": 5,
+        "clarity": 2,
         "significance": 2,
         "excitement": 2,
         "overall": 2
@@ -644,7 +644,7 @@
       "kimi/kimi-k2.6": {
         "novelty": 2,
         "feasibility": 4,
-        "clarity": 3,
+        "clarity": 2,
         "significance": 2,
         "excitement": 2,
         "overall": 2
@@ -660,7 +660,7 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
+        "novelty": 3,
         "feasibility": 4,
         "clarity": 5,
         "significance": 4,
@@ -668,12 +668,12 @@
         "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 4,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b027": {
@@ -687,7 +687,7 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 2,
-        "feasibility": 5,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 2,
         "excitement": 2,
@@ -696,7 +696,7 @@
       "kimi/kimi-k2.6": {
         "novelty": 2,
         "feasibility": 4,
-        "clarity": 2,
+        "clarity": 3,
         "significance": 2,
         "excitement": 2,
         "overall": 2
@@ -704,28 +704,28 @@
     },
     "b028": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 5,
+        "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 3,
+        "feasibility": 5,
         "clarity": 5,
-        "significance": 4,
+        "significance": 3,
         "excitement": 3,
-        "overall": 4
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
-        "feasibility": 3,
+        "novelty": 2,
+        "feasibility": 5,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b029": {
@@ -742,12 +742,12 @@
         "feasibility": 4,
         "clarity": 3,
         "significance": 3,
-        "excitement": 3,
+        "excitement": 2,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 3,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
@@ -756,54 +756,54 @@
     },
     "b030": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 4,
+        "novelty": 5,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 4,
-        "clarity": 3,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 2
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 2
-      }
-    },
-    "b031": {
-      "kimi/moonshot-v1-32k": {
-        "novelty": 4,
-        "feasibility": 4,
-        "clarity": 5,
-        "significance": 4,
+        "significance": 5,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 3,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 3
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
         "clarity": 3,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b031": {
+      "kimi/moonshot-v1-32k": {
+        "novelty": 5,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b032": {
@@ -816,20 +816,20 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 3,
-        "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 4,
+        "novelty": 3,
         "feasibility": 3,
         "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b033": {
@@ -845,17 +845,17 @@
         "novelty": 4,
         "feasibility": 4,
         "clarity": 4,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 4,
-        "feasibility": 4,
-        "clarity": 3,
         "significance": 4,
         "excitement": 4,
         "overall": 4
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b034": {
@@ -871,17 +871,17 @@
         "novelty": 3,
         "feasibility": 5,
         "clarity": 5,
-        "significance": 3,
+        "significance": 4,
         "excitement": 3,
-        "overall": 3
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 2,
         "feasibility": 4,
-        "clarity": 5,
+        "clarity": 3,
         "significance": 3,
         "excitement": 2,
-        "overall": 3
+        "overall": 2
       }
     },
     "b035": {
@@ -890,20 +890,20 @@
         "feasibility": 4,
         "clarity": 4,
         "significance": 4,
-        "excitement": 5,
-        "overall": 5
+        "excitement": 4,
+        "overall": 4
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 4,
-        "clarity": 3,
+        "feasibility": 5,
+        "clarity": 4,
         "significance": 3,
         "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 4,
+        "feasibility": 5,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
@@ -912,7 +912,7 @@
     },
     "b036": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 4,
+        "novelty": 5,
         "feasibility": 4,
         "clarity": 5,
         "significance": 5,
@@ -921,19 +921,19 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 4,
-        "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 5,
-        "clarity": 5,
+        "feasibility": 3,
+        "clarity": 4,
         "significance": 3,
         "excitement": 3,
-        "overall": 4
+        "overall": 3
       }
     },
     "b037": {
@@ -998,8 +998,8 @@
         "overall": 4
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 5,
+        "novelty": 3,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 2,
         "excitement": 2,
@@ -1007,7 +1007,7 @@
       },
       "kimi/kimi-k2.6": {
         "novelty": 2,
-        "feasibility": 4,
+        "feasibility": 5,
         "clarity": 3,
         "significance": 2,
         "excitement": 2,
@@ -1016,9 +1016,61 @@
     },
     "b040": {
       "kimi/moonshot-v1-32k": {
+        "novelty": 5,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
         "novelty": 4,
-        "feasibility": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b041": {
+      "kimi/moonshot-v1-32k": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
         "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b042": {
+      "kimi/moonshot-v1-32k": {
+        "novelty": 5,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 5,
         "excitement": 5,
         "overall": 5
@@ -1026,70 +1078,18 @@
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 3,
+        "clarity": 5,
         "significance": 3,
         "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 2
-      }
-    },
-    "b041": {
-      "kimi/moonshot-v1-32k": {
-        "novelty": 4,
+        "novelty": 3,
         "feasibility": 3,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
-      }
-    },
-    "b042": {
-      "kimi/moonshot-v1-32k": {
-        "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 4,
-        "clarity": 2,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 4,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b043": {
@@ -1102,25 +1102,25 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 4,
-        "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 4,
-        "feasibility": 5,
+        "novelty": 3,
+        "feasibility": 3,
         "clarity": 5,
         "significance": 3,
-        "excitement": 4,
-        "overall": 4
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b044": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 5,
+        "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
         "significance": 5,
@@ -1128,46 +1128,46 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
+        "novelty": 3,
         "feasibility": 3,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 4,
+        "novelty": 3,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b045": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
         "feasibility": 4,
-        "clarity": 4,
+        "clarity": 5,
         "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b046": {
@@ -1188,12 +1188,12 @@
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b047": {
@@ -1208,18 +1208,18 @@
       "kimi/kimi-k2.5": {
         "novelty": 4,
         "feasibility": 3,
-        "clarity": 4,
+        "clarity": 3,
         "significance": 3,
         "excitement": 4,
-        "overall": 4
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 4,
         "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b048": {
@@ -1235,69 +1235,69 @@
         "novelty": 2,
         "feasibility": 2,
         "clarity": 3,
-        "significance": 2,
+        "significance": 3,
         "excitement": 2,
         "overall": 2
       },
       "kimi/kimi-k2.6": {
         "novelty": 2,
-        "feasibility": 4,
+        "feasibility": 2,
         "clarity": 2,
         "significance": 2,
-        "excitement": 1,
+        "excitement": 2,
         "overall": 2
       }
     },
     "b049": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b050": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b051": {
@@ -1318,12 +1318,12 @@
         "overall": 2
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
-        "feasibility": 5,
-        "clarity": 4,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b052": {
@@ -1336,20 +1336,20 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 5,
+        "novelty": 3,
+        "feasibility": 4,
         "clarity": 5,
         "significance": 4,
-        "excitement": 4,
+        "excitement": 3,
         "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 5,
+        "feasibility": 4,
         "clarity": 5,
         "significance": 3,
         "excitement": 3,
-        "overall": 4
+        "overall": 3
       }
     },
     "b053": {
@@ -1363,19 +1363,19 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 3,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b054": {
@@ -1390,47 +1390,21 @@
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 4,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 3,
-        "overall": 4
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 3,
-        "feasibility": 4,
-        "clarity": 5,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
-      }
-    },
-    "b055": {
-      "kimi/moonshot-v1-32k": {
-        "novelty": 4,
-        "feasibility": 4,
         "clarity": 5,
         "significance": 4,
         "excitement": 4,
         "overall": 4
       },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 1,
-        "overall": 2
-      },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       }
     },
-    "b056": {
+    "b055": {
       "kimi/moonshot-v1-32k": {
         "novelty": 5,
         "feasibility": 4,
@@ -1440,19 +1414,45 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b056": {
+      "kimi/moonshot-v1-32k": {
         "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 4,
-        "feasibility": 3,
+        "novelty": 3,
+        "feasibility": 5,
         "clarity": 5,
         "significance": 4,
-        "excitement": 4,
+        "excitement": 3,
         "overall": 4
       }
     },
@@ -1500,12 +1500,12 @@
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
+        "novelty": 2,
         "feasibility": 4,
         "clarity": 3,
         "significance": 3,
         "excitement": 2,
-        "overall": 3
+        "overall": 2
       }
     },
     "b059": {
@@ -1513,25 +1513,25 @@
         "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 3,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b060": {
@@ -1544,8 +1544,8 @@
         "overall": 4
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 3,
+        "novelty": 3,
+        "feasibility": 4,
         "clarity": 4,
         "significance": 4,
         "excitement": 4,
@@ -1554,41 +1554,15 @@
       "kimi/kimi-k2.6": {
         "novelty": 3,
         "feasibility": 4,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      }
-    },
-    "b061": {
-      "kimi/moonshot-v1-32k": {
-        "novelty": 4,
-        "feasibility": 4,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 3,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 3,
-        "feasibility": 3,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
         "overall": 3
       }
     },
-    "b062": {
+    "b061": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 4,
+        "novelty": 5,
         "feasibility": 4,
         "clarity": 5,
         "significance": 5,
@@ -1596,20 +1570,46 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 4,
-        "clarity": 3,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 4,
-        "clarity": 3,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b062": {
+      "kimi/moonshot-v1-32k": {
+        "novelty": 5,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b063": {
@@ -1623,10 +1623,18 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 4,
-        "clarity": 3,
+        "feasibility": 5,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
         "overall": 3
       }
     },
@@ -1634,14 +1642,14 @@
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
         "feasibility": 4,
-        "clarity": 5,
-        "significance": 4,
+        "clarity": 4,
+        "significance": 3,
         "excitement": 4,
         "overall": 4
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 4,
+        "feasibility": 3,
         "clarity": 4,
         "significance": 3,
         "excitement": 3,
@@ -1651,7 +1659,7 @@
         "novelty": 2,
         "feasibility": 3,
         "clarity": 3,
-        "significance": 2,
+        "significance": 3,
         "excitement": 2,
         "overall": 2
       }
@@ -1666,11 +1674,11 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
+        "novelty": 3,
         "feasibility": 4,
         "clarity": 5,
         "significance": 4,
-        "excitement": 4,
+        "excitement": 3,
         "overall": 4
       },
       "kimi/kimi-k2.6": {
@@ -1688,24 +1696,24 @@
         "feasibility": 4,
         "clarity": 5,
         "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 4,
         "clarity": 5,
         "significance": 3,
-        "excitement": 2,
+        "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
         "feasibility": 4,
-        "clarity": 2,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b067": {
@@ -1727,26 +1735,26 @@
       },
       "kimi/kimi-k2.6": {
         "novelty": 2,
-        "feasibility": 4,
-        "clarity": 3,
+        "feasibility": 3,
+        "clarity": 2,
         "significance": 2,
-        "excitement": 2,
+        "excitement": 1,
         "overall": 2
       }
     },
     "b068": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 5,
+        "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 5,
+        "clarity": 4,
         "significance": 3,
         "excitement": 3,
         "overall": 3
@@ -1754,9 +1762,9 @@
       "kimi/kimi-k2.6": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 3,
+        "clarity": 2,
         "significance": 3,
-        "excitement": 3,
+        "excitement": 2,
         "overall": 3
       }
     },
@@ -1771,7 +1779,7 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 4,
+        "feasibility": 3,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
@@ -1788,7 +1796,7 @@
     },
     "b070": {
       "kimi/moonshot-v1-32k": {
-        "novelty": 5,
+        "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
         "significance": 5,
@@ -1797,16 +1805,16 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
         "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 4,
+        "clarity": 5,
         "significance": 3,
         "excitement": 3,
         "overall": 3
@@ -1822,18 +1830,18 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 3,
-        "feasibility": 4,
+        "novelty": 4,
+        "feasibility": 3,
         "clarity": 5,
-        "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 4,
+        "feasibility": 2,
         "clarity": 4,
-        "significance": 3,
+        "significance": 4,
         "excitement": 3,
         "overall": 3
       }
@@ -1856,12 +1864,12 @@
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
+        "novelty": 2,
         "feasibility": 4,
-        "clarity": 3,
+        "clarity": 2,
         "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b073": {
@@ -1913,7 +1921,7 @@
         "clarity": 3,
         "significance": 3,
         "excitement": 2,
-        "overall": 2
+        "overall": 3
       }
     },
     "b075": {
@@ -1927,7 +1935,7 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 2,
-        "feasibility": 4,
+        "feasibility": 3,
         "clarity": 2,
         "significance": 2,
         "excitement": 2,
@@ -1960,38 +1968,38 @@
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
+        "novelty": 2,
         "feasibility": 4,
         "clarity": 3,
         "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b077": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 4
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 4,
         "excitement": 4,
         "overall": 4
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 2
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 1,
-        "overall": 2
       }
     },
     "b078": {
@@ -2006,18 +2014,18 @@
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 5,
-        "clarity": 4,
+        "clarity": 3,
         "significance": 3,
         "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
-        "feasibility": 5,
+        "novelty": 2,
+        "feasibility": 4,
         "clarity": 3,
         "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b079": {
@@ -2032,9 +2040,9 @@
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 4,
+        "clarity": 3,
         "significance": 3,
-        "excitement": 3,
+        "excitement": 2,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
@@ -2057,7 +2065,7 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 4,
+        "feasibility": 3,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
@@ -2069,7 +2077,7 @@
         "clarity": 2,
         "significance": 3,
         "excitement": 2,
-        "overall": 3
+        "overall": 2
       }
     },
     "b081": {
@@ -2101,53 +2109,53 @@
     "b082": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 4,
         "excitement": 4,
         "overall": 4
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 4,
-        "clarity": 2,
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
         "significance": 3,
-        "excitement": 1,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 1,
-        "significance": 2,
-        "excitement": 1,
-        "overall": 1
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
       }
     },
     "b083": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
+        "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
-        "excitement": 5,
-        "overall": 5
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 3,
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 3,
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b084": {
@@ -2160,20 +2168,20 @@
         "overall": 4
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 5,
+        "novelty": 3,
+        "feasibility": 4,
         "clarity": 4,
         "significance": 3,
-        "excitement": 2,
+        "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 5,
-        "clarity": 3,
+        "clarity": 4,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b085": {
@@ -2187,8 +2195,8 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 4,
+        "feasibility": 4,
+        "clarity": 3,
         "significance": 3,
         "excitement": 3,
         "overall": 3
@@ -2199,7 +2207,7 @@
         "clarity": 3,
         "significance": 3,
         "excitement": 2,
-        "overall": 2
+        "overall": 3
       }
     },
     "b086": {
@@ -2207,17 +2215,17 @@
         "novelty": 4,
         "feasibility": 4,
         "clarity": 5,
-        "significance": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
@@ -2239,8 +2247,8 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 2,
+        "feasibility": 4,
+        "clarity": 3,
         "significance": 3,
         "excitement": 3,
         "overall": 3
@@ -2251,7 +2259,7 @@
         "clarity": 2,
         "significance": 3,
         "excitement": 2,
-        "overall": 3
+        "overall": 2
       }
     },
     "b088": {
@@ -2272,12 +2280,12 @@
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 3,
-        "feasibility": 5,
-        "clarity": 3,
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
         "significance": 3,
-        "excitement": 3,
-        "overall": 3
+        "excitement": 2,
+        "overall": 2
       }
     },
     "b089": {
@@ -2291,19 +2299,19 @@
       },
       "kimi/kimi-k2.5": {
         "novelty": 4,
-        "feasibility": 3,
+        "feasibility": 4,
         "clarity": 5,
         "significance": 4,
         "excitement": 4,
         "overall": 4
       },
       "kimi/kimi-k2.6": {
-        "novelty": 4,
-        "feasibility": 3,
+        "novelty": 3,
+        "feasibility": 5,
         "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b090": {
@@ -2316,20 +2324,20 @@
         "overall": 4
       },
       "kimi/kimi-k2.5": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      },
+      "kimi/kimi-k2.6": {
         "novelty": 3,
         "feasibility": 4,
         "clarity": 3,
         "significance": 3,
-        "excitement": 2,
+        "excitement": 3,
         "overall": 3
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 5,
-        "clarity": 3,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
       }
     },
     "b091": {
@@ -2342,46 +2350,46 @@
         "overall": 4
       },
       "kimi/kimi-k2.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      },
+      "kimi/kimi-k2.6": {
         "novelty": 3,
         "feasibility": 4,
         "clarity": 3,
         "significance": 3,
         "excitement": 3,
         "overall": 3
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 4,
-        "clarity": 3,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
       }
     },
     "b092": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
+        "feasibility": 4,
         "clarity": 5,
         "significance": 4,
         "excitement": 5,
-        "overall": 4
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 4,
-        "clarity": 3,
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
         "significance": 3,
-        "excitement": 2,
+        "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 4,
-        "clarity": 2,
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b093": {
@@ -2394,18 +2402,18 @@
         "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 4,
-        "feasibility": 4,
+        "novelty": 3,
+        "feasibility": 3,
         "clarity": 5,
         "significance": 4,
-        "excitement": 4,
+        "excitement": 3,
         "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 4,
-        "clarity": 5,
-        "significance": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
         "excitement": 3,
         "overall": 3
       }
@@ -2414,15 +2422,67 @@
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
         "feasibility": 4,
-        "clarity": 4,
+        "clarity": 5,
         "significance": 4,
-        "excitement": 4,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 3,
         "overall": 4
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b095": {
+      "kimi/moonshot-v1-32k": {
+        "novelty": 5,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 3,
-        "clarity": 3,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      },
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b096": {
+      "kimi/moonshot-v1-32k": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 5,
+        "excitement": 5,
+        "overall": 5
+      },
+      "kimi/kimi-k2.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
         "significance": 3,
         "excitement": 3,
         "overall": 3
@@ -2432,60 +2492,8 @@
         "feasibility": 3,
         "clarity": 3,
         "significance": 3,
-        "excitement": 2,
+        "excitement": 3,
         "overall": 3
-      }
-    },
-    "b095": {
-      "kimi/moonshot-v1-32k": {
-        "novelty": 4,
-        "feasibility": 4,
-        "clarity": 5,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
-      }
-    },
-    "b096": {
-      "kimi/moonshot-v1-32k": {
-        "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 4,
-        "excitement": 4,
-        "overall": 4
-      },
-      "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 3,
-        "clarity": 3,
-        "significance": 3,
-        "excitement": 2,
-        "overall": 2
-      },
-      "kimi/kimi-k2.6": {
-        "novelty": 2,
-        "feasibility": 2,
-        "clarity": 2,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
       }
     },
     "b097": {
@@ -2507,34 +2515,34 @@
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 2,
-        "clarity": 2,
+        "feasibility": 4,
+        "clarity": 3,
         "significance": 3,
-        "excitement": 2,
-        "overall": 2
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b098": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
-        "significance": 5,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
         "excitement": 5,
         "overall": 5
       },
       "kimi/kimi-k2.5": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 3,
+        "feasibility": 5,
+        "clarity": 5,
         "significance": 3,
         "excitement": 3,
-        "overall": 3
+        "overall": 4
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 3,
-        "clarity": 3,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 3,
         "excitement": 3,
         "overall": 3
@@ -2543,27 +2551,27 @@
     "b099": {
       "kimi/moonshot-v1-32k": {
         "novelty": 4,
-        "feasibility": 3,
-        "clarity": 4,
+        "feasibility": 4,
+        "clarity": 5,
         "significance": 4,
-        "excitement": 4,
-        "overall": 4
+        "excitement": 5,
+        "overall": 5
       },
       "kimi/kimi-k2.5": {
-        "novelty": 2,
-        "feasibility": 4,
+        "novelty": 3,
+        "feasibility": 2,
         "clarity": 3,
-        "significance": 2,
-        "excitement": 1,
-        "overall": 2
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
       },
       "kimi/kimi-k2.6": {
-        "novelty": 2,
+        "novelty": 3,
         "feasibility": 3,
-        "clarity": 3,
-        "significance": 2,
-        "excitement": 2,
-        "overall": 2
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
       }
     },
     "b100": {
@@ -2578,22 +2586,20 @@
       "kimi/kimi-k2.5": {
         "novelty": 3,
         "feasibility": 4,
-        "clarity": 4,
+        "clarity": 3,
         "significance": 3,
         "excitement": 3,
         "overall": 3
       },
       "kimi/kimi-k2.6": {
         "novelty": 3,
-        "feasibility": 4,
-        "clarity": 3,
+        "feasibility": 5,
+        "clarity": 4,
         "significance": 3,
         "excitement": 3,
         "overall": 3
       }
     }
   },
-  "skipped": [
-    "b063:kimi/kimi-k2.6"
-  ]
+  "skipped": []
 }
