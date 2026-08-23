@@ -1,0 +1,43 @@
+﻿judge                     dim          arm     n distinct     var  values
+kimi/kimi-k2.5            novelty      gen    50        2   0.120  [3, 4]
+kimi/kimi-k2.5            novelty      pub    50        3   0.280  [2, 3, 4]
+kimi/kimi-k2.5            feasibility  gen    50        4   0.664  [2, 3, 4, 5]
+kimi/kimi-k2.5            feasibility  pub    50        4   0.500  [2, 3, 4, 5]
+kimi/kimi-k2.5            clarity      gen    50        3   0.298  [3, 4, 5]
+kimi/kimi-k2.5            clarity      pub    50        4   0.544  [2, 3, 4, 5]
+kimi/kimi-k2.5            significance gen    50        2   0.210  [3, 4]
+kimi/kimi-k2.5            significance pub    50        3   0.300  [2, 3, 4]
+kimi/kimi-k2.5            excitement   gen    50        4   0.254  [2, 3, 4, 5]
+kimi/kimi-k2.5            excitement   pub    50        4   0.452  [1, 2, 3, 4]
+kimi/kimi-k2.5            overall      gen    50        3   0.264  [2, 3, 4]
+kimi/kimi-k2.5            overall      pub    50        3   0.376  [2, 3, 4]
+kimi/kimi-k2.6            novelty      gen    50        3   0.118  [2, 3, 4]
+kimi/kimi-k2.6            novelty      pub    50        3   0.270  [2, 3, 4]
+kimi/kimi-k2.6            feasibility  gen    50        4   0.640  [2, 3, 4, 5]
+kimi/kimi-k2.6            feasibility  pub    50        4   0.548  [2, 3, 4, 5]
+kimi/kimi-k2.6            clarity      gen    50        4   0.560  [2, 3, 4, 5]
+kimi/kimi-k2.6            clarity      pub    50        4   0.570  [2, 3, 4, 5]
+kimi/kimi-k2.6            significance gen    50        2   0.134  [3, 4]
+kimi/kimi-k2.6            significance pub    50        3   0.188  [2, 3, 4]
+kimi/kimi-k2.6            excitement   gen    50        3   0.200  [2, 3, 4]
+kimi/kimi-k2.6            excitement   pub    50        4   0.368  [1, 2, 3, 4]
+kimi/kimi-k2.6            overall      gen    50        3   0.194  [2, 3, 4]
+kimi/kimi-k2.6            overall      pub    50        3   0.276  [2, 3, 4]
+kimi/moonshot-v1-32k      novelty      gen    50        2   0.244  [4, 5]
+kimi/moonshot-v1-32k      novelty      pub    50        2   0.020  [4, 5]
+kimi/moonshot-v1-32k      feasibility  gen    50        1   0.000  [4]  <-- CONSTANT
+kimi/moonshot-v1-32k      feasibility  pub    50        2   0.134  [3, 4]
+kimi/moonshot-v1-32k      clarity      gen    50        1   0.000  [5]  <-- CONSTANT
+kimi/moonshot-v1-32k      clarity      pub    50        2   0.120  [4, 5]
+kimi/moonshot-v1-32k      significance gen    50        2   0.230  [4, 5]
+kimi/moonshot-v1-32k      significance pub    50        3   0.140  [3, 4, 5]
+kimi/moonshot-v1-32k      excitement   gen    50        2   0.038  [4, 5]
+kimi/moonshot-v1-32k      excitement   pub    50        2   0.090  [4, 5]
+kimi/moonshot-v1-32k      overall      gen    50        2   0.038  [4, 5]
+kimi/moonshot-v1-32k      overall      pub    50        2   0.090  [4, 5]
+  !! kimi/moonshot-v1-32k: 'excitement' and 'overall' identical on all 100 items
+
+LIVENESS FLAGS: 3
+   ('kimi/moonshot-v1-32k', 'feasibility', 'gen', 4, 50)
+   ('kimi/moonshot-v1-32k', 'clarity', 'gen', 5, 50)
+   ('kimi/moonshot-v1-32k', 'excitement==overall', 'both', None, 100)

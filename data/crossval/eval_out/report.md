@@ -8,18 +8,18 @@
 
 | group | Nov-A | Feas-A | NFT |
 |---|---|---|---|
-| generated | 0.568 | 0.597 | 0.573 |
-| published | 0.548 | 0.732 | 0.616 |
+| generated | 0.633 | 0.688 | 0.651 |
+| published | 0.543 | 0.723 | 0.611 |
 
 ## Non-inferiority (generated vs published, delta=0.3)
 
 | dimension | gen mean | pub mean | diff | p (one-sided) | NI? |
 |---|---|---|---|---|---|
-| novelty | 3.27 | 3.19 | +0.08 | 0.0002 | YES |
-| feasibility | 3.39 | 3.93 | -0.54 | 0.9822 | no |
-| clarity | 3.81 | 3.56 | +0.25 | 0.0003 | YES |
-| significance | 3.54 | 3.22 | +0.32 | 0.0000 | YES |
-| excitement | 3.32 | 3.13 | +0.19 | 0.0000 | YES |
-| overall | 3.42 | 3.23 | +0.19 | 0.0000 | YES |
+| novelty | 3.53 | 3.17 | +0.36 | 0.0000 | YES |
+| feasibility | 3.75 | 3.89 | -0.14 | 0.0564 | no |
+| clarity | 4.69 | 3.53 | +1.17 | 0.0000 | YES |
+| significance | 3.70 | 3.26 | +0.44 | 0.0000 | YES |
+| excitement | 3.71 | 3.14 | +0.57 | 0.0000 | YES |
+| overall | 3.79 | 3.22 | +0.57 | 0.0000 | YES |
 
-## Div-Pair (generated pool): 0.700
+## Div-Pair (generated pool): 0.683

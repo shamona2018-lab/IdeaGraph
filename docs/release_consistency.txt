@@ -1,0 +1,27 @@
+﻿CrossVal-100 - released-output consistency check
+======================================================================
+ratings : data/crossval/eval_out/ratings.json
+report  : data/crossval/eval_out/report.md
+items 100  generated 50  published 50  judges 3
+
+Aggregate scores (unit scale)
+group       field       report   recomputed    
+generated   Nov-A        0.633        0.633  ok
+generated   Feas-A       0.688        0.688  ok
+generated   NFT          0.651        0.651  ok
+published   Nov-A        0.543        0.543  ok
+published   Feas-A       0.723        0.723  ok
+published   NFT          0.611        0.611  ok
+
+Non-inferiority table (1-5 scale)
+dimension      report diff  recomputed  report p  recomp p    
+novelty              +0.36       +0.36    0.0000    0.0000  ok
+feasibility          -0.14       -0.14    0.0564    0.0564  ok
+clarity              +1.17       +1.17    0.0000    0.0000  ok
+significance         +0.44       +0.44    0.0000    0.0000  ok
+excitement           +0.57       +0.57    0.0000    0.0000  ok
+overall              +0.57       +0.57    0.0000    0.0000  ok
+
+NOTE: Div-Pair 0.683 in report is embedding-dependent and is NOT verified here; it must be regenerated with a pinned embedder (reviewer item P0.9)
+
+PASS - every cell of the released report recomputes from the released ratings.
