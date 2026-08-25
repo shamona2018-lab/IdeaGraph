@@ -1,4 +1,4 @@
-"""
+﻿"""
 tools/arxiv.py — Thin, polite wrapper around the arXiv API.
 
 The arXiv API (export.arxiv.org/api/query) is free, requires no key, but
@@ -56,7 +56,7 @@ _BASE = "https://export.arxiv.org/api/query"
 # stressed. Default to 60s and let operators override via env var if
 # they need to be more or less forgiving.
 _TIMEOUT = int(os.getenv("ARXIV_HTTP_TIMEOUT", "60"))
-_USER_AGENT = "IdeaGraph/1.0 (research-ideation pipeline; +https://github.com/shamona2018-lab/IdeaGraph)"
+_USER_AGENT = "IdeaGraph/1.0 (research-ideation pipeline; +anonymized during review)"
 
 # Persistent HTTP session with keep-alive.
 _SESSION = requests.Session()
