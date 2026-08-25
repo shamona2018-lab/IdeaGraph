@@ -7,7 +7,6 @@ Home-page: https://www.SBERT.net
 Author: 
 Author-email: Nils Reimers <info@nils-reimers.de>, Tom Aarsen <tom.aarsen@huggingface.co>
 License: Apache 2.0
-Location: C:\Users\shamo\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\LocalCache\local-packages\Python312\site-packages
 Requires: huggingface-hub, Pillow, scikit-learn, scipy, torch, tqdm, transformers, typing_extensions
 Required-by: mteb
 
