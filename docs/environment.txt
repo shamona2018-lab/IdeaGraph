@@ -1,0 +1,21 @@
+﻿Windows-10-10.0.19045-SP0
+3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+Name: sentence-transformers
+Version: 5.1.2
+Summary: Embeddings, Retrieval, and Reranking
+Home-page: https://www.SBERT.net
+Author: 
+Author-email: Nils Reimers <info@nils-reimers.de>, Tom Aarsen <tom.aarsen@huggingface.co>
+License: Apache 2.0
+Location: C:\Users\shamo\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\LocalCache\local-packages\Python312\site-packages
+Requires: huggingface-hub, Pillow, scikit-learn, scipy, torch, tqdm, transformers, typing_extensions
+Required-by: mteb
+
+Embedding model: sentence-transformers/all-MiniLM-L6-v2 (default; overridable via IDEAGRAPH_SEMANTIC_NOVELTY_MODEL)
+
+Name: torch
+Version: 2.11.0+cpu
+Name: transformers
+Version: 4.57.6
+
+
