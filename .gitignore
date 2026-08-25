@@ -48,3 +48,5 @@ htmlcov/
 node_modules/
 .next/
 dist/
+
+.audit-backup/

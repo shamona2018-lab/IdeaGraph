@@ -1,4 +1,4 @@
-﻿CrossVal-100 - released-output consistency check
+CrossVal-100 - released-output consistency check
 ======================================================================
 ratings : data/crossval/eval_out/ratings.json
 report  : data/crossval/eval_out/report.md

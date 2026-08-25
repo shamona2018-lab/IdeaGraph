@@ -2,10 +2,10 @@
 evaluation/judges.py — blind LLM judge panel for idea rating.
 
 Produces the per-idea scores that feed Nov-A / Feas-A / NFT and the
-per-dimension distributions that feed the TOST non-inferiority tests.
+per-dimension distributions that feed the one-sided Welch non-inferiority tests.
 
 Protocol:
-  * Judges see ONLY a blinded 7-field tuple (see crossval.blind) — no source,
+  * Judges see a TOPIC line plus the blinded 7-field tuple (see crossval.blind) — no source,
     no provenance, no title.
   * Six dimensions, each on an anchored 1-5 scale (anchors below). Judges are
     called at temperature 0.0; note the provider client coerces Kimi's
@@ -186,7 +186,7 @@ class PanelRatings:
 
     def dimension_sample(self, blind_ids: Sequence[str], dim: str) -> List[float]:
         """The per-idea judge-averaged scores for one dimension (1-5 scale) —
-        the sample that goes into the TOST tests."""
+        the sample that goes into the one-sided Welch non-inferiority tests."""
         if dim not in DIMENSIONS:
             raise EvaluationError(f"dimension_sample: unknown dimension {dim!r}")
         return [self.mean_scores(b)[dim] for b in blind_ids]

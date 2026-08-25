@@ -206,6 +206,14 @@ def main(argv: List[str] | None = None) -> int:
     uncovered = [i for i in items if i not in key]
     if uncovered:
         failures.append(f"blinding key does not cover: {uncovered[:5]}")
+    incomplete = [i for i in items if any(j not in per_item[i] for j in judges)]
+    if incomplete:
+        notes.append(f"{len(incomplete)} item(s) lack a rating from every panel "
+                     f"judge and are excluded from recomputation: {incomplete[:5]}")
+        items = [i for i in items if i not in incomplete]
+        gen = [i for i in gen if i not in incomplete]
+        pub = [i for i in pub if i not in incomplete]
+
     if not gen or not pub:
         print("error: could not split arms from blinding key", file=sys.stderr)
         return 2
