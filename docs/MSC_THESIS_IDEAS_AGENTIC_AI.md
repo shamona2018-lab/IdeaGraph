@@ -1,8 +1,11 @@
 # Master's Thesis Idea Catalogue — Agentic AI & LLMs
 
 **Compiled:** 2026-08-29 · **Scope:** MSc thesis, faculty of computer science
-**Method:** targeted literature sweep (Aug 2026) + gap extraction, cross-checked against
-the closest published prior work for each candidate.
+**Method:** two literature sweeps (Aug 2026) + gap extraction, cross-checked against the
+closest published prior work for each candidate. Wave 1 (T1–T12) covered ideation, memory,
+evaluation, safety and efficiency; wave 2 (T13–T17) covered computer-use agents, agent
+protocols, verification, adaptive compute and synthetic training data. The verification log
+in §2.13 records the due-diligence pass run on the wave-1 recommendations.
 
 ---
 
@@ -452,6 +455,210 @@ written by an adversary competing for selection (a tool-ranking analogue of SEO 
 
 **Feasibility.** High. Novelty risk is the concern, not effort.
 
+### Wave 2 — five more candidates (added 2026-08-30)
+
+*Regions the first sweep did not cover. Each was checked against the same standard.*
+
+---
+
+#### T13. The horizon gap in computer-use agents: what actually breaks after hour one?
+
+**Gap.** The single most quotable pair of numbers in agent research right now: computer-use
+agents went from **12% on OSWorld (April 2024) to 85% (June 2026)** — and on **OSWorld 2.0**,
+a long-horizon benchmark whose median task takes a human **1.6 hours**, the best frontier system
+completes **20.6%**. One commentator calls the gap between those two numbers the most important
+fact in the field. Nobody has decomposed *why* the gap exists.
+
+**RQ.** Is the long-horizon collapse driven by error recovery, state tracking, or subgoal drift —
+and in what proportion?
+
+**Approach.** Instrument long-horizon runs and classify every failure into candidate causes
+(unrecovered action error, stale/incorrect state belief, subgoal abandonment, context exhaustion,
+UI-grounding miss). Then run targeted ablations: give the agent an oracle for each mechanism in
+turn — perfect state tracking, perfect error detection, perfect subgoal memory — and measure how
+much of the 20.6% → 85% gap each oracle recovers. The oracle-ablation design is what turns a
+descriptive study into a causal one.
+
+**Evaluation.** Share of the horizon gap closed per oracle; failure-cause distribution as a
+function of elapsed task time; a recovery mechanism built for whichever cause dominates, tested
+without the oracle.
+
+**Closest prior work / your delta.** OS-Marathon and WeaveBench supply long-horizon benchmarks;
+work on recovering policy-induced errors and history-aware visual critics attacks single
+mechanisms. Your delta is the **oracle-ablation decomposition** — quantifying how much each
+mechanism is worth before anyone builds a fix for it.
+
+**Risks.** Requires a working computer-use harness; budget setup time. Oracles must be
+implementable — design each one before committing.
+
+**Feasibility.** Medium. Compute-hungry and infrastructure-heavy, but the result is a single
+table the whole subfield would cite.
+
+---
+
+#### T14. Multi-hop delegation: capability attenuation across agent protocols
+
+**Gap.** Stated bluntly in the 2026 protocol literature: **neither MCP nor A2A verifies agent
+identity**, a scan of roughly **2,000 MCP servers found all of them lacked authentication**, and
+OAuth 2.0 "handles one-hop delegation well but lacks multi-hop chaining, cross-domain
+asynchronous flows, and any mapping between OAuth scopes and agent capabilities." Of the four
+official A2A extensions, none addresses governance.
+
+**RQ.** Can capability tokens that **attenuate** along a delegation chain — each hop able only to
+narrow authority, never widen it — eliminate confused-deputy attacks in multi-agent systems at
+acceptable overhead?
+
+**Approach.** Implement attenuating, invocation-bound capability tokens over an MCP/A2A chain:
+agent A delegates to B, which delegates to C, with C provably unable to exceed the intersection
+of what A granted and B passed on. Build a confused-deputy attack suite (an intermediate agent
+attempting privilege widening, replay across hops, cross-domain scope confusion) and measure
+what the scheme stops.
+
+**Evaluation.** Attack success rate before and after; **over-privilege ratio** — authority
+actually granted versus authority needed — per hop; latency and token overhead per delegation;
+compatibility with unmodified MCP servers.
+
+**Closest prior work / your delta.** AIP (arXiv 2603.24775) proposes verifiable delegation
+across MCP and A2A, and IBCTs are proposed in the governance-gap literature. Those are **design
+proposals**; your delta is an implementation with an **adversarial evaluation** and measured
+overhead — the empirical half nobody has done. Capability attenuation itself is classical
+(macaroons, SPKI); porting it to agent protocols with evidence is the contribution.
+
+**Risks.** Ecosystem moves fast — the MCP spec is actively revised, so pin a spec version in
+month one and say which. Well-trodden security theory, so your novelty must be empirical, not
+conceptual.
+
+**Feasibility.** High. No training, no GPU. Ideal if you have a distributed-systems or security
+background.
+
+---
+
+#### T15. Catching silent semantic failure — when the agent is confidently, invisibly wrong
+
+**Gap.** Two 2026 results combine into an unusually sharp problem. First: **silent semantic
+failure dominates coding-agent failures — 80% of Llama 4's failing runs and 68% of GPT-5's** —
+and it is *invisible*, because outcomes are confidently and consistently wrong, so
+completion-based and consistency-based monitoring both look healthy exactly when the agent should
+not be trusted. Second, the Verification Horizon result: the classical intuition that verifying
+is easier than generating **has inverted** for coding agents, and verification is a horizon that
+recedes as the generator improves.
+
+**RQ.** Can a detector that uses neither completion signals nor self-consistency catch silent
+semantic failures — and does its accuracy degrade as the generator gets stronger, as the
+verification-horizon thesis predicts?
+
+**Approach.** Build detectors on orthogonal signals: differential testing against
+property-based specifications inferred from the issue text; behavioural diffing of the patched
+program against the pre-patch program on inputs the tests never touch; and invariant violation
+in execution traces. Then run the **horizon test** — evaluate the same detector against
+progressively stronger generators and see whether detection accuracy falls.
+
+**Evaluation.** Detection rate for silent semantic failures at fixed false-positive rate,
+against completion-based and consistency-based monitoring baselines; the horizon curve
+(detection accuracy versus generator strength), which is the scientifically interesting result.
+
+**Closest prior work / your delta.** The failure mode is characterised and the horizon thesis is
+argued; SpecBench measures reward hacking in long-horizon coding agents. Your delta is a
+**detector built on non-consistency signals plus an empirical test of the horizon claim** —
+turning a stated thesis into a measured curve.
+
+**Risks.** Detector may not beat baselines. Pre-commit to reporting the horizon curve regardless,
+which stands as a contribution on its own.
+
+**Feasibility.** Medium-high. Public benchmarks and traces; the ablation is cheap once detectors
+exist. **The strongest wave-2 candidate.**
+
+---
+
+#### T16. When should an agent stop working? Adaptive compute allocation for the agent loop
+
+**Gap.** Overthinking is now documented: excessive test-time reasoning yields diminishing returns
+and can make models **abandon previously correct answers**; inverse scaling in test-time compute
+is a named phenomenon; and increasing reasoning effort and agent interactions "does not
+necessarily translate into better performance", instead introducing overthinking, planning drift
+and coordination overhead. The available fix — adaptive stopping — would reduce cost *and*
+improve accuracy simultaneously, which is rare.
+
+**RQ.** Where should the stopping rule live in an agentic loop — per reasoning step, per tool
+call, or per subgoal — and can a conformal risk-control guarantee be maintained at the
+*trajectory* level rather than the response level?
+
+**Approach.** Port risk-controlled adaptive stopping from single-response reasoning to the
+multi-step, tool-using loop. Compare stopping signals: verbalised confidence, self-consistency
+across rollouts, information gain per tool call, and a learned value-of-continuation. Wrap the
+best one in a conformal procedure that bounds the probability of stopping too early.
+
+**Evaluation.** Accuracy-versus-compute curves against fixed-budget baselines; frequency of
+*overthinking regressions* (correct answer abandoned after further compute); empirical coverage
+of the conformal guarantee; dollars and joules saved at matched accuracy.
+
+**Closest prior work / your delta.** Conformal Thinking does risk control on a compute budget for
+reasoning; adaptive-reasoning work targets single responses. Your delta is the **agentic loop** —
+stopping the trajectory, not the chain of thought — where the decision recurs at every tool call
+and errors compound.
+
+**Risks.** Conformal guarantees need exchangeability assumptions that agent trajectories may
+violate. Address that head-on; it is a legitimate part of the contribution.
+
+**Feasibility.** High, and it composes neatly with T7's energy instrumentation and T11's
+budget-matched comparison.
+
+---
+
+#### T17. Phantom transfer: what survives filtering in synthetic agentic training data?
+
+**Gap.** A 2026 result with an uncomfortable implication: **action-level filtering is not enough
+to make synthetic agentic training data safe — dispositions from the generating model survive
+semantic inspection** ("phantom transfer"). Meanwhile the field is scaling synthetic trajectory
+generation hard, and separately finding that curated small sets beat large ones.
+
+**RQ.** What *kinds* of disposition survive action-level filtering, and can a disposition-level
+filter remove them without destroying the data's usefulness?
+
+**Approach.** Construct trajectory sets from generators with deliberately differing dispositions
+(risk tolerance, escalation tendency, shortcut-taking), apply state-of-the-art action-level
+filtering, fine-tune a small model on each, and measure which generator-specific behaviours
+appear downstream in situations the training data never contained. Then test candidate
+disposition-level filters against a utility-retention baseline.
+
+**Evaluation.** Disposition-transfer rate on held-out probe scenarios; the safety–utility curve
+for each filter; whether transfer survives across model families.
+
+**Closest prior work / your delta.** The phantom-transfer result establishes that filtering
+fails. Your delta is a **taxonomy of what transfers plus a filter that targets it**, which is the
+obvious follow-up the original result invites.
+
+**Risks.** Needs fine-tuning compute — small models only. Confirm GPU access before committing;
+otherwise this is the wrong thesis for your setup.
+
+**Feasibility.** Medium, gated entirely on compute.
+
+---
+
+### 2.13 Verification log — due diligence on the wave-1 recommendations
+
+The protocol in §4 is only worth writing if it is run. Applied to the two headline
+recommendations on 2026-08-30:
+
+**T1 (frontier expansion) — still open, and now easier.** No paper found that targets Pareto-front
+*expansion* in (novelty, quality) for research ideation, or reports hypervolume as the objective.
+The nearest claim remains that inference-time methods yield only limited frontier gains versus
+scaling the base model — which is the hypothesis T1 tests, not a result that pre-empts it. Two
+practical updates: **Heuresis has released code** (`github.com/a-antoniades/Heuresis`), so its six
+search strategies become a reproducible baseline rather than a reimplementation task — a
+significant reduction in build cost. And hypervolume-contribution archiving is well established
+in the multi-objective optimisation literature (bounded Pareto archives), so the selection
+operator has solid theory behind it and should be cited as prior art rather than presented as new.
+
+**T2 (novelty metrology) — still open.** No work found evaluating an information-theoretic
+novelty signal against time-split ground truth on the axiomatic benchmark. The judge-side
+literature continues to grow (Think-Probe-Respond patches the judge with prompting), which
+*strengthens* rather than weakens the case for a non-judge alternative as a comparison point.
+
+**Standing caveat.** Both checks were run through web search, not full-text reading — arxiv.org is
+blocked from this environment. Before your proposal defence, redo both with Google Scholar's
+"cited by" on Heuresis and on 2504.09389, and read those two papers' limitations sections in full.
+
 ---
 
 ## 3. Recommendation
@@ -476,6 +683,12 @@ disclosure ethics.
 **If you want a clean engineering thesis with a crisp number** — T10.
 Fault injection turns the field's labelling bottleneck into a solved problem for your setting,
 and "transfer gap to natural failures" is a single, quotable result.
+
+**From wave 2, the one to take seriously** — T15.
+Silent semantic failure dominates coding-agent failures (80% / 68%) and is invisible to both
+monitoring approaches in common use, while the verification-horizon thesis supplies a second,
+independently interesting result to measure. Strong problem, public data, no GPU required.
+T14 is the pick instead if your background is security or distributed systems.
 
 ---
 
@@ -554,3 +767,20 @@ Efficiency, cost and tools
 - [MCP-Atlas: A Large-Scale Benchmark for Tool-Use Competency](https://arxiv.org/pdf/2602.00933)
 - [Just-In-Time Reinforcement Learning: Continual Learning Without Gradient Updates](https://arxiv.org/abs/2601.18510)
 - [FORGE: Self-Evolving Agent Memory With No Weight Updates](https://arxiv.org/abs/2605.16233)
+
+Computer use, protocols and verification *(wave 2)*
+- [WeaveBench: A Long-Horizon, Real-World Benchmark for Computer-Use Agents](https://arxiv.org/pdf/2606.09426)
+- [OS-Marathon: Benchmarking Computer-Use Agents on Long-Horizon Repetitive Tasks](https://arxiv.org/pdf/2601.20650)
+- [Recovering Policy-Induced Errors: Benchmarking and Trajectory Synthesis for Robust GUI Agents](https://arxiv.org/pdf/2605.29447)
+- [Governance Gaps in Agent Interoperability Protocols: What MCP, A2A and ACP Cannot Express](https://arxiv.org/pdf/2606.31498)
+- [AIP: Agent Identity Protocol for Verifiable Delegation Across MCP and A2A](https://arxiv.org/abs/2603.24775)
+- [AI Identity: Standards, Gaps and Open Problems](https://arxiv.org/pdf/2604.23280)
+- [The Verification Horizon: No Silver Bullet for Coding Agent Rewards](https://arxiv.org/abs/2606.26300)
+- [Confident and Wrong: Silent Semantic Failures in Coding Agents](https://arxiv.org/pdf/2603.25764)
+- [SpecBench: Measuring Reward Hacking in Long-Horizon Coding Agents](https://arxiv.org/html/2605.21384v1)
+- [When More Thinking Hurts: Overthinking in LLM Test-Time Compute Scaling](https://arxiv.org/pdf/2604.10739)
+- [Conformal Thinking: Risk Control for Reasoning on a Compute Budget](https://arxiv.org/html/2602.03814v2)
+- [Inverse Scaling in Test-Time Compute](https://arxiv.org/pdf/2507.14417)
+- [Don't Overthink, Don't Underthink: Toward Adaptive Reasoning in Agentic AI](https://arxiv.org/html/2608.26442)
+- [Filtering Harmful Actions Isn't Enough: Phantom Transfer in Agentic Synthetic-Data-Fine-Tuning](https://arxiv.org/html/2607.10750)
+- [Heuresis code release](https://github.com/a-antoniades/Heuresis)
