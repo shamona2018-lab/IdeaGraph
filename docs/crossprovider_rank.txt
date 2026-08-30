@@ -1,0 +1,65 @@
+Item-level rank agreement - CrossVal-100 v3 cross-provider check
+============================================================================
+ratings: data/crossval/eval_out/ratings_merged_crossprovider.json
+judges : ['kimi/kimi-k2.5', 'kimi/kimi-k2.6', 'kimi/moonshot-v1-32k', 'xai/grok-4.6']
+items  : 100 (50 generated / 50 published)
+Spearman rho (tie-corrected) and Kendall tau-b. Ties are heavy: 1-5 integers.
+
+--- A. pairwise rank agreement, all 100 items ------------------------------
+pair                                           novel   feasi   clari   signi   excit   overa
+within kimi-k2.5 vs kimi-k2.6           0.56    0.70    0.78    0.68    0.54    0.52  
+within kimi-k2.5 vs moonshot-v1-32k     0.26    0.09    0.71    0.39    0.31    0.42  
+CROSS  kimi-k2.5 vs grok-4.6            0.18    0.22    0.02    0.22    0.28    0.08  
+within kimi-k2.6 vs moonshot-v1-32k     0.32    0.17    0.65    0.43    0.46    0.45  
+CROSS  kimi-k2.6 vs grok-4.6           -0.07    0.16   -0.09    0.26    0.11   -0.07  
+CROSS  moonshot-v1-32k vs grok-4.6           -0.19   -0.12   -0.20   -0.06   -0.24   -0.36  
+
+  mean rho, within pairs: +0.468 (n=18 judge-dimension cells)
+  mean rho, CROSS  pairs: +0.007 (n=18 judge-dimension cells)
+
+--- B. WITHIN-ARM rank agreement (the decomposition) -----------------------
+Does grok-4.6 rank ideas the way the panel does, INSIDE each arm?
+Panel mean is the released 3 judges; grok is never in it.
+
+dimension       rho all  rho gen  rho pub  tau all
+novelty           -0.04    -0.12     0.64    -0.03
+feasibility        0.19    -0.04     0.26     0.15
+clarity           -0.07     0.10     0.50    -0.06
+significance       0.10     0.09     0.68     0.09
+excitement         0.04     0.07     0.73     0.04
+overall           -0.17    -0.02     0.53    -0.14
+
+--- C. baseline: each judge vs the panel mean, leave-one-out ---------------
+A panel member is compared with the mean of the OTHER two, so no
+judge is correlated with a mean containing itself. grok-4.6 is
+compared with the full released 3-judge mean.
+
+judge                      novel   feasi   clari   signi   excit   overa     MEAN
+kimi/kimi-k2.5            0.50    0.66    0.83    0.57    0.49    0.55    0.599
+kimi/kimi-k2.6            0.55    0.70    0.79    0.63    0.62    0.57    0.644
+kimi/moonshot-v1-32k      0.33    0.14    0.71    0.44    0.44    0.50    0.426
+xai/grok-4.6             -0.04    0.19   -0.07    0.10    0.04   -0.17    0.008
+
+--- D. range-restriction control for section B -----------------------------
+Section B splits by arm, and restricting range attenuates a
+correlation on its own. If the generated arm simply carried less
+spread, its lower rho would be an artefact. This reports the
+variance actually available to be ranked in each arm, and the
+number of distinct panel-mean values (the ranking resolution).
+
+dimension       panel gen  panel pub  grok gen  grok pub  res gen  res pub
+novelty             0.089      0.094     0.262     0.242        5        5
+feasibility         0.248      0.242     0.448     0.376        7        7
+clarity             0.146      0.245     0.682     0.180        5        8
+significance        0.112      0.130     0.246     0.232        4        6
+excitement          0.087      0.160     0.410     0.350        6        6
+overall             0.080      0.140     0.398     0.236        5        6
+
+Read this against section B. On novelty, feasibility and
+significance the two arms carry near-identical spread and
+comparable resolution, so the rho gap on those dimensions is not
+a range artefact. On clarity, excitement and overall the published
+arm does carry more spread, so some attenuation may contribute
+there and those three should be read with that caveat.
+
+Descriptive only. Not part of docs/prereg_crossprovider.md; reported as an addition to it.

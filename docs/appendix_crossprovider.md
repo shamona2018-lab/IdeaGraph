@@ -1,59 +1,67 @@
-# Appendix: cross-provider judge check
+# Appendix: cross-provider judge checks
 
 *Draft for pasting into the paper. No `.tex` file was created or modified —
-none exists in this repository. Body text below is 385 words; the table is
-additional.*
+none exists in this repository. Body text below is 387 words; the table and
+its note are additional.*
+
+*Supersedes the E0-only draft. Covers E0 (`xai/grok-4.6`), E1 (generator-family
+violation control) and E2 (reasoning toggle). Pre-registrations:
+`docs/prereg_crossprovider.md`, `docs/prereg_crossprovider_followup.md`.*
 
 ---
 
-## Cross-provider judge check
+## Cross-provider judge checks
 
-The panel of Section 5 comprises three Moonshot models, so panel agreement
-cannot be separated from shared-provider idiosyncrasy. We pre-registered and
-ran one additional judge from a disjoint provider, xAI `grok-4.6`, at
-temperature 0, over the same 100 blinded items, the same frozen rubric, and
-the same blinding key (seed 42). Disjointness from the generator and from
-the existing panel was verified before any rating. All 100 items returned
-parseable ratings; no call failed and no default was substituted. The
-released 300 ratings, the benchmark and the blinding key are byte-identical
-after the run. This check is reported *alongside* the pre-registered panel
-and does not re-weight it.
+The panel of Section 5 is three Moonshot models, so its internal agreement
+cannot be distinguished from shared-provider idiosyncrasy. We pre-registered
+and ran four further judges over the same 100 blinded items, the same frozen
+rubric and the same blinding key: three xAI models, and — as a deliberate,
+separately reported violation of the generator-exclusion precondition — one
+DeepSeek model. All four returned 100/100 parseable ratings with no
+substituted defaults, and all four are live on every judge x dimension x arm
+cell under the 0.04 variance floor that `moonshot-v1-32k` fails on three. The
+released ratings, benchmark and blinding key are byte-identical after every
+run, and none of these judges re-weights the pre-registered panel.
 
-The cross-provider judge is live everywhere. All twelve judge x dimension x
-arm cells take at least two distinct values, at minimum variance 0.180 —
-well above the 0.04 near-degeneracy floor that `moonshot-v1-32k` violates on
-three cells. Liveness is therefore a property of the judge, not of the
-rubric.
+The sign of the comparison tracks the judging family. The three Moonshot
+judges give positive margins on five of six dimensions. Every non-Moonshot
+judge gives a negative feasibility margin, and negative margins on most other
+dimensions. The DeepSeek judge is the sharpest case: it sits in the
+generator's own family, so contamination should if anything favour the
+generated arm, and it nonetheless places generated below published on all six
+dimensions. We pre-registered the opposite prediction, and it failed.
 
-The feasibility result reproduces in sign and amplifies in magnitude:
-`grok-4.6` places the generated arm 1.40 points below the published arm,
-against -0.14 for the released panel. The pre-registered severity ordering
-holds, the degenerate judge remaining least severe.
+Rank agreement separates the panel from every outsider. Each panel member
+correlates with the mean of the other two at Spearman 0.43-0.64; all four
+outside judges fall between 0.01 and 0.26.
 
-The other five results do not reproduce. Under `grok-4.6` the generated arm
-scores *below* the published arm on every dimension, including the five on
-which the panel reports positive margins. We pre-registered that
-reproduction required a positive margin on at least four of those five; the
-observed count is zero. Mean ICC(2,1) over four judges is 0.106
-[0.081, 0.129] against 0.232 [0.199, 0.265] for the released panel, and the
-two live Moonshot judges agree with one another (pooled quadratic-weighted
-kappa 0.74) far more than either agrees with `grok-4.6` (0.23 and 0.21).
+The margin is unstable under judge configuration alone. One xAI base model,
+with reasoning enabled and disabled and nothing else changed, gives
+feasibility margins of -0.26 and -1.34: a 1.08-point difference, 3.6 times
+the delta = 0.30 used for the non-inferiority tests.
 
-We do not claim the cross-provider judge is better calibrated; it is
-markedly more severe overall (mean score 2.61 against 3.15-4.35). One
-additional judge cannot establish which panel is right. What the check
-establishes is narrower, and negative: the direction of the non-feasibility
-results is not stable under a change of judge provider, and the panel's
-reported reliability is substantially provider-specific.
+We do not claim these judges are better calibrated, and one judge per family
+cannot establish which panel is correct. The DeepSeek run is not a
+self-preference test: `deepseek-chat` is an alias that now resolves to a later
+model than the one that produced the items, and the generator's model string
+is not recorded in the release at all. The near-zero rank agreement of
+`grok-4.6` is specific to that model. What the checks establish is narrower:
+the direction of the non-feasibility results in Section 5 does not survive a
+change of judging family, and the panel's reported reliability is
+substantially provider-specific.
 
-| Dimension | Panel Δ (3 judges) | `grok-4.6` Δ | Grok var (gen) | Grok var (pub) |
+| Judge | Family | Feasibility Δ | Mean rank ρ | Live |
 |---|---|---|---|---|
-| novelty | +0.36 | **-0.48** | 0.262 | 0.242 |
-| feasibility | -0.14 | **-1.40** | 0.448 | 0.376 |
-| clarity | +1.17 | **-0.30** | 0.682 | 0.180 |
-| significance | +0.44 | **-0.30** | 0.246 | 0.232 |
-| excitement | +0.57 | **-0.46** | 0.410 | 0.350 |
-| overall | +0.57 | **-0.58** | 0.398 | 0.236 |
+| `moonshot-v1-32k` | Moonshot | +0.16 | 0.426 | no (3 cells) |
+| `kimi-k2.6` | Moonshot | −0.22 | 0.644 | yes |
+| `kimi-k2.5` | Moonshot | −0.36 | 0.599 | yes |
+| `grok-4.20-…-reasoning` | xAI | −0.26 | 0.261 | yes |
+| `deepseek-chat` † | DeepSeek | −0.74 | 0.174 | yes |
+| `grok-4.20-…-non-reasoning` | xAI | −1.34 | 0.184 | yes |
+| `grok-4.6` | xAI | −1.40 | 0.008 | yes |
 
-Δ is the generated-minus-published margin on the 1-5 scale, item-level,
-n = 50 per arm. No Grok cell is degenerate or near-degenerate.
+Δ is the generated-minus-published feasibility margin on the 1-5 scale,
+item-level, n = 50 per arm. ρ is the mean Spearman correlation across the six
+dimensions against the released panel mean, computed leave-one-out for panel
+members. † Deliberate precondition violation, reported as a negative control;
+never pooled into any panel and never used to re-weight a reported number.

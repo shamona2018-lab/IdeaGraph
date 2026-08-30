@@ -1,0 +1,29 @@
+E2 verdict - reasoning vs non-reasoning (prereg_crossprovider_followup.md E2.2)
+==============================================================================
+
+dimension         panel  grok-4.6   4.20-R   4.20-NR   |R-NR|
+novelty           +0.36     -0.48    -0.20     -0.28     0.08
+feasibility       -0.14     -1.40    -0.26     -1.34     1.08
+clarity           +1.17     -0.30    +0.28     -0.12     0.40
+significance      +0.44     -0.30    +0.24     +0.18     0.06
+excitement        +0.57     -0.46    +0.12     -0.26     0.38
+overall           +0.57     -0.58    +0.00     -0.38     0.38
+
+R1  non-reasoning margin < 0 on >=5 of 6:  5/6  -> PASS
+      non-negative on: ['significance']
+
+R2  |R - NR| <= 0.30 on >=4 of 6:          2/6  -> FAIL
+      exceeding 0.30: [('feasibility', 1.08), ('clarity', 0.4), ('excitement', 0.38), ('overall', 0.38)]
+
+R3  mean rank rho vs panel mean < 0.20 for BOTH variants:
+      grok-4.6 (E0 reference) +0.008
+      4.20-reasoning          +0.261
+      4.20-non-reasoning      +0.184
+      panel members: k2.5 0.599, k2.6 0.644, moonshot 0.426
+      -> FAIL
+
+==============================================================================
+VERDICT (E2.2): REASONING PARTIALLY EXPLAINS E0
+  R1=pass  R2=fail  R3=fail
+  R4 liveness: both variants live on all 12 cells, no constant cells,
+     minimum variance 0.074 (4.20-reasoning, feasibility, gen) > 0.04 floor.

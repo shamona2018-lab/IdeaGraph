@@ -90,13 +90,23 @@ def _sha256(path: str) -> str:
 
 
 def main() -> int:
+    global PROVIDER, MODEL, JUDGE_NAME, MAX_TOKENS
     ap = argparse.ArgumentParser()
     ap.add_argument("--ping", action="store_true",
                     help="synthetic connectivity check only; rates no real item")
     ap.add_argument("--blinded", default=BLINDED)
     ap.add_argument("--out", default=OUT_RATINGS)
     ap.add_argument("--meta", default=OUT_META)
+    # Follow-up experiments E1/E2 (docs/prereg_crossprovider_followup.md) reuse
+    # this runner with different judges. Defaults are the E0 values, so a bare
+    # `python crossprovider_run.py` still reproduces E0 exactly.
+    ap.add_argument("--provider", default=PROVIDER)
+    ap.add_argument("--model", default=MODEL)
+    ap.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     a = ap.parse_args()
+
+    PROVIDER, MODEL, MAX_TOKENS = a.provider, a.model, a.max_tokens
+    JUDGE_NAME = f"{PROVIDER}/{MODEL}"
 
     from claude_provider import OpenAICompatClient, _provider_credentials
     from evaluation.judges import Judge, _PING_ITEM
