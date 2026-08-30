@@ -1,0 +1,15 @@
+judge                     dim          arm     n distinct     var  values
+xai/grok-4.6              novelty      gen    50        3   0.262  [1, 2, 3]
+xai/grok-4.6              novelty      pub    50        3   0.242  [2, 3, 4]
+xai/grok-4.6              feasibility  gen    50        4   0.448  [1, 2, 3, 4]
+xai/grok-4.6              feasibility  pub    50        4   0.376  [2, 3, 4, 5]
+xai/grok-4.6              clarity      gen    50        3   0.682  [2, 3, 4]
+xai/grok-4.6              clarity      pub    50        3   0.180  [2, 3, 4]
+xai/grok-4.6              significance gen    50        2   0.246  [2, 3]
+xai/grok-4.6              significance pub    50        3   0.232  [2, 3, 4]
+xai/grok-4.6              excitement   gen    50        3   0.410  [1, 2, 3]
+xai/grok-4.6              excitement   pub    50        3   0.350  [1, 2, 3]
+xai/grok-4.6              overall      gen    50        3   0.398  [1, 2, 3]
+xai/grok-4.6              overall      pub    50        2   0.236  [2, 3]
+
+No degenerate judge/dimension cells found.
