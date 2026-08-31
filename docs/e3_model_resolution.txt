@@ -1,0 +1,36 @@
+E3 judge selection - rule fixed in docs/prereg_moonshot_e3.md section 1
+(rule committed BEFORE this list was retrieved)
+======================================================================
+account model list (12), retrieved 2026-08-31:
+    kimi-k2.5
+    kimi-k2.6
+    kimi-k2.7-code
+    kimi-k2.7-code-highspeed
+    kimi-k3
+    moonshot-v1-128k
+    moonshot-v1-128k-vision-preview
+    moonshot-v1-32k
+    moonshot-v1-32k-vision-preview
+    moonshot-v1-8k
+    moonshot-v1-8k-vision-preview
+    moonshot-v1-auto
+
+filter (a) not a released panel member:
+    EXCLUDE kimi-k2.5                          released panel member
+    EXCLUDE kimi-k2.6                          released panel member
+    EXCLUDE moonshot-v1-32k                    released panel member
+
+filter (b) general-purpose chat only:
+    EXCLUDE kimi-k2.7-code                     code-specialised, not general-purpose
+    EXCLUDE kimi-k2.7-code-highspeed           code-specialised, not general-purpose
+    EXCLUDE moonshot-v1-128k-vision-preview    vision/audio modality
+    EXCLUDE moonshot-v1-32k-vision-preview     vision/audio modality
+    EXCLUDE moonshot-v1-8k-vision-preview      vision/audio modality
+    EXCLUDE moonshot-v1-auto                   router alias, not a determinate model
+
+qualifying: ['kimi-k3', 'moonshot-v1-128k', 'moonshot-v1-8k']
+tie-break: highest kimi-k* generation -> {'kimi-k3': 3.0} -> kimi-k3
+
+RESOLVED E3 JUDGE: kimi-k3
+  max_tokens (released rule): 300
+  temperature effective     : 0.0  (_coerce_temperature coerces only kimi-k2*)

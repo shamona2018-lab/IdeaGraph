@@ -103,6 +103,11 @@ def main() -> int:
     ap.add_argument("--provider", default=PROVIDER)
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
+    # E3 Amendment 1 (docs/prereg_moonshot_e3.md section 8a): kimi-k3 rejects
+    # temperature 0.0, and _coerce_temperature only matches the literal prefix
+    # kimi-k2. This overrides the coercion on the client INSTANCE so that
+    # claude_provider.py stays byte-identical. Recorded in the sidecar.
+    ap.add_argument("--force-temperature", type=float, default=None)
     a = ap.parse_args()
 
     PROVIDER, MODEL, MAX_TOKENS = a.provider, a.model, a.max_tokens
@@ -119,6 +124,8 @@ def main() -> int:
 
     inner = OpenAICompatClient(api_key=api_key, model=MODEL,
                                base_url=base_url, provider_name=PROVIDER)
+    if a.force_temperature is not None:
+        inner._coerce_temperature = lambda t, _v=a.force_temperature: _v
     client = RecordingClient(inner)
     judge = Judge(name=JUDGE_NAME, client=client, max_tokens=MAX_TOKENS)
 

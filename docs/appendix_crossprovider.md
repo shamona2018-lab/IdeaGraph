@@ -1,3 +1,22 @@
+> ## ⚠ CORRECTION — DO NOT USE THIS DRAFT AS IT STANDS (2026-08-31)
+>
+> **The central claim below is withdrawn.** This draft states that the sign of
+> the comparison "tracks the judging family". E3 (`docs/prereg_moonshot_e3.md`)
+> falsified that: `kimi-k3`, a **Moonshot** model, behaves like the
+> non-Moonshot judges on every pre-registered criterion — negative on all six
+> dimensions, rank rho 0.077 against the panel mean, versus 0.426-0.644 for
+> panel members. Family does not predict the sign.
+>
+> What survives is narrower: the judges that give positive margins are exactly
+> the three that were **in the released panel**. Whether that reflects panel
+> selection or model generation is an open confound — E4 was designed to
+> resolve it and is **not runnable** (`docs/prereg_moonshot_e4.md` section 5a);
+> E5 tests it a different way.
+>
+> A full rewrite covering E0-E3, E4-not-runnable, E5 and the reproducibility
+> finding replaces this file once E5 completes. **Do not paste this version
+> into the paper.**
+
 # Appendix: cross-provider judge checks
 
 *Draft for pasting into the paper. No `.tex` file was created or modified —

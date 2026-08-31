@@ -1,0 +1,18 @@
+Moonshot account: ADVERTISED vs ACTUALLY CALLABLE  (2026-08-31)
+endpoint https://api.moonshot.ai/v1
+========================================================================
+  not callable  kimi-k2.5                          API 404: {"error":{"message":"Not found the model kimi-k2.5 or Permiss   <-- RELEASED PANEL
+  CALLABLE      kimi-k2.6                          temp=1.0   <-- RELEASED PANEL
+  CALLABLE      kimi-k2.7-code                     temp=1.0
+  CALLABLE      kimi-k2.7-code-highspeed           temp=1.0
+  CALLABLE      kimi-k3                            temp=1.0
+  not callable  moonshot-v1-128k                   API 404: {"error":{"message":"Not found the model moonshot-v1-128k or 
+  not callable  moonshot-v1-128k-vision-preview    API 404: {"error":{"message":"Not found the model moonshot-v1-128k-vis
+  not callable  moonshot-v1-32k                    API 404: {"error":{"message":"Not found the model moonshot-v1-32k or P   <-- RELEASED PANEL
+  not callable  moonshot-v1-32k-vision-preview     API 404: {"error":{"message":"Not found the model moonshot-v1-32k-visi
+  not callable  moonshot-v1-8k                     API 404: {"error":{"message":"Not found the model moonshot-v1-8k or Pe
+  not callable  moonshot-v1-8k-vision-preview      API 404: {"error":{"message":"Not found the model moonshot-v1-8k-visio
+  not callable  moonshot-v1-auto                   API 404: {"error":{"message":"Not found the model moonshot-v1-auto or 
+
+advertised: 12   callable: 4
+released panel callable: ['kimi-k2.6'] of ['kimi-k2.5', 'kimi-k2.6', 'moonshot-v1-32k']
