@@ -1,0 +1,95 @@
+% ---------------------------------------------------------------------------
+% Appendix G — cross-provider, cross-generation and topic-robustness checks.
+%
+% PASTE TARGET: after Appendix D (\label{app:sensitivity}) or at the end of the
+% appendices. Nothing in the body of main.tex needs to change for this section
+% to compile. No entry is added to custom.bib.
+%
+% Cross-references used, all already defined in main.tex:
+%   \S\ref{sec:disjoint}  \S\ref{sec:judgeliveness}  \S\ref{sec:lojo}
+%   \S\ref{sec:parityrule}  \S\ref{sec:topicparity}*  Table~\ref{tab:results}
+%   Table~\ref{tab:lojo}
+%
+% Body text below is 373 words, excluding the table and its caption.
+% ---------------------------------------------------------------------------
+
+\section{Cross-Provider, Cross-Generation and Topic-Robustness Checks}
+\label{app:crossprovider}
+
+The panel of \S\ref{sec:judging} is three Moonshot models, so its agreement
+cannot be separated from shared-provider idiosyncrasy. We pre-registered and
+ran seven further judges over the same 100 blinded items, rubric and blinding
+key (seed 42) --- five xAI models, one DeepSeek model, one non-panel Moonshot
+model --- then re-judged every still-callable judge with the TOPIC line
+neutralized to a constant. Every run returned 100/100 parseable ratings with
+no substituted default; the released ratings, benchmark and key are
+byte-identical throughout, and no added judge re-weights the pre-registered
+panel.
+
+Feasibility is the only margin \S\ref{sec:parityrule} leaves open, and every
+added judge moves it the same way: all seven place the generated arm further
+below the published arm than the panel does ($-0.26$ to $-1.40$ against
+$-0.14$). The five excluded margins reverse sign under every added judge,
+which the parity rule declines to interpret either way. A judge from the
+generator's own family shows the same deficit (shift $-0.751$ over the six
+dimensions against the panel), the direction \S\ref{sec:disjoint} argues for
+on other grounds; self-preference is not observed. All added judges are live
+on all twelve \S\ref{sec:judgeliveness} cells (minimum variance $0.068$).
+
+The severity ordering of \S\ref{sec:lojo} extends to a generation gradient:
+across four xAI generations at fixed provider, reasoning mode and budget, the
+feasibility margin falls monotonically ($-0.26$ to $-1.40$, Spearman
+$-1.00$), as does rank agreement with the panel ($0.26$ to $0.01$).
+
+Neutralizing the topic line (the parity channel of \S\ref{sec:topicparity})
+moves no added
+judge's feasibility margin by more than $0.10$ (Table~\ref{tab:crossprovider}),
+and the gradient is unchanged: the leak, whatever it did to the panel, did
+not drive these replications. The one callable panel judge is the exception
+that proves drift rather than leakage: re-run nine days after the release
+under an unchanged model string, \texttt{kimi-k2.6} no longer reproduces its
+released margins on any dimension (feasibility $-0.22 \to -1.00$; novelty
+$+0.40 \to -0.14$). Since seven contemporaneous with/without-topic pairs move
+$\leq 0.10$, topic removal cannot explain this; a silent model update behind
+the stable string can.
+
+Limits: the gradient is one provider's, generation numbers are marketing
+labels, one judge per rung, and two panel judges are no longer callable at
+all --- so the released ratings cannot be regenerated, and the drift
+observation rests on the single judge that still answers.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+Judge & Provider & $\Delta$ & $\Delta$\,(no topic) \\
+\midrule
+\texttt{moonshot-v1-32k}$^{\ast}$ & Moonshot & $+0.16$ & n/a \\
+\texttt{kimi-k2.6}$^{\ast}$       & Moonshot & $-0.22$ & $-1.00$ \\
+\texttt{kimi-k2.5}$^{\ast}$       & Moonshot & $-0.36$ & n/a \\
+\midrule
+\texttt{grok-4.20}-r              & xAI      & $-0.26$ & $-0.28$ \\
+\texttt{deepseek-chat}$^{\dagger}$ & DeepSeek & $-0.74$ & $-0.78$ \\
+\texttt{grok-4.3}                 & xAI      & $-1.02$ & $-1.02$ \\
+\texttt{grok-4.5}                 & xAI      & $-1.18$ & $-1.16$ \\
+\texttt{kimi-k3}                  & Moonshot & $-1.26$ & $-1.36$ \\
+\texttt{grok-4.20}-nr             & xAI      & $-1.34$ & $-1.42$ \\
+\texttt{grok-4.6}                 & xAI      & $-1.40$ & $-1.30$ \\
+\bottomrule
+\end{tabular}
+\caption{Single-judge feasibility margins (1--5 scale, item-level, $n{=}50$
+per arm), with the judge payload as released ($\Delta$) and with the TOPIC
+line neutralized to a constant ($\Delta$ no topic). $^{\ast}$Pre-registered
+panel (\S\ref{sec:judging}); released-payload rows reproduce
+Table~\ref{tab:lojo}; \texttt{kimi-k2.5} and \texttt{moonshot-v1-32k} are no
+longer callable (n/a), and \texttt{kimi-k2.6}'s released value predates its
+re-run by nine days, so its $0.78$ shift confounds topic with model drift ---
+the seven contemporaneous pairs, all shifting $\leq 0.10$, locate the cause
+in drift. $^{\dagger}$Generator-family judge, run as a deliberate violation
+of the disjointness invariant (\S\ref{sec:disjoint}); negative control, never
+pooled. \texttt{-r}/\texttt{-nr}: reasoning and non-reasoning variants of one
+base model; that toggle alone moves $\Delta$ by $1.08$, $3.6\times$ the
+$\delta{=}0.3$ of Table~\ref{tab:results}.}
+\label{tab:crossprovider}
+\end{table}

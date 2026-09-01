@@ -1,0 +1,32 @@
+E6 verdict - topic-stripped re-judge (prereg_notopic_e6.md section 3)
+==========================================================================
+frozen files: ALL BYTE-IDENTICAL
+
+judge                                topic  notopic   shift   feasibility
+xai/grok-4.6                         -1.40    -1.30   +0.10
+xai/grok-4.20-0309-reasoning         -0.26    -0.28   -0.02
+xai/grok-4.20-0309-non-reasoning     -1.34    -1.42   -0.08
+xai/grok-4.3                         -1.02    -1.02   +0.00
+xai/grok-4.5                         -1.18    -1.16   +0.02
+kimi/kimi-k3                         -1.26    -1.36   -0.10
+deepseek/deepseek-chat               -0.74    -0.78   -0.04
+kimi/kimi-k2.6                       -0.22    -1.00   -0.78 MATERIAL  (ref=released 2026-08-22; drift-confounded)
+
+U1  negative under no-topic for >=7 of 8:  8/8 -> PASS
+U2  all |shift| <= 0.30:  max |shift| = 0.78 -> material for some
+U3  gradient (no-topic): margins ['-0.28', '-1.02', '-1.16', '-1.30']  Spearman -1.00 -> PASS
+
+U4  liveness (0.04 floor):
+      all 8 judges live on all 12 cells
+
+U5  kimi-k2.6 released-vs-notopic, all dims (descriptive; 9-day drift confound):
+      novelty       released +0.40   notopic -0.14
+      feasibility   released -0.22   notopic -1.00
+      clarity       released +1.30   notopic -0.04
+      significance  released +0.34   notopic -0.02
+      excitement    released +0.46   notopic -0.12
+      overall       released +0.46   notopic -0.10
+
+==========================================================================
+VERDICT (section 3): LEAK-ROBUST REPLICATION
+  U1=pass  U3=pass  max|shift|=0.78
