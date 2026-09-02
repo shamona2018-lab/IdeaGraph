@@ -10,7 +10,7 @@
 %   \S\ref{sec:parityrule}  \S\ref{sec:topicparity}*  Table~\ref{tab:results}
 %   Table~\ref{tab:lojo}
 %
-% Body text below is 398 words, excluding the table and its caption.
+% Body text below is 399 words, excluding the table and its caption.
 % ---------------------------------------------------------------------------
 
 \section{Cross-Provider, Cross-Generation and Topic-Robustness Checks}
@@ -19,22 +19,23 @@
 The panel of \S\ref{sec:judging} is three Moonshot models, so its agreement
 cannot be separated from shared-provider idiosyncrasy. We pre-registered and
 ran seven further judges over the same 100 blinded items, rubric and blinding
-key (seed 42) --- five xAI models, one DeepSeek model, one non-panel Moonshot
+key --- five xAI models, one DeepSeek model, one non-panel Moonshot
 model --- then re-judged every still-callable judge with the TOPIC line
-neutralized to a constant. Every run returned 100/100 parseable ratings with
-no substituted default; the released ratings, benchmark and key are
+neutralized to a constant. Every run returned 100/100 parseable ratings
+without substituted defaults; the released ratings, benchmark and key are
 byte-identical throughout, and no added judge re-weights the pre-registered
 panel.
 
 Feasibility is the only margin \S\ref{sec:parityrule} leaves open, and every
 added judge moves it the same way: all seven place the generated arm further
 below the published arm than the panel does ($-0.26$ to $-1.40$ against
-$-0.14$). The five excluded margins reverse sign under every added judge,
-which the parity rule declines to interpret either way. A judge from the
-generator's own family shows the same deficit (shift $-0.751$ over the six
-dimensions against the panel), the direction \S\ref{sec:disjoint} argues for
-on other grounds; self-preference is not observed. All added judges are live
-on all twelve \S\ref{sec:judgeliveness} cells (minimum variance $0.068$).
+$-0.14$). The five excluded margins mostly reverse sign --- negative
+in 29 of 35 added-judge cells, on novelty under all seven --- which the
+parity rule declines to interpret. A judge from the generator's own family
+shows the same deficit (mean shift $-0.751$ against the panel), the
+direction \S\ref{sec:disjoint} argues for on other grounds; self-preference
+is not observed. All added judges are live on all twelve
+\S\ref{sec:judgeliveness} cells (minimum variance $0.074$).
 
 The severity ordering of \S\ref{sec:lojo} extends to a generation gradient:
 across four xAI generations at fixed provider, reasoning mode and budget, the
