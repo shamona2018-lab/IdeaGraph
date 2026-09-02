@@ -27,6 +27,15 @@ its character length, and (unless --no-text) the string itself. Plus a
 top-level digest over the whole benchmark file and over the manifest body,
 so a single hash identifies the release.
 
+Digest recipes (byte-exact, so a third party can verify without this script):
+  benchmark_sha256 = SHA-256 of the raw bytes of the benchmark file as
+      committed and served (LF line endings; see .gitattributes).
+  manifest_sha256  = SHA-256 of the UTF-8 encoding of
+      json.dumps(body, sort_keys=True, ensure_ascii=False), computed BEFORE
+      the manifest_sha256 field is added. To verify: load the manifest,
+      delete the "manifest_sha256" key, re-serialize with exactly those
+      json.dumps arguments, hash, and compare.
+
 Usage, from the repository root:
 
   python serialize_manifest.py \
