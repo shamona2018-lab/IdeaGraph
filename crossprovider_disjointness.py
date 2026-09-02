@@ -16,15 +16,21 @@ Evidential status differs between the two halves, and the report says so:
 
   * PANEL      -- READ from the released ratings file. Verifiable by anyone
                   holding the release.
-  * GENERATOR  -- ASSERTED. The generator's model string is not recorded
-                  anywhere in the release: docs/model_versions.md has a
-                  "## Generator" section carrying dates only, the
-                  `provenance` block on each generated entry carries
-                  run_id / strategy / quality_score / exporter but no
-                  model, and the runs database is empty. The value used
-                  here comes from the task brief and is consistent with
-                  config._DEFAULT_MODELS["deepseek"], but a third party
-                  cannot verify it from the release alone.
+  * GENERATOR  -- RELEASE-RECORDED, and cross-checked here. Every generated
+                  entry of data/crossval/crossval100.jsonl carries
+                  provenance.generator_provider / generator_model
+                  (deepseek / deepseek-chat). CORRECTION 2026-09-02: an
+                  earlier revision of this docstring called the generator
+                  identity "asserted, not recorded", based on inspecting
+                  the intermediate crossval_generated.jsonl (which indeed
+                  lacks the fields) rather than the released benchmark
+                  file, which has them. See
+                  docs/CORRECTION_generator_provenance.md. The --generator
+                  argument is now verified against the release record at
+                  run time. One caveat survives: `deepseek-chat` is a
+                  provider-side alias whose resolution has been observed
+                  to move (E1), so the record pins the string, not the
+                  weights.
 
 Three overlap classes are tested, not one:
 
@@ -115,11 +121,30 @@ def main() -> int:
         return 2
 
     cand_name = f"{cand_p}/{cand_m}"
+
+    # Cross-check the --generator argument against the release record.
+    rec = set()
+    try:
+        with open("data/crossval/crossval100.jsonl", encoding="utf-8-sig") as fh:
+            for line in fh:
+                p = (json.loads(line).get("provenance") or {})
+                if "generator_model" in p:
+                    rec.add((str(p.get("generator_provider", "")).lower(),
+                             str(p.get("generator_model", ""))))
+    except OSError:
+        pass
+    if rec and (gen_p, gen_m) not in rec:
+        print(f"WARNING: --generator {gen_p}/{gen_m} does not match the "
+              f"release record {sorted(rec)}", file=sys.stderr)
+    gen_src = ("RELEASE-RECORDED, matches --generator" if (gen_p, gen_m) in rec
+               else ("no release record found" if not rec
+                     else "MISMATCH vs release record"))
+
     print("Generator / panel disjointness check")
     print("=" * 66)
     print(f"candidate judge : {cand_name}")
     print(f"panel (READ from {a.ratings}): {panel}")
-    print(f"generator       : {gen_p}/{gen_m}   [ASSERTED -- see module docstring]")
+    print(f"generator       : {gen_p}/{gen_m}   [{gen_src}]")
     print()
 
     failures = []
@@ -195,8 +220,10 @@ def main() -> int:
         return 1
 
     print("RESULT: DISJOINT on all four tests.")
-    print("Caveat: test [3]/[4] rest on an ASSERTED generator identity that "
-          "the release does not record. See module docstring.")
+    print("Note: the generator identity is recorded in the release "
+          "(crossval100.jsonl provenance) and cross-checked above; the "
+          "recorded string is a provider alias, so it pins the name, not "
+          "the weights. See module docstring.")
     return 0
 
 
