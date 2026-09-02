@@ -10,7 +10,7 @@
 %   \S\ref{sec:parityrule}  \S\ref{sec:topicparity}*  Table~\ref{tab:results}
 %   Table~\ref{tab:lojo}
 %
-% Body text below is 373 words, excluding the table and its caption.
+% Body text below is 398 words, excluding the table and its caption.
 % ---------------------------------------------------------------------------
 
 \section{Cross-Provider, Cross-Generation and Topic-Robustness Checks}
@@ -45,18 +45,20 @@ Neutralizing the topic line (the parity channel of \S\ref{sec:topicparity})
 moves no added
 judge's feasibility margin by more than $0.10$ (Table~\ref{tab:crossprovider}),
 and the gradient is unchanged: the leak, whatever it did to the panel, did
-not drive these replications. The one callable panel judge is the exception
-that proves drift rather than leakage: re-run nine days after the release
-under an unchanged model string, \texttt{kimi-k2.6} no longer reproduces its
-released margins on any dimension (feasibility $-0.22 \to -1.00$; novelty
-$+0.40 \to -0.14$). Since seven contemporaneous with/without-topic pairs move
-$\leq 0.10$, topic removal cannot explain this; a silent model update behind
-the stable string can.
+not drive these replications. The one callable panel judge instead drifted:
+re-run after the release under an unchanged model string, \texttt{kimi-k2.6}
+reproduces its released margins on no dimension (feasibility
+$-0.22 \to -1.00$; novelty $+0.40 \to -0.14$). A re-run on the
+\emph{original} topic payload isolates the cause: $-0.82$, within $0.18$ of
+the same-day topic-stripped run and $0.60$ from the released value, agreeing
+with the former on $76\%$ of the 600 raw cells and with the latter --- an
+identical payload --- on $51\%$. The payload does not matter; the date does;
+a silent model update behind a stable string remains.
 
 Limits: the gradient is one provider's, generation numbers are marketing
 labels, one judge per rung, and two panel judges are no longer callable at
 all --- so the released ratings cannot be regenerated, and the drift
-observation rests on the single judge that still answers.
+observation rests on one judge.
 
 \begin{table}[t]
 \centering
@@ -83,10 +85,9 @@ per arm), with the judge payload as released ($\Delta$) and with the TOPIC
 line neutralized to a constant ($\Delta$ no topic). $^{\ast}$Pre-registered
 panel (\S\ref{sec:judging}); released-payload rows reproduce
 Table~\ref{tab:lojo}; \texttt{kimi-k2.5} and \texttt{moonshot-v1-32k} are no
-longer callable (n/a), and \texttt{kimi-k2.6}'s released value predates its
-re-run by nine days, so its $0.78$ shift confounds topic with model drift ---
-the seven contemporaneous pairs, all shifting $\leq 0.10$, locate the cause
-in drift. $^{\dagger}$Generator-family judge, run as a deliberate violation
+longer callable (n/a). \texttt{kimi-k2.6}'s shift is drift, not topic: a
+re-run on the original topic payload gives $-0.82$, matching the same-day
+no-topic run rather than the released value. $^{\dagger}$Generator-family judge, run as a deliberate violation
 of the disjointness invariant (\S\ref{sec:disjoint}); negative control, never
 pooled. \texttt{-r}/\texttt{-nr}: reasoning and non-reasoning variants of one
 base model; that toggle alone moves $\Delta$ by $1.08$, $3.6\times$ the
