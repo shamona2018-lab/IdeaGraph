@@ -1,6 +1,6 @@
 {
   "benchmark_file": "crossval100.jsonl",
-  "benchmark_sha256": "a917d3af0961f24b0b6128404c57d03b329923aa96cabf518390d3d3dd047762",
+  "benchmark_sha256": "b0d67a93418eb0edda19bd5df79c148e4c1bdf52af0f93ff8e6a769779a62276",
   "n_items": 100,
   "embedding_contract": [
     "title",
@@ -1241,5 +1241,5 @@
       "judge_payload": "TOPIC: physics GNNs\n\nIDEA TUPLE:\n  motivation: This paper introduces a novel approach to sea ice modeling using Graph Neural Networks (GNNs), utilizing the natural graph structure of sea ice, where nodes represent individual ice pieces, and edges model the physical interactions, including collisions.\n  hypothesis: By utilizing GNNs, the proposed model, termed the Collision-captured Network (CN), integrates data assimilation (DA) techniques to effectively learn and predict sea ice dynamics under various conditions.\n  method_sketch: The approach was validated using synthetic data, both with and without observed data points, and it was found that the model accelerates the simulation of trajectories without compromising accuracy.\n  dataset: synthetic 1D DEM-simulated sea-ice floe collision data (10- and 30-floe scenarios)\n  metrics: RMSE (simulation, one-step position, one-step velocity); pattern correlation coefficient (PCC); running time\n  baselines: DEM (traditional numerical solver, speed/ground-truth); Interaction Network (IN), Graph Network-based Simulator (GNS)\n  expected_outcome: This advancement offers a more efficient tool for forecasting in marginal ice zones (MIZ) and highlights the potential of combining machine learning with data assimilation for more effective and efficient modeling.\n\nRate the research idea on SIX dimensions, each an integer 1-5:\n\nnovelty      1=well-known/already published as stated .. 3=solid increment .. 5=genuinely new framing or method\nfeasibility  1=cannot be executed as described .. 3=executable with substantial effort/resources .. 5=straightforwardly executable by a typical lab\nclarity      1=cannot tell what is proposed .. 3=understandable with effort .. 5=precise and unambiguous\nsignificance 1=consequence-free .. 3=useful to its subfield .. 5=would change how the area works\nexcitement   1=would not read the paper .. 3=would skim it .. 5=would drop what I'm doing to read it\noverall      1=reject-tier .. 3=borderline .. 5=award-tier\n\nReturn JSON exactly:\n{\"novelty\": n, \"feasibility\": n, \"clarity\": n, \"significance\": n, \"excitement\": n, \"overall\": n}"
     }
   ],
-  "manifest_sha256": "264be56e57cb3186bd7e68c4a91096613f08c9561e96a3729ecac75e6a6c20e8"
+  "manifest_sha256": "7a1d046f7b4959cf02ebd352ebf4fcf0f9f68fa1bf5e3722add10e0e06e0c34c"
 }

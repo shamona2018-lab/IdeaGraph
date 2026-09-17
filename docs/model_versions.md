@@ -27,7 +27,7 @@ retry policy), claude_provider.py (_coerce_temperature, _provider_credentials).
 
 ## Judging run
 - Calls: 300 (100 items x 3 judges), 300 completed, 0 skipped
-- Dates: 2026-08-22, approximately 00:01-00:11 Turkey Standard Time (UTC+3).
+- Dates: 2026-08-22, approximately 00:01-00:11 UTC+3.
   Bounded by file mtimes: eval_out/blinded.json written 00:01:11 (blinding
   complete, judging begins) and eval_out/ratings.json written 00:11:14
   (ratings complete). Release files packaged at 00:11:14 the same night.
@@ -36,5 +36,5 @@ retry policy), claude_provider.py (_coerce_temperature, _provider_credentials).
   empty skip list.
 
 ## Generator
-- Dates: on or before 2026-08-22 00:01 Turkey Standard Time (UTC+3), the mtime
+- Dates: on or before 2026-08-22 00:01 UTC+3, the mtime
   of data/crossval/crossval_generated.jsonl. Exact generation start not recorded.

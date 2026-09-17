@@ -1,0 +1,21 @@
+E5 verdict - does model generation predict severity? (xAI ladder)
+(prereg_generation_e5.md section 3)
+============================================================================
+frozen files: ALL BYTE-IDENTICAL
+
+gen  model                             feasibility M   rank rho   live
+1    grok-4.20-0309-reasoning                  -0.26     +0.261    yes  (E2)
+2    grok-4.3                                  -1.02     +0.092    yes  NEW
+3    grok-4.5                                  -1.18     +0.068    yes  NEW
+4    grok-4.6                                  -1.40     +0.008    yes  (E0)
+
+T1 (blind)  M[4.3] > M[4.5]:  -1.02 > -1.18  -> PASS
+T2          -1.70 <= M[4.5] <= M[4.3] <= +0.04       -> PASS
+T3 (corrob) Spearman(gen index, margin) = -1.000 <= -0.80 -> PASS
+
+T4 rank rho by generation: 1:+0.261, 2:+0.092, 3:+0.068, 4:+0.008
+T5 liveness: gen1: all 12 cells live; gen2: all 12 cells live; gen3: all 12 cells live; gen4: all 12 cells live
+
+============================================================================
+VERDICT (section 3): GENERATION PREDICTS SEVERITY
+  T1=pass  T2=pass  T3=pass

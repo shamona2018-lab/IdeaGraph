@@ -1,0 +1,30 @@
+{
+  "note": "Anonymization redactions applied to the review mirror on top of commit a0d8343. Only identifying strings were replaced; no rating, score, timestamp, model string or count changed. docs/frozen_sha256_lf_normalization.json is left unchanged: it records the 2026-09-02 pre-redaction bytes, so its lf_sha256 for a redacted file intentionally differs from the served bytes listed here.",
+  "files": {
+    "data/crossval/eval_out/ratings_nt_kimik26_meta.json": {
+      "sha256_before": "39a0a0d61f63be3963681ec689f692d2ec6270df4e4e8b7a3ef69459e9ae85f8",
+      "sha256_after": "a64edbd9315ae2004175efbab13f6f249d6728571cda4e68ba16b72ee7a1a789",
+      "replacements": {
+        "provider organization id -> org-[REDACTED]": 490,
+        "provider access-key id -> ak-[REDACTED]": 490
+      },
+      "reason": "provider error messages (HTTP quota/suspension responses) embedded the account's organization id and access-key id"
+    },
+    "crossprovider_run.py": {
+      "sha256_before": "2fb55b3a191569a505ba716de4746161bd5fe3afcb8051022b52dd688975ced5",
+      "sha256_after": "2c743e749e1b2dcc05463a065a610000ad40da46b63f56286a428c8d6e1e584d",
+      "replacements": {
+        "named time zone in a code comment -> UTC offset": 1
+      },
+      "reason": "region hint"
+    },
+    "docs/model_versions.md": {
+      "sha256_before": "530e6270100278eac7c2273fb1801aba4370b4d17aab408f3c21e4d03adfa219",
+      "sha256_after": "f709417707aa5eae4301b1277be624fb341444345197155a1b5c68b60efe2ebb",
+      "replacements": {
+        "named time zone -> UTC offset": 2
+      },
+      "reason": "region hint"
+    }
+  }
+}

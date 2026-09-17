@@ -1,0 +1,1005 @@
+{
+  "per_item": {
+    "b001": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b002": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b003": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b004": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b005": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b006": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b007": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b008": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b009": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b010": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b011": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b012": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b013": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b014": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b015": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b016": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b017": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b018": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b019": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b020": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b021": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b022": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b023": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b024": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b025": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b026": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b027": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 1,
+        "overall": 2
+      }
+    },
+    "b028": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b029": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b030": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b031": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b032": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b033": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b034": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b035": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b036": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b037": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b038": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b039": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b040": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b041": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b042": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b043": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b044": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b045": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b046": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b047": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b048": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b049": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b050": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b051": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b052": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b053": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b054": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b055": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 1,
+        "overall": 2
+      }
+    },
+    "b056": {
+      "kimi/kimi-k2.6": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 4,
+        "overall": 3
+      }
+    },
+    "b057": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b058": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b059": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b060": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 3
+      }
+    },
+    "b061": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b062": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b063": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b064": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b065": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b066": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b067": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 1,
+        "overall": 2
+      }
+    },
+    "b068": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b069": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b070": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b071": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b072": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b073": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b074": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b075": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b076": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b077": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b078": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b079": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b080": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b081": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b082": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 1,
+        "overall": 1
+      }
+    },
+    "b083": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b084": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b085": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b086": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b087": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b088": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b089": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 4,
+        "overall": 3
+      }
+    },
+    "b090": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b091": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b092": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b093": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b094": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b095": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b096": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b097": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b098": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b099": {
+      "kimi/kimi-k2.6": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b100": {
+      "kimi/kimi-k2.6": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    }
+  },
+  "skipped": []
+}

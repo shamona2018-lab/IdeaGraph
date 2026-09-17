@@ -1,0 +1,37 @@
+E3 verdict - fourth Moonshot judge: family effect or panel selection?
+(prereg_moonshot_e3.md section 5; Amendments 1 and 2 applied)
+============================================================================
+judge: kimi/kimi-k3  temp 1.0 (Amdt 1)  max_tokens 4000 (Amdt 2)  100/100, 0 errors
+frozen files: ALL BYTE-IDENTICAL
+
+dimension           E3  Moonshot m_M  outsider m_X   nearer
+novelty          -0.24         +0.36         -0.29 outsider
+feasibility      -1.26         -0.14         -0.94 outsider  (excluded from S1/S2)
+clarity          -0.32         +1.17         -0.07 outsider
+significance     -0.24         +0.44         +0.03 outsider
+excitement       -0.22         +0.57         -0.18 outsider
+overall          -0.28         +0.57         -0.32 outsider
+
+S1  positive on >=4 of 5 non-feasibility dims: 0/5 -> FAIL   positive: none
+S2  nearer Moonshot centroid on >=4 of 5:      0/5 -> FAIL
+S3  mean rank rho vs panel mean >= 0.40:       +0.077 -> FAIL
+      (panel members 0.426/0.599/0.644; outsiders 0.008-0.261)
+
+S4  liveness (descriptive):
+      novelty      gen  distinct=3 var=0.328 
+      novelty      pub  distinct=3 var=0.370 
+      feasibility  gen  distinct=4 var=0.480 
+      feasibility  pub  distinct=3 var=0.440 
+      clarity      gen  distinct=4 var=0.934 
+      clarity      pub  distinct=3 var=0.330 
+      significance gen  distinct=3 var=0.316 
+      significance pub  distinct=3 var=0.160 
+      excitement   gen  distinct=4 var=0.360 
+      excitement   pub  distinct=3 var=0.276 
+      overall      gen  distinct=3 var=0.326 
+      overall      pub  distinct=3 var=0.282 
+      flags: none - live on all 12 cells
+
+============================================================================
+VERDICT (section 5): SELECTION ARTIFACT
+  S1=fail  S2=fail  S3=fail

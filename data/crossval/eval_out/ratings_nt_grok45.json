@@ -1,0 +1,1005 @@
+{
+  "per_item": {
+    "b001": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b002": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b003": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b004": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b005": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b006": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b007": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b008": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b009": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b010": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b011": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b012": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b013": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b014": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b015": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b016": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b017": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b018": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b019": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b020": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b021": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b022": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b023": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 1,
+        "overall": 1
+      }
+    },
+    "b024": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b025": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b026": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b027": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b028": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b029": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b030": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b031": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b032": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b033": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b034": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b035": {
+      "xai/grok-4.5": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b036": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b037": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b038": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b039": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b040": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b041": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 1,
+        "overall": 1
+      }
+    },
+    "b042": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b043": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b044": {
+      "xai/grok-4.5": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b045": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b046": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b047": {
+      "xai/grok-4.5": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b048": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b049": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b050": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b051": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b052": {
+      "xai/grok-4.5": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b053": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b054": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b055": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b056": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b057": {
+      "xai/grok-4.5": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b058": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b059": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b060": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b061": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b062": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b063": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b064": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b065": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b066": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b067": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b068": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b069": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b070": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b071": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b072": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b073": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b074": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b075": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b076": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b077": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b078": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b079": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b080": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b081": {
+      "xai/grok-4.5": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b082": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b083": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b084": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b085": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b086": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b087": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b088": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b089": {
+      "xai/grok-4.5": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b090": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 5,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b091": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b092": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b093": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b094": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b095": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b096": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b097": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 5,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b098": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b099": {
+      "xai/grok-4.5": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b100": {
+      "xai/grok-4.5": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    }
+  },
+  "skipped": []
+}

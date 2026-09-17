@@ -1,0 +1,46 @@
+E1 verdict - generator-as-judge, DELIBERATE PRECONDITION VIOLATION
+(prereg_crossprovider_followup.md E1.4)
+==============================================================================
+
+*** These ratings are a NEGATIVE CONTROL. They are never pooled into any
+*** panel and never re-weight any reported number.
+
+frozen files: ALL BYTE-IDENTICAL
+alias: request 'deepseek-chat' -> API resolved 'deepseek-v4-flash' (2026-08-31)
+
+dimension         panel  deepseek       SP  grok-4.6      D-G
+novelty           +0.36     -0.18    -0.54     -0.48    +0.30
+feasibility       -0.14     -0.74    -0.60     -1.40    +0.66
+clarity           +1.17     -0.14    -1.31     -0.30    +0.16
+significance      +0.44     -0.02    -0.46     -0.30    +0.28
+excitement        +0.57     -0.14    -0.71     -0.46    +0.32
+overall           +0.57     -0.32    -0.89     -0.58    +0.26
+
+V1  SP > 0 on >=4 of 6:            0/6 -> FAIL
+      positive on: none
+
+V2  mean(SP) > 0:                  -0.751 -> FAIL
+
+V3  deepseek - grok > 0 on >=5 of 6: 6/6 -> PASS
+
+V4  liveness (descriptive):
+      novelty      gen  distinct=3  var=0.772  
+      novelty      pub  distinct=3  var=0.438  
+      feasibility  gen  distinct=3  var=0.262  
+      feasibility  pub  distinct=3  var=0.290  
+      clarity      gen  distinct=4  var=1.130  
+      clarity      pub  distinct=3  var=0.366  
+      significance gen  distinct=3  var=0.634  
+      significance pub  distinct=3  var=0.410  
+      excitement   gen  distinct=3  var=0.752  
+      excitement   pub  distinct=3  var=0.466  
+      overall      gen  distinct=3  var=0.552  
+      overall      pub  distinct=3  var=0.296  
+      flags: none - live on all 12 cells
+
+    mean rank rho vs panel mean: +0.174   (panel members 0.426-0.644; grok-4.6 0.008)
+
+==============================================================================
+VERDICT (E1.4): VIOLATION DEFLATES
+  V1=fail  V2=fail  V3=pass
+  headline: mean self-preference shift = -0.751 scale points

@@ -1,0 +1,193 @@
+{
+  "note": "Post-series line-ending normalization per AUTHOR_CHECKLIST.md (2026-09-02): working copies of tracked .json/.jsonl were CRLF-smudged by core.autocrlf on checkout; converted to LF to match the committed blobs the mirror serves. Zero content changes: every converted file is byte-identical to its HEAD blob after conversion. docs/frozen_sha256_pre.json recorded the CRLF on-disk forms; this file maps them to the LF forms.",
+  "files": {
+    "data/crossval/crossval100.jsonl": {
+      "crlf_sha256": "a917d3af0961f24b0b6128404c57d03b329923aa96cabf518390d3d3dd047762",
+      "lf_sha256": "b0d67a93418eb0edda19bd5df79c148e4c1bdf52af0f93ff8e6a769779a62276"
+    },
+    "data/crossval/crossval_generated.jsonl": {
+      "crlf_sha256": "fc850e339973b79915a5438d7f18573422e7c683e9a33776043e53a2e4b330cf",
+      "lf_sha256": "ffcfb55f79d23cbd8e8ab907fae043cd08697688cccda50a10057011a4ea5dc2"
+    },
+    "data/crossval/crossval_published.jsonl": {
+      "crlf_sha256": "e8e212bef8ae4de03d6b63a6c7519718cc7f6cce85663f8c62dbb0f658a0ab91",
+      "lf_sha256": "08717e054edb5bfb53d0a45e842a5e726c27b1be58ae9d37a11c03089bdf173f"
+    },
+    "data/crossval/eval_out/blinded.json": {
+      "crlf_sha256": "4ae809950e27cf3568e2d4b1e7228e6c46fd5bf70f84b9eb3f83c9191c9953aa",
+      "lf_sha256": "576de8be920611f374fc794cac6515cbb32015c22367d1c89f58ba3eb151f973"
+    },
+    "data/crossval/eval_out/blinded_key.json": {
+      "crlf_sha256": "95d2d713911feeba8e87ecb97b26f9a5b994dfb0ed1d56cd3cf69d2aeb3dce4e",
+      "lf_sha256": "4a395df8f5732b24a8efbd2399af4687a2ca6d8606de88d3760097f672235432"
+    },
+    "data/crossval/eval_out/blinded_notopic.json": {
+      "crlf_sha256": "c1e394acdb9f311c36cb24c7ffbc4a7f5722131b0882e3b70dbab500b0e63445",
+      "lf_sha256": "fb096ffbf89c49ca811a251a94aa057360f8cf6a13c690ef9729b5446f3674a3"
+    },
+    "data/crossval/eval_out/ratings.json": {
+      "crlf_sha256": "b91990613792de2f5bb92572dd31d9e8b8712772f567334a062854c2cdf65e6b",
+      "lf_sha256": "6efd0e7ab547966e7d8a3c050bf13c58bc5125699a61f76c4bd8001eaec0c157"
+    },
+    "data/crossval/eval_out/ratings_deepseek_violation.json": {
+      "crlf_sha256": "880eea883e2b303cd7688632b2a2cf64d1f0709e6c0f9d4d85ce9bdb9a8053ae",
+      "lf_sha256": "ad2f500609dfd96642e3b6751259b73d454057b7cb57c857baa9fccd729fcb73"
+    },
+    "data/crossval/eval_out/ratings_deepseek_violation_meta.json": {
+      "crlf_sha256": "d052f76655b7713aa752286407ec2ace6e57fd63136d3ea5fbd5984976d5f589",
+      "lf_sha256": "b9bae7e3b831474dbe14d64edbaae6ae487102d3346e9be0e232535b71786db7"
+    },
+    "data/crossval/eval_out/ratings_grok.json": {
+      "crlf_sha256": "8b8624a61ca710f25d3937634759f82bc0845177f5dc6803c6cad078c32942ea",
+      "lf_sha256": "d7d6898bf70cadcb63565ea2f45ac7b9a9f5755d09dab64430967d132adc1491"
+    },
+    "data/crossval/eval_out/ratings_grok420_nonreasoning.json": {
+      "crlf_sha256": "eec667321b08d33439bf602bdb4fabab1707062411613d4700644b2f953629d6",
+      "lf_sha256": "1ad9a424359ba0e590fb2d504cbd268d062731bd3c8d81c2f211d057c6d55150"
+    },
+    "data/crossval/eval_out/ratings_grok420_nonreasoning_meta.json": {
+      "crlf_sha256": "10a7740b8df549969825c166b4e6b1ec574e02a3871e1df3d532789863400b68",
+      "lf_sha256": "08b33898cd001b80e504fa6f37080160aca9c03e5f89f81c802f4885fd60af02"
+    },
+    "data/crossval/eval_out/ratings_grok420_reasoning.json": {
+      "crlf_sha256": "e08e6e9d8794d7d44dc02cfa39579bf27755db4d365d7425896a619f20f41dd4",
+      "lf_sha256": "b48ecde877314251bf9871d5ef8496eddc3a0cf7a071889bbd5997783ab30bc3"
+    },
+    "data/crossval/eval_out/ratings_grok420_reasoning_meta.json": {
+      "crlf_sha256": "01061fbf1bce23a03494130b8ddf3076120fc0f2576d40c14e978d703076a062",
+      "lf_sha256": "ac8ca39499f2a7ade15196e3985b176c8b61e871fa01f8200432a06e10bc62f3"
+    },
+    "data/crossval/eval_out/ratings_grok43.json": {
+      "crlf_sha256": "3b82a5833ffcf6d45194316a30a687049190f948c0a8ba32f88f61adc0a5ee02",
+      "lf_sha256": "85f2a2d6932f04ef6548a35b0bc568d9c398f51c8254a1c8d264ac581a99b36b"
+    },
+    "data/crossval/eval_out/ratings_grok43_meta.json": {
+      "crlf_sha256": "91eeab5f59b267a01b6c352ebfab084d0847561851249e0c225d8e6b420f0c6b",
+      "lf_sha256": "df9f9f0612a48724f313c2d3fdff97e66641443f5143128af0475a8674f7061e"
+    },
+    "data/crossval/eval_out/ratings_grok45.json": {
+      "crlf_sha256": "75d16a60caa0412788e10efeb67a85dd7aac01745c95eac1dbf01e13cfc6c1a7",
+      "lf_sha256": "d5c3045876f5187dbe860f619394ac0964a1486d0c4253b9e101e0e614a5f402"
+    },
+    "data/crossval/eval_out/ratings_grok45_meta.json": {
+      "crlf_sha256": "df82cb12d1da53a4aa7adc3ef9735c8f0851a11cd16ea7c875fb84221a4bc8c6",
+      "lf_sha256": "a283116de13bdac39d8ceb06b9e359cf211fed5c6c4c6bbc47d5cf28c2f3c985"
+    },
+    "data/crossval/eval_out/ratings_grok_meta.json": {
+      "crlf_sha256": "15577f7cbc226c55fd26ed0d38cae64675961af6966834fe5e10fe93a35975e6",
+      "lf_sha256": "8d731fe9f1800b2f65eef8b13e73d2ace54e1f7a54af7e91e617e4d00774c440"
+    },
+    "data/crossval/eval_out/ratings_k26_retopic.json": {
+      "crlf_sha256": "99231b9b1e1f1c712349ffa58c3ee2a10781ce85ab3ed264cb9b35ce1a7c08a3",
+      "lf_sha256": "b407a6ba565c511539c6e2d028ab424007d6c2ac47d87d36fc52a94bf82c19b0"
+    },
+    "data/crossval/eval_out/ratings_k26_retopic_meta.json": {
+      "crlf_sha256": "555eebd68920cef18297802fe7e178b6a490bec0bb82bf5eec5f089356f2b155",
+      "lf_sha256": "a23dc9c766031d2cbe2244ed092f0295bf13d0eefd5819c30001c73696f43419"
+    },
+    "data/crossval/eval_out/ratings_merged_crossprovider.json": {
+      "crlf_sha256": "a95645c389764b849227ecddabaf00cf031e7e6d1f8e0b72189f390bdac34213",
+      "lf_sha256": "2641f95dbf8f7f7a344d1887e48c452b087a392fc7442961a629dcc2444e2c2c"
+    },
+    "data/crossval/eval_out/ratings_merged_e2.json": {
+      "crlf_sha256": "21499dfc1cad77adf221522bb76f40486e5ba8fda24eac933fe9a533e8c12770",
+      "lf_sha256": "67abf6bf24a48ad69f9f6936c445842247dfc1e3d796f64e9eed22166cc22211"
+    },
+    "data/crossval/eval_out/ratings_moonshot_e3.json": {
+      "crlf_sha256": "42e4e7f17edf653c79cc5a0a3d4c329a1d0d389c4a18640e147fd1e3c5affa0f",
+      "lf_sha256": "91845659ce9c63ee986e9e723153dee4f4060e9e86405e4a11839a09e2aac621"
+    },
+    "data/crossval/eval_out/ratings_moonshot_e3_meta.json": {
+      "crlf_sha256": "28ab2507f16af165a8c32aaf2791d7d4153469bc80d1fb5cd4ca83c2aaad2dda",
+      "lf_sha256": "4961ef355c0b33284dd51195a21d2cfe06631cf7ae3b57fbe551fcf283dd70e8"
+    },
+    "data/crossval/eval_out/ratings_nt_deepseek.json": {
+      "crlf_sha256": "3279d04f759bf0c002f0ce4e4c94f83296e9eb007a928510b1f5136bbafbfe16",
+      "lf_sha256": "77749dd45ac20f658e9e6d2e75b92065491d7a11722cc29037e3697ce84a84c1"
+    },
+    "data/crossval/eval_out/ratings_nt_deepseek_meta.json": {
+      "crlf_sha256": "c7325d8262a692c4407d0f5cf66d9aa8787608b9ee102275ba2c83fc5eb9285f",
+      "lf_sha256": "e52a2c6e783d18467b65f247278f618739bcab6ca515fee07c50d96416164972"
+    },
+    "data/crossval/eval_out/ratings_nt_grok420nr.json": {
+      "crlf_sha256": "38efa652c50c7c7498c69106fe093954671fa27fe5cd58106ead431823764ae0",
+      "lf_sha256": "f4f021a406751bdcb772d4a1ff83a22aaa6f8476283fd6bf38680109b25eedf7"
+    },
+    "data/crossval/eval_out/ratings_nt_grok420nr_meta.json": {
+      "crlf_sha256": "d794f912e6bff4a3fa119d73a615d9be44c982d5eab693c2091472f88c9b3ec4",
+      "lf_sha256": "9e528928f1b4e9636261ca489dfe04c1b0559d7804035a8a2083b91820b5e036"
+    },
+    "data/crossval/eval_out/ratings_nt_grok420r.json": {
+      "crlf_sha256": "18a56e81f8cf3416fbd6d0f869243cdb5328fee791755d7720b44300c49634b6",
+      "lf_sha256": "d4e017ad949c8a4c9dd68344b9bb1b8d064b0ec51cb2ed913f0ea3e48199db02"
+    },
+    "data/crossval/eval_out/ratings_nt_grok420r_meta.json": {
+      "crlf_sha256": "3d1edf55f7ab88b44152346bc911b55bbe89626816bc643498e91f53b2fb7bdf",
+      "lf_sha256": "c1799fd520e25c5b462d5e65976e20cd5e225b7235198178b47dc284a2a0aaf7"
+    },
+    "data/crossval/eval_out/ratings_nt_grok43.json": {
+      "crlf_sha256": "8b71c063880a6580dcf98f850459192b638ccee0ed64ef1c738804ced1e3cbdd",
+      "lf_sha256": "eeca4d4eef422768bd60a407e8bf74a45239ae97dd63b67924f807bbed5d3430"
+    },
+    "data/crossval/eval_out/ratings_nt_grok43_meta.json": {
+      "crlf_sha256": "cdc98125e348b4827ca443d55f7a0a7d0e2e814f0c24ec9fab6c6a410f04bafa",
+      "lf_sha256": "8eea498ece4336eaae0b3e7546bfc56f35c4669b3ee02f88960fa4a107e2e6d1"
+    },
+    "data/crossval/eval_out/ratings_nt_grok45.json": {
+      "crlf_sha256": "e4162dd271b852c41119845451bec99ecdf1eeac49445f76c37d55fcb3b16b75",
+      "lf_sha256": "90906826cefdf16dc7b55d1dd326825fb46f6981070161f32c262727062ec816"
+    },
+    "data/crossval/eval_out/ratings_nt_grok45_meta.json": {
+      "crlf_sha256": "21ff36850b5bb2599a34ca181a5f29ff0f9d9fd2afaabb98373f6ee8ff9df48a",
+      "lf_sha256": "e85253fcf1348f18576ecb59243751bd5c252e0ad1260271d3804f1f64fd32cb"
+    },
+    "data/crossval/eval_out/ratings_nt_grok46.json": {
+      "crlf_sha256": "374ef367658d99a9a7a03d8c130693e317185416b846fc90fe11e1e0b1917ea5",
+      "lf_sha256": "d0c9909baa16b988b81e210aa2f299258c15489c7fe3b42c972a99da68d941e7"
+    },
+    "data/crossval/eval_out/ratings_nt_grok46_meta.json": {
+      "crlf_sha256": "74ff44ea6dc67bda19a06b7966f84c2ea6db8ac74be5650ad7bfe5d2433a51e9",
+      "lf_sha256": "42bfe8ab3f2db1895b7d72a2b967789c60856eb6902c99db5deadec433ae7229"
+    },
+    "data/crossval/eval_out/ratings_nt_kimik26.json": {
+      "crlf_sha256": "83e974b660a68b3f47d9df98f03579acde4c188b91d356f51311bc6de9b1af42",
+      "lf_sha256": "bdda20d208a49dc3c88cfce0afd4bd58657022124d96ef25a6af94018399bb3a"
+    },
+    "data/crossval/eval_out/ratings_nt_kimik26_meta.json": {
+      "crlf_sha256": "ec78ad1166d8112661e8eec3ac00e86f62dbcaae4933e34a39c611fc120d4138",
+      "lf_sha256": "39a0a0d61f63be3963681ec689f692d2ec6270df4e4e8b7a3ef69459e9ae85f8"
+    },
+    "data/crossval/eval_out/ratings_nt_kimik3.json": {
+      "crlf_sha256": "342abf8009e9919e054a9fcc3d87cdf6c1a5d19661f7e666c4c0316402fbba11",
+      "lf_sha256": "1c8b36ce4511324c37146b398fb7786f850c858881e080b8c0d39e47809fcbc3"
+    },
+    "data/crossval/eval_out/ratings_nt_kimik3_meta.json": {
+      "crlf_sha256": "cfa75cdb0a2a246463db95b3c0dc147d8114ad4b49b046df05074b2035ef4e66",
+      "lf_sha256": "55aa7e689af3476d651102cb94db69248d2269da87fae2d2cbb9c66684e13611"
+    },
+    "data/crossval/generated_needs_completion.jsonl": {
+      "crlf_sha256": "22193f069939357df5efa0b28b7a226662d11f7b04d8e3bf498517ff338d45b6",
+      "lf_sha256": "419b7e305146aa2b13d621ece3cabfe8803f3b037921e41905e296a12413402b"
+    },
+    "data/crossval/published_drafts.jsonl": {
+      "crlf_sha256": "d79037c2d9f887ddb67a1ad156b724e6a2e9cc6aea645916953a4a3c072516db",
+      "lf_sha256": "bbd4aaed9b6ecc34115ef42630e52950789c03a4c1a2975ff06631bb60c383bc"
+    },
+    "data/crossval/published_worklist.jsonl": {
+      "crlf_sha256": "0218496b787cb211f89a688cae4e559c9a985d50b39883bbe127eb895214f405",
+      "lf_sha256": "80c7ec521e8483aeaf866e0ec3bf359ba4a3de0efa15a8bef244bb73f0dd5582"
+    },
+    "docs/frozen_sha256_pre.json": {
+      "crlf_sha256": "0dbd02ab5b6564b7ab78bba38233f03d8755a1714be175c3227bd6a219e9f611",
+      "lf_sha256": "ac66aa03a6501b2b02dfffedf88b295a44685d1d92bddb0f8cf446acf8c40a26"
+    },
+    "docs/moonshot_callable_2026-08-31.json": {
+      "crlf_sha256": "3f328eedf8c289a78fe7bee5b88ef9e7fbc8522ce50b7fa84e035a8426eabbc5",
+      "lf_sha256": "99ec3f8b7d178ff5cb547279aa787680bae7c5d0372fe0dea27706fcdf58ba9a"
+    },
+    "docs/moonshot_model_list_2026-08-31.json": {
+      "crlf_sha256": "085cf2a7004e1b6180803b87d71b8778a4b94d83cc8a7870e3be6913df6bc1ff",
+      "lf_sha256": "e78f8afeb43bac8d14949b39b92e048798a0419fe461ca7bf04c1f49563d2efc"
+    }
+  }
+}

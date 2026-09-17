@@ -1,0 +1,1005 @@
+{
+  "per_item": {
+    "b001": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 3
+      }
+    },
+    "b002": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b003": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b004": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b005": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b006": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b007": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b008": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b009": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b010": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b011": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b012": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b013": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b014": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b015": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b016": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b017": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b018": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b019": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b020": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b021": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b022": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b023": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b024": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b025": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b026": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 2,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b027": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b028": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b029": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b030": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b031": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b032": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 2,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 3
+      }
+    },
+    "b033": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b034": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b035": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b036": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b037": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b038": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b039": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b040": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b041": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b042": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b043": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b044": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b045": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b046": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b047": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b048": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b049": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b050": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b051": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b052": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 5,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b053": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b054": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b055": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b056": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b057": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b058": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b059": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b060": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b061": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b062": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b063": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b064": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b065": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 4
+      }
+    },
+    "b066": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b067": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b068": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b069": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b070": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 2,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 3
+      }
+    },
+    "b071": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b072": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b073": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b074": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b075": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b076": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b077": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b078": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b079": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b080": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b081": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b082": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 2,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b083": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b084": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b085": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b086": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b087": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 4,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b088": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b089": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b090": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 3
+      }
+    },
+    "b091": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 4,
+        "clarity": 3,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b092": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b093": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 2,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 3
+      }
+    },
+    "b094": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b095": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 2,
+        "significance": 2,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b096": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b097": {
+      "deepseek/deepseek-chat": {
+        "novelty": 4,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 4,
+        "excitement": 4,
+        "overall": 4
+      }
+    },
+    "b098": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 2,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    },
+    "b099": {
+      "deepseek/deepseek-chat": {
+        "novelty": 2,
+        "feasibility": 3,
+        "clarity": 3,
+        "significance": 3,
+        "excitement": 2,
+        "overall": 2
+      }
+    },
+    "b100": {
+      "deepseek/deepseek-chat": {
+        "novelty": 3,
+        "feasibility": 3,
+        "clarity": 4,
+        "significance": 3,
+        "excitement": 3,
+        "overall": 3
+      }
+    }
+  },
+  "skipped": []
+}

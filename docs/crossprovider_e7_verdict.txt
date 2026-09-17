@@ -1,0 +1,22 @@
+E7 verdict - drift vs topic-sensitivity for kimi-k2.6
+(prereg_drift_e7.md section 1)
+========================================================================
+frozen files: ALL BYTE-IDENTICAL
+
+dimension      A rel 08-22  B nt 08-31  C topic 09-01
+novelty              +0.40       -0.14          -0.08
+feasibility          -0.22       -1.00          -0.82
+clarity              +1.30       -0.04          +0.14
+significance         +0.34       -0.02          +0.14
+excitement           +0.46       -0.12          +0.02
+overall              +0.46       -0.10          -0.04
+
+W1  |C-B| = |-0.82 - -1.00| = 0.18 <= 0.30  -> PASS
+W2  |C-A| = |-0.82 - -0.22| = 0.60 >  0.30  -> PASS
+
+W3  C vs A (same payload, 10 days apart): exact 0.51  within-1 0.90
+    C vs B (same day-ish, payload differs): exact 0.76  within-1 0.99
+W4  liveness of C: live on all 12 cells
+
+========================================================================
+VERDICT: DRIFT CONFIRMED   (W1=pass, W2=pass)

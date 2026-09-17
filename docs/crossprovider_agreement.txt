@@ -1,0 +1,82 @@
+Pairwise judge agreement - CrossVal-100 v3 cross-provider check
+==========================================================================
+ratings: data/crossval/eval_out/ratings_merged_crossprovider.json
+judges : ['kimi/kimi-k2.5', 'kimi/kimi-k2.6', 'kimi/moonshot-v1-32k', 'xai/grok-4.6']
+items with a complete row: 100
+
+Mean score level per judge (1-5; lower = more severe)
+judge                      novelt   feasib   clarit   signif   excite   overal      ALL
+kimi/kimi-k2.5               3.00     3.84     4.01     3.14     2.97     3.14     3.35
+kimi/kimi-k2.6               2.84     3.71     3.75     2.99     2.77     2.85     3.15
+kimi/moonshot-v1-32k         4.22     3.92     4.57     4.31     4.53     4.53     4.35
+xai/grok-4.6                 2.48     3.24     2.87     2.59     2.13     2.33     2.61
+
+--- within-provider pairs -------------------------------------------
+kimi/kimi-k2.5  vs  kimi/kimi-k2.6
+  dimension         exact  within1      QWK
+  novelty            0.78     1.00    0.542
+  feasibility        0.64     0.99    0.685
+  clarity            0.64     0.96    0.751
+  significance       0.83     1.00    0.655
+  excitement         0.64     1.00    0.530
+  overall            0.64     0.99    0.467
+  POOLED             0.69     0.99    0.738
+
+kimi/kimi-k2.5  vs  kimi/moonshot-v1-32k
+  dimension         exact  within1      QWK
+  novelty            0.06     0.72    0.053
+  feasibility        0.46     0.96    0.050
+  clarity            0.48     0.93    0.454
+  significance       0.10     0.73    0.120
+  excitement         0.06     0.42    0.062
+  overall            0.05     0.57    0.099
+  POOLED             0.20     0.72    0.108
+
+kimi/kimi-k2.6  vs  kimi/moonshot-v1-32k
+  dimension         exact  within1      QWK
+  novelty            0.02     0.60    0.056
+  feasibility        0.44     0.97    0.102
+  clarity            0.33     0.83    0.328
+  significance       0.03     0.65    0.093
+  excitement         0.00     0.31    0.072
+  overall            0.00     0.36    0.071
+  POOLED             0.14     0.62    0.084
+
+--- CROSS-PROVIDER pairs --------------------------------------------
+kimi/kimi-k2.5  vs  xai/grok-4.6
+  dimension         exact  within1      QWK
+  novelty            0.54     0.92    0.125
+  feasibility        0.31     0.76    0.169
+  clarity            0.35     0.63    0.024
+  significance       0.53     0.92    0.160
+  excitement         0.34     0.82    0.149
+  overall            0.41     0.79    0.034
+  POOLED             0.41     0.81    0.229
+
+kimi/kimi-k2.6  vs  xai/grok-4.6
+  dimension         exact  within1      QWK
+  novelty            0.48     0.94   -0.039
+  feasibility        0.30     0.78    0.127
+  clarity            0.33     0.69   -0.038
+  significance       0.59     0.97    0.183
+  excitement         0.45     0.84    0.085
+  overall            0.45     0.86   -0.064
+  POOLED             0.43     0.85    0.211
+
+kimi/moonshot-v1-32k  vs  xai/grok-4.6
+  dimension         exact  within1      QWK
+  novelty            0.01     0.42   -0.026
+  feasibility        0.36     0.73   -0.043
+  clarity            0.03     0.54   -0.031
+  significance       0.02     0.43   -0.007
+  excitement         0.00     0.18   -0.024
+  overall            0.00     0.28   -0.042
+  POOLED             0.07     0.43   -0.058
+
+==========================================================================
+Contrast (pooled over all six dimensions)
+                         exact   within1       QWK
+within-provider           0.34      0.78     0.310
+cross-provider            0.31      0.69     0.127
+
+Descriptive only; no pre-registered threshold attaches to these numbers (prereg section 6).

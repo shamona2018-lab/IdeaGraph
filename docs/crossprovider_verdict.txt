@@ -1,0 +1,35 @@
+Pre-registered criteria evaluation (docs/prereg_crossprovider.md section 5.3)
+==========================================================================
+
+Severity ordering on feasibility (ascending = most severe first):
+  -1.400   xai/grok-4.6
+  -0.360   kimi/kimi-k2.5
+  -0.220   kimi/kimi-k2.6
+  +0.160   kimi/moonshot-v1-32k
+
+P1  sign: M[grok,feasibility] = -1.400 < 0 ?
+    -> PASS  (reproduces)
+
+P2  magnitude: -1.400 within [-0.67, +0.09] ?
+    -> FAIL  (outside the pre-registered window)
+
+P3  degenerate judge stays least severe: +0.160 > -1.400 ?
+    -> PASS
+
+P4  direction on the other five dimensions (need >0 on at least 4 of 5):
+      novelty      -0.480  NEGATIVE
+      clarity      -0.300  NEGATIVE
+      significance -0.300  NEGATIVE
+      excitement   -0.460  NEGATIVE
+      overall      -0.580  NEGATIVE
+    positive on 0/5 -> FAIL
+
+==========================================================================
+VERDICT under the pre-registered rule (section 5.4): REPRODUCES
+  P1=pass  P2=fail  P3=pass  P4=fail
+
+The rule keys on P1 and P3 only. Both hold, so the rule returns
+REPRODUCES. P2 and P4 both fail, and they fail badly. The rule as
+pre-registered is therefore under-specified: it was built around the
+feasibility finding and does not capture the broader pattern.
+Reported as-is. The rule is NOT revised after the fact.

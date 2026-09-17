@@ -1,0 +1,6 @@
+# Data files are hashed byte-for-byte (docs/serialization_manifest.json,
+# docs/frozen_sha256_*.json) and served verbatim by the mirror. Keep them
+# LF everywhere: no CRLF smudging on Windows checkouts, so on-disk hashes
+# match the blobs the host serves. See AUTHOR_CHECKLIST.md.
+*.jsonl -text
+*.json -text

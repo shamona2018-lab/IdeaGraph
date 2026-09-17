@@ -1,0 +1,68 @@
+CrossVal-100 - judge-reliability uncertainty (reviewer item P1.3)
+==========================================================================
+items: 100  (generated 50 / published 50)
+full panel: ['kimi/kimi-k2.5', 'kimi/kimi-k2.6', 'kimi/moonshot-v1-32k', 'xai/grok-4.6']
+live panel: ['kimi/kimi-k2.5', 'kimi/kimi-k2.6', 'xai/grok-4.6']
+bootstrap: item-level stratified, B=5000, seed=20260823
+ICC family: two-way random effects, absolute agreement (2,1) and (2,k)
+
+--- full panel (4 judges) ----------------------------------------
+dimension       ICC(2,1)            95% CI   ICC(2,k)            95% CI
+novelty            0.049   [+0.020,+0.078]      0.172   [+0.076,+0.254]
+feasibility        0.187   [+0.119,+0.250]      0.480   [+0.350,+0.572]
+clarity            0.190   [+0.136,+0.248]      0.485   [+0.386,+0.568]
+significance       0.103   [+0.055,+0.150]      0.315   [+0.189,+0.414]
+excitement         0.062   [+0.031,+0.095]      0.210   [+0.114,+0.295]
+overall            0.041   [+0.013,+0.068]      0.146   [+0.051,+0.227]
+MEAN (all 6)       0.106   [+0.081,+0.129]      0.301   [+0.235,+0.354]
+
+feasibility margin: -0.455   bootstrap 95% CI [-0.615,-0.295]
+
+--- live panel (3 judges) ----------------------------------------
+dimension       ICC(2,1)            95% CI   ICC(2,k)            95% CI
+novelty            0.172   [+0.060,+0.282]      0.384   [+0.160,+0.541]
+feasibility        0.288   [+0.183,+0.384]      0.548   [+0.401,+0.652]
+clarity            0.212   [+0.126,+0.303]      0.447   [+0.301,+0.566]
+significance       0.294   [+0.170,+0.407]      0.556   [+0.380,+0.673]
+excitement         0.213   [+0.117,+0.302]      0.448   [+0.284,+0.565]
+overall            0.107   [+0.023,+0.187]      0.264   [+0.067,+0.408]
+MEAN (all 6)       0.214   [+0.150,+0.275]      0.441   [+0.327,+0.524]
+
+feasibility margin: -0.660   bootstrap 95% CI [-0.867,-0.453]
+
+--- panel-composition sensitivity ----------------------------------------
+Feasibility margin over every 3-judge multiset drawn with replacement
+from the pre-registered panel. This is the full sensitivity surface,
+not a selected subset.
+
+  -1.400   grok-4.6, grok-4.6, grok-4.6
+  -1.053   kimi-k2.5, grok-4.6, grok-4.6
+  -1.007   kimi-k2.6, grok-4.6, grok-4.6
+  -0.880   moonshot-v1-32k, grok-4.6, grok-4.6
+  -0.707   kimi-k2.5, kimi-k2.5, grok-4.6
+  -0.660   kimi-k2.5, kimi-k2.6, grok-4.6
+  -0.613   kimi-k2.6, kimi-k2.6, grok-4.6
+  -0.533   kimi-k2.5, moonshot-v1-32k, grok-4.6
+  -0.487   kimi-k2.6, moonshot-v1-32k, grok-4.6
+  -0.360   moonshot-v1-32k, moonshot-v1-32k, grok-4.6
+  -0.360   kimi-k2.5, kimi-k2.5, kimi-k2.5
+  -0.313   kimi-k2.5, kimi-k2.5, kimi-k2.6
+  -0.267   kimi-k2.5, kimi-k2.6, kimi-k2.6
+  -0.220   kimi-k2.6, kimi-k2.6, kimi-k2.6
+  -0.187   kimi-k2.5, kimi-k2.5, moonshot-v1-32k
+  -0.140   kimi-k2.5, kimi-k2.6, moonshot-v1-32k
+  -0.093   kimi-k2.6, kimi-k2.6, moonshot-v1-32k
+  -0.013   kimi-k2.5, moonshot-v1-32k, moonshot-v1-32k
+  +0.033   kimi-k2.6, moonshot-v1-32k, moonshot-v1-32k
+  +0.160   moonshot-v1-32k, moonshot-v1-32k, moonshot-v1-32k
+
+range: [-1.400, +0.160]  span 1.560 on a 5-point scale
+
+--- reading --------------------------------------------------------------
+Removing the judge that fails the liveness invariant moves mean
+ICC(2,1) from 0.11 [0.08,0.13] to 0.21 [0.15,0.28] and mean
+ICC(2,k) from 0.30 [0.23,0.35] to 0.44 [0.33,0.52].
+Bootstrap intervals for ICC(2,1) do not overlap.
+The live-panel margin (-0.66) is MORE adverse to the
+non-inferiority claim than the full-panel margin (-0.45).
+
