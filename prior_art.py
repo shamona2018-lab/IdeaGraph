@@ -100,11 +100,11 @@ class PriorArtReport:
     idea_title: str
     query: str
     hits: List[PriorArtHit] = field(default_factory=list)
-    novelty_score: float = 1.0          # 1 − max similarity
+    novelty_score: float = 0.0          # 1 − max similarity once scored
     max_similarity: float = 0.0
-    verdict: str = "open"
-    verdict_label: str = "No close prior art found"
-    verdict_color: str = "#10b981"
+    verdict: str = "unchecked"
+    verdict_label: str = "Prior art not checked"
+    verdict_color: str = "#64748b"
     verdict_note: str = ""
     sources_queried: List[str] = field(default_factory=list)
     sources_failed: Dict[str, str] = field(default_factory=dict)
@@ -442,6 +442,7 @@ def generate_prior_art_report(
     report.candidates_seen = len(hits)
     if not hits:
         report.error = "no candidates returned by any source"
+        _mark_unchecked(report)
         if stamp and isinstance(idea, dict):
             _stamp(idea, report)
         return report
@@ -450,6 +451,7 @@ def generate_prior_art_report(
         hits, mode, model = score_hits(idea, hits, prefer_dense=prefer_dense)
     except Exception as e:
         report.error = f"scoring failed: {type(e).__name__}: {str(e)[:160]}"
+        _mark_unchecked(report)
         if stamp and isinstance(idea, dict):
             _stamp(idea, report)
         return report
@@ -466,6 +468,18 @@ def generate_prior_art_report(
     if stamp and isinstance(idea, dict):
         _stamp(idea, report)
     return report
+
+
+UNCHECKED_VERDICT = ("unchecked", "Prior art not checked", "#64748b",
+                     "No sources answered, so nothing can be said about novelty yet.")
+
+
+def _mark_unchecked(report: PriorArtReport) -> None:
+    """A report with no candidates must not read as 'no prior art found':
+    absence of evidence from a failed search is not evidence of novelty."""
+    report.verdict, report.verdict_label, report.verdict_color, report.verdict_note = UNCHECKED_VERDICT
+    report.novelty_score = 0.0
+    report.max_similarity = 0.0
 
 
 def _stamp(idea: Dict[str, Any], report: PriorArtReport) -> None:

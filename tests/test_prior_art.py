@@ -172,6 +172,10 @@ def test_report_all_sources_fail(no_dense, monkeypatch):
     assert r.hits == []
     assert r.error and "no candidates" in r.error
     assert all(v == "no results" for v in r.sources_failed.values())
+    # A failed search must not read as evidence of novelty.
+    assert r.verdict == "unchecked"
+    assert r.novelty_score == 0.0
+    assert "not checked" in r.verdict_label.lower()
     assert idea["execution_meta"]["prior_art"]["error"] == r.error
 
 
@@ -203,6 +207,7 @@ def test_report_scoring_failure_is_captured(mocked_sources, monkeypatch):
     r = pa.generate_prior_art_report(dict(IDEA))
     assert r.error and "bad scorer" in r.error
     assert r.hits == []
+    assert r.verdict == "unchecked"
 
 
 def test_stamp_false_leaves_idea_untouched(no_dense, mocked_sources):
