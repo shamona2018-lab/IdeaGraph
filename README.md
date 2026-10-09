@@ -102,6 +102,18 @@ If you want to ship this as a SaaS, set up Stripe (test mode first):
 
 The return-flow polling model means no public webhook URL is required for localhost development.
 
+## Try it with no API key (stand-in LLM)
+
+```bash
+python -m tools.stub_llm --port 8099            # local OpenAI-compatible stand-in
+IDEAGRAPH_PROVIDER=kimi KIMI_BASE_URL=http://127.0.0.1:8099/v1 KIMI_API_KEY=sk-local-stub \
+  streamlit run app.py
+```
+
+The stand-in answers every prompt with schema-valid placeholder JSON (every string is tagged
+`[stub]`), so the pipeline, the Novelty Lab skills and the Novelty Swarm run end to end offline.
+Use it for UI work, demos and CI; the ideas it returns are not research.
+
 ## Publish online
 
 ```bash

@@ -5,6 +5,8 @@ All network is mocked — the suite never hits arXiv / S2 / OpenAlex.
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 
 import prior_art as pa
@@ -399,3 +401,49 @@ def test_report_round_trips_through_dict(no_dense, mocked_sources):
     assert pa.report_from_dict(None) is None
     assert pa.report_from_dict({"hits": []}) is None
     assert pa.report_from_dict({"idea_title": "t", "hits": "garbage"}) is None
+
+
+# ── tools/stub_llm (local stand-in provider used for offline demos) ──────────
+
+def test_stub_llm_fills_repo_style_templates():
+    from tools import stub_llm
+    prompt = (
+        "Topic: graph learning\n\nReturn JSON:\n{\n"
+        '  "beliefs": [\n    {\n      "statement": "<one-sentence canonical belief>",\n'
+        '      "confidence": <number 0..1 — how confident>\n    },\n    ...\n  ]\n}'
+    )
+    out = json.loads(stub_llm.fill_template(prompt))
+    assert len(out["beliefs"]) == 3
+    assert all("[stub]" in b["statement"] for b in out["beliefs"])
+    assert all(0.0 <= b["confidence"] <= 1.0 for b in out["beliefs"])
+    idea_prompt = (
+        'Topic: t\nReturn JSON:\n{\n  "title": "<concise>",\n  "source_strategy": "H",\n'
+        '  "methodology_type": "<one of: empirical_study, theoretical>",\n  "score": <0..1>\n}'
+    )
+    idea = json.loads(stub_llm.fill_template(idea_prompt))
+    assert idea["methodology_type"] == "empirical_study"
+    assert idea["source_strategy"] == "H" and idea["title"].startswith("[stub]")
+    judge = json.loads(stub_llm.fill_template("You are the judge agent of a swarm.\nTitle: X\n"))
+    assert set(judge) >= {"novelty", "feasibility", "impact", "clarity", "rigor", "one_line_verdict"}
+    generic = json.loads(stub_llm.fill_template("no template here"))
+    assert "title" in generic and "hypothesis" in generic
+
+
+def test_stub_llm_http_round_trip():
+    import socket
+    from tools import stub_llm
+    import requests as rq
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+    srv = stub_llm.serve(port)
+    try:
+        r = rq.post(f"http://127.0.0.1:{port}/v1/chat/completions",
+                    json={"model": "m", "messages": [{"role": "system", "content": "Topic: q\nReturn JSON:\n{\n \"title\": \"<t>\"\n}"}]},
+                    timeout=10, proxies={"http": None, "https": None})
+        body = r.json()
+        content = json.loads(body["choices"][0]["message"]["content"])
+        assert content["title"].startswith("[stub]")
+        assert body["usage"]["total_tokens"] > 0
+        assert rq.get(f"http://127.0.0.1:{port}/v1/models", timeout=5, proxies={"http": None, "https": None}).json()["data"]
+    finally:
+        srv.shutdown()

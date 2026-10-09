@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from typing import Any
 import os
 from pathlib import Path
 
@@ -141,6 +142,12 @@ def _save_session_recovery_token(user_id: int, username: str) -> None:
             pass
     except Exception:
         pass
+
+
+def is_loaded_result(results: Any) -> bool:
+    """True when `results` came back from db.load_result (it carries the
+    row id), so the results view must not persist it a second time."""
+    return isinstance(results, dict) and bool(results.get("_result_id"))
 
 
 def _load_session_recovery_token() -> dict:
@@ -491,6 +498,9 @@ def show_saved_results_sidebar() -> None:
                     st.session_state.done = True
                     st.session_state.running = False
                     st.session_state.error = None
+                    # Already in the DB: the results view must not auto-save
+                    # it again (that duplicated the run on every Load).
+                    st.session_state.result_saved = True
                     st.session_state.progress_log = ["Loaded from saved results."]
                     st.rerun()
                 else:

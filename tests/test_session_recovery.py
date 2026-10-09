@@ -320,3 +320,27 @@ def test_recovery_token_expired_does_not_auto_login(tmp_path, monkeypatch):
 
     a._init_auth_state()
     assert st.session_state.get("logged_in") is False
+
+
+# ── Loading a saved result must not save it again ────────────────────────────
+
+def test_is_loaded_result():
+    import auth_ui
+    assert auth_ui.is_loaded_result({"_result_id": 7, "ideas": []})
+    assert not auth_ui.is_loaded_result({"ideas": []})
+    assert not auth_ui.is_loaded_result(None)
+    assert not auth_ui.is_loaded_result({"_result_id": 0})
+
+
+def test_results_view_autosave_skips_loaded_rows_and_load_marks_saved():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    app_src = (root / "app.py").read_text(encoding="utf-8")
+    idx = app_src.find("Auto-save results on first display")
+    assert idx >= 0
+    block = app_src[idx: idx + 600]
+    assert "auth_ui.is_loaded_result(results)" in block
+    auth_src = (root / "auth_ui.py").read_text(encoding="utf-8")
+    load_idx = auth_src.find('loaded["_result_id"] = rid')
+    assert load_idx >= 0
+    assert "st.session_state.result_saved = True" in auth_src[load_idx: load_idx + 900]

@@ -11278,7 +11278,9 @@ if results_ready:
         )
 
     # ── Auto-save results on first display (skip if thread already saved) ─
-    if not st.session_state.get("result_saved") and ideas and not results.get("_auto_saved"):
+    if (not st.session_state.get("result_saved") and ideas
+            and not results.get("_auto_saved")
+            and not auth_ui.is_loaded_result(results)):   # loaded rows are already saved
         uid_autosave = st.session_state.get("user_id")
         if uid_autosave:
             try:
