@@ -5941,6 +5941,7 @@ if results_ready:
         # If it's disabled and the user previously had it selected, fall
         # back to the first option so the radio doesn't raise.
         _novelty_options = [
+            "swarm",
             "adversarial", "contradiction", "ensemble",
             "constraint", "future_back", "frontier", "genetic",
             "heretic", "persona", "counterfactual",
@@ -5967,6 +5968,7 @@ if results_ready:
             "Mode",
             options=_novelty_options,
             format_func=lambda k: {
+                "swarm": "🐝 Novelty Swarm — 12 agents in parallel, judged, cross-bred, ranked (one click)",
                 "adversarial": "🎯 Adversarial Novelty Critic — attack & revise",
                 "contradiction": "⚔️ Contradiction-driven — TRIZ-style",
                 "ensemble": "🧪 Multi-LLM Ensemble — cross-provider diversity",
@@ -5991,8 +5993,19 @@ if results_ready:
             key="novelty_mode",
         )
 
+        # ── Mode 0: Novelty Swarm (default) ─────────────────────────────
+        # Runs every skill agent in parallel, judges, dedupes, cross-breeds
+        # and ranks. Panel lives in novelty_swarm_ui.py.
+        if _novelty_mode == "swarm":
+            try:
+                from novelty_swarm_ui import render_swarm_mode as _render_swarm
+            except ImportError as _e:
+                st.error(f"novelty_swarm unavailable: {_e}")
+            else:
+                _render_swarm(st, results, ideas)
+
         # ── Mode A: Adversarial novelty critic ──────────────────────────
-        if _novelty_mode == "adversarial":
+        elif _novelty_mode == "adversarial":
             try:
                 from agents.novelty_critic import (
                     critique_novelty, attack_and_revise,

@@ -13,6 +13,7 @@ Built around a pluggable LLM provider layer (DeepSeek, OpenAI, Groq, Gemini, Azu
 - **💬 Chat-with-result** — per-result conversational refinement, persistent across sessions, with click-to-jump idea index
 - **🎨 Visual abstracts** — paper-figure-style images via FLUX, Google Imagen, Gemini Flash Image, or Veo 3 video clips
 - **🎛️ Interactive QD (iQD)** — freeze / prune cells, directed crossover between any two parent ideas under a user constraint
+- **🐝 Novelty Swarm** — one click runs 12 specialised idea agents in parallel (analogy, heretic, TRIZ contradiction, inversion, extremum, future-back, failure antibody, counterfactual literature, underserved cohort, null result, composable primitive, stakeholder Pareto), a judge agent scores every idea, near-duplicates fold, the best ideas from different agents are cross-bred, and you get one ranked list with a plain-language *why this is new* per idea. Round 2+ re-allocates budget to the agents that scored best
 - **🔎 Prior-art report** — per-idea list of the nearest *existing* works from arXiv, Semantic Scholar and OpenAlex, with links, similarity and a verdict band (likely published / closely related / distinct / open)
 - **🔮 Bayesian Surprise** — information-theoretic novelty (1 − cos(P, P|H)) as a sort mode, distinct from LLM-judge novelty bias
 - **⚔️ Debate Fitness** — σ(τ · margin) from T rounds of Proposer vs Critic dialogue per idea
@@ -100,6 +101,25 @@ If you want to ship this as a SaaS, set up Stripe (test mode first):
 4. Restart Streamlit → **Admin → 💳 Billing** confirms connection
 
 The return-flow polling model means no public webhook URL is required for localhost development.
+
+## Publish online
+
+```bash
+python preflight.py --production     # readiness check: provider key, public URL, admin, secrets, DB
+docker build -t ideagraph:latest .   # slim non-root image with healthcheck
+docker run --env-file .env -p 8510:8510 ideagraph:latest
+```
+
+Before going public, make sure `preflight.py --production` reports READY. It checks that a real
+LLM key is set, that `APP_BASE_URL` is your https domain (share links and Stripe return URLs
+depend on it), that `ADMIN_USER_IDS` names your account, and that no token or `.env` file is
+committed. `--network` additionally probes arXiv, Semantic Scholar and OpenAlex, which the
+prior-art report needs. CI (`.github/workflows/ci.yml`) runs the same preflight plus the test
+suite on every push.
+
+Hosting that works without changes: any Docker host (Fly.io, Railway, Render, a VPS with
+`docker-compose.yml`). Streamlit Community Cloud also runs `app.py` directly; put the `.env`
+values into its Secrets panel.
 
 ## Tests
 

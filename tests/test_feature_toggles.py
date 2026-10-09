@@ -206,9 +206,10 @@ def test_app_radio_gated_on_corpus_anchored_flag():
     )
 
 
-def test_app_radio_default_options_count_18():
-    """When corpus_anchored is disabled, the radio has 18 options.
-    When enabled, 19. Smoke-check via source inspection."""
+def test_app_radio_default_options_count_19():
+    """When corpus_anchored is disabled, the radio has 19 options (18 lab
+    modes + the Novelty Swarm). When enabled, 20. Smoke-check via source
+    inspection."""
     src = (ROOT / "app.py").read_text(encoding="utf-8")
     # Find the _novelty_options literal.
     idx = src.find("_novelty_options = [")
@@ -222,4 +223,5 @@ def test_app_radio_default_options_count_18():
     modes = re.findall(r'"([a-z_]+)"', inside)
     # The literal omits corpus_anchored — it's appended conditionally.
     assert "corpus_anchored" not in modes
-    assert len(modes) == 18
+    assert modes[0] == "swarm"          # the one-click swarm is the default mode
+    assert len(modes) == 19
