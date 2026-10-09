@@ -13,6 +13,7 @@ Built around a pluggable LLM provider layer (DeepSeek, OpenAI, Groq, Gemini, Azu
 - **💬 Chat-with-result** — per-result conversational refinement, persistent across sessions, with click-to-jump idea index
 - **🎨 Visual abstracts** — paper-figure-style images via FLUX, Google Imagen, Gemini Flash Image, or Veo 3 video clips
 - **🎛️ Interactive QD (iQD)** — freeze / prune cells, directed crossover between any two parent ideas under a user constraint
+- **🔎 Prior-art report** — per-idea list of the nearest *existing* works from arXiv, Semantic Scholar and OpenAlex, with links, similarity and a verdict band (likely published / closely related / distinct / open)
 - **🔮 Bayesian Surprise** — information-theoretic novelty (1 − cos(P, P|H)) as a sort mode, distinct from LLM-judge novelty bias
 - **⚔️ Debate Fitness** — σ(τ · margin) from T rounds of Proposer vs Critic dialogue per idea
 - **💳 Billing** — Stripe Checkout + Customer Portal + admin tier-override panel (4 tiers: free / pro / team / enterprise)
