@@ -447,3 +447,18 @@ def test_stub_llm_http_round_trip():
         assert rq.get(f"http://127.0.0.1:{port}/v1/models", timeout=5, proxies={"http": None, "https": None}).json()["data"]
     finally:
         srv.shutdown()
+
+
+def test_stub_llm_honours_option_lists_in_prompt():
+    from tools import stub_llm
+    prompt = (
+        "Topic: t\nRoles to instantiate: clinician, patient, hospital_admin\n\n"
+        'Return JSON:\n{\n  "stakeholders": [\n    {\n      "role": "<one of the roles above>",\n'
+        '      "name": "<concrete party>",\n      "metric": "<measurable>"\n    },\n    ...\n  ]\n}'
+    )
+    out = json.loads(stub_llm.fill_template(prompt))
+    roles = [s["role"] for s in out["stakeholders"]]
+    assert roles == ["clinician", "patient", "hospital_admin"]
+    single = json.loads(stub_llm.fill_template(
+        'Topic: t\nReturn JSON:\n{\n  "kind": "<one of: alpha, beta>"\n}'))
+    assert single["kind"] == "alpha"

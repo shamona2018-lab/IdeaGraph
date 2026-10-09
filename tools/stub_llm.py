@@ -82,10 +82,30 @@ def _extract_skeleton(text: str) -> Optional[str]:
     return None
 
 
-def _fill(skeleton: str, topic: str) -> str:
+_ENUM = "__ENUM__:"
+
+
+def _listed_options(prompt: str) -> List[str]:
+    """Options from a '<Label>: a, b, c' line in the prompt (e.g. the
+    stakeholder skill's 'Roles to instantiate: …'). Empty when none."""
+    for line in prompt.splitlines():
+        m = re.match(r"^\s*[A-Za-z][A-Za-z /_-]{2,40}:\s*(.+)$", line)
+        if m and "," in m.group(1):
+            opts = [o.strip() for o in m.group(1).split(",") if o.strip()]
+            if 2 <= len(opts) <= 20 and all(len(o) <= 60 for o in opts):
+                return opts
+    return []
+
+
+def _fill(skeleton: str, topic: str, prompt: str = "") -> str:
     s = skeleton
-    # "<one of: a, b, c>" → first option
-    s = re.sub(r'"<one of:\s*([^,>]+)[^>]*>"', lambda m: json.dumps(m.group(1).strip()), s)
+    # "<one of: a, b, c>" → enum marker (variants pick successive options)
+    s = re.sub(r'"<one of:\s*([^>]+)>"',
+               lambda m: json.dumps(_ENUM + "|".join(o.strip() for o in m.group(1).split(",") if o.strip())), s)
+    # "<one of the roles above>" style → options listed earlier in the prompt
+    listed = _listed_options(prompt)
+    if listed:
+        s = re.sub(r'"<[^"]*\babove\b[^"]*>"', lambda m: json.dumps(_ENUM + "|".join(listed)), s)
     # quoted descriptive placeholders → placeholder prose
     def _str(m: re.Match) -> str:
         desc = re.sub(r"\s+", " ", m.group(1)).strip()[:70]
@@ -112,13 +132,26 @@ def _expand_lists(obj: Any, n: int = 3) -> Any:
             for k in range(n):
                 copy = json.loads(json.dumps(items[0]))
                 for key, val in copy.items():
-                    if isinstance(val, str):
+                    if isinstance(val, str) and val.startswith(_ENUM):
+                        opts = val[len(_ENUM):].split("|")
+                        copy[key] = opts[k % len(opts)]
+                    elif isinstance(val, str):
                         copy[key] = f"{val} (variant {k + 1})"
                     elif isinstance(val, (int, float)) and not isinstance(val, bool):
                         copy[key] = round(min(0.99, float(val) + 0.07 * k), 2)
                 out.append(copy)
             return out
         return items
+    return obj
+
+
+def _resolve_enums(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {k: _resolve_enums(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_resolve_enums(v) for v in obj]
+    if isinstance(obj, str) and obj.startswith(_ENUM):
+        return obj[len(_ENUM):].split("|")[0]
     return obj
 
 
@@ -140,8 +173,9 @@ def fill_template(prompt_text: str) -> str:
     skel = _extract_skeleton(prompt_text)
     if skel:
         try:
-            obj = json.loads(_fill(skel, topic))
+            obj = json.loads(_fill(skel, topic, prompt_text))
             obj = _expand_lists(obj)
+            obj = _resolve_enums(obj)
             if isinstance(obj, dict) and "title" in obj:
                 # Make titles distinct per prompt so dedupe has work to do.
                 obj["title"] = f"{obj['title']} #{hashlib.md5(prompt_text.encode('utf-8','ignore'), usedforsecurity=False).hexdigest()[:4]}"
