@@ -68,9 +68,11 @@ class TestClientConstruction:
             assert client.api_key == "sk-test-kimi-12345"
 
     def test_default_client_branch_unchanged(self):
-        # Sanity: deepseek client builder still works after our additions
+        # Sanity: deepseek client builder still works after our additions.
+        # The OpenAI SDK refuses to construct without a key, so give it one.
         from agents.base_agent import BaseAgent
-        client = BaseAgent._build_client_for_provider("deepseek")
+        with patch.object(config, "DEEPSEEK_API_KEY", "sk-test-deepseek-12345"):
+            client = BaseAgent._build_client_for_provider("deepseek")
         assert "deepseek" in str(client.base_url)
 
 
