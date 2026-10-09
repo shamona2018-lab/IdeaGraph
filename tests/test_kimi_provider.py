@@ -53,7 +53,9 @@ class TestConfigWiring:
 class TestClientConstruction:
     def test_kimi_client_uses_correct_base_url(self):
         from agents.base_agent import BaseAgent
-        client = BaseAgent._build_client_for_provider("kimi")
+        # The OpenAI SDK refuses to construct without a key, so give it one.
+        with patch.object(config, "KIMI_API_KEY", "sk-test-kimi-12345"):
+            client = BaseAgent._build_client_for_provider("kimi")
         # The OpenAI SDK normalizes base_url with a trailing slash
         assert "moonshot.ai" in str(client.base_url) or \
                "moonshot.cn" in str(client.base_url)

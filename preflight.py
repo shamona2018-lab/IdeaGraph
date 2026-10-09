@@ -43,10 +43,15 @@ OPTIONAL_MODULES = {
     "pyvis": "interactive graph explorer",
     "docx": "Word export",
 }
-PROVIDER_KEYS = {
-    "deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY", "groq": "GROQ_API_KEY",
-    "gemini": "GEMINI_API_KEY", "azure": "AZURE_OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY",
-    "kimi": "MOONSHOT_API_KEY", "xai": "XAI_API_KEY",
+DEFAULT_PROVIDER = "deepseek"   # mirrors config.PROVIDER's fallback
+# Env var names each provider accepts, first = preferred. Mirrors
+# claude_provider._provider_credentials; that resolver is also consulted
+# directly below so a drift here can only affect the printed fix text.
+PROVIDER_KEYS: Dict[str, tuple] = {
+    "deepseek": ("DEEPSEEK_API_KEY",), "openai": ("OPENAI_API_KEY",), "groq": ("GROQ_API_KEY",),
+    "gemini": ("GEMINI_API_KEY",), "azure": ("AZURE_API_KEY",),
+    "anthropic": ("ANTHROPIC_API_KEY",), "claude": ("ANTHROPIC_API_KEY",),
+    "kimi": ("KIMI_API_KEY", "MOONSHOT_API_KEY"), "xai": ("GROK_API_KEY", "XAI_API_KEY"),
 }
 LITERATURE_HOSTS = ("export.arxiv.org", "api.semanticscholar.org", "api.openalex.org")
 SECRET_FILES = ("data/.session_recovery.json", "data/.remember_token.json", ".env")
@@ -113,26 +118,44 @@ def check_optional_modules() -> List[Check]:
     return out
 
 
+def _app_resolved_key(provider: str) -> str:
+    """Ask claude_provider for the key it would actually use (reads the
+    process environment + config). Empty string when unavailable."""
+    if provider in ("anthropic", "claude"):
+        return os.getenv("ANTHROPIC_API_KEY", "")
+    try:
+        from claude_provider import _provider_credentials
+        return _provider_credentials(provider)[0] or ""
+    except Exception:
+        return ""
+
+
 def check_provider(env: Mapping[str, str]) -> List[Check]:
     out: List[Check] = []
     provider = (env.get("IDEAGRAPH_PROVIDER") or "").strip().lower()
-    if not provider:
-        out.append(Check("provider", FAIL, "No LLM provider configured",
-                         "IDEAGRAPH_PROVIDER is empty; ideation and the swarm cannot run.",
-                         "Set IDEAGRAPH_PROVIDER=deepseek (or openai/groq/gemini/azure/anthropic/kimi/xai) in .env"))
-        return out
-    key_name = PROVIDER_KEYS.get(provider)
-    if key_name is None:
+    defaulted = not provider
+    if defaulted:
+        provider = DEFAULT_PROVIDER
+    names = PROVIDER_KEYS.get(provider)
+    if names is None:
         out.append(Check("provider", FAIL, f"Unknown provider '{provider}'",
-                         f"Known: {', '.join(PROVIDER_KEYS)}", "Fix IDEAGRAPH_PROVIDER in .env"))
+                         f"Known: {', '.join(sorted(set(PROVIDER_KEYS)))}", "Fix IDEAGRAPH_PROVIDER in .env"))
         return out
-    key = env.get(key_name) or ""
+    key = next((env.get(n) or "" for n in names if not _looks_placeholder(env.get(n) or "")), "")
+    if not key:
+        key = _app_resolved_key(provider)
     if _looks_placeholder(key):
         out.append(Check("provider", FAIL, f"Provider '{provider}' has no usable API key",
-                         f"{key_name} is empty or still the placeholder.",
-                         f"Paste a real key into {key_name} in .env"))
+                         f"{' / '.join(names)} is empty or still the placeholder.",
+                         f"Paste a real key into {names[0]} in .env"))
     else:
-        out.append(Check("provider", PASS, f"Provider '{provider}' configured ({key_name} set)"))
+        label = f"Provider '{provider}' configured"
+        if defaulted:
+            out.append(Check("provider", WARN, label + " by default",
+                             "IDEAGRAPH_PROVIDER is unset; the app falls back to deepseek.",
+                             "Set IDEAGRAPH_PROVIDER explicitly so the choice is visible"))
+        else:
+            out.append(Check("provider", PASS, label))
     if not (env.get("IDEAGRAPH_MODEL") or "").strip():
         out.append(Check("model", WARN, "IDEAGRAPH_MODEL not set", "The provider default model will be used.",
                          "Set IDEAGRAPH_MODEL explicitly so runs are reproducible"))

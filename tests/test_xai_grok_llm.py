@@ -30,7 +30,9 @@ def test_xai_in_supported_providers():
 def test_xai_has_default_model():
     import importlib, config
     importlib.reload(config)
-    assert config._DEFAULT_MODELS.get("xai") == "grok-2-latest"
+    # config.py deliberately defaults xAI to the DeepSeek V4 model it hosts
+    # (see the comment above _DEFAULT_MODELS["xai"]); Grok stays selectable.
+    assert config._DEFAULT_MODELS.get("xai") == "deepseek-v4-pro"
 
 
 def test_xai_has_cost_rates():

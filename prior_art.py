@@ -351,17 +351,18 @@ def _tf_vector(text: str) -> Dict[str, float]:
     return {k: v / norm for k, v in counts.items()}
 
 
+def cosine(v: Dict[str, float], w: Dict[str, float]) -> float:
+    """Dot product of two unit TF vectors (0.0 when either is empty).
+    Shared with novelty_swarm so both use one tokenisation + stop list."""
+    if not v or not w:
+        return 0.0
+    small, large = (v, w) if len(v) <= len(w) else (w, v)
+    return float(sum(val * large.get(k, 0.0) for k, val in small.items()))
+
+
 def _lexical_similarities(idea_text: str, texts: List[str]) -> List[float]:
     v = _tf_vector(idea_text)
-    out: List[float] = []
-    for t in texts:
-        w = _tf_vector(t)
-        if not v or not w:
-            out.append(0.0)
-            continue
-        small, large = (v, w) if len(v) <= len(w) else (w, v)
-        out.append(float(sum(val * large.get(k, 0.0) for k, val in small.items())))
-    return out
+    return [cosine(v, _tf_vector(t)) for t in texts]
 
 
 def score_hits(

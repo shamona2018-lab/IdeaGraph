@@ -15,19 +15,32 @@ def test_python_and_required_modules_pass_here():
 
 
 @pytest.mark.parametrize("env,status,needle", [
-    ({}, pf.FAIL, "No LLM provider"),
+    ({}, pf.FAIL, "no usable API key"),                       # defaults to deepseek, no key
+    ({"DEEPSEEK_API_KEY": "sk-realkey123"}, pf.WARN, "by default"),
     ({"IDEAGRAPH_PROVIDER": "nope"}, pf.FAIL, "Unknown provider"),
     ({"IDEAGRAPH_PROVIDER": "deepseek", "DEEPSEEK_API_KEY": "sk-xxxxxxxx"}, pf.FAIL, "no usable API key"),
     ({"IDEAGRAPH_PROVIDER": "deepseek", "DEEPSEEK_API_KEY": "sk-realkey123", "IDEAGRAPH_MODEL": "deepseek-chat"},
      pf.PASS, "configured"),
+    # Names the app actually reads (claude_provider._provider_credentials).
+    ({"IDEAGRAPH_PROVIDER": "azure", "AZURE_API_KEY": "az-realkey123"}, pf.PASS, "configured"),
+    ({"IDEAGRAPH_PROVIDER": "kimi", "MOONSHOT_API_KEY": "mk-realkey123"}, pf.PASS, "configured"),
+    ({"IDEAGRAPH_PROVIDER": "xai", "GROK_API_KEY": "xai-realkey123"}, pf.PASS, "configured"),
+    ({"IDEAGRAPH_PROVIDER": "claude", "ANTHROPIC_API_KEY": "sk-ant-realkey123"}, pf.PASS, "configured"),
 ])
-def test_provider_check(env, status, needle):
+def test_provider_check(env, status, needle, monkeypatch):
+    monkeypatch.setattr(pf, "_app_resolved_key", lambda provider: "")   # hermetic
     checks = pf.check_provider(env)
     assert checks[0].status == status
     assert needle in checks[0].title
     # Secrets never leak into the output.
     for c in checks:
         assert "realkey" not in c.title + c.detail + c.fix
+
+
+def test_provider_uses_app_resolver_when_env_mapping_lacks_key(monkeypatch):
+    monkeypatch.setattr(pf, "_app_resolved_key", lambda provider: "sk-fromapp123")
+    checks = pf.check_provider({"IDEAGRAPH_PROVIDER": "groq"})
+    assert checks[0].status == pf.PASS
 
 
 def test_provider_model_warning():

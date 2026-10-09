@@ -356,3 +356,85 @@ def test_run_swarm_reports_when_no_agent_produces(monkeypatch, fake_crossover):
     assert client.calls == []                       # no judge calls on nothing
     import novelty_swarm_ui as ui
     assert ui.summarize(r.to_dict())["ideas"] == 0
+
+
+# ── Review regressions ───────────────────────────────────────────────────────
+
+def test_allocate_exact_total_when_every_skill_failed():
+    stats = {s: ns.SkillStats(s, error="boom") for s in ("a", "b", "c")}
+    alloc = ns.allocate(stats, ["a", "b", "c"], total=9)
+    assert sum(alloc.values()) == 9
+    assert max(alloc.values()) - min(alloc.values()) <= 1       # spread evenly
+
+
+def test_zero_ideas_per_skill_is_clamped_not_crash(fake_skills, fake_crossover):
+    cfg = SwarmConfig(skills=("analogy", "extremum"), n_per_skill=0, crossover_pairs=0,
+                      dedupe_threshold=1.01)
+    r = ns.run_swarm("t", cfg, claude_client=_JudgeClient())
+    assert r.error is None and len(r.candidates) == 2
+    assert all(v.requested == 1 for v in r.skill_stats.values())
+
+
+def test_skill_error_resets_between_rounds(monkeypatch, fake_crossover):
+    calls = {"n": 0}
+    def resolver(skill):
+        def fn(topic, claude_client=None, n=1, **kw):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("transient 429")
+            return [_idea(f"{skill.label} ok {calls['n']} {i}") for i in range(n)]
+        return fn
+    monkeypatch.setattr(ns, "_resolve_skill_fn", resolver)
+    cfg = SwarmConfig(skills=("analogy",), n_per_skill=1, rounds=2, crossover_pairs=0, max_workers=1)
+    r = ns.run_swarm("t", cfg, claude_client=_JudgeClient())
+    st = r.skill_stats["analogy"]
+    assert st.error is None                   # round 2 succeeded, so not "failed"
+    assert st.produced == 1 and len(r.candidates) == 1
+    import novelty_swarm_ui as ui
+    assert ui.summarize(r.to_dict())["failed"] == []
+
+
+def test_children_get_their_own_prior_art_check(fake_skills, fake_crossover, monkeypatch):
+    seen = []
+    class _Rep:
+        def to_dict(self):
+            return {"verdict": "related", "verdict_label": "Related but distinct",
+                    "novelty_score": 0.6 if len(seen) < 3 else 0.1, "hits": []}
+    pa_mod = types.ModuleType("prior_art")
+    def gen(idea, topic="", top_k=3, stamp=True, **kw):
+        seen.append(idea["title"]); return _Rep()
+    pa_mod.generate_prior_art_report = gen
+    monkeypatch.setitem(sys.modules, "prior_art", pa_mod)
+    cfg = SwarmConfig(skills=("analogy", "extremum"), n_per_skill=1, prior_art=True,
+                      crossover_pairs=1, dedupe_threshold=1.01)
+    r = ns.run_swarm("t", cfg, claude_client=_JudgeClient())
+    child = next(c for c in r.candidates if c.skill == "crossover")
+    assert any(t.startswith("Hybrid") for t in seen)           # the child itself was checked
+    assert child.scores["prior_art"] == 0.1                     # its own score, not a parent's 0.6
+
+
+def test_round_is_bounded_by_wall_clock_not_per_skill(monkeypatch, fake_crossover):
+    import time as _t
+    def resolver(skill):
+        def fn(topic, claude_client=None, n=1, **kw):
+            _t.sleep(0.4)
+            return [_idea(f"{skill.label} late")]
+        return fn
+    monkeypatch.setattr(ns, "_resolve_skill_fn", resolver)
+    cfg = SwarmConfig(skills=("analogy", "extremum", "inversion"), n_per_skill=1,
+                      skill_timeout_s=0.15, crossover_pairs=0, max_workers=1)
+    t0 = _t.time()
+    r = ns.run_swarm("t", cfg, claude_client=_JudgeClient())
+    assert _t.time() - t0 < 1.5            # not 3 × 0.4 s of serial waiting
+    assert all("timed out" in (v.error or "") for v in r.skill_stats.values())
+    assert r.error and "3 of 3 agents" in r.error
+
+
+def test_pmap_preserves_order_and_isolates_errors():
+    def fn(x):
+        if x == 2:
+            raise ValueError("two")
+        return x * 10
+    out = ns._pmap(fn, [1, 2, 3], workers=3)
+    assert out[0] == 10 and out[2] == 30 and isinstance(out[1], ValueError)
+    assert ns._pmap(fn, [], 3) == []

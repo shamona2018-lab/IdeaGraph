@@ -225,6 +225,7 @@ def search_works(
     `last_error()` for why). Results are LRU-cached in memory.
     """
     if not query or not query.strip():
+        _clear_last_error()
         return []
     limit = max(1, min(50, int(limit)))
     params: Dict[str, Any] = {
@@ -242,7 +243,14 @@ def search_works(
     with _CACHE_LOCK:
         if key in _CACHE:
             _CACHE.move_to_end(key)
-            return [dict(p) for p in _CACHE[key]]
+            cached = [dict(p) for p in _CACHE[key]]
+            hit = True
+        else:
+            hit = False
+    if hit:
+        # A served query must not inherit another query's failure.
+        _clear_last_error()
+        return cached
 
     data = _http_get(params)
     if not data:

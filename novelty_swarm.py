@@ -56,7 +56,7 @@ import random
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as _FutTimeout
+from concurrent.futures import ThreadPoolExecutor, wait as _fut_wait
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -134,8 +134,8 @@ class SwarmConfig:
     critic: bool = False
     prior_art: bool = False
     crossover_pairs: int = 2
-    max_workers: int = 6
-    skill_timeout_s: float = 180.0
+    max_workers: int = 12               # one thread per skill by default
+    skill_timeout_s: float = 180.0      # wall-clock budget for one scouting round
     dedupe_threshold: float = 0.80
     seed: Optional[int] = None
     weights: Dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
@@ -215,35 +215,11 @@ class SwarmError(RuntimeError):
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
-_STOP = {
-    "a", "an", "the", "of", "for", "and", "or", "in", "on", "to", "with",
-    "via", "using", "towards", "toward", "from", "by", "at", "into", "as",
-    "is", "are", "be", "that", "this", "we", "our", "its", "their",
-}
-_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z\-]{2,}")
-
-
-def _tf(text: str) -> Dict[str, float]:
-    counts: Dict[str, float] = {}
-    for tok in _TOKEN_RE.findall(text or ""):
-        t = tok.lower()
-        if t in _STOP:
-            continue
-        counts[t] = counts.get(t, 0.0) + 1.0
-    n = math.sqrt(sum(v * v for v in counts.values()))
-    return {k: v / n for k, v in counts.items()} if n > 0 else {}
-
-
-def _cos(a: Dict[str, float], b: Dict[str, float]) -> float:
-    if not a or not b:
-        return 0.0
-    small, large = (a, b) if len(a) <= len(b) else (b, a)
-    return float(sum(v * large.get(k, 0.0) for k, v in small.items()))
-
-
-def _idea_text(idea: Dict[str, Any]) -> str:
-    parts = [idea.get(k) for k in ("title", "motivation", "hypothesis", "method", "description")]
-    return ". ".join(str(p).strip() for p in parts if p and str(p).strip())
+# Tokenisation, stop list and TF-cosine are shared with prior_art so the
+# swarm's dedupe and the prior-art lexical fallback never drift apart.
+from prior_art import (  # noqa: E402
+    _STOP, _TOKEN_RE, _tf_vector as _tf, cosine as _cos, _idea_text,
+)
 
 
 def _as_dict(idea: Any) -> Optional[Dict[str, Any]]:
@@ -328,6 +304,30 @@ def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
             d["source_strategy"] = skill.code
         out.append(SwarmCandidate(idea=d, skill=skill.id, round=rnd))
     return out, None, time.time() - t0
+
+
+def _pmap(fn: Callable[[Any], Any], items: List[Any], workers: int,
+          on_progress: Optional[Callable[[int, int], None]] = None) -> List[Any]:
+    """Apply fn to items in a thread pool, preserving order. An exception
+    becomes the item's result so one failure never hides the others."""
+    if not items:
+        return []
+    out: List[Any] = [None] * len(items)
+
+    def _one(ix: int) -> Any:
+        try:
+            return fn(items[ix])
+        except Exception as e:  # noqa: BLE001
+            return e
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(items)))) as pool:
+        for ix, res in zip(range(len(items)), pool.map(_one, range(len(items)))):
+            out[ix] = res
+            done += 1
+            if on_progress:
+                on_progress(done, len(items))
+    return out
 
 
 # ── Judge ────────────────────────────────────────────────────────────────────
@@ -442,15 +442,22 @@ def allocate(stats: Dict[str, SkillStats], skills: List[str], total: int,
         means.append(st.mean_composite if ok else -1.0)
     mx = max(means)
     exps = [math.exp((m - mx) / temperature) if m >= 0 else 0.0 for m in means]
-    z = sum(exps) or 1.0
-    shares = [e / z for e in exps]
+    z = sum(exps)
+    if z <= 0:
+        # Nothing scored yet (every skill failed): spread the budget evenly.
+        shares = [1.0 / len(skills)] * len(skills)
+    else:
+        shares = [e / z for e in exps]
     # Largest-remainder apportionment keeps the total exact.
     raw = [sh * remaining for sh in shares]
     counts = [int(math.floor(r)) for r in raw]
     left = remaining - sum(counts)
     order = sorted(range(len(skills)), key=lambda i: raw[i] - counts[i], reverse=True)
-    for i in order[:left]:
-        counts[i] += 1
+    i = 0
+    while left > 0:
+        counts[order[i % len(order)]] += 1
+        left -= 1
+        i += 1
     for s, c in zip(skills, counts):
         base[s] += c
     return base
@@ -530,23 +537,42 @@ def run_swarm(
             "matching API key in .env (or Admin → LLM Provider), then rerun."
         )
     rng = random.Random(cfg.seed)
+    n_per_skill = max(1, int(cfg.n_per_skill))
+    workers = max(1, int(cfg.max_workers))
+    for s in skills:
+        result.skill_stats.setdefault(s, SkillStats(skill=s))
     emit("start", f"Swarm of {len(skills)} skill agents on “{topic}”",
-         skills=skills, rounds=cfg.rounds, n_per_skill=cfg.n_per_skill)
+         skills=skills, rounds=cfg.rounds, n_per_skill=n_per_skill)
 
     all_cands: List[SwarmCandidate] = []
     used_llm_judge = False
 
-    def _score_batch(cands: List[SwarmCandidate]) -> None:
+    def _score_batch(cands: List[SwarmCandidate], label: str) -> None:
+        """Judge every candidate (in parallel) and fill quality / originality."""
         nonlocal used_llm_judge
-        for c in cands:
+        if not cands:
+            return
+
+        def _judge_one(c: SwarmCandidate) -> Tuple[Dict[str, float], bool]:
             if cfg.judge:
-                axes, used = judge_candidate(c, topic, client)
-                used_llm_judge = used_llm_judge or used
-                if used:
-                    with lock:
-                        result.llm_calls += 1
+                return judge_candidate(c, topic, client)
+            return heuristic_judge(c.idea), False
+
+        def _progress(done: int, total: int) -> None:
+            if done == total or done % 8 == 0:
+                emit("judge", f"{label}: judged {done}/{total}", done=done, total=total)
+
+        outs = _pmap(_judge_one, cands, workers, _progress)
+        for c, res in zip(cands, outs):
+            if isinstance(res, Exception):
+                c.notes.append(f"judge failed: {type(res).__name__}")
+                axes, used = heuristic_judge(c.idea), False
             else:
-                axes = heuristic_judge(c.idea)
+                axes, used = res
+            used_llm_judge = used_llm_judge or used
+            if used:
+                with lock:
+                    result.llm_calls += 1
             c.scores.update(axes)
             c.scores["quality"] = round(sum(axes[k] for k in ("feasibility", "impact", "clarity", "rigor")) / 4.0, 4)
             c.scores["originality"] = axes["novelty"]
@@ -555,38 +581,50 @@ def run_swarm(
     # ── Scout rounds ────────────────────────────────────────────────────
     for rnd in range(1, max(1, int(cfg.rounds)) + 1):
         if rnd == 1:
-            alloc = {s: int(cfg.n_per_skill) for s in skills}
+            alloc = {s: n_per_skill for s in skills}
         else:
-            alloc = allocate(result.skill_stats, skills, int(cfg.n_per_skill) * len(skills))
+            alloc = allocate(result.skill_stats, skills, n_per_skill * len(skills))
             emit("allocate", "Re-allocating effort to the skills that scored best",
                  round=rnd, allocation=alloc)
         emit("scout", f"Round {rnd}: {len(skills)} agents scouting in parallel", round=rnd)
         round_cands: List[SwarmCandidate] = []
-        with ThreadPoolExecutor(max_workers=max(1, int(cfg.max_workers))) as pool:
-            futs = {
-                pool.submit(_run_skill, SKILLS[s], topic, alloc.get(s, 1), client, rnd): s
-                for s in skills if alloc.get(s, 0) > 0
-            }
-            for fut, s in futs.items():
-                st = result.skill_stats.setdefault(s, SkillStats(skill=s))
-                st.requested += alloc.get(s, 0)
-                try:
-                    cands, err, el = fut.result(timeout=cfg.skill_timeout_s)
-                except _FutTimeout:
-                    cands, err, el = [], f"timed out after {cfg.skill_timeout_s:.0f}s", cfg.skill_timeout_s
-                except Exception as e:  # noqa: BLE001
-                    cands, err, el = [], f"{type(e).__name__}: {str(e)[:160]}", 0.0
-                st.elapsed_s += el
-                st.produced += len(cands)
-                if err:
-                    st.error = err
-                    emit("skill", f"{SKILLS[s].display} failed: {err}", skill=s, ok=False)
-                else:
-                    emit("skill", f"{SKILLS[s].display} returned {len(cands)} idea(s)",
-                         skill=s, ok=True, n=len(cands), elapsed=round(el, 1))
-                round_cands.extend(cands)
-        emit("judge", f"Judging {len(round_cands)} candidate(s)", round=rnd)
-        _score_batch(round_cands)
+        # No `with`: the context manager would wait for a hung thread. We
+        # bound the whole round by wall clock, then abandon stragglers.
+        pool = ThreadPoolExecutor(max_workers=workers)
+        futs = {}
+        for s in skills:
+            n = alloc.get(s, 0)
+            if n <= 0:
+                continue
+            st = result.skill_stats[s]
+            st.requested += n
+            st.error = None            # a new round gets a clean slate
+            futs[pool.submit(_run_skill, SKILLS[s], topic, n, client, rnd)] = s
+        done_set, pending = _fut_wait(list(futs), timeout=cfg.skill_timeout_s)
+        for fut in done_set:
+            s = futs[fut]
+            st = result.skill_stats[s]
+            try:
+                cands, err, el = fut.result()
+            except Exception as e:  # noqa: BLE001
+                cands, err, el = [], f"{type(e).__name__}: {str(e)[:160]}", 0.0
+            st.elapsed_s += el
+            st.produced += len(cands)
+            if err:
+                st.error = err
+                emit("skill", f"{SKILLS[s].display} failed: {err}", skill=s, ok=False)
+            else:
+                emit("skill", f"{SKILLS[s].display} returned {len(cands)} idea(s)",
+                     skill=s, ok=True, n=len(cands), elapsed=round(el, 1))
+            round_cands.extend(cands)
+        for fut in pending:
+            s = futs[fut]
+            st = result.skill_stats[s]
+            st.error = f"timed out after {cfg.skill_timeout_s:.0f}s"
+            st.elapsed_s += cfg.skill_timeout_s
+            emit("skill", f"{SKILLS[s].display} {st.error}", skill=s, ok=False)
+        pool.shutdown(wait=False, cancel_futures=True)
+        _score_batch(round_cands, f"Round {rnd}")
         all_cands.extend(round_cands)
         # Per-skill running means for the allocator.
         for s in skills:
@@ -596,7 +634,7 @@ def run_swarm(
             st.best_composite = round(max(mine), 4) if mine else 0.0
 
     if not all_cands:
-        failed = [s for s in skills if result.skill_stats.get(s) and result.skill_stats[s].error]
+        failed = [s for s in skills if result.skill_stats[s].error]
         result.error = (
             "No agent produced an idea. "
             + (f"{len(failed)} of {len(skills)} agents reported errors. " if failed else "")
@@ -610,50 +648,67 @@ def run_swarm(
 
     # ── Critic (optional) ───────────────────────────────────────────────
     critiques: Dict[int, Any] = {}
-    if cfg.critic and all_cands:
-        emit("critic", f"Adversarial critic attacking {len(all_cands)} idea(s)")
+
+    def _run_critic(cands: List[SwarmCandidate], offset: int) -> None:
         try:
             from agents.novelty_critic import critique_novelty
         except Exception as e:  # noqa: BLE001
-            critique_novelty = None
             emit("critic", f"critic unavailable: {e}", ok=False)
-        if critique_novelty is not None:
-            for i, c in enumerate(all_cands):
-                try:
-                    cr = critique_novelty(c.idea, claude_client=client)
-                    if getattr(cr, "error", None):
-                        c.notes.append(f"critic: {cr.error}")
-                        continue
-                    critiques[i] = cr
-                    c.scores["originality"] = round(_unit(getattr(cr, "originality_score", 0.0)), 4)
-                    with lock:
-                        result.llm_calls += 1
-                except Exception as e:  # noqa: BLE001
-                    c.notes.append(f"critic failed: {type(e).__name__}")
-                c.composite = composite_score(c.scores, cfg.weights)
+            return
+
+        def _progress(done: int, total: int) -> None:
+            if done == total or done % 8 == 0:
+                emit("critic", f"critic reviewed {done}/{total}", done=done, total=total)
+
+        outs = _pmap(lambda c: critique_novelty(c.idea, claude_client=client), cands, workers, _progress)
+        for k, (c, cr) in enumerate(zip(cands, outs)):
+            if isinstance(cr, Exception):
+                c.notes.append(f"critic failed: {type(cr).__name__}")
+            elif getattr(cr, "error", None):
+                c.notes.append(f"critic: {cr.error}")
+            else:
+                critiques[offset + k] = cr
+                c.scores["originality"] = round(_unit(getattr(cr, "originality_score", 0.0)), 4)
+                with lock:
+                    result.llm_calls += 1
+            c.composite = composite_score(c.scores, cfg.weights)
+
+    if cfg.critic:
+        emit("critic", f"Adversarial critic attacking {len(all_cands)} idea(s)")
+        _run_critic(all_cands, 0)
 
     # ── Prior art (optional, network) ───────────────────────────────────
     priors: Dict[int, Dict[str, Any]] = {}
-    if cfg.prior_art and all_cands:
-        emit("prior_art", f"Checking nearest existing works for {len(all_cands)} idea(s)")
+
+    def _run_prior_art(cands: List[SwarmCandidate], offset: int) -> None:
         try:
             from prior_art import generate_prior_art_report
         except Exception as e:  # noqa: BLE001
-            generate_prior_art_report = None
             emit("prior_art", f"prior_art unavailable: {e}", ok=False)
-        if generate_prior_art_report is not None:
-            for i, c in enumerate(all_cands):
-                try:
-                    rep = generate_prior_art_report(c.idea, topic=topic, top_k=3, stamp=True)
-                    d = rep.to_dict()
-                    priors[i] = d
-                    if d.get("verdict") != "unchecked":
-                        c.scores["prior_art"] = round(_unit(d.get("novelty_score")), 4)
-                    else:
-                        c.notes.append("prior art unchecked")
-                except Exception as e:  # noqa: BLE001
-                    c.notes.append(f"prior art failed: {type(e).__name__}")
-                c.composite = composite_score(c.scores, cfg.weights)
+            return
+
+        def _progress(done: int, total: int) -> None:
+            if done == total or done % 4 == 0:
+                emit("prior_art", f"prior art checked {done}/{total}", done=done, total=total)
+
+        # The three source adapters each rate-limit themselves, so running
+        # candidates concurrently only overlaps their waits.
+        outs = _pmap(lambda c: generate_prior_art_report(c.idea, topic=topic, top_k=3, stamp=True).to_dict(),
+                     cands, min(workers, 4), _progress)
+        for k, (c, d) in enumerate(zip(cands, outs)):
+            if isinstance(d, Exception):
+                c.notes.append(f"prior art failed: {type(d).__name__}")
+            else:
+                priors[offset + k] = d
+                if d.get("verdict") != "unchecked":
+                    c.scores["prior_art"] = round(_unit(d.get("novelty_score")), 4)
+                else:
+                    c.notes.append("prior art unchecked")
+            c.composite = composite_score(c.scores, cfg.weights)
+
+    if cfg.prior_art:
+        emit("prior_art", f"Checking nearest existing works for {len(all_cands)} idea(s)")
+        _run_prior_art(all_cands, 0)
 
     # ── Dedupe ──────────────────────────────────────────────────────────
     ranked = sorted(all_cands, key=lambda c: c.composite, reverse=True)
@@ -717,15 +772,14 @@ def run_swarm(
                                     parents=[a.title, b.title])
                 children.append(cc)
             if children:
-                _score_batch(children)
-                for cc in children:
-                    # Children inherit the better parent's prior-art score so a
-                    # skipped network check does not penalise them.
-                    pa = [p.scores.get("prior_art") for p in kept
-                          if p.title in cc.parents and p.scores.get("prior_art") is not None]
-                    if pa:
-                        cc.scores["prior_art"] = round(max(pa), 4)
-                        cc.composite = composite_score(cc.scores, cfg.weights)
+                # Children go through exactly the same checks as scouted ideas.
+                offset = len(all_cands)
+                all_cands.extend(children)
+                _score_batch(children, "Cross-breeds")
+                if cfg.critic:
+                    _run_critic(children, offset)
+                if cfg.prior_art:
+                    _run_prior_art(children, offset)
                 kept.extend(children)
                 st = result.skill_stats.setdefault(CROSSOVER_SKILL_ID, SkillStats(skill=CROSSOVER_SKILL_ID))
                 st.requested += len(pairs)
