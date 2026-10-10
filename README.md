@@ -143,6 +143,28 @@ Railway, a VPS with `docker-compose.yml`, or Streamlit Community Cloud (runs `ap
 put the `.env` values into its Secrets panel) also work. Whichever host you pick, set
 `APP_BASE_URL` to the https URL it gives you.
 
+## Benchmark and head-to-head protocol
+
+"As good as Manus or Kimi" is a claim; `benchmarks/novelty_bench.py` turns it into a measurement
+anyone can repeat. It scores *any* set of ideas with the same LLM-free metrics (distinctness,
+diversity, completeness, heuristic judge quality) and ranks the sets side by side.
+
+```bash
+python -m benchmarks.novelty_bench --topics "few-shot learning for medical NLP"     # swarm vs single-agent baseline
+python -m benchmarks.novelty_bench --demo --topics "..."                            # same, no key (stand-in model)
+python -m benchmarks.novelty_bench --compare swarm=benchmarks/results/swarm_x.json manus=manus.json kimi=kimi.json
+```
+
+For the head-to-head, give the other tool the same topic with the prompt printed in the module
+docstring, save its JSON, and run `--compare`. A reference run with the stand-in model is in
+`benchmarks/results/reference_demo_balanced.md`; it shows the structure (12 agents, folding,
+baseline) and is **not** a quality claim, because the stand-in returns placeholder prose. Run it
+with a real provider to get the numbers that matter, and commit them next to it.
+
+Every swarm result also carries 👍 / 👎 per idea and a run rating; they are stored in
+`idea_feedback` so you can measure usefulness with real users after you publish
+(`SELECT feedback, COUNT(*) FROM idea_feedback GROUP BY 1`).
+
 ## Tests
 
 ```bash

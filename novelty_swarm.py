@@ -536,6 +536,7 @@ def run_swarm(
             "No LLM provider is configured. Set IDEAGRAPH_PROVIDER and the "
             "matching API key in .env (or Admin → LLM Provider), then rerun."
         )
+    calls_before = getattr(client, "_calls_made", None)
     rng = random.Random(cfg.seed)
     n_per_skill = max(1, int(cfg.n_per_skill))
     workers = max(1, int(cfg.max_workers))
@@ -826,6 +827,10 @@ def run_swarm(
     result.elapsed_s = round(time.time() - t_start, 2)
     emit("done", f"{len(kept)} ranked idea(s) from {len(skills)} skill agents in {result.elapsed_s:.0f}s",
          kept=len(kept), llm_calls=result.llm_calls)
+    calls_after = getattr(client, "_calls_made", None)
+    if isinstance(calls_before, int) and isinstance(calls_after, int):
+        # Clients that count their own calls give the true total (skills included).
+        result.llm_calls = max(result.llm_calls, calls_after - calls_before)
     return result
 
 

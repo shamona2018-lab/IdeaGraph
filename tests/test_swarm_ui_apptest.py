@@ -144,3 +144,34 @@ def test_preset_change_reseeds_advanced_settings(monkeypatch):
     at.radio(key="_swarm_preset").set_value("deep")
     at.run()
     assert "12 agents · 2 idea(s) each · 2 round(s)" in caps()
+
+
+def test_feedback_buttons_record_to_db(monkeypatch, tmp_path):
+    """Thumbs and the run rating land in db.idea_feedback for a logged-in user,
+    and a logged-out user gets a one-line hint instead of an error."""
+    import novelty_swarm, db
+    monkeypatch.setattr(novelty_swarm, "_resolve_client", lambda c: None if c is novelty_swarm._AUTOLOAD else c)
+    monkeypatch.setattr(db, "_DB_PATH", str(tmp_path / "t.db"), raising=False)
+    db.init_db(); db.migrate_db()
+    uid = db.register_user("bench_user", "pw12345678")
+    at = _run_app()
+    at.radio(key="_swarm_preset").set_value("quick")
+    at.button(key="_swarm_run").click()
+    at.run()
+    assert not at.exception
+    # logged out → hint
+    at.button(key="_swarm_up_1").click(); at.run()
+    assert any("Log in to send feedback" in str(i.value) for i in at.info)
+    assert db.get_idea_feedback(uid) == {}
+    # logged in → recorded, with the demo tag
+    at.session_state["user_id"] = uid
+    at.button(key="_swarm_up_1").click(); at.run()
+    assert not at.exception
+    fb = db.get_idea_feedback(uid)
+    assert len(fb) == 1 and list(fb.values()) == ["useful"] and list(fb)[0].endswith("(demo)")
+    at.radio(key="_swarm_rating").set_value(4)
+    at.text_input(key="_swarm_rating_note").set_value("too similar")
+    at.button(key="_swarm_rating_send").click(); at.run()
+    assert not at.exception
+    fb = db.get_idea_feedback(uid)
+    assert any(k.startswith("[swarm run]") and v == "rating:4" for k, v in fb.items())

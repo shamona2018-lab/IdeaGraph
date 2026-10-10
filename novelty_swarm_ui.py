@@ -365,10 +365,17 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> N
                            ("risk_assessment", "Risks")):
                 if idea.get(k):
                     st.markdown(f"**{lbl}.** {idea[k]}")
-            if st.button("➕ Add this idea to the session", key=f"_swarm_add_{i}",
-                         use_container_width=True):
+            b_add, b_up, b_down = st.columns([4, 1, 1])
+            if b_add.button("➕ Add this idea to the session", key=f"_swarm_add_{i}",
+                            use_container_width=True):
                 ideas.append(dict(idea))
                 st.success("Added. It now shows in the Ideas tab with its swarm metadata.")
+            if b_up.button("👍", key=f"_swarm_up_{i}", use_container_width=True, help="Useful"):
+                _record_feedback(st, d, idea.get("title", ""), "useful")
+            if b_down.button("👎", key=f"_swarm_down_{i}", use_container_width=True, help="Not useful"):
+                _record_feedback(st, d, idea.get("title", ""), "not_useful")
+
+    _render_run_feedback(st, d)
 
     a1, a2, a3, a4 = st.columns(4)
     if a1.button("➕ Add all to session", use_container_width=True, key="_swarm_add_all"):
@@ -419,3 +426,40 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> N
         md = f"# Novelty Swarm — {d.get('topic','')}\n\n(markdown export unavailable)"
     a4.download_button("📥 Markdown", data=md, file_name=f"novelty_swarm_{int(time.time())}.md",
                        mime="text/markdown", use_container_width=True, key="_swarm_dl_md")
+
+
+# ── Feedback (how real users judge the swarm) ────────────────────────────────
+# Every rating lands in db.idea_feedback, the same table the Ideas tab uses,
+# so admins can read "useful / not useful" rates and run ratings per topic
+# with one query: SELECT feedback, COUNT(*) FROM idea_feedback GROUP BY 1.
+
+RUN_FEEDBACK_PREFIX = "[swarm run]"
+
+
+def _record_feedback(st: Any, d: Dict[str, Any], title: str, verdict: str, comment: str = "") -> bool:
+    uid = st.session_state.get("user_id")
+    if not uid:
+        st.info("Log in to send feedback. It takes one click and helps us rank agents better.")
+        return False
+    try:
+        import db
+        tag = " (demo)" if is_demo_result(d) else ""
+        db.save_idea_feedback(int(uid), f"{title}{tag}"[:200], verdict, comment)
+        st.session_state.setdefault("_swarm_feedback_sent", set()).add(title)
+        st.toast("Thanks, recorded.", icon="✅")
+        return True
+    except Exception as e:  # noqa: BLE001
+        st.warning(f"Could not record feedback: {e}")
+        return False
+
+
+def _render_run_feedback(st: Any, d: Dict[str, Any]) -> None:
+    with st.expander("How was this swarm run?", expanded=False):
+        c1, c2 = st.columns([1, 3])
+        stars = c1.radio("Rating", options=[5, 4, 3, 2, 1], index=0, horizontal=True,
+                         format_func=lambda n: "⭐" * n, key="_swarm_rating")
+        note = c2.text_input("What should be better? (optional)", key="_swarm_rating_note",
+                             placeholder="e.g. ideas too similar, judge too generous, took too long")
+        if st.button("Send feedback", key="_swarm_rating_send"):
+            if _record_feedback(st, d, f"{RUN_FEEDBACK_PREFIX} {d.get('topic','')}", f"rating:{stars}", note):
+                st.success("Recorded. Thank you.")
