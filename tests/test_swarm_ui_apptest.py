@@ -69,9 +69,14 @@ def test_swarm_panel_happy_path(stub_client):
 
 
 def test_swarm_panel_no_provider_is_friendly(monkeypatch):
+    """No provider and demo switched off → one plain error, no traceback."""
     import novelty_swarm
-    monkeypatch.setattr(novelty_swarm, "_resolve_client", lambda c: None)
+    monkeypatch.setattr(novelty_swarm, "_resolve_client", lambda c: None if c is novelty_swarm._AUTOLOAD else c)
     at = _run_app()
+    # The panel notices there is no provider and pre-selects demo mode.
+    assert at.toggle(key="_swarm_demo").value is True
+    assert any("demo mode" in str(i.value) for i in at.info)
+    at.toggle(key="_swarm_demo").set_value(False)
     at.button(key="_swarm_run").click()
     at.run()
     assert not at.exception
@@ -80,8 +85,62 @@ def test_swarm_panel_no_provider_is_friendly(monkeypatch):
     assert at.session_state.get("_swarm_result") is None
 
 
+def test_swarm_panel_demo_mode_needs_no_key(monkeypatch):
+    """First-time visitor, no key anywhere: Launch works in demo mode and the
+    result is labelled as a demo."""
+    import novelty_swarm
+    monkeypatch.setattr(novelty_swarm, "_resolve_client", lambda c: None if c is novelty_swarm._AUTOLOAD else c)
+    at = _run_app()
+    assert at.toggle(key="_swarm_demo").value is True
+    at.radio(key="_swarm_preset").set_value("quick")
+    at.button(key="_swarm_run").click()
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    d = at.session_state["_swarm_result"]
+    assert d["demo"] is True and d["candidates"]
+    warnings = " ".join(str(w.value) for w in at.warning)
+    assert "Demo run" in warnings
+    texts = " ".join(str(m.value) for m in at.markdown)
+    assert "ranked idea(s)" in texts and "[stub]" in texts
+    metrics = {m.label: m.value for m in at.metric}
+    assert int(metrics["Ranked ideas"]) > 0
+    assert metrics["Judge"] == "LLM"
+
+
+def test_demo_client_is_a_real_client():
+    import novelty_swarm_ui as ui
+    c1 = ui.demo_client(); c2 = ui.demo_client()
+    assert c1 is c2                       # started once per process
+    assert c1.is_configured and c1.base_url.startswith("http://127.0.0.1:")
+    assert ui.demo_port() and c1.base_url.endswith(f":{ui.demo_port()}/v1")
+    r = c1.call("s", "Topic: t\nReturn JSON:\n{\"title\": \"<x>\"}", max_tokens=40, temperature=0.1, json_mode=True)
+    assert r.success and "[stub]" in r.text
+
+
 def test_swarm_launch_disabled_without_topic():
     at = _run_app()
     at.text_input(key="_swarm_topic").set_value("")
     at.run()
     assert at.button(key="_swarm_run").disabled is True
+
+
+def test_preset_change_reseeds_advanced_settings(monkeypatch):
+    """Picking Quick after Balanced must actually shrink the swarm."""
+    import novelty_swarm
+    monkeypatch.setattr(novelty_swarm, "_resolve_client", lambda c: None if c is novelty_swarm._AUTOLOAD else c)
+    at = _run_app()
+    caps = lambda: " ".join(str(c.value) for c in at.caption)
+    assert "12 agents · 2 idea(s) each" in caps()
+    at.radio(key="_swarm_preset").set_value("quick")
+    at.run()
+    assert not at.exception
+    assert "6 agents · 1 idea(s) each" in caps()
+    assert at.session_state["_swarm_n"] == 1
+    # A manual tweak survives reruns while the preset is unchanged…
+    at.slider(key="_swarm_n").set_value(3)
+    at.run()
+    assert "6 agents · 3 idea(s) each" in caps()
+    # …and is replaced when the preset changes again.
+    at.radio(key="_swarm_preset").set_value("deep")
+    at.run()
+    assert "12 agents · 2 idea(s) each · 2 round(s)" in caps()

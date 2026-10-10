@@ -114,6 +114,10 @@ The stand-in answers every prompt with schema-valid placeholder JSON (every stri
 `[stub]`), so the pipeline, the Novelty Lab skills and the Novelty Swarm run end to end offline.
 Use it for UI work, demos and CI; the ideas it returns are not research.
 
+You do not even need the command line for a first look: the **🐝 Novelty Swarm** panel detects
+when no provider is connected and offers **Demo mode**, which starts the same stand-in model
+inside the app. The run is labelled as a demo everywhere it appears.
+
 ## Publish online
 
 ```bash
@@ -129,9 +133,15 @@ committed. `--network` additionally probes arXiv, Semantic Scholar and OpenAlex,
 prior-art report needs. CI (`.github/workflows/ci.yml`) runs the same preflight plus the test
 suite on every push.
 
-Hosting that works without changes: any Docker host (Fly.io, Railway, Render, a VPS with
-`docker-compose.yml`). Streamlit Community Cloud also runs `app.py` directly; put the `.env`
-values into its Secrets panel.
+Hosting that works without changes: any Docker host. Two manifests are included:
+
+- **Fly.io** — `fly.toml`: `fly launch --no-deploy --copy-config`, `fly secrets import < .env`,
+  `fly volumes create ideagraph_data --size 1`, `fly deploy`.
+- **Render** — `render.yaml`: New → Blueprint → pick the repo, fill the secret env vars, deploy.
+
+Railway, a VPS with `docker-compose.yml`, or Streamlit Community Cloud (runs `app.py` directly;
+put the `.env` values into its Secrets panel) also work. Whichever host you pick, set
+`APP_BASE_URL` to the https URL it gives you.
 
 ## Tests
 

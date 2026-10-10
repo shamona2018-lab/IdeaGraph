@@ -1,0 +1,31 @@
+# render.yaml — Render.com blueprint for IdeaGraph.
+#
+#   1. Push this repo to GitHub.
+#   2. Render → New → Blueprint → pick the repo. Render builds the Dockerfile.
+#   3. Fill the env vars marked sync: false in the dashboard (they are secrets).
+#   4. Set APP_BASE_URL to the https URL Render gives you, then redeploy.
+services:
+  - type: web
+    name: ideagraph
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /_stcore/health
+    autoDeploy: true
+    disk:
+      name: ideagraph-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: STREAMLIT_SERVER_PORT
+        value: "8510"
+      - key: PORT
+        value: "8510"
+      - key: IDEAGRAPH_PROVIDER
+        value: deepseek
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: ADMIN_USER_IDS
+        sync: false

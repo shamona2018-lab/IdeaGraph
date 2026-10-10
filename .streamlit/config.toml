@@ -1,0 +1,9 @@
+# Streamlit settings that ship with the app (the Dockerfile copies this file).
+[client]
+toolbarMode = "viewer"          # hide the developer toolbar ("Deploy", rerun, settings) from visitors
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"

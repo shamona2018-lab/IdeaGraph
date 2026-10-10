@@ -15,13 +15,66 @@ Public API:
 from __future__ import annotations
 
 import json
+import socket
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
 from novelty_swarm import (
     SKILLS, DEFAULT_SKILLS, JUDGE_AXES, CROSSOVER_SKILL_ID,
-    SwarmConfig, SwarmError, run_swarm, result_to_markdown,
+    SwarmConfig, SwarmError, run_swarm, result_to_markdown, _AUTOLOAD,
 )
+import novelty_swarm as _ns
+
+# ── Demo mode (no API key) ───────────────────────────────────────────────────
+# A first-time visitor should be able to press the button and see the swarm
+# work before they paste a key. Demo mode starts the repo's stand-in LLM
+# (tools/stub_llm.py) inside this process once and points an ordinary
+# OpenAICompatClient at it, so every real code path runs; only the prose is
+# placeholder, and the UI says so loudly.
+
+DEMO_MODEL = "stub-1"
+_demo_lock = threading.Lock()
+_demo_state: Dict[str, Any] = {"server": None, "port": None, "client": None}
+
+
+def provider_ready() -> bool:
+    """True when the app has a usable LLM provider configured."""
+    try:
+        return _ns._client_ready(_ns._resolve_client(_AUTOLOAD))
+    except Exception:
+        return False
+
+
+def demo_client() -> Any:
+    """Return a client wired to an in-process stand-in LLM (started once)."""
+    with _demo_lock:
+        if _demo_state["client"] is not None:
+            return _demo_state["client"]
+        from tools import stub_llm
+        from claude_provider import OpenAICompatClient
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        server = stub_llm.serve(port)
+        client = OpenAICompatClient(
+            api_key="sk-local-stub", model=DEMO_MODEL,
+            base_url=f"http://127.0.0.1:{port}/v1", provider_name="kimi",
+            timeout_s=30.0, call_budget=100_000,
+        )
+        sess = getattr(client, "_session", None)
+        if sess is not None:
+            sess.trust_env = False          # never route loopback through a corporate proxy
+        _demo_state.update(server=server, port=port, client=client)
+        return client
+
+
+def demo_port() -> Optional[int]:
+    return _demo_state["port"]
+
+
+def is_demo_result(d: Dict[str, Any]) -> bool:
+    return bool((d or {}).get("demo"))
 
 PRESETS: Dict[str, Dict[str, Any]] = {
     "quick": {
@@ -105,6 +158,10 @@ def _score_chip(label: str, value: float, color: str) -> str:
     )
 
 
+_ADVANCED_KEYS = ("_swarm_skills", "_swarm_n", "_swarm_rounds", "_swarm_pairs",
+                  "_swarm_judge", "_swarm_critic", "_swarm_prior")
+
+
 # ── Panel ────────────────────────────────────────────────────────────────────
 
 def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]]) -> None:
@@ -130,6 +187,13 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         format_func=lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}",
         index=list(PRESETS.keys()).index(DEFAULT_PRESET), key="_swarm_preset",
     )
+
+    # Changing the preset must re-seed the Advanced widgets, otherwise their
+    # keyed state keeps the previous preset's values and the click does nothing.
+    if st.session_state.get("_swarm_preset_applied") != preset:
+        for k in _ADVANCED_KEYS:
+            st.session_state.pop(k, None)
+        st.session_state["_swarm_preset_applied"] = preset
 
     overrides: Dict[str, Any] = {}
     with st.expander("Advanced settings", expanded=False):
@@ -160,6 +224,20 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         f"≈ {estimate_calls(cfg)} LLM calls"
     )
 
+    ready = provider_ready()
+    if not ready:
+        st.info(
+            "No LLM provider is connected yet, so the swarm will run in **demo mode**: a built-in "
+            "stand-in model answers instantly with placeholder ideas (every line is tagged "
+            "`[stub]`). You see exactly how the swarm works; connect a provider in "
+            "Admin → LLM Provider (or `.env`) for real research ideas."
+        )
+    demo = st.toggle(
+        "Demo mode (no API key, placeholder ideas)", value=not ready, key="_swarm_demo",
+        help="Runs the whole swarm against a local stand-in model. Free and instant, "
+             "but the text is placeholder prose, not research.",
+    )
+
     run_col, clear_col = st.columns([3, 1])
     run_clicked = run_col.button(
         "🐝 Launch the swarm", type="primary", use_container_width=True,
@@ -185,8 +263,11 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
                 status.update(label=f"Swarm: {ev.get('msg','')[:70]}")
 
             try:
-                result = run_swarm(topic.strip(), cfg, on_event=on_event)
-                st.session_state["_swarm_result"] = result.to_dict()
+                client = demo_client() if demo else _AUTOLOAD
+                result = run_swarm(topic.strip(), cfg, claude_client=client, on_event=on_event)
+                d_out = result.to_dict()
+                d_out["demo"] = bool(demo)
+                st.session_state["_swarm_result"] = d_out
                 if result.error and not result.candidates:
                     status.update(label="Swarm finished with no ideas", state="error", expanded=True)
                 else:
@@ -210,6 +291,12 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
 def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> None:
     s = summarize(d)
     st.markdown("---")
+    if is_demo_result(d):
+        st.warning(
+            "**Demo run.** These ideas came from the built-in stand-in model, so the text is "
+            "placeholder prose. Everything else (12 agents, judge, dedupe, cross-breeding, "
+            "ranking) ran for real. Connect an LLM provider and run again for research-grade ideas."
+        )
     if d.get("error") and not d.get("candidates"):
         st.error(d["error"])
         failed = [(sid, v.get("error")) for sid, v in (d.get("skill_stats") or {}).items() if v.get("error")]
@@ -296,7 +383,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> N
                 st.info("Log in to save runs.")
             else:
                 payload = {
-                    "topic": f"[swarm] {d.get('topic','')}",
+                    "topic": f"[swarm{' demo' if is_demo_result(d) else ''}] {d.get('topic','')}",
                     "ideas": [c.get("idea") for c in cands],
                     "coverage": 0.0, "mode": "novelty_swarm",
                     "swarm": {k: d.get(k) for k in ("skill_stats", "llm_calls", "elapsed_s", "judge_mode", "config")},
