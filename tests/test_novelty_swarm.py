@@ -351,7 +351,11 @@ def test_run_swarm_reports_when_no_agent_produces(monkeypatch, fake_crossover):
     client = _JudgeClient()
     r = ns.run_swarm("t", SwarmConfig(skills=("analogy", "extremum"), n_per_skill=1), claude_client=client)
     assert r.candidates == [] and r.error
-    assert "No agent produced an idea" in r.error and "1 of 2 agents" in r.error
+    assert "No agent produced an idea" in r.error and "2 of 2 agents" in r.error
+    # The agent that raised keeps its exception; the one that quietly returned
+    # nothing is reported too, so the scoreboard never shows a blank failure.
+    assert "provider unreachable" in r.skill_stats["analogy"].error
+    assert r.skill_stats["extremum"].error.startswith("returned 0 ideas")
     assert r.events[-1]["phase"] == "done" and r.events[-1].get("ok") is False
     assert client.calls == []                       # no judge calls on nothing
     import novelty_swarm_ui as ui
@@ -438,3 +442,15 @@ def test_pmap_preserves_order_and_isolates_errors():
     out = ns._pmap(fn, [1, 2, 3], workers=3)
     assert out[0] == 10 and out[2] == 30 and isinstance(out[1], ValueError)
     assert ns._pmap(fn, [], 3) == []
+
+
+def test_humanize_llm_error_is_actionable():
+    h = ns.humanize_llm_error
+    raw = ("All 3 attempts failed. Last: HTTPSConnectionPool(host='api.deepseek.com', port=443): "
+           "Max retries exceeded with url: /chat/completions (Caused by ProxyError('Unable to connect to proxy'))")
+    assert h(raw) == "cannot reach api.deepseek.com (network, firewall or proxy blocks it)"
+    assert h("API 401: {\"error\": \"invalid key\"}").startswith("API key rejected (HTTP 401)")
+    assert "HTTP 429" in h("API 429: slow down")
+    assert "outage" in h("API 503: upstream")
+    assert "timed out" in h("Request timeout")
+    assert h("") == "" and h("something odd" * 30).__len__() <= 160

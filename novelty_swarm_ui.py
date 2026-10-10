@@ -158,10 +158,6 @@ def _score_chip(label: str, value: float, color: str) -> str:
     )
 
 
-_ADVANCED_KEYS = ("_swarm_skills", "_swarm_n", "_swarm_rounds", "_swarm_pairs",
-                  "_swarm_judge", "_swarm_critic", "_swarm_prior")
-
-
 # ── Panel ────────────────────────────────────────────────────────────────────
 
 def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]]) -> None:
@@ -188,31 +184,30 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         index=list(PRESETS.keys()).index(DEFAULT_PRESET), key="_swarm_preset",
     )
 
-    # Changing the preset must re-seed the Advanced widgets, otherwise their
-    # keyed state keeps the previous preset's values and the click does nothing.
-    if st.session_state.get("_swarm_preset_applied") != preset:
-        for k in _ADVANCED_KEYS:
-            st.session_state.pop(k, None)
-        st.session_state["_swarm_preset_applied"] = preset
+    # The Advanced widgets are keyed per preset. A changed key is a new widget
+    # to Streamlit, so switching presets always shows that preset's defaults;
+    # popping session_state is not enough because the browser re-sends the
+    # old widget values on every rerun.
+    k = lambda name: f"{name}__{preset}"  # noqa: E731
 
     overrides: Dict[str, Any] = {}
     with st.expander("Advanced settings", expanded=False):
         base = PRESETS[preset]
         chosen = st.multiselect(
             "Skill agents", options=list(SKILLS.keys()),
-            default=list(base["skills"]), format_func=_skill_display, key="_swarm_skills",
+            default=list(base["skills"]), format_func=_skill_display, key=k("_swarm_skills"),
         )
         c1, c2, c3 = st.columns(3)
-        n_per = c1.slider("Ideas per agent", 1, 4, int(base["n_per_skill"]), key="_swarm_n")
-        rounds = c2.slider("Rounds", 1, 3, int(base["rounds"]), key="_swarm_rounds",
+        n_per = c1.slider("Ideas per agent", 1, 4, int(base["n_per_skill"]), key=k("_swarm_n"))
+        rounds = c2.slider("Rounds", 1, 3, int(base["rounds"]), key=k("_swarm_rounds"),
                            help="Round 2+ gives more budget to the agents whose ideas scored best.")
-        pairs = c3.slider("Cross-breeds", 0, 6, int(base["crossover_pairs"]), key="_swarm_pairs")
+        pairs = c3.slider("Cross-breeds", 0, 6, int(base["crossover_pairs"]), key=k("_swarm_pairs"))
         c4, c5, c6 = st.columns(3)
-        judge = c4.toggle("Judge agent", value=bool(base["judge"]), key="_swarm_judge",
+        judge = c4.toggle("Judge agent", value=bool(base["judge"]), key=k("_swarm_judge"),
                           help="One LLM call per idea. Off = transparent heuristic scoring.")
-        critic = c5.toggle("Adversarial critic", value=bool(base["critic"]), key="_swarm_critic",
+        critic = c5.toggle("Adversarial critic", value=bool(base["critic"]), key=k("_swarm_critic"),
                            help="Attacks each idea's originality. Doubles the cost.")
-        prior = c6.toggle("Prior-art check", value=bool(base["prior_art"]), key="_swarm_prior",
+        prior = c6.toggle("Prior-art check", value=bool(base["prior_art"]), key=k("_swarm_prior"),
                           help="Searches arXiv / Semantic Scholar / OpenAlex for the nearest existing work. Needs network.")
         overrides = {
             "skills": tuple(chosen) if chosen else None, "n_per_skill": n_per, "rounds": rounds,
@@ -301,9 +296,12 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> N
         st.error(d["error"])
         failed = [(sid, v.get("error")) for sid, v in (d.get("skill_stats") or {}).items() if v.get("error")]
         if failed:
-            with st.expander("What each agent reported", expanded=False):
+            with st.expander("What each agent reported", expanded=True):
                 for sid, err in failed:
                     st.caption(f"{_skill_display(sid)}: {err}")
+        if not is_demo_result(d):
+            st.info("Want to see the swarm work while you fix the provider connection? "
+                    "Switch on **Demo mode** above and launch again. No key needed.")
         return
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Ranked ideas", s["ideas"])

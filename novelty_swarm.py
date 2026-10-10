@@ -285,12 +285,54 @@ def _resolve_skill_fn(skill: SwarmSkill) -> Callable[..., Any]:
     return getattr(mod, skill.fn)
 
 
+def humanize_llm_error(raw: str) -> str:
+    """Turn a transport/API error into one line a non-developer can act on."""
+    raw = (raw or "").strip()
+    low = raw.lower()
+    host = re.search(r"host='([^']+)'", raw)
+    if host and ("max retries" in low or "proxyerror" in low or "connection" in low or "tunnel" in low):
+        return f"cannot reach {host.group(1)} (network, firewall or proxy blocks it)"
+    m = re.search(r"\bAPI (\d{3})\b", raw)
+    if m:
+        code = m.group(1)
+        if code in ("401", "403"):
+            return f"API key rejected (HTTP {code}); check the key in Admin → LLM Provider"
+        if code == "429":
+            return "rate limit or quota exhausted (HTTP 429); wait or raise the plan"
+        if code.startswith("5"):
+            return f"provider outage (HTTP {code}); try again shortly"
+        return f"provider returned HTTP {code}: {raw[:120]}"
+    if "timeout" in low or "timed out" in low:
+        return "request timed out; the provider is slow or unreachable"
+    return raw[:160]
+
+
+class _ErrorRecorder:
+    """Wraps the LLM client so a skill that swallows a failed call still
+    leaves the reason behind (unreachable host, bad key, budget) for the
+    scoreboard instead of a bare 'returned 0 ideas'."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self.last_error: Optional[str] = None
+
+    def call(self, *args: Any, **kwargs: Any) -> Any:
+        resp = self._inner.call(*args, **kwargs)
+        if not getattr(resp, "success", True):
+            self.last_error = humanize_llm_error(str(getattr(resp, "error", "") or "request failed"))
+        return resp
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
 def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
                rnd: int) -> Tuple[List[SwarmCandidate], Optional[str], float]:
     t0 = time.time()
+    rec = _ErrorRecorder(client)
     try:
         fn = _resolve_skill_fn(skill)
-        kwargs: Dict[str, Any] = {"claude_client": client, "n": int(n)}
+        kwargs: Dict[str, Any] = {"claude_client": rec, "n": int(n)}
         kwargs.update(dict(skill.kwargs))
         raw = fn(topic, **kwargs) or []
     except Exception as e:  # noqa: BLE001 — a skill must never sink the swarm
@@ -303,6 +345,9 @@ def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
         if not d.get("source_strategy"):
             d["source_strategy"] = skill.code
         out.append(SwarmCandidate(idea=d, skill=skill.id, round=rnd))
+    if not out:
+        why = rec.last_error or "empty or unparseable answer"
+        return out, f"returned 0 ideas: {why}", time.time() - t0
     return out, None, time.time() - t0
 
 

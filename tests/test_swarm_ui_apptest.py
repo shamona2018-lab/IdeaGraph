@@ -135,9 +135,9 @@ def test_preset_change_reseeds_advanced_settings(monkeypatch):
     at.run()
     assert not at.exception
     assert "6 agents · 1 idea(s) each" in caps()
-    assert at.session_state["_swarm_n"] == 1
+    assert at.session_state["_swarm_n__quick"] == 1
     # A manual tweak survives reruns while the preset is unchanged…
-    at.slider(key="_swarm_n").set_value(3)
+    at.slider(key="_swarm_n__quick").set_value(3)
     at.run()
     assert "6 agents · 3 idea(s) each" in caps()
     # …and is replaced when the preset changes again.
