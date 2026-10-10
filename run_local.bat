@@ -1,5 +1,5 @@
 @echo off
-REM run_local.bat — run IdeaGraph on Windows. Double-click, or from a terminal:
+REM run_local.bat - run IdeaGraph on Windows. Double-click, or from a terminal:
 REM   run_local.bat          install into .venv (first time only) and start the app
 REM   run_local.bat --demo   use the built-in stand-in LLM: no API key needed
 setlocal EnableDelayedExpansion
@@ -10,7 +10,10 @@ set DEMO=0
 :args
 if "%~1"=="" goto run
 if /I "%~1"=="--demo" set DEMO=1
-if /I "%~1"=="--port" (shift & set PORT=%~1)
+if /I "%~1"=="--port" (
+  set PORT=%~2
+  shift
+)
 shift
 goto args
 
