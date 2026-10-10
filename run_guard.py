@@ -1,0 +1,216 @@
+"""
+run_guard.py — keep a public deployment polite and its errors friendly.
+
+Two small tools for the Streamlit app, both usable (and tested) without
+Streamlit installed:
+
+1. A per-user run limiter for the expensive actions (swarm runs, full
+   pipeline runs) so one visitor cannot drain the LLM budget:
+
+       ok, msg = check_run_allowed("swarm", user_key)
+       if not ok:
+           st.warning(msg); st.stop()
+
+   Limits come from the environment and are read on every call, so an
+   operator can change them without a code change:
+
+       IDEAGRAPH_RUNS_PER_HOUR=30            # default for every kind
+       IDEAGRAPH_SWARM_RUNS_PER_HOUR=10      # per-kind override
+       IDEAGRAPH_PIPELINE_RUNS_PER_HOUR=0    # 0 or negative = unlimited
+
+   State is in memory (per process). That is enough for a single-machine
+   deployment; a restart forgets the counts, which only errs in the
+   visitor's favour.
+
+2. An error boundary that turns a crash into one plain sentence, an
+   incident id the visitor can quote, and a next step, while the full
+   traceback goes to the server log:
+
+       with error_boundary(st, "novelty swarm"):
+           run_the_swarm()
+
+   Set IDEAGRAPH_DEBUG=1 to also show the traceback in the page.
+
+Public API:
+    check_run_allowed(kind, key, now=None) -> (bool, str)
+    runs_per_hour(kind) -> int        # effective limit, <= 0 means unlimited
+    reset() -> None                   # forget all counts (tests)
+    error_boundary(st, where)         # context manager
+    friendly_message(exc) -> str
+    is_control_flow(exc) -> bool
+"""
+from __future__ import annotations
+
+import logging
+import math
+import os
+import threading
+import time
+import traceback
+import uuid
+from collections import deque
+from contextlib import contextmanager
+from typing import Any, Deque, Dict, Iterator, Optional, Tuple
+
+log = logging.getLogger("ideagraph.run_guard")
+
+WINDOW_S = 3600.0
+DEFAULT_RUNS_PER_HOUR = 30
+
+_lock = threading.Lock()
+_runs: Dict[Tuple[str, str], Deque[float]] = {}
+
+
+# ── Rate limiting ───────────────────────────────────────────────────────────
+
+def _env_int(name: str) -> Optional[int]:
+    raw = (os.environ.get(name) or "").strip()
+    if not raw:
+        return None
+    try:
+        return int(float(raw))
+    except ValueError:
+        log.warning("Ignoring non-numeric %s=%r", name, raw)
+        return None
+
+
+def runs_per_hour(kind: str) -> int:
+    """Effective hourly limit for *kind*; a value <= 0 means unlimited."""
+    specific = _env_int(f"IDEAGRAPH_{(kind or '').strip().upper()}_RUNS_PER_HOUR")
+    if specific is not None:
+        return specific
+    general = _env_int("IDEAGRAPH_RUNS_PER_HOUR")
+    return DEFAULT_RUNS_PER_HOUR if general is None else general
+
+
+def check_run_allowed(kind: str, key: str, now: Optional[float] = None) -> Tuple[bool, str]:
+    """Record a run for (kind, key) if the sliding one-hour window allows it.
+
+    Returns (True, "") when the run may start (and counts it), or
+    (False, friendly sentence) when the visitor has to wait.
+    """
+    limit = runs_per_hour(kind)
+    if limit <= 0:
+        return True, ""
+    t = time.time() if now is None else float(now)
+    bucket_key = ((kind or "").strip().lower(), str(key or "anonymous"))
+    with _lock:
+        q = _runs.setdefault(bucket_key, deque())
+        while q and q[0] <= t - WINDOW_S:
+            q.popleft()
+        if len(q) < limit:
+            q.append(t)
+            return True, ""
+        wait_s = max(0.0, q[0] + WINDOW_S - t)
+    minutes = max(1, int(math.ceil(wait_s / 60.0)))
+    unit = "minute" if minutes == 1 else "minutes"
+    label = bucket_key[0] or "run"
+    return False, (f"You've reached the limit of {limit} {label} runs per hour; "
+                   f"you can start the next one in about {minutes} {unit}.")
+
+
+def session_key(session_state: Any) -> str:
+    """Rate-limit key for a Streamlit session: the logged-in user id when there
+    is one, otherwise a random id kept in the session for its lifetime."""
+    try:
+        uid = session_state.get("user_id")
+        if uid:
+            return f"user:{uid}"
+        sid = session_state.get("_run_guard_sid")
+        if not sid:
+            sid = uuid.uuid4().hex
+            session_state["_run_guard_sid"] = sid
+        return f"session:{sid}"
+    except Exception:  # noqa: BLE001 — a broken session object must not block runs
+        return "session:unknown"
+
+
+def reset() -> None:
+    """Forget every recorded run (for tests and admin resets)."""
+    with _lock:
+        _runs.clear()
+
+
+# ── Error boundary ──────────────────────────────────────────────────────────
+
+_CONTROL_FLOW_NAMES = {"RerunException", "StopException"}
+_CONTROL_FLOW_TYPES: Tuple[type, ...] = ()
+try:  # pragma: no cover - depends on the installed Streamlit
+    from streamlit.runtime.scriptrunner import RerunException as _Rerun  # type: ignore
+    _CONTROL_FLOW_TYPES += (_Rerun,)
+except Exception:  # noqa: BLE001
+    pass
+try:  # pragma: no cover
+    from streamlit.runtime.scriptrunner import StopException as _Stop  # type: ignore
+    _CONTROL_FLOW_TYPES += (_Stop,)
+except Exception:  # noqa: BLE001
+    pass
+
+
+def is_control_flow(exc: BaseException) -> bool:
+    """True for Streamlit's rerun/stop signals, which must never be swallowed."""
+    if _CONTROL_FLOW_TYPES and isinstance(exc, _CONTROL_FLOW_TYPES):
+        return True
+    return any(c.__name__ in _CONTROL_FLOW_NAMES for c in type(exc).__mro__)
+
+
+def _debug_enabled() -> bool:
+    return (os.environ.get("IDEAGRAPH_DEBUG") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def friendly_message(exc: BaseException) -> str:
+    """One actionable line for the most common failures."""
+    name = type(exc).__name__
+    raw = f"{name}: {exc}"
+    low = raw.lower()
+    status = None
+    resp = getattr(exc, "response", None)
+    code = getattr(resp, "status_code", None) or getattr(exc, "status_code", None)
+    if isinstance(code, int):
+        status = code
+    if status in (401, 403) or "unauthorized" in low or "invalid api key" in low or "incorrect api key" in low:
+        return "The AI provider rejected the API key; an admin should check it in Admin → LLM Provider."
+    if status == 429 or "rate limit" in low or "quota" in low or "too many requests" in low:
+        return "The AI provider's rate limit or quota is used up; wait a few minutes and try again."
+    if isinstance(exc, TimeoutError) or "timeout" in low or "timed out" in low:
+        return "The AI provider took too long to answer; try again, or pick a smaller run."
+    if (isinstance(exc, ConnectionError) or "proxyerror" in low or "connectionerror" in low
+            or "max retries" in low or "name or service not known" in low or "tunnel" in low):
+        return "The app could not reach the AI provider (network or proxy problem); try again shortly."
+    if isinstance(status, int) and 500 <= status < 600:
+        return "The AI provider is having an outage; try again in a few minutes."
+    try:
+        from novelty_swarm import humanize_llm_error
+        line = humanize_llm_error(raw)
+        if line and line != raw[:160]:
+            return line[0].upper() + line[1:] + "."
+    except Exception:  # noqa: BLE001
+        pass
+    return "Something went wrong on our side while doing this."
+
+
+@contextmanager
+def error_boundary(st: Any, where: str) -> Iterator[None]:
+    """Show a friendly error instead of a traceback; log the details.
+
+    Re-raises Streamlit control-flow exceptions (st.rerun / st.stop) and
+    anything that is not an Exception (KeyboardInterrupt, SystemExit).
+    """
+    try:
+        yield
+    except Exception as exc:  # noqa: BLE001
+        if is_control_flow(exc):
+            raise
+        incident = uuid.uuid4().hex[:8]
+        log.error("Incident %s in %s: %s\n%s", incident, where, exc,
+                  "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+        msg = (f"{friendly_message(exc)} (incident {incident}, while running {where}). "
+               "Please try again; if it keeps happening, share the incident id with the site owner.")
+        try:
+            st.error(msg)
+            if _debug_enabled():
+                st.exception(exc)
+        except Exception as ui_exc:  # noqa: BLE001
+            if is_control_flow(ui_exc):
+                raise
+            log.error("Incident %s: could not render the error message: %s", incident, ui_exc)

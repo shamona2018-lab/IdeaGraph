@@ -56,7 +56,11 @@ _GENERIC_IDEA = {
 
 def _topic_of(text: str) -> str:
     m = re.search(r"Topic:\s*(.+)", text)
-    return (m.group(1).strip() if m else "the topic")[:80]
+    topic = m.group(1).strip() if m else "the topic"
+    # The swarm's strategist appends "(angle: …)" to the topic a scout sees;
+    # echoing it into every placeholder would make all stub ideas look alike.
+    topic = re.sub(r"\s*\(angle:.*$", "", topic)
+    return topic[:80]
 
 
 def _seeded(text: str) -> float:
@@ -155,6 +159,26 @@ def _resolve_enums(obj: Any) -> Any:
     return obj
 
 
+_FLAVOUR = ("cohort", "ablation", "sensor", "graph", "causal", "sparse", "federated", "audit",
+            "curriculum", "retrieval", "symbolic", "privacy", "latency", "calibration", "robotics",
+            "genomics", "climate", "fairness", "compression", "simulation", "tutoring", "triage",
+            "multilingual", "provenance", "uncertainty", "energy", "wearable", "satellite",
+            "protein", "legal", "pricing", "logistics")
+
+
+def _vary_fields(obj: Dict[str, Any], prompt_text: str) -> None:
+    """Append a few prompt-seeded words to every prose field so two stub
+    ideas from different prompts are not lexically identical (otherwise the
+    swarm's near-duplicate folding collapses a demo run to one idea)."""
+    h = hashlib.md5(prompt_text.encode("utf-8", "ignore"), usedforsecurity=False).hexdigest()
+    for i, (k, v) in enumerate(list(obj.items())):
+        if k == "title" or not isinstance(v, str) or not v.startswith(f"[{TAG}]"):
+            continue
+        words = [_FLAVOUR[int(h[(i * 3 + j * 2) % 30:(i * 3 + j * 2) % 30 + 2], 16) % len(_FLAVOUR)]
+                 for j in range(4)]
+        obj[k] = f"{v} ({' '.join(words)})"
+
+
 def fill_template(prompt_text: str) -> str:
     """Return the JSON string the stub would answer for this prompt."""
     topic = _topic_of(prompt_text)
@@ -177,6 +201,7 @@ def fill_template(prompt_text: str) -> str:
             obj = _expand_lists(obj)
             obj = _resolve_enums(obj)
             if isinstance(obj, dict) and "title" in obj:
+                _vary_fields(obj, prompt_text)
                 # Make titles distinct per prompt so dedupe has work to do.
                 obj["title"] = f"{obj['title']} #{hashlib.md5(prompt_text.encode('utf-8','ignore'), usedforsecurity=False).hexdigest()[:4]}"
             return json.dumps(obj)

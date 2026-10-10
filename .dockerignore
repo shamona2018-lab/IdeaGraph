@@ -1,15 +1,24 @@
 # ── Don't bake secrets or dev artifacts into the image ─────────────────────
+# (.dockerignore patterns are anchored at the repo root; use **/ for "anywhere".
+#  preflight.py checks the critical entries below.)
 .env
 .env.*
+**/.env
 !.env.example
 
-# Databases / generated data
-data/*.db
-data/*.db-shm
-data/*.db-wal
+# Databases / per-user runtime state (created fresh in the container / volume).
+# Keep data/crossval/: those are reference datasets the reproduce scripts read.
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.db-journal
+**/*.sqlite
+**/*.sqlite3
 data/checkpoints/
 data/cache/
 data/.remember_token.json
+data/.session_recovery.json
+**/*.log
 output/
 
 # Python

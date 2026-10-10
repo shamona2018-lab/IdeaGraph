@@ -1,0 +1,82 @@
+"""Tests for the benchmark's arms, new metrics and blind pairwise judge."""
+from __future__ import annotations
+
+import json
+
+from benchmarks import novelty_bench as nb
+
+
+class _Resp:
+    def __init__(self, text):
+        self.text, self.success = text, True
+
+
+class _PrefersClient:
+    """Always picks whichever set contains the marker word."""
+
+    def __init__(self, marker):
+        self.marker = marker
+        self.calls = 0
+
+    def call(self, system, user, **kw):
+        self.calls += 1
+        s1 = user.split("Set 1:")[1].split("Set 2:")[0]
+        return _Resp(json.dumps({"winner": "1" if self.marker in s1 else "2", "reason": "x"}))
+
+
+class _PositionBiased:
+    def call(self, system, user, **kw):
+        return _Resp('{"winner": "1"}')
+
+
+def test_falsifiable_and_baseline_metrics():
+    ideas = [
+        {"title": "a", "falsification_criterion": "below 1 point refutes"},
+        {"title": "b", "hypothesis": "improves F1 by at least 3 points"},
+        {"title": "c", "hypothesis": "it is better", "baseline_to_beat": "BM25"},
+        {"title": "d", "method": "compare against a strong baseline"},
+    ]
+    out = nb.score_idea_set(ideas)
+    assert out["falsifiable"] == 0.5
+    assert out["baseline"] == 0.5
+
+
+def test_pairwise_needs_both_orders_to_agree():
+    a = [{"title": "WINNER idea"}]
+    b = [{"title": "plain idea"}]
+    c = _PrefersClient("WINNER")
+    r = nb.pairwise_judge("t", a, b, c)
+    assert r["winner"] == "a" and c.calls == 2
+    r2 = nb.pairwise_judge("t", b, a, c)
+    assert r2["winner"] == "b"
+    # A judge that always says "Set 1" is position-biased: it must come out a tie.
+    assert nb.pairwise_judge("t", a, b, _PositionBiased())["winner"] == "tie"
+
+
+def test_pairwise_table_names_arms():
+    sets = {"t1": {"v1": [{"title": "x"}], "v2": [{"title": "WINNER"}]},
+            "t2": {"v1": [{"title": "y"}]}}
+    rows = nb.pairwise_table(sets, "v1", "v2", _PrefersClient("WINNER"))
+    assert rows == [{"topic": "t1", "a": "v1", "b": "v2", "winner": "v2", "votes": "b/b"}]
+
+
+def test_arm_config_names():
+    assert not nb.arm_config("v1").plan
+    assert nb.arm_config("v2").plan
+    assert nb.arm_config("deep").critic
+    try:
+        nb.arm_config("nope")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown arm accepted")
+
+
+def test_run_arms_with_stand_in_model(tmp_path):
+    from novelty_swarm_ui import demo_client
+    rows, sets = nb.run_arms(["few-shot learning"], ["v1", "v2", "baseline"], demo_client(),
+                             save_dir=tmp_path)
+    assert {r["set"] for r in rows} == {"v1", "v2", "baseline"}
+    assert all("error" not in r for r in rows)
+    assert set(sets["few-shot learning"]) == {"v1", "v2", "baseline"}
+    assert len(list(tmp_path.glob("*.json"))) == 3

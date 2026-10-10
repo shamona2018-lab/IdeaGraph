@@ -27,7 +27,9 @@ st.set_page_config(
     page_title="IdeaGraph — AI-Powered Research Ideation Platform",
     page_icon="🧠",
     layout="wide",
-    initial_sidebar_state="expanded",
+    # "auto": expanded on desktop, collapsed on phones so the sidebar does
+    # not cover the whole first screen at 390px.
+    initial_sidebar_state="auto",
     menu_items={
         "About": (
             "**IdeaGraph** generates diverse, publication-grade research "
@@ -1125,6 +1127,15 @@ if not auth_ui.is_logged_in():
         render_landing_page()
     st.stop()
 
+# ── Is an LLM provider configured? (drives the demo-mode banner / card) ─────
+# provider_ready() never raises; if the import itself fails we assume a
+# provider is configured so configured users are never nagged.
+try:
+    from novelty_swarm_ui import provider_ready as _provider_ready
+    _provider_ok = bool(_provider_ready())
+except Exception:
+    _provider_ok = True
+
 
 # ── Background pipeline thread ────────────────────────────────────────────────
 def _run_pipeline_thread(
@@ -1554,6 +1565,13 @@ def _start_scientist(
     if preflight is None:
         return
     topic, budget, iterations = preflight
+
+    # Per-user hourly cap on full pipeline runs (IDEAGRAPH_PIPELINE_RUNS_PER_HOUR).
+    from run_guard import check_run_allowed, session_key
+    _ok, _why = check_run_allowed("pipeline", session_key(st.session_state))
+    if not _ok:
+        st.warning(_why)
+        return
 
     # Debate is a premium feature — strip it for free tier.
     if debate_enabled:
@@ -2017,7 +2035,13 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    _default_topic = st.session_state.pop("_preset_topic", None) or "large language model reasoning and planning"
+    # A preset or a "Start here" example sets _preset_topic once; remember it
+    # in _topic_seed so the box keeps showing it on later reruns (the widget
+    # is unkeyed, so a changed default would otherwise reset it).
+    _picked_topic = st.session_state.pop("_preset_topic", None)
+    if _picked_topic:
+        st.session_state["_topic_seed"] = _picked_topic
+    _default_topic = st.session_state.get("_topic_seed") or "large language model reasoning and planning"
     # Note: st.text_area doesn't accept `autocomplete` (only st.text_input
     # does). Browsers rarely flag textareas for autocomplete anyway, so we
     # leave it off here.
@@ -2205,6 +2229,12 @@ with st.sidebar:
 
     start_disabled = st.session_state.running
 
+    if not _provider_ok:
+        st.caption(
+            "⚠️ No AI provider is connected, so this run will fail. Add an API key "
+            "first, or use **Try demo mode** on the main page."
+        )
+
     if st.button(
         "Run Automated Scientist" if not st.session_state.running else "Running …",
         disabled=start_disabled,
@@ -2344,6 +2374,75 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# ── First-run guidance: "no AI provider" banner, Start-here card, demo ──────
+# Shown only while idle with nothing to look at; the banner only while no
+# provider is configured. Rules live in novelty_swarm_ui.onboarding_flags.
+_home_idle = not st.session_state.running and not st.session_state.done
+_ob_flags = {"show_card": False, "show_banner": False, "banner_demo_btn": False}
+try:
+    import novelty_swarm_ui as _nsui
+    _ob_flags = _nsui.onboarding_flags(
+        has_results=st.session_state.results is not None or st.session_state.done,
+        running=st.session_state.running,
+        dismissed=bool(st.session_state.get(_nsui.ONBOARD_DISMISSED_KEY)),
+        provider_ok=_provider_ok,
+        swarm_open=bool(st.session_state.get("_home_swarm_open")),
+    )
+    _ob_action = None
+    if _ob_flags["show_banner"]:
+        if _nsui.render_provider_banner(st, offer_demo=_ob_flags["banner_demo_btn"]):
+            _ob_action = "demo"
+    if _ob_flags["show_card"]:
+        _ob_action = _nsui.render_start_here(st, provider_ok=_provider_ok) or _ob_action
+    if _ob_action and _home_idle:
+        # Open the swarm at the top of the page (the card steps aside).
+        st.session_state["_home_swarm_open"] = True
+        st.session_state["_home_swarm_autorun"] = _ob_action == "demo"
+        st.rerun()
+
+    # Home-screen Novelty Swarm (quick brainstorm / demo). Only while idle:
+    # once results exist the same panel lives in Novelty Lab, and rendering
+    # both would duplicate its widget keys.
+    if _home_idle and st.session_state.get("_home_swarm_open"):
+        with st.container(border=True):
+            _hs_title, _hs_close = st.columns([5, 1])
+            _hs_title.markdown("#### 🐝 Quick brainstorm")
+            if _hs_close.button("Close", key="_home_swarm_close", use_container_width=True):
+                st.session_state["_home_swarm_open"] = False
+                st.rerun()
+            _home_ideas = st.session_state.setdefault("_home_swarm_ideas", [])
+            from run_guard import error_boundary as _error_boundary
+            with _error_boundary(st, "the quick brainstorm"):
+                _nsui.render_swarm_mode(
+                    st, {"topic": (topic_input or "").strip()}, _home_ideas,
+                    autorun_demo=bool(st.session_state.pop("_home_swarm_autorun", False)),
+                )
+            # Hand the swarm's ideas to the full results workspace (tabs,
+            # chat, export). Demo ideas are not auto-saved to the history.
+            _hs_res = st.session_state.get("_swarm_result") or {}
+            _hs_cands = _hs_res.get("candidates") or []
+            if _hs_cands and st.button(
+                f"📂 Open these {len(_hs_cands)} ideas in the full workspace",
+                key="_home_swarm_to_ws", use_container_width=True,
+                help="Shows them in the results tabs: compare, chat, refine and export.",
+            ):
+                _hs_demo = bool(_hs_res.get("demo"))
+                st.session_state.results = {
+                    "topic": f"[swarm{' demo' if _hs_demo else ''}] {_hs_res.get('topic', '')}",
+                    "ideas": [dict(c.get("idea") or {}) for c in _hs_cands],
+                    "coverage": 0.0, "mode": "novelty_swarm",
+                    "stats": {"elapsed_seconds": _hs_res.get("elapsed_s", 0), "estimated_cost_usd": 0},
+                }
+                st.session_state.done = True
+                st.session_state.running = False
+                st.session_state.error = None
+                st.session_state.result_saved = _hs_demo
+                st.session_state.progress_log = ["Opened from the Novelty Swarm."]
+                st.session_state["_home_swarm_open"] = False
+                st.rerun()
+except Exception as _ob_err:  # guidance must never take the page down
+    st.caption(f"(Getting-started guide unavailable: {type(_ob_err).__name__})")
+
 # Phase indicator (7 pipeline stages)
 def _phase_badge(label: str, active: bool, done: bool) -> str:
     if done:
@@ -2383,17 +2482,20 @@ if not any("Stage" in m for m in log):
     stage1_done = any("Phase 2" in m or "Ideation loop" in m for m in log)
     stage7_done = any("Pipeline complete" in m or "Coverage target" in m for m in log)
 
-row1 = st.columns(4)
-with row1[0]:
-    st.markdown(_phase_badge("Ideation", st.session_state.running and not stage1_done, stage1_done), unsafe_allow_html=True)
-with row1[1]:
-    st.markdown(_phase_badge("Experiment", stage1_done and not stage3_done, stage3_done), unsafe_allow_html=True)
-with row1[2]:
-    st.markdown(_phase_badge("Code & Run", stage3_done and not stage4_done, stage4_done), unsafe_allow_html=True)
-with row1[3]:
-    st.markdown(_phase_badge("Paper & Review", stage5_done and not stage7_done, stage7_done or results_ready), unsafe_allow_html=True)
+# The four grey "waiting" badges mean nothing on the idle home screen, so
+# they only show once a run is under way or finished.
+if not _home_idle:
+    row1 = st.columns(4)
+    with row1[0]:
+        st.markdown(_phase_badge("Ideation", st.session_state.running and not stage1_done, stage1_done), unsafe_allow_html=True)
+    with row1[1]:
+        st.markdown(_phase_badge("Experiment", stage1_done and not stage3_done, stage3_done), unsafe_allow_html=True)
+    with row1[2]:
+        st.markdown(_phase_badge("Code & Run", stage3_done and not stage4_done, stage4_done), unsafe_allow_html=True)
+    with row1[3]:
+        st.markdown(_phase_badge("Paper & Review", stage5_done and not stage7_done, stage7_done or results_ready), unsafe_allow_html=True)
 
-st.divider()
+    st.divider()
 
 # ── Live Dashboard (while running) ────────────────────────────────────────────
 if st.session_state.running or (st.session_state.done and not results_ready):
@@ -2558,12 +2660,20 @@ if st.session_state.running or (st.session_state.done and not results_ready):
     if st.session_state.running:
         _n_logs = len(st.session_state.progress_log)
         _elapsed_est = _n_logs * 2
+        # Latest plain-language step, so the user sees what is happening now.
+        import html as _html_run
+        _stage_now = next((m for m in reversed(_text_messages) if str(m).strip()), "Starting up…")
+        _stage_now = _html_run.escape(str(_stage_now).strip()[:140])
         st.markdown(
             f'<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;'
             f'padding:14px 18px;margin:8px 0">'
-            f'<span class="running-indicator">⚡ Pipeline running...</span>'
+            f'<span class="running-indicator">⚡ Generating ideas…</span>'
             f'<span style="color:#0369a1;font-size:0.85rem;margin-left:12px">'
             f'{_n_logs} steps completed | ~{_elapsed_est}s elapsed</span>'
+            f'<div style="color:#334155;font-size:0.85rem;margin-top:6px;word-break:break-word">'
+            f'Now: {_stage_now}</div>'
+            f'<div style="color:#64748b;font-size:0.78rem;margin-top:2px">'
+            f'A full run usually takes a few minutes. You can keep this tab open and wait.</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -2579,7 +2689,14 @@ elif st.session_state.running:
 
 # ── Error display + retry button ──────────────────────────────────────────────
 if st.session_state.error:
-    st.error(f"Pipeline error: {st.session_state.error}")
+    # One plain sentence with a next step; the raw text stays one click away.
+    try:
+        from novelty_swarm_ui import friendly_error as _friendly_error
+        st.error(_friendly_error(st.session_state.error))
+    except Exception:
+        st.error("The run stopped because of an error. Press Retry, or check the log below.")
+    with st.expander("Technical details"):
+        st.code(str(st.session_state.error)[:4000], language=None)
     _retry_col1, _retry_col2 = st.columns([1, 3])
     with _retry_col1:
         if st.button("Retry", type="primary", key="retry_btn"):
@@ -2587,7 +2704,7 @@ if st.session_state.error:
             st.session_state.done = False
             st.rerun()
     with _retry_col2:
-        st.caption("Click Retry to go back to the run form, or check the log below.")
+        st.caption("Retry takes you back to the start screen with your settings kept.")
     with st.expander("Progress log"):
         for msg in st.session_state.progress_log:
             st.text(msg)
@@ -2649,6 +2766,17 @@ if results_ready:
         f'</div>',
         unsafe_allow_html=True,
     )
+
+    # Empty state: say why there is nothing and what to do next.
+    if not ideas:
+        st.info(
+            "This run finished without any ideas. That usually means the AI provider "
+            "did not answer (missing or rejected key, no network) or the topic was too "
+            "narrow. Check the **Log** tab for the reason, then try a broader topic "
+            "(**🏠 Home** at the bottom of this page takes you back to the start screen)."
+            + ("" if _provider_ok else " No AI provider is connected right now, so "
+               "**Try demo mode** on the start screen is the quickest way to see the app work.")
+        )
 
     # Key metrics row
     m1, m2, m3, m4, m5 = st.columns(5)
@@ -6002,7 +6130,9 @@ if results_ready:
             except ImportError as _e:
                 st.error(f"novelty_swarm unavailable: {_e}")
             else:
-                _render_swarm(st, results, ideas)
+                from run_guard import error_boundary as _error_boundary
+                with _error_boundary(st, "the Novelty Swarm"):
+                    _render_swarm(st, results, ideas)
 
         # ── Mode A: Adversarial novelty critic ──────────────────────────
         elif _novelty_mode == "adversarial":
@@ -11567,22 +11697,25 @@ elif not st.session_state.running and not st.session_state.done:
 
     _uid_hub = st.session_state.get("user_id")
     _username = st.session_state.get("username", "Researcher")
+    import html as _html_hub
 
     # ── Welcome banner ──────────────────────────────────────────────────────
-    st.markdown(
-        f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
-        f'border:1px solid #bae6fd;border-radius:14px;padding:24px 22px;margin-bottom:16px">'
-        f'<div style="font-size:24px;font-weight:700;color:#0c4a6e;margin-bottom:6px">'
-        f'👋 Welcome back, {_username}</div>'
-        f'<div style="font-size:14px;color:#0369a1;line-height:1.5">'
-        f'Enter a research topic in the sidebar and click '
-        f'<b>Run Automated Scientist</b> to generate ideas.</div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
+    # (Skipped while the Start-here card above says the same thing.)
+    if not _ob_flags["show_card"]:
+        st.markdown(
+            f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
+            f'border:1px solid #bae6fd;border-radius:14px;padding:24px 22px;margin-bottom:16px">'
+            f'<div style="font-size:24px;font-weight:700;color:#0c4a6e;margin-bottom:6px">'
+            f'👋 Welcome back, {_html_hub.escape(str(_username))}</div>'
+            f'<div style="font-size:14px;color:#0369a1;line-height:1.5">'
+            f'Enter a research topic in the sidebar and click '
+            f'<b>Run Automated Scientist</b> to generate ideas.</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
     # ── Onboarding tutorial (new users) ───────────────────────────────────
-    if _uid_hub:
+    if _uid_hub and not _ob_flags["show_card"]:
         onboard = engagement.get_onboarding_state(_uid_hub)
         if not onboard.get("tutorial_dismissed") and not onboard.get("completed"):
             step_idx = min(onboard.get("step", 0), len(engagement.ONBOARDING_STEPS) - 1)

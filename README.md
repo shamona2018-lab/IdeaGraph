@@ -13,7 +13,7 @@ Built around a pluggable LLM provider layer (DeepSeek, OpenAI, Groq, Gemini, Azu
 - **💬 Chat-with-result** — per-result conversational refinement, persistent across sessions, with click-to-jump idea index
 - **🎨 Visual abstracts** — paper-figure-style images via FLUX, Google Imagen, Gemini Flash Image, or Veo 3 video clips
 - **🎛️ Interactive QD (iQD)** — freeze / prune cells, directed crossover between any two parent ideas under a user constraint
-- **🐝 Novelty Swarm** — one click runs 12 specialised idea agents in parallel (analogy, heretic, TRIZ contradiction, inversion, extremum, future-back, failure antibody, counterfactual literature, underserved cohort, null result, composable primitive, stakeholder Pareto), a judge agent scores every idea, near-duplicates fold, the best ideas from different agents are cross-bred, and you get one ranked list with a plain-language *why this is new* per idea. Round 2+ re-allocates budget to the agents that scored best
+- **🐝 Novelty Swarm** — one click runs 12 specialised idea agents in parallel (analogy, heretic, TRIZ contradiction, inversion, extremum, future-back, failure antibody, counterfactual literature, underserved cohort, null result, composable primitive, stakeholder Pareto), a judge agent scores every idea, near-duplicates fold, the best ideas from different agents are cross-bred, and you get one ranked list with a plain-language *why this is new* per idea. Round 2+ re-allocates budget to the agents that scored best. In the Balanced and Deep presets a **strategist** first maps the topic into distinct angles (each breaks a settled assumption and borrows from a far field) and spreads the agents across them, a **novelty reviewer** gives the top ideas a supervisor-panel review (proceed / revise / stop, nearest competitor, where the novelty really lives, threats with fixes), a **reviser** rewrites them to answer the threats with a falsification criterion and a baseline to beat (kept only if it scores at least as well), and the final list is ordered for variety
 - **🔎 Prior-art report** — per-idea list of the nearest *existing* works from arXiv, Semantic Scholar and OpenAlex, with links, similarity and a verdict band (likely published / closely related / distinct / open)
 - **🔮 Bayesian Surprise** — information-theoretic novelty (1 − cos(P, P|H)) as a sort mode, distinct from LLM-judge novelty bias
 - **⚔️ Debate Fitness** — σ(τ · margin) from T rounds of Proposer vs Critic dialogue per idea
@@ -139,28 +139,48 @@ inside the app. The run is labelled as a demo everywhere it appears.
 
 ## Publish online
 
+**What you (the owner) must supply**
+
+- [ ] An LLM provider key (e.g. `DEEPSEEK_API_KEY`) plus `IDEAGRAPH_PROVIDER` / `IDEAGRAPH_MODEL`
+- [ ] A hosting account: Fly.io or Render (both have manifests here); any Docker host works
+- [ ] `APP_BASE_URL`: the https URL the host gives you, or your own domain (optional)
+- [ ] `ADMIN_USER_IDS`: your user id, after you register your account (usually `1`)
+- [ ] Optional: Stripe keys (`STRIPE_SECRET_KEY`, `STRIPE_PUBLIC_KEY`, `STRIPE_WEBHOOK_SECRET`,
+      `STRIPE_PRICE_PRO/_TEAM/_ENTERPRISE`) for paid plans
+
+**Deploy steps**
+
 ```bash
-python preflight.py --production     # readiness check: provider key, public URL, admin, secrets, DB
-docker build -t ideagraph:latest .   # slim non-root image with healthcheck
+cp .env.example .env                 # fill in the values above
+python preflight.py --production     # must end with READY
+docker build -t ideagraph:latest .   # optional local test: slim, non-root, healthcheck
 docker run --env-file .env -p 8510:8510 ideagraph:latest
 ```
 
-Before going public, make sure `preflight.py --production` reports READY. It checks that a real
-LLM key is set, that `APP_BASE_URL` is your https domain (share links and Stripe return URLs
-depend on it), that `ADMIN_USER_IDS` names your account, and that no token or `.env` file is
-committed. `--network` additionally probes arXiv, Semantic Scholar and OpenAlex, which the
-prior-art report needs. CI (`.github/workflows/ci.yml`) runs the same preflight plus the test
-suite on every push.
+- **Fly.io** (`fly.toml`): `fly launch --no-deploy --copy-config`, `fly secrets import < .env`,
+  `fly volumes create ideagraph_data --size 1`, `fly deploy`. Then
+  `fly secrets set APP_BASE_URL=https://<app>.fly.dev`.
+- **Render** (`render.yaml`): push to GitHub, then New → Blueprint → pick the repo, fill the
+  secret env vars, deploy. Set `APP_BASE_URL` to the Render URL and redeploy.
+- **Railway, Heroku, Cloud Run**: deploy the Dockerfile as is. The image listens on the `$PORT`
+  the host injects and falls back to 8510. A VPS can use `docker-compose.yml`; Streamlit
+  Community Cloud runs `app.py` directly with the `.env` values in its Secrets panel.
 
-Hosting that works without changes: any Docker host. Two manifests are included:
+`preflight.py --production` checks the provider key, the https `APP_BASE_URL`, the admin ids,
+that no token or `.env` is committed or copied into the image (`.dockerignore`), that visitors
+cannot see tracebacks, that XSRF protection is on, and that run limits are enabled. `--network`
+also probes arXiv, Semantic Scholar and OpenAlex. CI runs preflight and the tests on every push.
 
-- **Fly.io** — `fly.toml`: `fly launch --no-deploy --copy-config`, `fly secrets import < .env`,
-  `fly volumes create ideagraph_data --size 1`, `fly deploy`.
-- **Render** — `render.yaml`: New → Blueprint → pick the repo, fill the secret env vars, deploy.
+**Rate limits.** `run_guard.check_run_allowed` gives each signed-in user (or session) `IDEAGRAPH_RUNS_PER_HOUR` expensive runs
+per sliding hour (default 30). `IDEAGRAPH_SWARM_RUNS_PER_HOUR` and
+`IDEAGRAPH_PIPELINE_RUNS_PER_HOUR` override it per kind; `0` disables the limit. The REST API
+has its own per-IP limit (`RL_IP_LIMIT` / `RL_IP_WINDOW`). Counts live in memory, per process.
 
-Railway, a VPS with `docker-compose.yml`, or Streamlit Community Cloud (runs `app.py` directly;
-put the `.env` values into its Secrets panel) also work. Whichever host you pick, set
-`APP_BASE_URL` to the https URL it gives you.
+**Error details.** `.streamlit/config.toml` sets `client.showErrorDetails = "none"`, so visitors
+see a plain message, never a traceback. Actions wrapped in `run_guard.error_boundary` add an
+incident id and a next step; the full traceback goes to the server log (search it for the id). To debug locally, run
+`IDEAGRAPH_DEBUG=1 STREAMLIT_CLIENT_SHOW_ERROR_DETAILS=full streamlit run app.py`. Never set
+these on the public deployment.
 
 ## Benchmark and head-to-head protocol
 
@@ -179,6 +199,18 @@ docstring, save its JSON, and run `--compare`. A reference run with the stand-in
 `benchmarks/results/reference_demo_balanced.md`; it shows the structure (12 agents, folding,
 baseline) and is **not** a quality claim, because the stand-in returns placeholder prose. Run it
 with a real provider to get the numbers that matter, and commit them next to it.
+
+To measure the strategist / review / revision upgrade against the swarm as first shipped, run the arms
+side by side, and with a real key add the blind pairwise judge (an LLM sees both sets in both orders;
+a set wins a topic only if it wins both):
+
+```bash
+python -m benchmarks.novelty_bench --arms v1,v2,baseline --topics "T1" "T2" "T3"
+python -m benchmarks.novelty_bench --arms v1,v2 --pairwise v1 v2 --topics "T1" "T2" "T3"
+```
+
+Besides the score, each row reports `falsifiable` (share of ideas stating what result would refute them)
+and `baseline` (share naming a baseline to beat), which is what the reviewer and reviser target.
 
 Every swarm result also carries 👍 / 👎 per idea and a run rating; they are stored in
 `idea_feedback` so you can measure usefulness with real users after you publish

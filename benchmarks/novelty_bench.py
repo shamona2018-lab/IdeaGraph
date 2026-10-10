@@ -21,6 +21,23 @@ Metrics per idea set (all in 0..1 unless noted)
   prior_art      optional: mean prior-art novelty (1 − max similarity to the
                  nearest published work) when run with --prior-art and network
   score          0.25·distinct + 0.25·diversity + 0.25·completeness + 0.25·quality
+  falsifiable    share of ideas that state what result would refute them (an
+                 explicit falsification criterion, or a hypothesis/outcome with
+                 a number to hit) — reported, not part of score
+  baseline       share of ideas that name a baseline to beat — reported only
+
+Arms (--arms): compare swarm configurations on the same topics.
+  v1        the swarm as first shipped: 12 agents, judge, dedupe, cross-breeds
+  v2        the current Balanced preset: v1 + strategist angles, novelty
+            review and revision of the top 3, diversity-aware order
+  deep      the Deep preset
+  baseline  one agent asked for the same number of ideas
+
+Blind pairwise judge (--pairwise A B, needs a real provider key): for each
+topic an LLM sees the two idea sets as "Set 1" and "Set 2" in both orders and
+picks the one with more novel, more actionable ideas. A set wins a topic only
+when it wins both orders; the output is a win/tie/loss count per topic. This
+is the closest the harness gets to "which would a researcher rather have".
 
 Protocol for a head-to-head
   1. Pick topics. Run the swarm:   python -m benchmarks.novelty_bench --topics "T1" "T2"
@@ -46,6 +63,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from itertools import combinations
@@ -79,6 +97,24 @@ def _judge_composite(idea: Dict[str, Any]) -> float:
     return composite_score({"quality": quality, "originality": axes.get("novelty", 0.5)})
 
 
+_NUM_RE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:%|pp|points?|x|×)?")
+
+
+def _is_falsifiable(idea: Dict[str, Any]) -> bool:
+    if str(idea.get("falsification_criterion") or "").strip():
+        return True
+    text = f"{idea.get('hypothesis', '')} {idea.get('expected_outcome', '')}".lower()
+    return bool(_NUM_RE.search(text)) and any(
+        w in text for w in ("at least", "more than", "less than", "fewer", "reduce", "improve",
+                            "increase", "decrease", "outperform", "within", "margin", "refute", "fail"))
+
+
+def _names_baseline(idea: Dict[str, Any]) -> bool:
+    if str(idea.get("baseline_to_beat") or "").strip():
+        return True
+    return "baseline" in _idea_text(idea).lower()
+
+
 def score_idea_set(ideas: Iterable[Any], topic: str = "", prior_art: bool = False) -> Dict[str, Any]:
     items = [_coerce(i) for i in ideas]
     n = len(items)
@@ -106,6 +142,8 @@ def score_idea_set(ideas: Iterable[Any], topic: str = "", prior_art: bool = Fals
         "n": n, "distinct": round(distinct, 3), "diversity": round(diversity, 3),
         "completeness": round(completeness, 3), "quality": round(sum(comps) / n, 3),
         "best": round(max(comps), 3),
+        "falsifiable": round(sum(_is_falsifiable(i) for i in items) / n, 3),
+        "baseline": round(sum(_names_baseline(i) for i in items) / n, 3),
     }
     if prior_art:
         try:
@@ -169,6 +207,109 @@ def run_swarm_bench(topics: List[str], preset: str = "balanced", client: Any = _
     return rows
 
 
+def arm_config(arm: str) -> SwarmConfig:
+    """Swarm configuration for a named benchmark arm."""
+    if arm == "v1":
+        # The swarm as first shipped, before strategist / review / MMR.
+        return SwarmConfig(n_per_skill=2, rounds=1, judge=True, critic=False, prior_art=False,
+                           crossover_pairs=2)
+    if arm == "v2":
+        return _preset_config("balanced")
+    if arm == "deep":
+        return _preset_config("deep")
+    raise ValueError(f"unknown arm {arm!r}; choose from v1, v2, deep, baseline")
+
+
+ARMS = ("v1", "v2", "deep", "baseline")
+
+
+def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
+             prior_art: bool = False, save_dir: Optional[Path] = RESULTS_DIR,
+             ) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, List[Dict[str, Any]]]]]:
+    """Run every arm on every topic. Returns (rows, {topic: {arm: ideas}})."""
+    rows: List[Dict[str, Any]] = []
+    sets: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+    n_target = 12
+    for topic in topics:
+        sets[topic] = {}
+        for arm in arms:
+            t0 = time.time()
+            try:
+                if arm == "baseline":
+                    cfg = SwarmConfig(skills=("analogy",), n_per_skill=n_target, rounds=1, judge=False,
+                                      critic=False, prior_art=False, crossover_pairs=0,
+                                      dedupe_threshold=1.01)
+                else:
+                    cfg = arm_config(arm)
+                res = run_swarm(topic, cfg, claude_client=client)
+            except Exception as e:  # noqa: BLE001
+                rows.append({"set": arm, "topic": topic, "error": str(e)[:120]})
+                continue
+            ideas = [c.idea for c in res.candidates]
+            sets[topic][arm] = ideas
+            row = {"set": arm, "topic": topic, **score_idea_set(ideas, topic, prior_art),
+                   "agents_ok": sum(1 for s, v in res.skill_stats.items() if not v.error and s in SKILLS),
+                   "llm_calls": res.llm_calls, "elapsed_s": round(time.time() - t0, 1)}
+            rows.append(row)
+            if save_dir:
+                save_dir.mkdir(parents=True, exist_ok=True)
+                p = save_dir / f"{arm}_{_slug(topic)}_{int(time.time())}.json"
+                p.write_text(json.dumps({"topic": topic, "arm": arm, "ideas": ideas,
+                                         "config": cfg.to_dict()}, ensure_ascii=False, indent=2))
+                row["file"] = str(p)
+    return rows, sets
+
+
+_PAIRWISE_SYSTEM = (
+    "You compare two sets of research ideas on the same topic, as a senior "
+    "researcher choosing which set to hand a new PhD student. Prefer the set "
+    "whose best ideas are more genuinely novel (not the obvious next paper), "
+    "more specific and testable, and more likely to matter if they work. "
+    "Ignore length and formatting. Return ONLY JSON: "
+    '{"winner": "1" or "2" or "tie", "reason": "<one sentence>"}'
+)
+
+
+def _set_block(ideas: List[Any], k: int = 8) -> str:
+    out = []
+    for j, i in enumerate([_coerce(x) for x in ideas][:k], 1):
+        out.append(f"{j}. {i.get('title', '')}\n   Hypothesis: {str(i.get('hypothesis', ''))[:300]}"
+                   f"\n   Method: {str(i.get('method', ''))[:300]}")
+    return "\n".join(out) or "(empty)"
+
+
+def pairwise_judge(topic: str, a: List[Any], b: List[Any], client: Any) -> Dict[str, Any]:
+    """Blind A/B in both orders. winner is 'a', 'b' or 'tie' ('tie' unless
+    one set wins both orders)."""
+    votes = []
+    for first, second, label in ((a, b, ("a", "b")), (b, a, ("b", "a"))):
+        user = (f"Topic: {topic}\n\nSet 1:\n{_set_block(first)}\n\nSet 2:\n{_set_block(second)}\n")
+        try:
+            resp = client.call(system=_PAIRWISE_SYSTEM, user=user, max_tokens=200,
+                               temperature=0.0, json_mode=True)
+            txt = getattr(resp, "text", "") or ""
+            m = re.search(r"\{.*\}", txt, flags=re.S)
+            obj = json.loads(m.group(0)) if m else {}
+        except Exception:  # noqa: BLE001
+            obj = {}
+        w = str(obj.get("winner", "tie")).strip()
+        votes.append(label[0] if w == "1" else label[1] if w == "2" else "tie")
+    winner = votes[0] if votes[0] == votes[1] and votes[0] != "tie" else "tie"
+    return {"topic": topic, "winner": winner, "votes": votes}
+
+
+def pairwise_table(sets: Dict[str, Dict[str, List[Dict[str, Any]]]], arm_a: str, arm_b: str,
+                   client: Any) -> List[Dict[str, Any]]:
+    rows = []
+    for topic, by_arm in sets.items():
+        if arm_a in by_arm and arm_b in by_arm:
+            r = pairwise_judge(topic, by_arm[arm_a], by_arm[arm_b], client)
+            rows.append({"topic": topic, "a": arm_a, "b": arm_b,
+                         "winner": {"a": arm_a, "b": arm_b}.get(r["winner"], "tie"),
+                         "votes": "/".join(r["votes"])})
+    return rows
+
+
 # ── Comparing sets from anywhere ─────────────────────────────────────────────
 
 def load_idea_set(path: str | Path) -> Tuple[str, List[Any]]:
@@ -194,7 +335,7 @@ def compare(sets: Dict[str, List[Any]], topic: str = "", prior_art: bool = False
 # ── Output ───────────────────────────────────────────────────────────────────
 
 _COLS = ("rank", "set", "topic", "n", "distinct", "diversity", "completeness", "quality", "best",
-         "prior_art", "score", "agents_ok", "llm_calls", "elapsed_s", "error")
+         "prior_art", "score", "falsifiable", "baseline", "agents_ok", "llm_calls", "elapsed_s", "error")
 
 
 def to_markdown(rows: List[Dict[str, Any]], title: str = "Novelty benchmark") -> str:
@@ -205,8 +346,9 @@ def to_markdown(rows: List[Dict[str, Any]], title: str = "Novelty benchmark") ->
         lines.append("| " + " | ".join(str(r.get(c, "")) for c in cols) + " |")
     lines += ["", "Metrics: distinct = share surviving near-duplicate folding; diversity = mean pairwise "
               "lexical distance; completeness = share with all six fields; quality/best = heuristic judge "
-              "composite; score = mean of distinct, diversity, completeness, quality. See the module "
-              "docstring for the head-to-head protocol."]
+              "composite; score = mean of distinct, diversity, completeness, quality; falsifiable = share "
+              "stating what would refute them; baseline = share naming a baseline to beat. See the "
+              "module docstring for the head-to-head protocol."]
     return "\n".join(lines) + "\n"
 
 
@@ -223,10 +365,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--prior-art", action="store_true", help="also score prior-art novelty (network)")
     ap.add_argument("--compare", nargs="*", default=[], metavar="NAME=PATH",
                     help="score saved idea sets side by side")
+    ap.add_argument("--arms", default="", help="comma list of arms to run on --topics: "
+                    "v1,v2,deep,baseline (replaces the default swarm-vs-baseline run)")
+    ap.add_argument("--pairwise", nargs=2, metavar=("ARM_A", "ARM_B"), default=None,
+                    help="blind LLM pairwise judge between two arms (needs a real provider)")
     ap.add_argument("--out", default="", help="markdown output path (default: benchmarks/results/<ts>.md)")
     args = ap.parse_args(argv)
+    if args.pairwise and (args.demo or not args.arms):
+        ap.error("--pairwise needs --arms and a real provider (the stand-in model cannot judge)")
 
     rows: List[Dict[str, Any]] = []
+    extra_md: List[str] = []
     title = "Novelty benchmark"
     out = Path(args.out) if args.out else RESULTS_DIR / f"bench_{int(time.time())}.md"
     if args.topics:
@@ -235,8 +384,26 @@ def main(argv: Optional[List[str]] = None) -> int:
             from novelty_swarm_ui import demo_client
             client = demo_client()
             title += " (stand-in model: placeholder text, structure only)"
-        rows += run_swarm_bench(args.topics, args.preset, client, baseline=not args.no_baseline,
-                                prior_art=args.prior_art, save_dir=out.parent)
+        if args.arms:
+            arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+            bad = [a for a in arms if a not in ARMS]
+            if bad:
+                ap.error(f"unknown arm(s) {bad}; choose from {', '.join(ARMS)}")
+            arm_rows, sets_by_topic = run_arms(args.topics, arms, client, args.prior_art, out.parent)
+            rows += arm_rows
+            title = "Arms: " + " vs ".join(arms) + (title[len("Novelty benchmark"):] if args.demo else "")
+            if args.pairwise:
+                from novelty_swarm import _resolve_client
+                pw = pairwise_table(sets_by_topic, args.pairwise[0], args.pairwise[1],
+                                    _resolve_client(_AUTOLOAD))
+                extra_md = ["", f"## Blind pairwise judge: {args.pairwise[0]} vs {args.pairwise[1]}", "",
+                            "| topic | winner | votes (order 1 / order 2) |", "|---|---|---|"]
+                extra_md += [f"| {r['topic']} | {r['winner']} | {r['votes']} |" for r in pw]
+                wins = {k: sum(r["winner"] == k for r in pw) for k in (*args.pairwise, "tie")}
+                extra_md += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in wins.items())]
+        else:
+            rows += run_swarm_bench(args.topics, args.preset, client, baseline=not args.no_baseline,
+                                    prior_art=args.prior_art, save_dir=out.parent)
     if args.compare:
         sets: Dict[str, List[Any]] = {}
         topic = ""
@@ -251,7 +418,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         title = "Head-to-head: " + " vs ".join(sets)
     if not rows:
         ap.error("nothing to do: pass --topics and/or --compare")
-    md = to_markdown(rows, title)
+    md = to_markdown(rows, title) + ("\n".join(extra_md) + "\n" if extra_md else "")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(md, encoding="utf-8")
     print(md)

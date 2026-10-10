@@ -1,6 +1,20 @@
 # Streamlit settings that ship with the app (the Dockerfile copies this file).
+# These are production defaults: safe for a public deployment.
+#
+# Developers who want full tracebacks in the browser while working locally:
+#   STREAMLIT_CLIENT_SHOW_ERROR_DETAILS=full streamlit run app.py
+# (and IDEAGRAPH_DEBUG=1 to make run_guard.error_boundary show tracebacks too).
+# Full tracebacks are always written to the server log either way.
+
 [client]
 toolbarMode = "viewer"          # hide the developer toolbar ("Deploy", rerun, settings) from visitors
+showErrorDetails = "none"       # visitors see a generic message, never a traceback or exception text
+
+[server]
+enableXsrfProtection = true     # keep on: protects form posts / uploads from cross-site requests
+enableCORS = true
+maxUploadSize = 20              # MB; the app has no large uploads, keep the attack surface small
+maxMessageSize = 200            # MB; websocket payloads (large idea graphs / reports)
 
 [browser]
 gatherUsageStats = false
