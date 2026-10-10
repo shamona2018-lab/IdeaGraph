@@ -21,21 +21,40 @@ Built around a pluggable LLM provider layer (DeepSeek, OpenAI, Groq, Gemini, Azu
 - **🚦 Concurrency safety** — run-scoped release tokens, admin Active Runs panel for stuck-slot recovery
 - **🧪 270+ tests** — unit + integration + adversarial-verification workflows
 
-## Quick start
+## Run it on your own machine (recommended first step)
+
+Everything runs locally: the app, the database (SQLite in `data/`), and your keys stay on your
+computer. Only the LLM provider you configure is called over the network.
 
 ```bash
-# 1. Clone + install
-git clone https://github.com/YOUR-USERNAME/ideagraph.git
-cd ideagraph
+git clone https://github.com/shamona2018-lab/IdeaGraph.git
+cd IdeaGraph
+./run_local.sh            # macOS / Linux / WSL: creates .venv, installs, starts http://localhost:8510
+./run_local.sh --demo     # no API key yet? run with the built-in stand-in model (placeholder ideas)
+```
+
+On **Windows**, double-click `run_local.bat` (or run `run_local.bat --demo`). The first start
+installs dependencies and takes a few minutes; later starts take seconds.
+
+Then open `.env` (created from `.env.example` on first run) and set your provider:
+
+```bash
+IDEAGRAPH_PROVIDER=deepseek          # or openai, groq, gemini, azure, anthropic, kimi, xai
+DEEPSEEK_API_KEY=sk-...
+```
+
+Restart the launcher and the app uses real ideas instead of demo ones. You can also change the
+provider from inside the app under Admin → LLM Provider.
+
+Requirements: Python 3.10 or newer (3.12 is what CI uses), about 3 GB of disk for the
+dependencies (the semantic novelty model pulls in PyTorch), and no GPU.
+
+### Manual quick start
+
+```bash
 pip install -r requirements.txt
-
-# 2. Configure
-cp .env.example .env
-# Edit .env: set at minimum IDEAGRAPH_PROVIDER and the matching API key.
-
-# 3. Run the Streamlit app
-streamlit run app.py
-# → http://localhost:8510
+cp .env.example .env                 # set IDEAGRAPH_PROVIDER and the matching API key
+streamlit run app.py                 # → http://localhost:8510
 
 # OR run a one-shot pipeline from CLI:
 python main.py --topic "few-shot learning for medical NLP" --budget 0.10 --iterations 3
