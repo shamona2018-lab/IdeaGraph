@@ -179,7 +179,7 @@ def _score_chip(label: str, value: float, color: str) -> str:
 # ── Panel ────────────────────────────────────────────────────────────────────
 
 def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
-                      autorun_demo: bool = False) -> None:
+                      autorun_demo: bool = False, allow_add: bool = True) -> None:
     """The panel. ``autorun_demo=True`` launches one run with the stand-in
     model straight away (the home screen's "Try demo mode" button)."""
     st.markdown(
@@ -198,6 +198,8 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
     # Seed the topic through session_state (not `value=`) so the home screen's
     # example-topic buttons can fill it; re-seed when the caller's topic changes.
     seed = (results or {}).get("topic", "") if isinstance(results, dict) else ""
+    # Runs opened or saved from the swarm carry a "[swarm]" / "[swarm demo]" label.
+    seed = re.sub(r"^\[swarm[^\]]*\]\s*", "", str(seed or ""))
     if "_swarm_topic" not in st.session_state or st.session_state.get("_swarm_topic_seed") != seed:
         st.session_state["_swarm_topic"] = seed
         st.session_state["_swarm_topic_seed"] = seed
@@ -296,7 +298,8 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         # Demo runs hit the local stand-in model and cost nothing; real runs are capped
         # per user per hour (IDEAGRAPH_SWARM_RUNS_PER_HOUR / IDEAGRAPH_RUNS_PER_HOUR).
         from run_guard import check_run_allowed, session_key
-        allowed, why = check_run_allowed("swarm", session_key(st.session_state))
+        rg_key = session_key(st.session_state)
+        allowed, why = check_run_allowed("swarm", rg_key)
         if not allowed:
             st.warning(why)
             run_clicked = False
@@ -323,11 +326,17 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
                 d_out["demo"] = bool(demo)
                 st.session_state["_swarm_result"] = d_out
                 if result.error and not result.candidates:
+                    if not demo:
+                        from run_guard import refund_run
+                        refund_run("swarm", rg_key)    # every agent failed; don't count it
                     status.update(label="Swarm finished with no ideas", state="error", expanded=True)
                 else:
                     status.update(label=f"Swarm finished: {len(result.candidates)} ranked ideas",
                                   state="complete", expanded=False)
             except SwarmError as e:
+                if not demo:
+                    from run_guard import refund_run
+                    refund_run("swarm", rg_key)    # nothing ran; don't count it
                 status.update(label="Swarm could not start", state="error")
                 st.error(str(e))
                 return
@@ -339,10 +348,11 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
     d = st.session_state.get("_swarm_result")
     if not d:
         return
-    _render_result(st, d, ideas)
+    _render_result(st, d, ideas, allow_add=allow_add)
 
 
-def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> None:
+def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
+                   allow_add: bool = True) -> None:
     s = summarize(d)
     st.markdown("---")
     if is_demo_result(d):
@@ -455,8 +465,10 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> N
                     if c.get("revised") and idea.get("revision_note"):
                         st.caption(f"Revision: {idea['revision_note']}")
             b_add, b_up, b_down = st.columns([4, 1, 1])
-            if b_add.button("➕ Add this idea to the session", key=f"_swarm_add_{i}",
-                            use_container_width=True):
+            # On the home screen there is no Ideas tab yet; the caller offers
+            # "Open in the full workspace" instead (allow_add=False).
+            if allow_add and b_add.button("➕ Add this idea to the session", key=f"_swarm_add_{i}",
+                                          use_container_width=True):
                 ideas.append(dict(idea))
                 st.success("Added. It now shows in the Ideas tab with its swarm metadata.")
             if b_up.button("👍", key=f"_swarm_up_{i}", use_container_width=True, help="Useful"):
@@ -467,7 +479,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]]) -> N
     _render_run_feedback(st, d)
 
     a1, a2, a3, a4 = st.columns(4)
-    if a1.button("➕ Add all to session", use_container_width=True, key="_swarm_add_all"):
+    if allow_add and a1.button("➕ Add all to session", use_container_width=True, key="_swarm_add_all"):
         ideas.extend(dict(c.get("idea") or {}) for c in cands)
         st.success(f"Added {len(cands)} idea(s) to the session.")
         st.rerun()

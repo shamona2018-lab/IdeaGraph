@@ -302,15 +302,11 @@ def _env_limit(env: Mapping[str, str], name: str) -> Optional[int]:
 
 def check_rate_limit(env: Mapping[str, str], production: bool) -> Check:
     """run_guard's per-user run limit should be on for a public deployment."""
-    general = _env_limit(env, "IDEAGRAPH_RUNS_PER_HOUR")
-    effective = {"swarm": general, "pipeline": general}
-    for kind in effective:
-        specific = _env_limit(env, f"IDEAGRAPH_{kind.upper()}_RUNS_PER_HOUR")
-        if specific is not None:
-            effective[kind] = specific
-    disabled = [k for k, v in effective.items() if v is not None and v <= 0]
+    import run_guard
+    effective = {k: run_guard.runs_per_hour(k, env) for k in ("swarm", "pipeline")}
+    disabled = [k for k, v in effective.items() if v <= 0]
     if not disabled:
-        shown = ", ".join(f"{k} {v if v is not None else 30}/h" for k, v in effective.items())
+        shown = ", ".join(f"{k} {v}/h" for k, v in effective.items())
         return Check("ratelimit", PASS, f"Per-user run limits on ({shown})")
     return Check("ratelimit", WARN if production else PASS,
                  f"Run limit disabled for: {', '.join(disabled)}",

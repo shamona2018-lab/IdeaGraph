@@ -50,7 +50,7 @@ import traceback
 import uuid
 from collections import deque
 from contextlib import contextmanager
-from typing import Any, Deque, Dict, Iterator, Optional, Tuple
+from typing import Any, Deque, Dict, Iterator, Mapping, Optional, Tuple
 
 log = logging.getLogger("ideagraph.run_guard")
 
@@ -63,8 +63,8 @@ _runs: Dict[Tuple[str, str], Deque[float]] = {}
 
 # ── Rate limiting ───────────────────────────────────────────────────────────
 
-def _env_int(name: str) -> Optional[int]:
-    raw = (os.environ.get(name) or "").strip()
+def _env_int(name: str, env: Optional[Mapping[str, str]] = None) -> Optional[int]:
+    raw = ((os.environ if env is None else env).get(name) or "").strip()
     if not raw:
         return None
     try:
@@ -74,13 +74,37 @@ def _env_int(name: str) -> Optional[int]:
         return None
 
 
-def runs_per_hour(kind: str) -> int:
-    """Effective hourly limit for *kind*; a value <= 0 means unlimited."""
-    specific = _env_int(f"IDEAGRAPH_{(kind or '').strip().upper()}_RUNS_PER_HOUR")
+def runs_per_hour(kind: str, env: Optional[Mapping[str, str]] = None) -> int:
+    """Effective hourly limit for *kind*; a value <= 0 means unlimited.
+    Reads os.environ unless another mapping is passed (preflight does)."""
+    specific = _env_int(f"IDEAGRAPH_{(kind or '').strip().upper()}_RUNS_PER_HOUR", env)
     if specific is not None:
         return specific
-    general = _env_int("IDEAGRAPH_RUNS_PER_HOUR")
+    general = _env_int("IDEAGRAPH_RUNS_PER_HOUR", env)
     return DEFAULT_RUNS_PER_HOUR if general is None else general
+
+
+def _prune(t: float) -> None:
+    """Drop expired timestamps and the buckets they empty (caller holds _lock),
+    so the store only holds keys active in the last hour."""
+    for k in list(_runs):
+        q = _runs[k]
+        while q and q[0] <= t - WINDOW_S:
+            q.popleft()
+        if not q:
+            del _runs[k]
+
+
+def refund_run(kind: str, key: str) -> None:
+    """Give back the most recent run counted for (kind, key): for a run that
+    was refused or failed before doing any LLM work."""
+    bucket_key = ((kind or "").strip().lower(), str(key or "anonymous"))
+    with _lock:
+        q = _runs.get(bucket_key)
+        if q:
+            q.pop()
+            if not q:
+                del _runs[bucket_key]
 
 
 def check_run_allowed(kind: str, key: str, now: Optional[float] = None) -> Tuple[bool, str]:
@@ -95,9 +119,8 @@ def check_run_allowed(kind: str, key: str, now: Optional[float] = None) -> Tuple
     t = time.time() if now is None else float(now)
     bucket_key = ((kind or "").strip().lower(), str(key or "anonymous"))
     with _lock:
+        _prune(t)
         q = _runs.setdefault(bucket_key, deque())
-        while q and q[0] <= t - WINDOW_S:
-            q.popleft()
         if len(q) < limit:
             q.append(t)
             return True, ""
@@ -214,3 +237,23 @@ def error_boundary(st: Any, where: str) -> Iterator[None]:
             if is_control_flow(ui_exc):
                 raise
             log.error("Incident %s: could not render the error message: %s", incident, ui_exc)
+
+
+def show_error(st: Any, label: str, exc: BaseException) -> str:
+    """Inline version of error_boundary for code that already caught `exc`:
+    log the traceback under an incident id and show `label` plus one plain
+    line instead of the raw exception text. Returns the incident id."""
+    if not isinstance(exc, BaseException):      # some callers hold an error string
+        exc = RuntimeError(str(exc))
+    incident = uuid.uuid4().hex[:8]
+    log.error("Incident %s (%s): %s\n%s", incident, label, exc,
+              "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+    try:
+        st.error(f"{label.rstrip('.:')}. {friendly_message(exc)} (incident {incident})")
+        if _debug_enabled():
+            st.exception(exc)
+    except Exception as ui_exc:  # noqa: BLE001
+        if is_control_flow(ui_exc):
+            raise
+        log.error("Incident %s: could not render the error message: %s", incident, ui_exc)
+    return incident

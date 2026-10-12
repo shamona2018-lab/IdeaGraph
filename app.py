@@ -21,6 +21,7 @@ from collections import deque
 from typing import Any, Dict, List, Optional
 
 import streamlit as st
+from run_guard import show_error as _show_error
 
 # ── Page config (must be first Streamlit call) ────────────────────────────────
 st.set_page_config(
@@ -1561,17 +1562,20 @@ def _start_scientist(
     debate_enabled: bool = False,
     exec_timeout: int = 600, max_sci_iters: int = 2,
 ) -> None:
-    preflight = _preflight_run(topic, budget, iterations)
-    if preflight is None:
-        return
-    topic, budget, iterations = preflight
-
     # Per-user hourly cap on full pipeline runs (IDEAGRAPH_PIPELINE_RUNS_PER_HOUR).
-    from run_guard import check_run_allowed, session_key
-    _ok, _why = check_run_allowed("pipeline", session_key(st.session_state))
+    # Checked before _preflight_run, which reserves quota and a concurrency slot.
+    from run_guard import check_run_allowed, refund_run, session_key
+    _rg_key = session_key(st.session_state)
+    _ok, _why = check_run_allowed("pipeline", _rg_key)
     if not _ok:
         st.warning(_why)
         return
+
+    preflight = _preflight_run(topic, budget, iterations)
+    if preflight is None:
+        refund_run("pipeline", _rg_key)
+        return
+    topic, budget, iterations = preflight
 
     # Debate is a premium feature — strip it for free tier.
     if debate_enabled:
@@ -2288,7 +2292,7 @@ with st.sidebar:
                     else:
                         st.error("Failed to save")
                 except Exception as e:
-                    st.error(f"Error: {e}")
+                    _show_error(st, "Error", e)
 
     # ── Stripe return-flow banner ─────────────────────────────────────────
     # Surface the result of the Checkout verification done up top. Show
@@ -2347,7 +2351,7 @@ with st.sidebar:
                             st.markdown(f"**{s.get('topic', '')}**")
                             st.caption(f"{s.get('gap_type', '')} — {s.get('rationale', '')}")
                     except Exception as e:
-                        st.error(f"Recommender failed: {e}")
+                        _show_error(st, "Recommender failed", e)
 
 
 # ── Main area ─────────────────────────────────────────────────────────────────
@@ -2416,6 +2420,7 @@ try:
                 _nsui.render_swarm_mode(
                     st, {"topic": (topic_input or "").strip()}, _home_ideas,
                     autorun_demo=bool(st.session_state.pop("_home_swarm_autorun", False)),
+                    allow_add=False,
                 )
             # Hand the swarm's ideas to the full results workspace (tabs,
             # chat, export). Demo ideas are not auto-saved to the history.
@@ -3110,7 +3115,7 @@ if results_ready:
                             f"(q={q:.3f}, {ti.get('_topic', '')[:30]})"
                         )
             except Exception as e:
-                st.error(f"Analytics error: {e}")
+                _show_error(st, "Analytics error", e)
 
     # ── Tab 1: Archive heatmap ─────────────────────────────────────────────
     with tab_archive:
@@ -3757,7 +3762,7 @@ if results_ready:
                         except ImportError as _ie:
                             st.error(f"bayesian_surprise module missing: {_ie}")
                         except Exception as _e:
-                            st.error(f"Compute failed: {_e}")
+                            _show_error(st, "Compute failed", _e)
 
                     # ── Show histogram of computed scores ──────────────
                     _scored = [
@@ -3873,7 +3878,7 @@ if results_ready:
                         except ImportError as _ie:
                             st.error(f"debate_fitness module missing: {_ie}")
                         except Exception as _e:
-                            st.error(f"Compute failed: {_e}")
+                            _show_error(st, "Compute failed", _e)
 
                     _df_scored = [
                         i for i in filtered_ideas
@@ -4096,7 +4101,7 @@ if results_ready:
                                         share_url = create_share_url(uid, idea, results.get("topic", ""))
                                         st.session_state[f"_share_url_{i}"] = share_url
                                     except Exception as e:
-                                        st.error(f"Share error: {e}")
+                                        _show_error(st, "Share error", e)
                         with bk_fb_up:
                             if st.button("👍", key=f"fb_up_{i}", use_container_width=True,
                                          help="Mark as useful"):
@@ -5436,7 +5441,7 @@ if results_ready:
                     REGEN_MODES,
                 )
             except ImportError as _e:
-                st.error(f"idea_regenerator unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (idea_regenerator)", _e)
                 _regen = None
                 _regen_fresh = None
 
@@ -5649,7 +5654,7 @@ if results_ready:
                                 "**History** tab."
                             )
                         except Exception as _e:
-                            st.error(f"Save failed: {_e}")
+                            _show_error(st, "Save failed", _e)
 
                 _exp_c1, _exp_c2 = st.columns(2)
                 with _exp_c1:
@@ -5957,7 +5962,7 @@ if results_ready:
                                     "in your **History** tab."
                                 )
                             except Exception as _e:
-                                st.error(f"Save failed: {_e}")
+                                _show_error(st, "Save failed", _e)
 
                     _exp_pc1, _exp_pc2 = st.columns(2)
                     with _exp_pc1:
@@ -6128,7 +6133,7 @@ if results_ready:
             try:
                 from novelty_swarm_ui import render_swarm_mode as _render_swarm
             except ImportError as _e:
-                st.error(f"novelty_swarm unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (novelty_swarm)", _e)
             else:
                 from run_guard import error_boundary as _error_boundary
                 with _error_boundary(st, "the Novelty Swarm"):
@@ -6141,7 +6146,7 @@ if results_ready:
                     critique_novelty, attack_and_revise,
                 )
             except ImportError as _e:
-                st.error(f"novelty_critic unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (novelty_critic)", _e)
                 critique_novelty = None
 
             if not ideas:
@@ -6364,7 +6369,7 @@ if results_ready:
                     generate_from_contradictions_batch,
                 )
             except ImportError as _e:
-                st.error(f"contradiction_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (contradiction_ideation)", _e)
                 extract_contradictions = None
 
             if extract_contradictions is not None:
@@ -6496,7 +6501,7 @@ if results_ready:
                     ensemble_generate, available_providers,
                 )
             except ImportError as _e:
-                st.error(f"multi_llm_ensemble unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (multi_llm_ensemble)", _e)
                 ensemble_generate = None
 
             if ensemble_generate is not None:
@@ -6657,7 +6662,7 @@ if results_ready:
                     CONSTRAINT_LIBRARY,
                 )
             except ImportError as _e:
-                st.error(f"constraint_stacking unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (constraint_stacking)", _e)
                 generate_with_constraints = None
 
             if generate_with_constraints is not None:
@@ -6773,7 +6778,7 @@ if results_ready:
                     SCENARIOS,
                 )
             except ImportError as _e:
-                st.error(f"future_back_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (future_back_ideation)", _e)
                 imagine_future = None
 
             if imagine_future is not None:
@@ -6872,7 +6877,7 @@ if results_ready:
                     compute_frontier_concepts, generate_at_frontier,
                 )
             except ImportError as _e:
-                st.error(f"embedding_exploration unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (embedding_exploration)", _e)
                 compute_frontier_concepts = None
 
             if not ideas:
@@ -7004,7 +7009,7 @@ if results_ready:
             try:
                 from genetic_ideation import evolve, EvolutionResult
             except ImportError as _e:
-                st.error(f"genetic_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (genetic_ideation)", _e)
                 evolve = None
 
             if not ideas:
@@ -7178,7 +7183,7 @@ if results_ready:
                     generate_heretic_batch,
                 )
             except ImportError as _e:
-                st.error(f"heretic_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (heretic_ideation)", _e)
                 extract_dominant_beliefs = None
 
             if extract_dominant_beliefs is not None:
@@ -7314,7 +7319,7 @@ if results_ready:
                     PERSONAS, persona_swap, generate_under_persona,
                 )
             except ImportError as _e:
-                st.error(f"persona_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (persona_ideation)", _e)
                 PERSONAS = None
 
             if PERSONAS is not None:
@@ -7455,7 +7460,7 @@ if results_ready:
                     generate_from_counterfactual, counterfactual_batch,
                 )
             except ImportError as _e:
-                st.error(f"counterfactual_literature unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (counterfactual_literature)", _e)
                 LITERATURE_KINDS = None
 
             if LITERATURE_KINDS is not None:
@@ -7559,7 +7564,7 @@ if results_ready:
                     DEFAULT_DOMAINS, analogy_batch,
                 )
             except ImportError as _e:
-                st.error(f"analogy_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (analogy_ideation)", _e)
                 analogy_batch = None
 
             if analogy_batch is not None:
@@ -7652,7 +7657,7 @@ if results_ready:
                     DEFAULT_FAILURE_MODES, failure_mode_batch,
                 )
             except ImportError as _e:
-                st.error(f"failure_mode_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (failure_mode_ideation)", _e)
                 failure_mode_batch = None
 
             if failure_mode_batch is not None:
@@ -7747,7 +7752,7 @@ if results_ready:
             try:
                 from extremum_ideation import AXES, extremum_batch
             except ImportError as _e:
-                st.error(f"extremum_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (extremum_ideation)", _e)
                 AXES = None
 
             if AXES is not None:
@@ -7853,7 +7858,7 @@ if results_ready:
             try:
                 from inversion_ideation import ANSWER_TONES, inversion_batch
             except ImportError as _e:
-                st.error(f"inversion_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (inversion_ideation)", _e)
                 ANSWER_TONES = None
 
             if ANSWER_TONES is not None:
@@ -7946,7 +7951,7 @@ if results_ready:
             try:
                 from null_result_ideation import NULL_KINDS, null_result_batch
             except ImportError as _e:
-                st.error(f"null_result_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (null_result_ideation)", _e)
                 NULL_KINDS = None
 
             if NULL_KINDS is not None:
@@ -8046,7 +8051,7 @@ if results_ready:
                     COHORT_DIMENSIONS, underserved_cohort_batch,
                 )
             except ImportError as _e:
-                st.error(f"underserved_cohort_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (underserved_cohort_ideation)", _e)
                 COHORT_DIMENSIONS = None
 
             if COHORT_DIMENSIONS is not None:
@@ -8141,7 +8146,7 @@ if results_ready:
                     PRIMITIVE_KINDS, composable_primitive_batch,
                 )
             except ImportError as _e:
-                st.error(f"composable_primitive_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (composable_primitive_ideation)", _e)
                 PRIMITIVE_KINDS = None
 
             if PRIMITIVE_KINDS is not None:
@@ -8242,7 +8247,7 @@ if results_ready:
                     DEFAULT_ROLES, stakeholder_pareto_batch,
                 )
             except ImportError as _e:
-                st.error(f"stakeholder_pareto_ideation unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (stakeholder_pareto_ideation)", _e)
                 DEFAULT_ROLES = None
 
             if DEFAULT_ROLES is not None:
@@ -8370,7 +8375,7 @@ if results_ready:
                     corpus_anchored_batch,
                 )
             except ImportError as _e:
-                st.error(f"corpus_novelty unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (corpus_novelty)", _e)
                 ReferenceCorpus = None
 
             if ReferenceCorpus is not None:
@@ -9731,7 +9736,7 @@ if results_ready:
                 except ImportError:
                     st.error("idea_simulator module not available")
                 except Exception as e:
-                    st.error(f"Simulation error: {e}")
+                    _show_error(st, "Simulation error", e)
             else:
                 st.caption("Click **Run Visual Simulation** to generate the visualizations.")
 
@@ -9999,7 +10004,7 @@ if results_ready:
                     VENUE_PROFILES, score_idea, compare_venues, rank_ideas,
                 )
             except ImportError as _e:
-                st.error(f"acceptance_predictor unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (acceptance_predictor)", _e)
                 _venue_profiles = None
             else:
                 _venue_profiles = VENUE_PROFILES
@@ -10266,7 +10271,7 @@ if results_ready:
                     STRATEGY_LABELS,
                 )
             except ImportError as _e:
-                st.error(f"idea_provenance unavailable: {_e}")
+                _show_error(st, "This tool is not available on this server (idea_provenance)", _e)
                 extract_provenance = None
 
             if extract_provenance is not None:
@@ -10641,7 +10646,7 @@ if results_ready:
                             unsafe_allow_html=True,
                         )
                 except Exception as e:
-                    st.error(f"Matrix build error: {e}")
+                    _show_error(st, "Matrix build error", e)
 
             # Keep the legacy radar/details path below for additional context
             if False and len(selected) >= 2:
@@ -10758,7 +10763,7 @@ if results_ready:
                             else:
                                 st.warning("Mashup generation failed. Try different ideas.")
                         except Exception as e:
-                            st.error(f"Mashup error: {e}")
+                            _show_error(st, "Mashup error", e)
             else:
                 st.warning("Select two different ideas to mashup.")
 
@@ -10799,7 +10804,7 @@ if results_ready:
             else:
                 st.info("Run more pipelines and share ideas to generate trend predictions.")
         except Exception as e:
-            st.error(f"Trends error: {e}")
+            _show_error(st, "Trends error", e)
 
     # ── Collab Tab ────────────────────────────────────────────────────────
     with tab_collab:
@@ -10893,7 +10898,7 @@ if results_ready:
                 else:
                     st.info("Create a workspace or join one using an invite code.")
             except Exception as e:
-                st.error(f"Workspace error: {e}")
+                _show_error(st, "Workspace error", e)
 
     # ── Visual Abstract download on each idea card ────────────────────────
     # (handled via the export section and individual idea download)
@@ -10963,7 +10968,7 @@ if results_ready:
                                             st.success(f"Hybrid: **{hybrid.get('title', '')}**")
                                             st.write(f"**Method:** {hybrid.get('method', '')[:200]}")
                                     except Exception as e:
-                                        st.error(f"Synthesis failed: {e}")
+                                        _show_error(st, "Synthesis failed", e)
 
             # Refine Losers button
             st.divider()
@@ -10982,7 +10987,7 @@ if results_ready:
                         else:
                             st.info("No ideas could be refined.")
                     except Exception as e:
-                        st.error(f"Refinement failed: {e}")
+                        _show_error(st, "Refinement failed", e)
 
     # ── Papers Tab ────────────────────────────────────────────────────────
     with tab_papers:
@@ -11080,7 +11085,7 @@ if results_ready:
                             mime="text/markdown",
                         )
                     except Exception as e:
-                        st.error(f"Paper generation failed: {e}")
+                        _show_error(st, "Paper generation failed", e)
 
         # Show previously generated papers
         user_id = st.session_state.get("user_id")
@@ -11123,7 +11128,7 @@ if results_ready:
                             recs = recommender.recommend(all_user_ideas, past_topics)
                             st.session_state["recommendations"] = recs
                         except Exception as e:
-                            st.error(f"Recommendation failed: {e}")
+                            _show_error(st, "Recommendation failed", e)
 
                 recs = st.session_state.get("recommendations", [])
                 if recs:
@@ -11209,7 +11214,7 @@ if results_ready:
                                         st.markdown("**Defense:**")
                                         st.write(ce.get("defense", ""))
                         except Exception as e:
-                            st.error(f"Cross-domain synthesis failed: {e}")
+                            _show_error(st, "Cross-domain synthesis failed", e)
         else:
             st.info("Log in to use cross-domain synthesis.")
 
@@ -11314,7 +11319,7 @@ if results_ready:
                     st.session_state["_proposal_idea"] = selected_idea
                     st.success("Proposal generated!")
                 except Exception as e:
-                    st.error(f"Error: {e}")
+                    _show_error(st, "Error", e)
 
             if st.session_state.get("_proposal_md"):
                 st.markdown(st.session_state["_proposal_md"])
@@ -11378,7 +11383,7 @@ if results_ready:
                 else:
                     st.caption("No idea revisions detected. Ideas with parent_title will show lineage here.")
             except Exception as e:
-                st.error(f"Evolution tree error: {e}")
+                _show_error(st, "Evolution tree error", e)
         else:
             st.info("Run the pipeline first to see idea evolution.")
 
@@ -11389,7 +11394,7 @@ if results_ready:
             from growth import render_trending_feed
             render_trending_feed(st)
         except Exception as e:
-            st.error(f"Trending feed error: {e}")
+            _show_error(st, "Trending feed error", e)
 
     with tab_log:
         st.subheader("Progress Log")
@@ -11892,7 +11897,7 @@ elif not st.session_state.running and not st.session_state.done:
                 else:
                     st.info("Run a pipeline first to get ideas to mutate.")
             except Exception as e:
-                st.error(f"Mutation Lab error: {e}")
+                _show_error(st, "Mutation Lab error", e)
         else:
             st.info("Log in to use the Mutation Lab.")
 
@@ -11940,7 +11945,7 @@ elif not st.session_state.running and not st.session_state.done:
                 else:
                     st.info("Run a pipeline first.")
             except Exception as e:
-                st.error(f"Blind Review error: {e}")
+                _show_error(st, "Blind Review error", e)
         else:
             st.info("Log in to use Blind Peer Review.")
 
@@ -11997,7 +12002,7 @@ elif not st.session_state.running and not st.session_state.done:
 
                 st.caption(f"Dominant trait: **{_pers['dominant']}** | Blind spot: **{_pers['blind_spot']}**")
             except Exception as e:
-                st.error(f"Manifesto error: {e}")
+                _show_error(st, "Manifesto error", e)
         else:
             st.info("Log in to generate your manifesto.")
 
@@ -12240,7 +12245,7 @@ elif not st.session_state.running and not st.session_state.done:
                 })
 
         except Exception as e:
-            st.error(f"Mentor error: {e}")
+            _show_error(st, "Mentor error", e)
             st.caption("The mentor requires a working LLM provider. Check your API key in settings.")
 
     # ── Activity Feed Tab ─────────────────────────────────────────────────
@@ -12485,7 +12490,7 @@ elif not st.session_state.running and not st.session_state.done:
                             pass
 
         except Exception as e:
-            st.error(f"Agent Lab error: {e}")
+            _show_error(st, "Agent Lab error", e)
 
     # ── How it Works Tab ──────────────────────────────────────────────────
     if False:  # How it Works content folded into tab 11 above

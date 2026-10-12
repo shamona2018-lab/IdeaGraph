@@ -220,3 +220,55 @@ def test_session_key_prefers_user_then_stable_session_id():
     k1 = rg.session_key(state)
     assert k1.startswith("session:") and rg.session_key(state) == k1
     assert rg.session_key(None) == "session:unknown"
+
+
+def test_refund_gives_back_last_run_and_drops_empty_bucket(monkeypatch):
+    import run_guard as rg
+    rg.reset()
+    monkeypatch.setenv("IDEAGRAPH_SWARM_RUNS_PER_HOUR", "1")
+    assert rg.check_run_allowed("swarm", "u", now=100.0)[0]
+    assert not rg.check_run_allowed("swarm", "u", now=101.0)[0]
+    rg.refund_run("swarm", "u")
+    assert ("swarm", "u") not in rg._runs
+    assert rg.check_run_allowed("swarm", "u", now=102.0)[0]
+    rg.refund_run("swarm", "nobody")        # no-op
+    rg.reset()
+
+
+def test_expired_buckets_are_pruned(monkeypatch):
+    import run_guard as rg
+    rg.reset()
+    monkeypatch.delenv("IDEAGRAPH_RUNS_PER_HOUR", raising=False)
+    rg.check_run_allowed("swarm", "old", now=0.0)
+    rg.check_run_allowed("swarm", "new", now=rg.WINDOW_S + 10)
+    assert ("swarm", "old") not in rg._runs and ("swarm", "new") in rg._runs
+    rg.reset()
+
+
+def test_runs_per_hour_accepts_an_env_mapping():
+    import run_guard as rg
+    env = {"IDEAGRAPH_RUNS_PER_HOUR": "5", "IDEAGRAPH_PIPELINE_RUNS_PER_HOUR": "0"}
+    assert rg.runs_per_hour("swarm", env) == 5
+    assert rg.runs_per_hour("pipeline", env) == 0
+    assert rg.runs_per_hour("swarm", {}) == rg.DEFAULT_RUNS_PER_HOUR
+
+
+def test_show_error_logs_and_shows_one_plain_line(caplog, monkeypatch):
+    import run_guard as rg
+    monkeypatch.delenv("IDEAGRAPH_DEBUG", raising=False)
+
+    class _St:
+        def __init__(self):
+            self.errors, self.exceptions = [], []
+        def error(self, m): self.errors.append(m)
+        def exception(self, e): self.exceptions.append(e)
+
+    st = _St()
+    try:
+        raise ZeroDivisionError("division by zero")
+    except ZeroDivisionError as e:
+        inc = rg.show_error(st, "Analytics error:", e)
+    assert st.errors == [f"Analytics error. Something went wrong on our side while doing this. (incident {inc})"]
+    assert "division by zero" in caplog.text and not st.exceptions
+    rg.show_error(st, "Plain string error", "boom from a dict")     # strings are accepted
+    assert len(st.errors) == 2

@@ -280,3 +280,19 @@ def test_balanced_preset_switches_frontier_stages_on():
     assert not quick.plan and quick.review_top_k == 0
     off = ui.config_for("balanced", {"plan": False, "review_top_k": 0})
     assert ui.estimate_calls(off) < ui.estimate_calls(bal)
+
+
+def test_judge_sees_revision_fields():
+    p = ns._judge_prompt(_idea("t", falsification_criterion="F<1", baseline_to_beat="BM25"), "topic")
+    assert "Falsification criterion: F<1" in p and "Baseline to beat: BM25" in p
+    assert "Falsification" not in ns._judge_prompt(_idea("t"), "topic")
+
+
+def test_failed_critic_import_does_not_pin_old_originality(monkeypatch, topic_skills):
+    import sys
+    monkeypatch.setitem(sys.modules, "agents.novelty_critic", None)    # import fails
+    c = _RoleClient(verdict="revise", revision_helps=True)
+    res = ns.run_swarm("medical NLP", _cfg(review_top_k=1, critic=True), claude_client=c)
+    top = next(x for x in res.candidates if x.review)
+    assert top.revised
+    assert "critic_originality" not in top.scores

@@ -428,6 +428,11 @@ _JUDGE_SYSTEM = (
 
 
 def _judge_prompt(idea: Dict[str, Any], topic: str) -> str:
+    extra = ""
+    if idea.get("falsification_criterion"):
+        extra += f"Falsification criterion: {idea['falsification_criterion']}\n"
+    if idea.get("baseline_to_beat"):
+        extra += f"Baseline to beat: {idea['baseline_to_beat']}\n"
     return (
         f"Topic: {topic}\n\n"
         f"Title: {idea.get('title','')}\n"
@@ -436,6 +441,7 @@ def _judge_prompt(idea: Dict[str, Any], topic: str) -> str:
         f"Method: {idea.get('method','')}\n"
         f"Expected outcome: {idea.get('expected_outcome','')}\n"
         f"Risks: {idea.get('risk_assessment','')}\n"
+        + extra
     )
 
 
@@ -1003,6 +1009,7 @@ def run_swarm(
             else:
                 critiques[offset + k] = cr
                 c.scores["originality"] = round(_unit(getattr(cr, "originality_score", 0.0)), 4)
+                c.scores["critic_originality"] = c.scores["originality"]
                 with lock:
                     result.llm_calls += 1
             c.composite = composite_score(c.scores, cfg.weights)
@@ -1161,8 +1168,7 @@ def run_swarm(
             # keep their verdicts, since the revision targets rigor, not the core claim.
             if "prior_art" in c.scores:
                 trial.scores["prior_art"] = c.scores["prior_art"]
-            critic_ok = cfg.critic and not any(n.startswith("critic") for n in c.notes)
-            if critic_ok:
+            if "critic_originality" in c.scores:
                 trial.scores["originality"] = c.scores.get("originality", trial.scores["originality"])
             trial.composite = composite_score(trial.scores, cfg.weights)
             if trial.composite + 1e-9 >= c.composite:
