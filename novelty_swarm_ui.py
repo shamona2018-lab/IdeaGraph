@@ -344,8 +344,8 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
             run_clicked = False
     plan_reserved = False
     if run_clicked and not demo:
-        # With IDEAGRAPH_SWARM_COUNTS_AS_RUN=1 a real swarm run uses the plan's
-        # monthly runs like a pipeline run. Demo runs are always free.
+        # A real swarm run uses the plan's monthly runs like a pipeline run
+        # (IDEAGRAPH_SWARM_COUNTS_AS_RUN=0 turns that off). Demo runs are free.
         ok_plan, why_plan, plan_reserved = reserve_plan_run(st.session_state.get("user_id"))
         if not ok_plan:
             st.warning(why_plan)
@@ -630,8 +630,8 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
 
 def swarm_counts_as_run() -> bool:
     import os
-    # Off by default until the owner decides whether swarm runs use plan runs.
-    return os.environ.get("IDEAGRAPH_SWARM_COUNTS_AS_RUN", "0").strip().lower() in ("1", "true", "yes", "on")
+    # On by default (owner's decision, 2026-10-13); =0 makes swarm runs free.
+    return os.environ.get("IDEAGRAPH_SWARM_COUNTS_AS_RUN", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def reserve_plan_run(user_id: Any) -> Tuple[bool, str, bool]:

@@ -154,9 +154,11 @@ def test_refused_quota_blocks_the_run(quota, monkeypatch):
     assert quota.released == []
 
 
-def test_off_by_default(monkeypatch):
+def test_on_by_default_and_env_turns_it_off(monkeypatch):
     import novelty_swarm_ui as ui
     monkeypatch.delenv("IDEAGRAPH_SWARM_COUNTS_AS_RUN", raising=False)
+    assert ui.swarm_counts_as_run() is True
+    monkeypatch.setenv("IDEAGRAPH_SWARM_COUNTS_AS_RUN", "0")
     assert ui.swarm_counts_as_run() is False
     assert ui.reserve_plan_run(3) == (True, "", False)
 
