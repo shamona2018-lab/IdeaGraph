@@ -4925,6 +4925,30 @@ if results_ready:
                                             "(250M works across all fields), 10 "
                                             "results and Markdown export."
                                         )
+                                    # ── 🔗 Share the dated novelty check as a public page ──
+                                    _ns_uid = st.session_state.get("user_id")
+                                    if _pa_report is not None and _ns_uid:
+                                        if st.button(
+                                            "🔗 Share this novelty check",
+                                            key=f"{_pa_key}_share",
+                                            use_container_width=True,
+                                            help=(
+                                                "Creates a public page for this idea with the "
+                                                "report and the date it was run."
+                                            ),
+                                        ):
+                                            try:
+                                                from prior_art import _stamp as _pa_stamp
+                                                from sharing import create_share_url
+                                                _pa_stamp(idea, _pa_report)
+                                                st.session_state[f"{_pa_key}_share_url"] = create_share_url(
+                                                    int(_ns_uid), idea,
+                                                    results.get("topic", "") if isinstance(results, dict) else "",
+                                                )
+                                            except Exception as _ns_e:
+                                                _show_error(st, "Couldn't create the link", _ns_e)
+                                        if st.session_state.get(f"{_pa_key}_share_url"):
+                                            st.code(st.session_state[f"{_pa_key}_share_url"], language=None)
                                     # ── 🔔 Scoop watch: re-search daily, alert on new close papers ──
                                     _sw_uid = st.session_state.get("user_id")
                                     if _sw_uid and _plan_allows("scoop_watch"):

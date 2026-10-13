@@ -95,6 +95,17 @@ def render_shared_idea_page(token: str) -> bool:
     st.markdown("### 🎯 Hypothesis")
     st.write(idea.get("hypothesis", "N/A"))
 
+    # Novelty check: the prior-art report stamped on the idea, with its date,
+    # so a shared link doubles as a dated record of what existed then.
+    report = novelty_report(idea)
+    if report is not None:
+        try:
+            from prior_art import render_prior_art_html
+            st.markdown(f"### 🔎 Novelty check · {checked_on(report)}")
+            st.markdown(render_prior_art_html(report), unsafe_allow_html=True)
+        except Exception:
+            pass
+
     with st.expander("See more details"):
         st.markdown("**Resources**")
         st.write(idea.get("resources", "N/A"))
@@ -126,6 +137,22 @@ def render_shared_idea_page(token: str) -> bool:
     return True
 
 
+def novelty_report(idea: Dict[str, Any]):
+    """The prior-art report stamped on a shared idea, or None."""
+    try:
+        from prior_art import report_from_dict
+    except Exception:
+        return None
+    meta = idea.get("execution_meta") if isinstance(idea, dict) else None
+    return report_from_dict((meta or {}).get("prior_art")) if isinstance(meta, dict) else None
+
+
+def checked_on(report) -> str:
+    import time
+    ts = getattr(report, "generated_at", 0) or 0
+    return time.strftime("checked %Y-%m-%d %H:%M UTC", time.gmtime(ts)) if ts else "date unknown"
+
+
 def owner_watermarked(owner_id: Optional[int]) -> bool:
     """Shares by free-plan users carry the "Made with IdeaGraph Free" badge.
     Decided by the owner's plan now, so upgrading clears old shares too."""
@@ -139,8 +166,10 @@ def owner_watermarked(owner_id: Optional[int]) -> bool:
 def build_share_meta(idea: Dict[str, Any], topic: str) -> str:
     """Build OpenGraph HTML meta tags for social sharing."""
     title = html.escape(str(idea.get("title") or "Research Idea")[:100], quote=True)
+    report = novelty_report(idea)
+    lead = (f"{report.verdict_label} ({checked_on(report)}). " if report is not None else "")
     description = html.escape(
-        str(idea.get("motivation", "") or idea.get("method", "") or "")[:200], quote=True,
+        (lead + str(idea.get("motivation", "") or idea.get("method", "") or ""))[:200], quote=True,
     )
 
     return f"""
