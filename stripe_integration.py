@@ -79,6 +79,12 @@ PRICE_IDS = {
     "enterprise": os.getenv("STRIPE_PRICE_ENTERPRISE", ""),
 }
 
+# One-time prices for billing.CREDIT_PACKS, keyed by pack id.
+CREDIT_PRICE_IDS = {
+    "runs_20": os.getenv("STRIPE_PRICE_CREDITS_20", ""),
+    "runs_60": os.getenv("STRIPE_PRICE_CREDITS_60", ""),
+}
+
 
 TIER_LIMITS = {
     "free": {
@@ -209,6 +215,40 @@ def create_checkout_session(
         return None
 
 
+def create_credit_checkout_session(
+    user_id: int, pack_id: str, customer_email: str = "",
+) -> Optional[str]:
+    """One-time Checkout for a credit pack. Returns the URL, or None."""
+    if not is_configured():
+        return None
+    pack = billing.CREDIT_PACKS.get(pack_id)
+    price_id = CREDIT_PRICE_IDS.get(pack_id)
+    if not pack or not price_id:
+        return None
+    _init_stripe()
+    try:
+        session = stripe.checkout.Session.create(
+            payment_method_types=["card"],
+            line_items=[{"price": price_id, "quantity": 1}],
+            mode="payment",
+            customer_email=customer_email or None,
+            success_url=(
+                f"{APP_BASE_URL}/?checkout=success"
+                f"&session_id={{CHECKOUT_SESSION_ID}}"
+            ),
+            cancel_url=f"{APP_BASE_URL}/?checkout=cancel",
+            metadata={
+                "user_id": str(user_id), "kind": "credits",
+                "pack_id": pack_id, "runs": str(pack.runs),
+            },
+            client_reference_id=str(user_id),
+        )
+        return session.url
+    except Exception as e:
+        print(f"Stripe checkout error: {e}")
+        return None
+
+
 # ── Return-flow polling ─────────────────────────────────────────────────────
 
 def verify_and_apply_checkout(session_id: str) -> Dict[str, Any]:
@@ -256,6 +296,9 @@ def verify_and_apply_checkout(session_id: str) -> Dict[str, Any]:
         user_id = int(user_id_raw)
     except (TypeError, ValueError):
         return {"ok": False, "error": f"Couldn't resolve user_id from session ({user_id_raw!r})."}
+    if metadata.get("kind") == "credits":
+        return _apply_credit_purchase(session_id, user_id, metadata)
+
     tier = metadata.get("tier") or "pro"
     if tier not in TIER_LIMITS:
         return {"ok": False, "error": f"Unknown tier on session: {tier!r}"}
@@ -283,6 +326,27 @@ def verify_and_apply_checkout(session_id: str) -> Dict[str, Any]:
         "tier": tier,
         "stripe_customer_id": str(customer_id),
         "stripe_subscription_id": str(subscription_id),
+    }
+
+
+def _apply_credit_purchase(
+    session_id: str, user_id: int, metadata: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Credit a paid credit-pack session. The pack's run count comes from
+    our own catalog, not the session, and each session counts once."""
+    pack = billing.CREDIT_PACKS.get(metadata.get("pack_id") or "")
+    if not pack:
+        return {"ok": False, "error": f"Unknown credit pack on session: {metadata.get('pack_id')!r}"}
+    try:
+        added = db.add_run_credits(user_id, pack.runs, source=session_id)
+    except Exception as e:
+        return {"ok": False, "error": f"Persistence failed: {e}"}
+    return {
+        "ok": True,
+        "user_id": user_id,
+        "kind": "credits",
+        "credits": pack.runs,
+        "already_applied": not added,
     }
 
 

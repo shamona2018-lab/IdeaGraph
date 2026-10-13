@@ -13,7 +13,37 @@ import streamlit as st
 
 import db
 import newsletter
-from stripe_integration import format_tier_comparison, is_configured as stripe_configured
+from stripe_integration import format_tier_comparison
+
+
+def _start_tier_checkout(tier_key: str) -> None:
+    """Pricing-card button: sign up for Free, otherwise go to Stripe.
+
+    A visitor who isn't signed in is sent to sign in first; the chosen
+    tier is remembered and checkout opens right after (see
+    resume_pending_upgrade).
+    """
+    import billing
+
+    user_id = st.session_state.get("user_id")
+    if tier_key == "free" or not user_id:
+        if tier_key != "free":
+            st.session_state["_pending_upgrade_tier"] = tier_key
+        st.session_state["_show_auth"] = True
+        st.rerun()
+        return
+    billing.show_checkout_link(st, billing.start_upgrade_flow(int(user_id), tier_key))
+
+
+def resume_pending_upgrade(st_module, user_id) -> None:
+    """After sign-in, open the checkout the visitor picked on the landing page."""
+    tier_key = st_module.session_state.pop("_pending_upgrade_tier", None)
+    if not tier_key or not user_id:
+        return
+    import billing
+
+    st_module.markdown(f"**Finishing your {billing.PLANS[tier_key].label} upgrade**")
+    billing.show_checkout_link(st_module, billing.start_upgrade_flow(int(user_id), tier_key))
 
 
 def render_landing_page() -> None:
@@ -240,13 +270,7 @@ def render_landing_page() -> None:
                 unsafe_allow_html=True,
             )
             if st.button(tier_data["cta"], key=f"tier_{tier_key}", use_container_width=True):
-                if tier_key == "free":
-                    st.session_state["_show_auth"] = True
-                    st.rerun()
-                elif stripe_configured():
-                    st.info(f"Redirecting to checkout for {tier_data['name']}...")
-                else:
-                    st.warning("Payment system not configured yet. Contact support.")
+                _start_tier_checkout(tier_key)
 
     st.divider()
 

@@ -16,7 +16,7 @@ import json
 import os
 import sqlite3
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 _DB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -478,6 +478,29 @@ def migrate_db() -> None:
                     UNIQUE(referred_id)
                 );
             """)
+
+            # Migration 8: Run credits (prepaid runs on top of the plan's
+            # monthly quota) + a purchase log so a Stripe session is only
+            # ever credited once.
+            _try_exec(conn, """
+                CREATE TABLE IF NOT EXISTS run_credits (
+                    user_id    INTEGER PRIMARY KEY,
+                    balance    INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT    NOT NULL DEFAULT (datetime('now')),
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS credit_purchases (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id    INTEGER NOT NULL,
+                    credits    INTEGER NOT NULL,
+                    source     TEXT    NOT NULL UNIQUE,
+                    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+                );
+            """)
+
+            # Migration 9: Month the run counter belongs to, so
+            # runs_this_month starts over each calendar month.
+            _try_exec(conn, "ALTER TABLE subscriptions ADD COLUMN runs_period TEXT;")
 
         finally:
             conn.close()
@@ -1725,11 +1748,28 @@ def get_active_subscribers() -> List[Dict[str, Any]]:
 
 # ── Subscription operations ──────────────────────────────────────────────────
 
+def _current_period() -> str:
+    """Calendar month (UTC) that run counts belong to, e.g. '2026-10'."""
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def _roll_run_period(conn, user_id: int) -> None:
+    """Zero runs_this_month when the stored month isn't the current one."""
+    period = _current_period()
+    conn.execute(
+        "UPDATE subscriptions SET runs_this_month = 0, runs_period = ? "
+        "WHERE user_id = ? AND (runs_period IS NULL OR runs_period != ?)",
+        (period, user_id, period),
+    )
+
+
 def get_user_subscription(user_id: int) -> Dict[str, Any]:
     """Get user's subscription info. Creates free tier if none exists."""
     with _lock:
         conn = _get_conn()
         try:
+            _roll_run_period(conn, user_id)
+            conn.commit()
             row = conn.execute(
                 """SELECT id, user_id, tier, stripe_customer_id, stripe_subscription_id,
                           status, current_period_end, runs_this_month, created_at, updated_at
@@ -1796,6 +1836,7 @@ def increment_run_count(user_id: int) -> int:
                 "INSERT OR IGNORE INTO subscriptions (user_id, tier) VALUES (?, 'free')",
                 (user_id,),
             )
+            _roll_run_period(conn, user_id)
             conn.execute(
                 "UPDATE subscriptions SET runs_this_month = runs_this_month + 1 WHERE user_id = ?",
                 (user_id,),
@@ -1809,6 +1850,67 @@ def increment_run_count(user_id: int) -> int:
         finally:
             conn.close()
 
+
+
+# ── Run credits ───────────────────────────────────────────────────────────────
+
+def get_run_credits(user_id: int) -> int:
+    """Prepaid runs left for this user (0 when none were ever bought)."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            row = conn.execute(
+                "SELECT balance FROM run_credits WHERE user_id = ?", (user_id,),
+            ).fetchone()
+            return int(row["balance"]) if row else 0
+        finally:
+            conn.close()
+
+
+def add_run_credits(user_id: int, credits: int, source: str) -> bool:
+    """Add `credits` prepaid runs. `source` (a Stripe session id, or an
+    admin grant id) is recorded once: a repeat call with the same source
+    adds nothing and returns False."""
+    if credits <= 0:
+        raise ValueError("credits must be positive")
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO credit_purchases (user_id, credits, source) "
+                "VALUES (?, ?, ?)",
+                (user_id, int(credits), str(source)),
+            )
+            if cur.rowcount == 0:
+                conn.commit()
+                return False
+            conn.execute(
+                "INSERT INTO run_credits (user_id, balance) VALUES (?, ?) "
+                "ON CONFLICT(user_id) DO UPDATE SET "
+                "balance = balance + excluded.balance, updated_at = datetime('now')",
+                (user_id, int(credits)),
+            )
+            conn.commit()
+            return True
+        finally:
+            conn.close()
+
+
+def consume_run_credit(user_id: int) -> bool:
+    """Spend one prepaid run. Returns False when the balance is empty."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE run_credits SET balance = balance - 1, "
+                "updated_at = datetime('now') "
+                "WHERE user_id = ? AND balance > 0",
+                (user_id,),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
 
 def search_bookmarks(user_id: int, query: str, limit: int = 500) -> List[Dict[str, Any]]:
     """Search bookmarks by title, note, or tags. Capped at `limit` rows for safety."""

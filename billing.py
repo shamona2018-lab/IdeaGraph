@@ -37,6 +37,8 @@ Public API:
     effective_run_limit(user_id, tier)            → int (-1 = unlimited / exempt)
     plans_enforced() / is_exempt(user_id)         → bool
     locked_message(feature) / render_locked(st, feature)
+    CREDIT_PACKS / credit_balance(user_id)        → prepaid runs on top of the plan
+    start_credit_purchase(user_id, pack_id)       → like start_upgrade_flow
     plan_features(tier)                           → list[str]
     monthly_run_limit(tier)                       → int (-1 = unlimited)
     render_plan_card(st, user_id)                 → None
@@ -195,6 +197,35 @@ PLANS: Dict[str, Plan] = {
 
 
 DEFAULT_TIER: str = "free"
+
+
+# ── Run credit packs ─────────────────────────────────────────────────────────
+# One-time purchases that add prepaid runs on top of any plan's monthly
+# quota. Credits are only spent once the month's plan runs are used up,
+# and they don't expire. Stripe price ids live in STRIPE_PRICE_CREDITS_<N>.
+
+@dataclass
+class CreditPack:
+    pack_id: str
+    runs: int
+    price_usd: float
+    label: str
+
+
+CREDIT_PACKS: Dict[str, CreditPack] = {
+    "runs_20": CreditPack("runs_20", 20, 5.0, "20 extra runs"),
+    "runs_60": CreditPack("runs_60", 60, 12.0, "60 extra runs"),
+}
+
+
+def credit_balance(user_id: Optional[int]) -> int:
+    """Prepaid runs left for this user (0 without a DB or user)."""
+    if not user_id or not _HAS_DB:
+        return 0
+    try:
+        return int(db.get_run_credits(int(user_id)))
+    except Exception:
+        return 0
 
 
 # Tier ordering — used to decide if a "downgrade" warning should fire.
@@ -460,6 +491,85 @@ def render_locked(st_module, feature: str) -> None:
     st_module.info(locked_message(feature))
 
 
+def show_checkout_link(st_module, action: Dict[str, Any]) -> None:
+    """Send the browser to Stripe, or explain why no checkout is possible."""
+    url = action.get("checkout_url")
+    if not url:
+        st_module.info(action.get("message", ""))
+        return
+    # Streamlit can't programmatically redirect, but a prominent link +
+    # auto-open meta tag does the job.
+    st_module.success(
+        f"✅ Checkout session created. **[Click here to pay →]({url})**"
+    )
+    st_module.markdown(
+        f'<meta http-equiv="refresh" content="1; url={url}">',
+        unsafe_allow_html=True,
+    )
+    st_module.caption(
+        "Redirecting automatically in 1 second… If nothing happens, "
+        "click the link above."
+    )
+
+
+def start_credit_purchase(
+    user_id: int, pack_id: str, customer_email: str = "",
+) -> Dict[str, Any]:
+    """Like start_upgrade_flow, for a one-time credit pack."""
+    pack = CREDIT_PACKS.get(pack_id)
+    if not pack:
+        return {"error": f"unknown credit pack: {pack_id}"}
+    base = {"pack_id": pack_id, "checkout_url": None}
+    try:
+        import stripe_integration as _stripe_mod
+    except Exception:
+        return {**base, "message": _STRIPE_NOT_CONFIGURED_MSG}
+    if not _stripe_mod.is_configured():
+        return {**base, "message": _STRIPE_NOT_CONFIGURED_MSG}
+    if not _stripe_mod.CREDIT_PRICE_IDS.get(pack_id):
+        return {**base, "message": (
+            f"💳 Stripe is connected, but no price ID is set for the "
+            f"{pack.label} pack. Create a one-time ${pack.price_usd:g} "
+            f"product in Stripe and set STRIPE_PRICE_CREDITS_{pack.runs}."
+        )}
+    url = _stripe_mod.create_credit_checkout_session(
+        user_id=int(user_id), pack_id=pack_id,
+        customer_email=customer_email or "",
+    )
+    if not url:
+        return {**base, "message": (
+            "💳 Stripe rejected the checkout request. Check the server "
+            "log and Stripe dashboard → Events for the specific error."
+        )}
+    return {**base, "checkout_url": url,
+            "message": "Redirecting to Stripe Checkout…"}
+
+
+def render_credit_packs(st_module, user_id: int) -> None:
+    """Credit balance plus one buy button per pack."""
+    balance = credit_balance(user_id)
+    st_module.markdown(
+        "<div style='font-size:11px;color:#0369a1;font-weight:700;"
+        "text-transform:uppercase;letter-spacing:0.06em;"
+        "margin:18px 0 4px 0'>Extra runs</div>",
+        unsafe_allow_html=True,
+    )
+    st_module.caption(
+        f"{balance} prepaid run{'s' if balance != 1 else ''} left. "
+        "Used only after this month's plan runs run out; they don't expire."
+    )
+    cols = st_module.columns(len(CREDIT_PACKS))
+    for col, pack in zip(cols, CREDIT_PACKS.values()):
+        if col.button(
+            f"Buy {pack.label} — ${pack.price_usd:g}",
+            key=f"buy_credits_{pack.pack_id}",
+            use_container_width=True,
+        ):
+            show_checkout_link(
+                st_module, start_credit_purchase(int(user_id), pack.pack_id),
+            )
+
+
 def render_plan_card(st_module, user_id: Optional[int]) -> None:
     """Render a user-facing plan card: current tier, feature checklist,
     monthly usage bar, and CTAs to upgrade or downgrade.
@@ -551,6 +661,10 @@ def render_plan_card(st_module, user_id: Optional[int]) -> None:
                     for line in op.features:
                         st_module.markdown(f"- {line}")
 
+    # ── Run credits ─────────────────────────────────────────────────────
+    if user_id and not is_unlimited:
+        render_credit_packs(st_module, user_id)
+
     # ── Upgrade CTAs ────────────────────────────────────────────────────
     # Show buttons only for HIGHER tiers (upgrade direction).
     higher_tiers = [
@@ -573,25 +687,9 @@ def render_plan_card(st_module, user_id: Optional[int]) -> None:
                 use_container_width=True,
                 type="primary" if t == "pro" else "secondary",
             ):
-                _action = start_upgrade_flow(int(user_id), t)
-                _url = _action.get("checkout_url")
-                if _url:
-                    # Streamlit can't programmatically redirect, but a
-                    # prominent link + auto-open meta tag does the job.
-                    st_module.success(
-                        f"✅ Checkout session created. "
-                        f"**[Click here to pay →]({_url})**"
-                    )
-                    st_module.markdown(
-                        f'<meta http-equiv="refresh" content="1; url={_url}">',
-                        unsafe_allow_html=True,
-                    )
-                    st_module.caption(
-                        "Redirecting automatically in 1 second… If "
-                        "nothing happens, click the link above."
-                    )
-                else:
-                    st_module.info(_action.get("message", ""))
+                show_checkout_link(
+                    st_module, start_upgrade_flow(int(user_id), t),
+                )
 
     # No CTAs for the highest tier — just acknowledge.
     if plan.tier == "enterprise":
