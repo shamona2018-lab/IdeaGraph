@@ -98,13 +98,14 @@ def render_account_page(st_module, user_id: Optional[int]) -> None:
 
     st_module.divider()
 
-    # Six top-level sections as tabs — keeps the page scannable.
+    # Top-level sections as tabs — keeps the page scannable.
     (tab_profile, tab_security, tab_billing, tab_usage,
-     tab_data, tab_danger) = st_module.tabs([
+     tab_api, tab_data, tab_danger) = st_module.tabs([
         "👤 Profile",
         "🔒 Security",
         "💳 Plan & billing",
         "📈 Usage",
+        "🔑 API keys",
         "📦 My data",
         "⚠️ Danger zone",
     ])
@@ -117,6 +118,8 @@ def render_account_page(st_module, user_id: Optional[int]) -> None:
         _render_billing_tab(st_module, user_id)
     with tab_usage:
         _render_usage(st_module, user_id)
+    with tab_api:
+        _render_api_keys(st_module, user_id)
     with tab_data:
         _render_data_export(st_module, user_id)
     with tab_danger:
@@ -329,6 +332,46 @@ def _render_usage(st_module, user_id: int) -> None:
                 st_module.json(cost)
     except Exception:
         pass
+
+
+# ── Section: API keys ──────────────────────────────────────────────────────
+
+def _render_api_keys(st_module, user_id: int) -> None:
+    """Create and revoke personal keys for the REST API (api.py)."""
+    try:
+        import billing
+        import db
+    except Exception as e:
+        st_module.error(f"API keys unavailable: {e}")
+        return
+    if not billing.has_feature(user_id, "api_access"):
+        billing.render_locked(st_module, "api_access")
+        return
+    st_module.caption(
+        "Use a key as `Authorization: Bearer <key>` with the IdeaGraph "
+        "REST API. Each API run counts against your monthly runs, then "
+        "your extra runs."
+    )
+    new_key = st_module.session_state.pop("_new_api_key", None)
+    if new_key:
+        st_module.success("New key created. Copy it now; it won't be shown again.")
+        st_module.code(new_key, language=None)
+    label = st_module.text_input("Label (optional)", key="api_key_label", max_chars=80)
+    if st_module.button("Create API key", key="api_key_create", type="primary"):
+        st_module.session_state["_new_api_key"] = db.create_api_key(user_id, label)
+        st_module.rerun()
+    keys = db.list_api_keys(user_id)
+    if not keys:
+        st_module.caption("No active keys.")
+    for k in keys:
+        c1, c2 = st_module.columns([4, 1])
+        c1.markdown(
+            f"`{k['prefix']}…` {k.get('label') or ''} · created {k['created_at']}"
+            + (f" · last used {k['last_used_at']}" if k.get("last_used_at") else "")
+        )
+        if c2.button("Revoke", key=f"api_key_revoke_{k['id']}"):
+            db.revoke_api_key(user_id, int(k["id"]))
+            st_module.rerun()
 
 
 # ── Section: My data (export takeout) ──────────────────────────────────────

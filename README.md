@@ -125,6 +125,8 @@ If you want to ship this as a SaaS, set up Stripe (test mode first):
 
 The return-flow polling model means no public webhook URL is required for localhost development.
 
+Team and Enterprise users can create personal API keys under **Manage account → 🔑 API keys** and call the REST API (`uvicorn api:app --port 8502`) with `Authorization: Bearer ig_…`. Each API run counts against their monthly runs, then their extra-run credits, and a key only sees its owner's runs. On a public server, set `API_BEARER_TOKEN` (operator access) or `API_ALLOW_ANONYMOUS=0` so tokenless calls are refused.
+
 ## Try it with no API key (stand-in LLM)
 
 ```bash
