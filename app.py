@@ -1047,6 +1047,23 @@ def _plan_allows(feature: str) -> bool:
         return True
 
 
+_PASS_OFFERS = {"n": 0}  # app.py re-runs top to bottom, so this resets each run
+
+
+def _plan_locked(feature: str, info: bool = False) -> None:
+    """Upgrade hint plus a day-pass offer, in place of a paid control."""
+    (st.info if info else st.caption)(_plan_locked_hint(feature))
+    try:
+        import billing
+        _PASS_OFFERS["n"] += 1
+        billing.render_pass_offer(
+            st, st.session_state.get("user_id"), feature,
+            key=f"day_pass_{feature}_{_PASS_OFFERS['n']}",
+        )
+    except Exception:
+        pass
+
+
 def _plan_locked_hint(feature: str) -> str:
     """Upgrade hint shown in place of a paid control."""
     try:
@@ -4406,7 +4423,7 @@ if results_ready:
                                         ("n_sample_variants", _n_samples_ok),
                                     ):
                                         if not _feat_ok:
-                                            st.caption(_plan_locked_hint(_locked_feat))
+                                            _plan_locked(_locked_feat)
 
                                     _cached_visual = (
                                         st.session_state.get(_visual_key)
@@ -4619,7 +4636,7 @@ if results_ready:
                                         _figset_ok = False
 
                                     if _figset_ok and not _plan_allows("multi_panel_figures"):
-                                        st.caption(_plan_locked_hint("multi_panel_figures"))
+                                        _plan_locked("multi_panel_figures")
                                     elif _figset_ok:
                                         st.markdown(
                                             "<div style='margin-top:18px;"
@@ -4918,7 +4935,7 @@ if results_ready:
                                                 except Exception as _cf_e:
                                                     _show_error(st, "Couldn't rank authors", _cf_e)
                                             else:
-                                                st.caption(_plan_locked_hint("collaborator_finder"))
+                                                _plan_locked("collaborator_finder")
                                     if not _pa_full:
                                         st.caption(
                                             "⭐ Pro adds Semantic Scholar + OpenAlex "
@@ -4981,7 +4998,7 @@ if results_ready:
                                             except Exception as _sw_e:
                                                 _show_error(st, "Couldn't start the watch", _sw_e)
                                     elif _sw_uid:
-                                        st.caption(_plan_locked_hint("scoop_watch"))
+                                        _plan_locked("scoop_watch")
 
                         # ── Chat-to-optimize panel ──────────────────────────────
                         # Lets the user converse with the LLM about THIS idea,
@@ -8812,7 +8829,7 @@ if results_ready:
                 _veo_ok = False
 
             if _veo_ok and not _plan_allows("video_generation"):
-                st.caption(_plan_locked_hint("video_generation"))
+                _plan_locked("video_generation")
             elif _veo_ok:
                 # Pull the catalog from the renderer module so adding
                 # a new VEO_ANIMATION_STYLES entry surfaces here
@@ -10417,7 +10434,7 @@ if results_ready:
                     except Exception as _mr_e:
                         _show_error(st, "Mock review unavailable", _mr_e)
                 else:
-                    st.caption(_plan_locked_hint("mock_review"))
+                    _plan_locked("mock_review")
 
     # ── Provenance Tab ─────────────────────────────────────────────────────
     # Per-idea provenance + within-subjects behavioral study (the CHI/FAccT
@@ -11180,7 +11197,7 @@ if results_ready:
         if not ideas:
             st.info("No ideas available. Run a pipeline first.")
         elif not _plan_allows("export_paper"):
-            st.info(_plan_locked_hint("export_paper"))
+            _plan_locked("export_paper", info=True)
         else:
             sorted_for_paper = sorted(ideas, key=lambda x: x.get("quality_score", 0), reverse=True)
             paper_idea_titles = [f"{i.get('title', 'Untitled')} (q={i.get('quality_score', 0):.2f})" for i in sorted_for_paper]
@@ -11608,7 +11625,7 @@ if results_ready:
                 except Exception as _gp_e:
                     _show_error(st, "Grant proposal unavailable", _gp_e)
             else:
-                st.caption(_plan_locked_hint("grant_proposal"))
+                _plan_locked("grant_proposal")
         else:
             st.info("Run the pipeline first to generate ideas for a proposal.")
 

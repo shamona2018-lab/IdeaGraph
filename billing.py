@@ -37,6 +37,7 @@ Public API:
     effective_run_limit(user_id, tier)            → int (-1 = unlimited / exempt)
     plans_enforced() / is_exempt(user_id)         → bool
     locked_message(feature) / render_locked(st, feature)
+    pass_eligible / pass_expiry / buy_day_pass / render_pass_offer
     CREDIT_PACKS / credit_balance(user_id)        → prepaid runs on top of the plan
     start_credit_purchase(user_id, pack_id)       → like start_upgrade_flow
     plan_features(tier)                           → list[str]
@@ -373,7 +374,67 @@ def has_feature(user_id: Optional[int], feature: str) -> bool:
         return True
     info = get_plan(user_id)
     plan = info.get("_plan") or PLANS[DEFAULT_TIER]
-    return feature in plan.unlocks
+    if feature in plan.unlocks:
+        return True
+    return bool(user_id) and pass_expiry(user_id, feature) is not None
+
+
+# ── Day passes: extra runs spent on 24 hours of one Pro feature ──────────────
+# The one-off purchase for people who need a Pro deliverable once (a grant
+# draft, a paper export) without subscribing. Team-only features (labs,
+# the API) aren't sold this way, so they keep selling the Team plan.
+PASS_COST_RUNS = 2
+PASS_HOURS = 24
+
+
+def pass_eligible(feature: str) -> bool:
+    return feature in FEATURE_IDS and required_tier(feature) == "pro"
+
+
+def pass_expiry(user_id: Optional[int], feature: str) -> Optional[str]:
+    """UTC expiry of an active day pass, or None."""
+    if not user_id or not _HAS_DB or not pass_eligible(feature):
+        return None
+    try:
+        expiry = db.active_feature_pass(int(user_id), feature)
+    except Exception:
+        return None
+    return expiry if isinstance(expiry, str) and expiry else None
+
+
+def buy_day_pass(user_id: int, feature: str) -> Dict[str, Any]:
+    """Spend PASS_COST_RUNS extra runs on PASS_HOURS of `feature`.
+    Returns {"expires_at"} or {"error"}."""
+    if not pass_eligible(feature):
+        return {"error": "That feature isn't sold as a day pass."}
+    if not _HAS_DB:
+        return {"error": "Day passes need the database."}
+    expires = db.buy_feature_pass(int(user_id), feature, PASS_COST_RUNS, PASS_HOURS)
+    if not expires:
+        return {"error": f"A day pass costs {PASS_COST_RUNS} extra runs; buy a run pack first."}
+    return {"expires_at": expires}
+
+
+def render_pass_offer(st_module, user_id: Optional[int], feature: str, key: str) -> None:
+    """Under a locked control: offer a day pass paid with extra runs."""
+    if not user_id or not pass_eligible(feature) or not plans_enforced():
+        return
+    bal = credit_balance(user_id)
+    if bal >= PASS_COST_RUNS:
+        if st_module.button(
+            f"Unlock for {PASS_HOURS}h with {PASS_COST_RUNS} extra runs (you have {bal})",
+            key=key,
+        ):
+            r = buy_day_pass(int(user_id), feature)
+            if r.get("error"):
+                st_module.warning(r["error"])
+            else:
+                st_module.rerun()
+    else:
+        st_module.caption(
+            f"Or unlock it for {PASS_HOURS} hours with {PASS_COST_RUNS} extra runs "
+            "(run packs are in Manage account)."
+        )
 
 
 def watermarked(user_id: Optional[int]) -> bool:

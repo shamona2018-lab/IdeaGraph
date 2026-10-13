@@ -582,6 +582,22 @@ def migrate_db() -> None:
                 CREATE INDEX IF NOT EXISTS idx_lab_members_user ON lab_members(user_id);
             """)
 
+            # Migration 13: Day passes — extra runs spent to unlock one paid
+            # feature for a limited time.
+            _try_exec(conn, """
+                CREATE TABLE IF NOT EXISTS feature_passes (
+                    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id       INTEGER NOT NULL,
+                    feature       TEXT    NOT NULL,
+                    credits_spent INTEGER NOT NULL,
+                    expires_at    TEXT    NOT NULL,
+                    created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_feature_passes_user
+                    ON feature_passes(user_id, feature, expires_at);
+            """)
+
         finally:
             conn.close()
 
@@ -2462,5 +2478,74 @@ def remove_lab_idea(lab_id: int, user_id: int, idea_id: int) -> bool:
             )
             conn.commit()
             return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+# ── Feature day passes ────────────────────────────────────────────────────
+
+def buy_feature_pass(user_id: int, feature: str, cost: int, hours: float) -> Optional[str]:
+    """Spend `cost` prepaid runs for `hours` of access to `feature`.
+    An active pass is extended rather than duplicated. Returns the new
+    expiry ('YYYY-MM-DD HH:MM:SS' UTC) or None when the balance is short."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE run_credits SET balance = balance - ?, updated_at = datetime('now') "
+                "WHERE user_id = ? AND balance >= ?",
+                (cost, user_id, cost),
+            )
+            if cur.rowcount == 0:
+                conn.rollback()
+                return None
+            row = conn.execute(
+                "SELECT max(expires_at) AS e FROM feature_passes "
+                "WHERE user_id = ? AND feature = ? AND expires_at > datetime('now')",
+                (user_id, feature),
+            ).fetchone()
+            start = row["e"] if row and row["e"] else None
+            expires = conn.execute(
+                "SELECT datetime(COALESCE(?, datetime('now')), ?) AS e",
+                (start, f"+{int(hours * 3600)} seconds"),
+            ).fetchone()["e"]
+            conn.execute(
+                "INSERT INTO feature_passes (user_id, feature, credits_spent, expires_at) "
+                "VALUES (?, ?, ?, ?)",
+                (user_id, feature, cost, expires),
+            )
+            conn.commit()
+            return expires
+        finally:
+            conn.close()
+
+
+def active_feature_pass(user_id: int, feature: str) -> Optional[str]:
+    """Expiry of the user's active pass for `feature`, or None."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            row = conn.execute(
+                "SELECT max(expires_at) AS e FROM feature_passes "
+                "WHERE user_id = ? AND feature = ? AND expires_at > datetime('now')",
+                (user_id, feature),
+            ).fetchone()
+            return row["e"] if row and row["e"] else None
+        finally:
+            conn.close()
+
+
+def list_feature_passes(user_id: int) -> List[Dict[str, Any]]:
+    """Active passes: [{"feature", "expires_at"}], soonest expiry first."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                "SELECT feature, max(expires_at) AS expires_at FROM feature_passes "
+                "WHERE user_id = ? AND expires_at > datetime('now') "
+                "GROUP BY feature ORDER BY expires_at",
+                (user_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
         finally:
             conn.close()
