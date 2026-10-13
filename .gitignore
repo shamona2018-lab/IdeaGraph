@@ -53,3 +53,6 @@ dist/
 
 # Runtime session tokens (written by auth_ui at login)
 data/.session_recovery.json
+
+# Swarm agent track record (runtime, per install)
+data/swarm_ledger*.json

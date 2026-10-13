@@ -29,3 +29,10 @@ def _reset_singletons():
         po._SINGLETONS.clear()
     except Exception:
         pass
+
+
+@pytest.fixture(autouse=True)
+def _isolated_swarm_ledger(tmp_path, monkeypatch):
+    """Swarm runs in tests must not write the real agent track record."""
+    monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER", str(tmp_path / "swarm_ledger.json"))
+    monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER_DEMO", str(tmp_path / "swarm_ledger_demo.json"))

@@ -94,21 +94,25 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "balanced": {
         "label": "⚖️ Balanced",
-        "blurb": "A strategist spreads all 12 agents across distinct angles, the top 3 ideas "
-                 "get a novelty review and a revision, and the list is ordered for variety. The default.",
+        "blurb": "A strategist spreads all 12 agents across distinct angles and away from the "
+                 "obvious ideas, the top 3 get a novelty review and a revision, the top 4 play a "
+                 "head-to-head tournament, and the list is ordered for variety. The default.",
         "skills": DEFAULT_SKILLS,
         "n_per_skill": 2, "rounds": 1, "judge": True, "critic": False,
         "prior_art": False, "crossover_pairs": 2,
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
+        "fence": True, "tournament_top_k": 4,
     },
     "deep": {
         "label": "🔬 Deep",
-        "blurb": "Strategist, two rounds with adaptive re-allocation, adversarial critic, "
-                 "prior-art check, 3 cross-breeds, and review plus revision of the top 6. Slow and thorough.",
+        "blurb": "Strategist and obvious-idea fence, two rounds with adaptive re-allocation, "
+                 "adversarial critic, prior-art check, 3 cross-breeds, review plus revision of the "
+                 "top 6 and a 6-idea tournament. Slow and thorough.",
         "skills": DEFAULT_SKILLS,
         "n_per_skill": 2, "rounds": 2, "judge": True, "critic": True,
         "prior_art": True, "crossover_pairs": 3,
         "plan": True, "review_top_k": 6, "revise": True, "diversity_lambda": 0.7,
+        "fence": True, "tournament_top_k": 6,
     },
 }
 DEFAULT_PRESET = "balanced"
@@ -141,6 +145,11 @@ def estimate_calls(cfg: SwarmConfig) -> int:
         calls += k                              # review
         if cfg.revise:
             calls += k * (2 if cfg.judge else 1)  # rewrite + re-judge
+    if cfg.fence:
+        calls += 1
+    t = min(int(cfg.tournament_top_k or 0), _ns.MAX_TOURNAMENT)
+    if t >= 2:
+        calls += t * (t - 1)                    # every pair, played twice
     return int(calls)
 
 
@@ -189,7 +198,9 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         'A strategist splits your topic into distinct angles, then twelve specialised idea agents '
         'work on it at the same time, each with a different creative move. A judge scores every '
         'idea, near-duplicates are folded, the best ideas from different agents are cross-bred, and '
-        'a novelty reviewer challenges the top ideas before a reviser strengthens them. You get one '
+        'a novelty reviewer challenges the top ideas before a reviser strengthens them. A consensus '
+        'agent first lists the obvious ideas so the others steer away from them, the top ideas meet '
+        'head to head, and the swarm remembers which agents deliver across your runs. You get one '
         'ranked list with a plain-language reason each idea is new. One click, no settings needed.'
         '</div>',
         unsafe_allow_html=True,
@@ -256,6 +267,20 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
             "crossover_pairs": pairs, "judge": judge, "critic": critic, "prior_art": prior,
             "plan": plan, "review_top_k": review_k,
         }
+        c10, c11, c12 = st.columns(3)
+        overrides["fence"] = c10.toggle(
+            "Obvious-idea fence", value=bool(base.get("fence", False)), key=k("_swarm_fence"),
+            help="One call lists the ideas most of the field would propose first. Agents are told "
+                 "to avoid them and each idea is scored on its distance from the nearest one.")
+        overrides["tournament_top_k"] = c11.slider(
+            "Tournament top", 0, _ns.MAX_TOURNAMENT, int(base.get("tournament_top_k", 0)),
+            key=k("_swarm_tourney"),
+            help="The top ideas meet head to head; each pair is judged twice with the order "
+                 "swapped so the judge cannot favour whichever idea it reads first.")
+        overrides["learn"] = c12.toggle(
+            "Learn from past runs", value=True, key=k("_swarm_learn"),
+            help="Gives more of the same budget to the agents whose ideas keep reaching the "
+                 "top across your runs. Every agent always keeps at least one idea.")
         # config_for drops None overrides, so "off" is spelled as the field itself.
         diversity_off = not diverse
     cfg = config_for(preset, overrides)
@@ -312,7 +337,8 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
                 icon = {"skill": "🤖", "judge": "⚖️", "critic": "🎯", "prior_art": "🔎",
                         "dedupe": "🧹", "crossover": "🧬", "allocate": "📊", "scout": "🚀",
                         "start": "🐝", "done": "✅", "plan": "🧭", "review": "🧐",
-                        "revise": "✍️", "diversify": "🌈"}.get(ev.get("phase"), "•")
+                        "revise": "✍️", "diversify": "🌈", "fence": "🚧",
+                        "tournament": "🏆", "learn": "📈"}.get(ev.get("phase"), "•")
                 if ev.get("ok") is False:
                     icon = "⚠️"
                 lines.append(f"{icon} {ev.get('msg','')}")
@@ -321,6 +347,9 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
 
             try:
                 client = demo_client() if demo else _AUTOLOAD
+                if cfg.learn and cfg.ledger_path is None:
+                    import swarm_ledger
+                    cfg.ledger_path = swarm_ledger.default_path(demo=bool(demo))
                 result = run_swarm(topic.strip(), cfg, claude_client=client, on_event=on_event)
                 d_out = result.to_dict()
                 d_out["demo"] = bool(demo)
@@ -408,6 +437,16 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                     f"borrows from: {a.get('far_domain')}" if a.get("far_domain") else "") if x)
                 st.markdown(f"- **{a.get('angle','')}**" + (f"  \n  {extra}" if extra else ""))
 
+    if d.get("obvious"):
+        with st.expander(f"🚧 {len(d['obvious'])} obvious ideas the swarm steered away from", expanded=False):
+            st.caption("A consensus agent wrote down what most of the field would propose first. "
+                       "Each ranked idea shows how far it lands from the closest of these.")
+            for o in d["obvious"]:
+                st.markdown(f"- **{o.get('title','')}**" + (f"  \n  {o['summary']}" if o.get("summary") else ""))
+    if d.get("matches"):
+        _render_tournament(st, d)
+    _render_leaderboard(st, d)
+
     cands = d.get("candidates") or []
     st.markdown(f"### {len(cands)} ranked idea(s)")
     for i, c in enumerate(cands, 1):
@@ -425,6 +464,14 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                     chips += _score_chip(ax, float(sc[ax]), "#0ea5e9")
             if "prior_art" in sc:
                 chips += _score_chip("prior-art novelty", float(sc["prior_art"]), "#8b5cf6")
+            if "beyond_obvious" in sc:
+                chips += _score_chip("beyond obvious", float(sc["beyond_obvious"]), "#ea580c")
+            tr = c.get("tournament") or {}
+            if tr.get("games"):
+                chips += (f'<span style="display:inline-block;background:#fef9c314;border:1px solid #ca8a0455;'
+                          f'color:#a16207;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;'
+                          f'margin:2px 4px 2px 0">🏆 {tr["wins"]}W {tr["losses"]}L {tr["draws"]}D · '
+                          f'Elo {float(tr["elo"]):.0f}</span>')
             st.markdown(chips, unsafe_allow_html=True)
             if c.get("why_novel"):
                 st.markdown(
@@ -522,12 +569,63 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             elapsed_s=float(d.get("elapsed_s") or 0), llm_calls=int(d.get("llm_calls") or 0),
             judge_mode=d.get("judge_mode") or "heuristic",
             angles=list(d.get("angles") or []),
+            obvious=list(d.get("obvious") or []),
         )
         md = result_to_markdown(md_src)
     except Exception:
         md = f"# Novelty Swarm — {d.get('topic','')}\n\n(markdown export unavailable)"
     a4.download_button("📥 Markdown", data=md, file_name=f"novelty_swarm_{int(time.time())}.md",
                        mime="text/markdown", use_container_width=True, key="_swarm_dl_md")
+
+
+def _render_tournament(st: Any, d: Dict[str, Any]) -> None:
+    matches = d.get("matches") or []
+    splits = sum(1 for m in matches if m.get("split"))
+    with st.expander(f"🏆 Head-to-head tournament: {len(matches)} match(es), {splits} split", expanded=False):
+        st.caption("Each pair was judged twice with the order swapped. A pair the judge decided "
+                   "differently depending on which idea came first counts as a draw.")
+        rows = []
+        for c in d.get("candidates") or []:
+            t = c.get("tournament") or {}
+            if t.get("games"):
+                rows.append({"Idea": (c.get("idea") or {}).get("title", "")[:80],
+                             "W": t["wins"], "L": t["losses"], "D": t["draws"],
+                             "Win rate": t["win_rate"], "Elo": round(float(t["elo"]))})
+        rows.sort(key=lambda r: (r["Win rate"], r["Elo"]), reverse=True)
+        st.dataframe(rows, use_container_width=True, hide_index=True)
+        for m in matches:
+            res = "draw (order-dependent)" if m.get("split") else f"winner: {m.get('winner','')}"
+            st.caption(f"{m.get('a','')[:50]} vs {m.get('b','')[:50]} → {res}"
+                       + (f" · {m['reason']}" if m.get("reason") else ""))
+
+
+def _render_leaderboard(st: Any, d: Dict[str, Any]) -> None:
+    try:
+        import swarm_ledger
+        path = swarm_ledger.default_path(demo=is_demo_result(d))
+        rows = swarm_ledger.leaderboard(swarm_ledger.load(path))
+    except Exception:  # noqa: BLE001
+        return
+    if not rows:
+        return
+    learned = d.get("learned_allocation") or {}
+    title = "📈 Agent track record across runs"
+    if is_demo_result(d):
+        title += " (demo runs only)"
+    with st.expander(title, expanded=False):
+        if learned:
+            st.caption("This run split round 1 by these records: "
+                       + ", ".join(f"{_skill_display(s)} {n}" for s, n in
+                                   sorted(learned.items(), key=lambda kv: -kv[1])))
+        else:
+            st.caption(f"Agents need {swarm_ledger.MIN_RUNS} runs of history before their record "
+                       "changes how the budget is split. Every agent always keeps at least one idea.")
+        st.dataframe([{
+            "Agent": _skill_display(r["skill"]), "Runs": r["runs"], "Ideas": r["ideas"],
+            "Top-5 rate": r["top_rate"], "Mean score": r["score"],
+            "Tournament": r["tournament"] if r["tournament"] is not None else "–",
+            "Track record": r["track_record"], "Steering budget": "yes" if r["learning"] else "not yet",
+        } for r in rows], use_container_width=True, hide_index=True)
 
 
 # ── Feedback (how real users judge the swarm) ────────────────────────────────
