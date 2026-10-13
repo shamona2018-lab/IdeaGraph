@@ -8,6 +8,8 @@ streamlit>=1.35.0
 plotly>=5.18.0
 pyvis>=0.3.2
 python-docx>=1.1.0
+# Stripe Checkout for paid plans (stripe_integration.py)
+stripe>=7.0
 fastapi>=0.110.0
 uvicorn>=0.29.0
 # Semantic (dense-embedding) novelty. sentence-transformers pulls in

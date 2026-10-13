@@ -17,18 +17,15 @@ What's in here:
     setting another user's tier (useful for comps, debugging, freeing
     a tester who hit a quota)
 
-What's deliberately NOT here:
-  - Real Stripe checkout. The "Upgrade" buttons currently surface a
-    placeholder "Stripe checkout would happen here". Wiring real Stripe
-    needs an API key, webhook endpoints, and a billing reconciliation
-    job — that's its own multi-day project. The data model + UI shape
-    is ready for it: just plug in `stripe.checkout.Session.create()` in
-    `start_upgrade_flow()` and add a `/stripe-webhook` route.
-  - Hard feature gates on existing functionality. `has_feature()` is
-    only called by NEW code that opts in. Existing features keep
-    working regardless of tier (we don't want to lock a paying user
-    out of a feature they already use just because we shipped this
-    file).
+Enforcement:
+  - This catalog is the single source of truth. stripe_integration's
+    TIER_LIMITS, the landing-page pricing table and the run quota in
+    production_optimization all read run counts and prices from here.
+  - has_feature() is checked by the app before paid controls (image
+    styles, N-sample variants, multi-panel figures, Veo, paper drafts).
+  - Admins (ADMIN_USER_IDS, default user 1) are exempt. Set
+    IDEAGRAPH_ENFORCE_PLANS=0 to turn off all limits and gates, e.g.
+    for a personal local install.
 
 Public API:
     PLANS                                         → dict[tier, plan_info]
@@ -36,6 +33,10 @@ Public API:
     get_plan(user_id)                             → dict
     set_plan(user_id, tier, persist=True)         → None
     has_feature(user_id, feature)                 → bool
+    required_tier(feature)                        → cheapest tier that unlocks it
+    effective_run_limit(user_id, tier)            → int (-1 = unlimited / exempt)
+    plans_enforced() / is_exempt(user_id)         → bool
+    locked_message(feature) / render_locked(st, feature)
     plan_features(tier)                           → list[str]
     monthly_run_limit(tier)                       → int (-1 = unlimited)
     render_plan_card(st, user_id)                 → None
@@ -43,6 +44,7 @@ Public API:
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -262,18 +264,65 @@ def monthly_run_limit(tier: str) -> int:
     return plan.monthly_run_limit
 
 
+def plans_enforced(env: Optional[Dict[str, str]] = None) -> bool:
+    """Whether plan limits and feature gates apply at all.
+
+    On by default. Set IDEAGRAPH_ENFORCE_PLANS=0 for a personal install
+    where every feature and unlimited runs should be available.
+    """
+    env = os.environ if env is None else env
+    raw = str(env.get("IDEAGRAPH_ENFORCE_PLANS", "1")).strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def _admin_ids(env: Optional[Dict[str, str]] = None) -> set:
+    """Admin user ids, parsed the same way as admin_dashboard.ADMIN_USER_IDS."""
+    env = os.environ if env is None else env
+    raw = env.get("ADMIN_USER_IDS", "")
+    ids = {int(x.strip()) for x in raw.split(",") if x.strip().isdigit()}
+    return ids or {1}
+
+
+def is_exempt(user_id: Optional[int]) -> bool:
+    """Admins, and everyone when plans aren't enforced, skip limits and gates."""
+    if not plans_enforced():
+        return True
+    try:
+        return bool(user_id) and int(user_id) in _admin_ids()
+    except (TypeError, ValueError):
+        return False
+
+
+def effective_run_limit(user_id: Optional[int], tier: str) -> int:
+    """Monthly run limit that actually applies to this user. -1 = unlimited."""
+    if is_exempt(user_id):
+        return -1
+    return monthly_run_limit(tier)
+
+
+def required_tier(feature: str) -> str:
+    """Cheapest tier that unlocks `feature` (DEFAULT_TIER if ungated)."""
+    for tier in sorted(PLANS, key=lambda t: _TIER_ORDER.get(t, 99)):
+        if feature in PLANS[tier].unlocks:
+            return tier
+    return DEFAULT_TIER
+
+
 def has_feature(user_id: Optional[int], feature: str) -> bool:
     """Check whether the user's plan unlocks `feature`.
 
     Permissive by default: unknown feature IDs return True (so adding
     feature checks in new code doesn't accidentally lock anyone out of
     something we haven't catalogued yet). For canonical feature IDs in
-    FEATURE_IDS, gating is enforced per plan.
+    FEATURE_IDS, gating is enforced per plan. Admins and installs with
+    IDEAGRAPH_ENFORCE_PLANS=0 get everything.
     """
     if not feature:
         return True
     if feature not in FEATURE_IDS:
         # Unknown / untracked feature → don't gate.
+        return True
+    if is_exempt(user_id):
         return True
     info = get_plan(user_id)
     plan = info.get("_plan") or PLANS[DEFAULT_TIER]
@@ -283,7 +332,7 @@ def has_feature(user_id: Optional[int], feature: str) -> bool:
 def runs_remaining(user_id: Optional[int]) -> int:
     """How many runs remain this month for this user. -1 for unlimited."""
     info = get_plan(user_id)
-    limit = info["_plan"].monthly_run_limit
+    limit = effective_run_limit(user_id, info["tier"])
     if limit < 0:
         return -1
     used = int(info.get("runs_this_month") or 0)
@@ -396,6 +445,21 @@ def start_upgrade_flow(
 
 # ── Streamlit UI helpers ────────────────────────────────────────────────────
 
+def locked_message(feature: str) -> str:
+    """One-line upgrade hint for a feature the user's plan doesn't include."""
+    plan = PLANS[required_tier(feature)]
+    name = FEATURE_IDS.get(feature, feature)
+    return (
+        f"{name} is included from the {plan.label} plan "
+        f"(${plan.price_usd_monthly:g}/mo). Upgrade from Manage account."
+    )
+
+
+def render_locked(st_module, feature: str) -> None:
+    """Show the upgrade hint in place of a gated control."""
+    st_module.info(locked_message(feature))
+
+
 def render_plan_card(st_module, user_id: Optional[int]) -> None:
     """Render a user-facing plan card: current tier, feature checklist,
     monthly usage bar, and CTAs to upgrade or downgrade.
@@ -406,7 +470,7 @@ def render_plan_card(st_module, user_id: Optional[int]) -> None:
     info = get_plan(user_id)
     plan: Plan = info["_plan"]
     used = int(info.get("runs_this_month") or 0)
-    limit = plan.monthly_run_limit
+    limit = effective_run_limit(user_id, plan.tier)
     is_unlimited = limit < 0
 
     # ── Header card ─────────────────────────────────────────────────────

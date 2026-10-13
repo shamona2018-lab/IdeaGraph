@@ -61,6 +61,7 @@ try:
 except ImportError:
     HAS_STRIPE = False
 
+import billing
 import db
 
 
@@ -119,6 +120,19 @@ TIER_LIMITS = {
 }
 
 
+# Run counts and prices come from billing.PLANS so the pricing page, the
+# account page and the quota check can't drift apart again. -1 = unlimited.
+for _tier, _limits in TIER_LIMITS.items():
+    _limits["runs_per_month"] = billing.monthly_run_limit(_tier)
+    _limits["price_usd"] = billing.PLANS[_tier].price_usd_monthly
+
+
+def runs_label(tier: str) -> str:
+    """'5 runs per month' / 'Unlimited runs' for the given tier."""
+    limit = billing.monthly_run_limit(tier)
+    return "Unlimited runs" if limit < 0 else f"{limit} runs per month"
+
+
 def is_configured() -> bool:
     """Check if Stripe is configured with API keys."""
     return HAS_STRIPE and bool(STRIPE_SECRET_KEY)
@@ -145,11 +159,13 @@ def can_run_pipeline(user_id: int) -> tuple:
     Check if user can run another pipeline.
     Returns (allowed: bool, reason: str).
     """
-    sub = db.get_user_subscription(user_id)
+    sub = db.get_user_subscription(user_id) or {}
     tier = sub.get("tier", "free")
     runs = sub.get("runs_this_month", 0)
-    limit = TIER_LIMITS[tier]["runs_per_month"]
+    limit = billing.effective_run_limit(user_id, tier)
 
+    if limit < 0:
+        return True, f"{runs} runs used this month ({tier.title()} plan, unlimited)"
     if runs >= limit:
         return False, f"You've used {runs}/{limit} runs this month on the {tier.title()} plan. Upgrade for more."
     return True, f"{runs}/{limit} runs used this month ({tier.title()} plan)"
@@ -425,9 +441,9 @@ def format_tier_comparison() -> Dict[str, Any]:
     return {
         "free": {
             "name": "Free",
-            "price": "$0",
+            "price": f"${billing.PLANS['free'].price_usd_monthly:g}",
             "features": [
-                "3 runs per month",
+                runs_label("free"),
                 "Up to 10 ideas per run",
                 "PDF export (watermarked)",
                 "Bookmarks & notes",
@@ -437,9 +453,9 @@ def format_tier_comparison() -> Dict[str, Any]:
         },
         "pro": {
             "name": "Pro",
-            "price": "$15/mo",
+            "price": f"${billing.PLANS['pro'].price_usd_monthly:g}/mo",
             "features": [
-                "Unlimited runs",
+                runs_label("pro"),
                 "Up to 50 ideas per run",
                 "PDF export (no watermark)",
                 "Full history & export",
@@ -451,9 +467,10 @@ def format_tier_comparison() -> Dict[str, Any]:
         },
         "team": {
             "name": "Team",
-            "price": "$49/mo",
+            "price": f"${billing.PLANS['team'].price_usd_monthly:g}/mo",
             "features": [
                 "Everything in Pro",
+                runs_label("team"),
                 "5 seats included",
                 "Shared workspace",
                 "API access",
@@ -464,9 +481,10 @@ def format_tier_comparison() -> Dict[str, Any]:
         },
         "enterprise": {
             "name": "Enterprise",
-            "price": "$299/mo",
+            "price": f"${billing.PLANS['enterprise'].price_usd_monthly:g}/mo",
             "features": [
                 "Everything in Team",
+                runs_label("enterprise"),
                 "Unlimited seats",
                 "White-label option",
                 "Custom models",

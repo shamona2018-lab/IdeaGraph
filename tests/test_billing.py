@@ -183,8 +183,8 @@ def test_has_feature_free_gates_pro_features():
         mock_db.get_user_subscription.return_value = {
             "tier": "free", "runs_this_month": 0,
         }
-        assert billing.has_feature(1, "multi_panel_figures") is False
-        assert billing.has_feature(1, "video_generation") is False
+        assert billing.has_feature(42, "multi_panel_figures") is False
+        assert billing.has_feature(42, "video_generation") is False
 
 
 def test_has_feature_pro_unlocks_pro_tier_features():
@@ -193,10 +193,10 @@ def test_has_feature_pro_unlocks_pro_tier_features():
         mock_db.get_user_subscription.return_value = {
             "tier": "pro", "runs_this_month": 0,
         }
-        assert billing.has_feature(1, "multi_panel_figures") is True
-        assert billing.has_feature(1, "n_sample_variants") is True
+        assert billing.has_feature(42, "multi_panel_figures") is True
+        assert billing.has_feature(42, "n_sample_variants") is True
         # but not team-tier features
-        assert billing.has_feature(1, "video_generation") is False
+        assert billing.has_feature(42, "video_generation") is False
 
 
 def test_has_feature_enterprise_unlocks_everything():
@@ -220,7 +220,7 @@ def test_runs_remaining_basic_math():
             "tier": "free", "runs_this_month": 3,
         }
         # free is 5/mo → 5 - 3 = 2 left
-        assert billing.runs_remaining(1) == 2
+        assert billing.runs_remaining(42) == 2
 
 
 def test_runs_remaining_clamps_at_zero():
@@ -229,7 +229,7 @@ def test_runs_remaining_clamps_at_zero():
         mock_db.get_user_subscription.return_value = {
             "tier": "free", "runs_this_month": 999,
         }
-        assert billing.runs_remaining(1) == 0
+        assert billing.runs_remaining(42) == 0
 
 
 def test_runs_remaining_unlimited_for_enterprise():
@@ -336,3 +336,131 @@ def test_render_admin_plan_override_no_users():
         mock_conn.return_value.execute.return_value = cur
         billing.render_admin_plan_override(st)
     assert st.info.called or st.error.called or st.markdown.called
+
+
+# ── Enforcement: admins, off-switch, single source of truth ────────────────
+
+def _free_user_db(mock_db, runs=0):
+    mock_db.get_user_subscription.return_value = {
+        "tier": "free", "runs_this_month": runs,
+    }
+
+
+def test_admin_user_is_exempt_from_gates_and_limits(monkeypatch):
+    """User 1 is the default admin and gets every feature, unlimited runs."""
+    monkeypatch.delenv("ADMIN_USER_IDS", raising=False)
+    monkeypatch.delenv("IDEAGRAPH_ENFORCE_PLANS", raising=False)
+    with patch.object(billing, "db") as mock_db, \
+         patch.object(billing, "_HAS_DB", True):
+        _free_user_db(mock_db, runs=50)
+        assert billing.has_feature(1, "video_generation") is True
+        assert billing.runs_remaining(1) == -1
+        assert billing.has_feature(42, "video_generation") is False
+
+
+def test_admin_ids_follow_env(monkeypatch):
+    monkeypatch.setenv("ADMIN_USER_IDS", "7, 8")
+    assert billing.is_exempt(7) is True
+    assert billing.is_exempt(1) is False
+    assert billing.is_exempt(None) is False
+
+
+def test_enforce_plans_off_switch_unlocks_everything(monkeypatch):
+    monkeypatch.setenv("IDEAGRAPH_ENFORCE_PLANS", "0")
+    with patch.object(billing, "db") as mock_db, \
+         patch.object(billing, "_HAS_DB", True):
+        _free_user_db(mock_db, runs=50)
+        assert billing.has_feature(42, "video_generation") is True
+        assert billing.has_feature(None, "multi_panel_figures") is True
+        assert billing.effective_run_limit(42, "free") == -1
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("1", True), ("", True), ("yes", True),
+    ("0", False), ("false", False), ("OFF", False), ("no", False),
+])
+def test_plans_enforced_parsing(raw, expected):
+    assert billing.plans_enforced({"IDEAGRAPH_ENFORCE_PLANS": raw}) is expected
+
+
+def test_anonymous_user_gets_free_tier_gates(monkeypatch):
+    monkeypatch.delenv("IDEAGRAPH_ENFORCE_PLANS", raising=False)
+    assert billing.has_feature(None, "multi_panel_figures") is False
+    assert billing.has_feature(None, "visual_abstract") is True
+
+
+def test_required_tier_is_cheapest_unlocking_plan():
+    assert billing.required_tier("visual_abstract") == "free"
+    assert billing.required_tier("multi_panel_figures") == "pro"
+    assert billing.required_tier("video_generation") == "team"
+    assert billing.required_tier("priority_queue") == "enterprise"
+
+
+def test_locked_message_names_plan_and_price():
+    msg = billing.locked_message("video_generation")
+    assert "Team" in msg and "$49/mo" in msg
+
+
+def test_stripe_tier_limits_match_plan_catalog():
+    """The quota the app enforces equals the quota the plan card shows."""
+    import stripe_integration as si
+    for tier, plan in billing.PLANS.items():
+        assert si.TIER_LIMITS[tier]["runs_per_month"] == plan.monthly_run_limit
+        assert si.TIER_LIMITS[tier]["price_usd"] == plan.price_usd_monthly
+
+
+def test_pricing_page_runs_line_matches_plan_catalog():
+    import stripe_integration as si
+    tiers = si.format_tier_comparison()
+    assert "5 runs per month" in tiers["free"]["features"]
+    assert "100 runs per month" in tiers["pro"]["features"]
+    assert "500 runs per month" in tiers["team"]["features"]
+    assert "Unlimited runs" in tiers["enterprise"]["features"]
+    assert tiers["pro"]["price"] == "$15/mo"
+    joined = " ".join(f for t in tiers.values() for f in t["features"])
+    assert "3 runs per month" not in joined
+
+
+def test_quota_enforcer_uses_plan_catalog_limit(monkeypatch):
+    """A free user is stopped at 5 runs (the advertised number), not 3."""
+    monkeypatch.delenv("IDEAGRAPH_ENFORCE_PLANS", raising=False)
+    monkeypatch.delenv("ADMIN_USER_IDS", raising=False)
+    from production_optimization import QuotaEnforcer
+    import db
+    q = QuotaEnforcer()
+    with patch.object(db, "get_user_subscription",
+                      return_value={"tier": "free", "runs_this_month": 4}):
+        ok, _ = q.try_acquire_run(42)
+        assert ok is True
+        q.release_run(42, success=False)
+    with patch.object(db, "get_user_subscription",
+                      return_value={"tier": "free", "runs_this_month": 5}):
+        ok, msg = q.try_acquire_run(42)
+        assert ok is False and "5" in msg
+    with patch.object(db, "get_user_subscription",
+                      return_value={"tier": "enterprise", "runs_this_month": 10**6}):
+        ok, _ = q.try_acquire_run(42)
+        assert ok is True
+
+
+def test_can_run_pipeline_handles_unlimited(monkeypatch):
+    monkeypatch.delenv("IDEAGRAPH_ENFORCE_PLANS", raising=False)
+    import stripe_integration as si
+    with patch.object(si.db, "get_user_subscription",
+                      return_value={"tier": "enterprise", "runs_this_month": 10**6}):
+        ok, msg = si.can_run_pipeline(42)
+        assert ok is True and "unlimited" in msg
+    with patch.object(si.db, "get_user_subscription",
+                      return_value={"tier": "free", "runs_this_month": 5}):
+        ok, _ = si.can_run_pipeline(42)
+        assert ok is False
+
+
+@pytest.mark.parametrize("feature", [
+    "all_image_styles", "n_sample_variants", "multi_panel_figures",
+    "video_generation", "export_paper",
+])
+def test_app_gates_paid_controls(feature):
+    """Each paid control in app.py checks the plan before rendering."""
+    src = (ROOT / "app.py").read_text(encoding="utf-8")
+    assert f'_plan_allows("{feature}")' in src

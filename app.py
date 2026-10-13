@@ -1037,6 +1037,24 @@ import auth_ui
 
 db.init_db()
 
+
+def _plan_allows(feature: str) -> bool:
+    """True when the signed-in user's plan includes a paid feature."""
+    try:
+        import billing
+        return billing.has_feature(st.session_state.get("user_id"), feature)
+    except Exception:
+        return True
+
+
+def _plan_locked_hint(feature: str) -> str:
+    """Upgrade hint shown in place of a paid control."""
+    try:
+        import billing
+        return billing.locked_message(feature)
+    except Exception:
+        return "This feature needs a paid plan."
+
 # ── Session state initialisation ──────────────────────────────────────────────
 def _init_state() -> None:
     defaults = {
@@ -2319,7 +2337,7 @@ with st.sidebar:
             _info = _billing_mod.get_plan(uid_sub)
             _plan = _info["_plan"]
             _used = int(_info.get("runs_this_month") or 0)
-            _limit = _plan.monthly_run_limit
+            _limit = _billing_mod.effective_run_limit(uid_sub, _plan.tier)
             st.markdown(f"**{_plan.label} Plan** · `${_plan.price_usd_monthly:.0f}/mo`")
             if _limit < 0:
                 st.caption(f"{_used} runs this month · unlimited")
@@ -4294,6 +4312,13 @@ if results_ready:
                                         _STYLES = {}
                                         _DEFAULT_STYLE = "editorial"
 
+                                    _all_styles_ok = _plan_allows("all_image_styles")
+                                    _n_samples_ok = _plan_allows("n_sample_variants")
+                                    if not _all_styles_ok:
+                                        _STYLES = {
+                                            k: v for k, v in _STYLES.items()
+                                            if k == _DEFAULT_STYLE
+                                        }
                                     _vc1, _vc2 = st.columns([2, 1])
                                     _style_choice = _vc1.selectbox(
                                         "Style",
@@ -4316,8 +4341,10 @@ if results_ready:
                                     )
                                     _n_samples = _vc2.number_input(
                                         "N samples",
-                                        min_value=1, max_value=8,
+                                        min_value=1,
+                                        max_value=8 if _n_samples_ok else 1,
                                         value=1, step=1,
+                                        disabled=not _n_samples_ok,
                                         key=f"{_visual_key}_n",
                                         help=(
                                             "Generate N variants in a "
@@ -4326,6 +4353,12 @@ if results_ready:
                                             "call (cost scales with N)."
                                         ),
                                     )
+                                    for _locked_feat, _feat_ok in (
+                                        ("all_image_styles", _all_styles_ok),
+                                        ("n_sample_variants", _n_samples_ok),
+                                    ):
+                                        if not _feat_ok:
+                                            st.caption(_plan_locked_hint(_locked_feat))
 
                                     _cached_visual = (
                                         st.session_state.get(_visual_key)
@@ -4537,7 +4570,9 @@ if results_ready:
                                     except ImportError:
                                         _figset_ok = False
 
-                                    if _figset_ok:
+                                    if _figset_ok and not _plan_allows("multi_panel_figures"):
+                                        st.caption(_plan_locked_hint("multi_panel_figures"))
+                                    elif _figset_ok:
                                         st.markdown(
                                             "<div style='margin-top:18px;"
                                             "font-size:11px;color:#64748b;"
@@ -8642,7 +8677,9 @@ if results_ready:
             except ImportError:
                 _veo_ok = False
 
-            if _veo_ok:
+            if _veo_ok and not _plan_allows("video_generation"):
+                st.caption(_plan_locked_hint("video_generation"))
+            elif _veo_ok:
                 # Pull the catalog from the renderer module so adding
                 # a new VEO_ANIMATION_STYLES entry surfaces here
                 # automatically.
@@ -10996,6 +11033,8 @@ if results_ready:
 
         if not ideas:
             st.info("No ideas available. Run a pipeline first.")
+        elif not _plan_allows("export_paper"):
+            st.info(_plan_locked_hint("export_paper"))
         else:
             sorted_for_paper = sorted(ideas, key=lambda x: x.get("quality_score", 0), reverse=True)
             paper_idea_titles = [f"{i.get('title', 'Untitled')} (q={i.get('quality_score', 0):.2f})" for i in sorted_for_paper]
