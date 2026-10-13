@@ -72,6 +72,7 @@ def _import_auth_ui_with_tmp_files(tmp_path, monkeypatch):
     fake_st = types.SimpleNamespace()
     fake_st.session_state = _FakeSessionState()
     monkeypatch.setitem(sys.modules, "streamlit", fake_st)
+    monkeypatch.setenv("IDEAGRAPH_SINGLE_USER", "1")
 
     # Force a fresh re-import so module-level `_SESSION_RECOVERY_FILE` etc.
     # pick up our patched paths.
@@ -317,6 +318,20 @@ def test_recovery_token_expired_does_not_auto_login(tmp_path, monkeypatch):
         "expires_at": time.time() - 10,
     }
     a._SESSION_RECOVERY_FILE.write_text(json.dumps(payload))
+
+    a._init_auth_state()
+    assert st.session_state.get("logged_in") is False
+
+
+def test_shared_server_ignores_token_files(tmp_path, monkeypatch):
+    """Without single-user mode a stranger's browser must not be logged in
+    from the server-side token files."""
+    a = _import_auth_ui_with_tmp_files(tmp_path, monkeypatch)
+    monkeypatch.delenv("IDEAGRAPH_SINGLE_USER")
+    import streamlit as st
+    st.session_state.clear()
+    a._save_remember_token(user_id=100, username="remember_user")
+    a._save_session_recovery_token(user_id=99, username="recovery_user")
 
     a._init_auth_state()
     assert st.session_state.get("logged_in") is False

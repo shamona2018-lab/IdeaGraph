@@ -237,7 +237,7 @@ def _render_billing_tab(st_module, user_id: int) -> None:
             "importable from the project root."
         )
         return
-    billing.render_plan_card(st_module, user_id)
+    billing.render_plan_card(st_module, user_id, key_prefix="acct_")
     try:
         passes = db.list_feature_passes(user_id) if _HAS_DB else []
     except Exception:

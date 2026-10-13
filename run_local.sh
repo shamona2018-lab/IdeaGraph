@@ -57,6 +57,8 @@ if [ ! -f .env ]; then
   echo "▸ created .env from .env.example — add your provider key there (IDEAGRAPH_PROVIDER + *_API_KEY)."
 fi
 mkdir -p data output
+# This machine has one user, so keep them signed in across browser reloads.
+export IDEAGRAPH_SINGLE_USER="${IDEAGRAPH_SINGLE_USER:-1}"
 
 STUB_PID=""
 cleanup() { [ -n "$STUB_PID" ] && kill "$STUB_PID" 2>/dev/null || true; }

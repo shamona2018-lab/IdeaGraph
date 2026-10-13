@@ -637,8 +637,12 @@ def start_credit_purchase(
             "message": "Redirecting to Stripe Checkout…"}
 
 
-def render_credit_packs(st_module, user_id: int) -> None:
-    """Credit balance plus one buy button per pack."""
+def render_credit_packs(st_module, user_id: int, key_prefix: str = "") -> None:
+    """Credit balance plus one buy button per pack.
+
+    ``key_prefix`` keeps widget keys unique when the panel is drawn twice
+    on one page (sidebar plan card + account page).
+    """
     balance = credit_balance(user_id)
     st_module.markdown(
         "<div style='font-size:11px;color:#0369a1;font-weight:700;"
@@ -654,7 +658,7 @@ def render_credit_packs(st_module, user_id: int) -> None:
     for col, pack in zip(cols, CREDIT_PACKS.values()):
         if col.button(
             f"Buy {pack.label} — ${pack.price_usd:g}",
-            key=f"buy_credits_{pack.pack_id}",
+            key=f"{key_prefix}buy_credits_{pack.pack_id}",
             use_container_width=True,
         ):
             show_checkout_link(
@@ -662,12 +666,14 @@ def render_credit_packs(st_module, user_id: int) -> None:
             )
 
 
-def render_plan_card(st_module, user_id: Optional[int]) -> None:
+def render_plan_card(st_module, user_id: Optional[int],
+                     key_prefix: str = "") -> None:
     """Render a user-facing plan card: current tier, feature checklist,
     monthly usage bar, and CTAs to upgrade or downgrade.
 
     Drop this into a sidebar section, a settings page, or anywhere in
-    the main area.
+    the main area. Pass a distinct ``key_prefix`` when the card can appear
+    more than once on the same page.
     """
     info = get_plan(user_id)
     plan: Plan = info["_plan"]
@@ -755,7 +761,7 @@ def render_plan_card(st_module, user_id: Optional[int]) -> None:
 
     # ── Run credits ─────────────────────────────────────────────────────
     if user_id and not is_unlimited:
-        render_credit_packs(st_module, user_id)
+        render_credit_packs(st_module, user_id, key_prefix)
 
     # ── Upgrade CTAs ────────────────────────────────────────────────────
     # Show buttons only for HIGHER tiers (upgrade direction).
@@ -775,7 +781,7 @@ def render_plan_card(st_module, user_id: Optional[int]) -> None:
             p = PLANS[t]
             if col.button(
                 f"{p.cta_label} — ${p.price_usd_monthly:.0f}/mo",
-                key=f"plan_upgrade_{t}",
+                key=f"{key_prefix}plan_upgrade_{t}",
                 use_container_width=True,
                 type="primary" if t == "pro" else "secondary",
             ):

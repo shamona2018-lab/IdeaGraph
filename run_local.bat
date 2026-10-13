@@ -46,6 +46,7 @@ if not exist .env (
 )
 if not exist data mkdir data
 if not exist output mkdir output
+if not defined IDEAGRAPH_SINGLE_USER set IDEAGRAPH_SINGLE_USER=1
 
 if "%DEMO%"=="1" (
   start "IdeaGraph stand-in LLM" /min python -m tools.stub_llm --port 8099
