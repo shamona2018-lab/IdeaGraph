@@ -137,6 +137,7 @@ PLANS: Dict[str, Plan] = {
             "Export ideas as Markdown paper drafts",
             "🔔 Scoop watch: daily alerts for new papers near saved ideas",
             "🤝 Collaborator finder: who is publishing right next to your idea",
+            "No \"Made with IdeaGraph Free\" mark on exports and share pages",
             "🔎 Prior-art report across arXiv + Semantic Scholar + OpenAlex (top 10, Markdown export)",
             "Email support (48h SLA)",
         ],
@@ -366,6 +367,21 @@ def has_feature(user_id: Optional[int], feature: str) -> bool:
     info = get_plan(user_id)
     plan = info.get("_plan") or PLANS[DEFAULT_TIER]
     return feature in plan.unlocks
+
+
+def watermarked(user_id: Optional[int]) -> bool:
+    """True when this user's exports and share pages carry the
+    "Made with IdeaGraph Free" mark (the free plan's `watermark` flag in
+    stripe_integration.TIER_LIMITS). Admins and installs with plans off
+    are never marked; a signed-out user is."""
+    if not plans_enforced() or (user_id is not None and is_exempt(user_id)):
+        return False
+    try:
+        from stripe_integration import TIER_LIMITS
+    except Exception:
+        return False
+    tier = get_plan(user_id).get("tier") or DEFAULT_TIER
+    return bool((TIER_LIMITS.get(tier) or {}).get("watermark", False))
 
 
 def runs_remaining(user_id: Optional[int]) -> int:
