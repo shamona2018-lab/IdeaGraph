@@ -10383,6 +10383,18 @@ if results_ready:
                         "one-file change."
                     )
 
+                # ── 🧑‍⚖️ Mock review panel + rebuttal coach ─────────────────
+                st.markdown("---")
+                st.markdown("### 🧑‍⚖️ Mock review and rebuttal coach")
+                if _plan_allows("mock_review"):
+                    try:
+                        import mock_review as _mr
+                        _mr.render_panel(st, ideas, _venue, client=_llm_client)
+                    except Exception as _mr_e:
+                        _show_error(st, "Mock review unavailable", _mr_e)
+                else:
+                    st.caption(_plan_locked_hint("mock_review"))
+
     # ── Provenance Tab ─────────────────────────────────────────────────────
     # Per-idea provenance + within-subjects behavioral study (the CHI/FAccT
     # experiment: do reviewers trust ideas more when they can see where the
