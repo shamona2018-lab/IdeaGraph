@@ -502,6 +502,35 @@ def migrate_db() -> None:
             # runs_this_month starts over each calendar month.
             _try_exec(conn, "ALTER TABLE subscriptions ADD COLUMN runs_period TEXT;")
 
+            # Migration 11: Scoop watch — saved ideas re-searched for new
+            # nearby papers, and the alerts those searches raise.
+            _try_exec(conn, """
+                CREATE TABLE IF NOT EXISTS scoop_watches (
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id         INTEGER NOT NULL,
+                    idea_title      TEXT    NOT NULL,
+                    idea_json       TEXT    NOT NULL,
+                    topic           TEXT    NOT NULL DEFAULT '',
+                    baseline_json   TEXT    NOT NULL DEFAULT '[]',
+                    active          INTEGER NOT NULL DEFAULT 1,
+                    created_at      TEXT    NOT NULL DEFAULT (datetime('now')),
+                    last_checked_at TEXT    NOT NULL DEFAULT (datetime('now')),
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS scoop_alerts (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    watch_id    INTEGER NOT NULL,
+                    user_id     INTEGER NOT NULL,
+                    paper_json  TEXT    NOT NULL,
+                    similarity  REAL    NOT NULL,
+                    seen        INTEGER NOT NULL DEFAULT 0,
+                    created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+                    FOREIGN KEY (watch_id) REFERENCES scoop_watches(id) ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_scoop_alerts_user
+                    ON scoop_alerts(user_id, seen);
+            """)
+
             # Migration 10: Per-user API keys for the REST API. Only a
             # SHA-256 of each key is stored; the key itself is shown once.
             _try_exec(conn, """
@@ -2035,5 +2064,140 @@ def search_bookmarks(user_id: int, query: str, limit: int = 500) -> List[Dict[st
                     d["idea"] = {}
                 result.append(d)
             return result
+        finally:
+            conn.close()
+
+
+# ── Scoop watch ───────────────────────────────────────────────────────────────
+
+def _watch_row(r) -> Dict[str, Any]:
+    d = dict(r)
+    d["baseline"] = json.loads(d.pop("baseline_json") or "[]")
+    return d
+
+
+def add_scoop_watch(user_id: int, idea_title: str, idea_json: str,
+                    topic: str, baseline: List[str]) -> int:
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "INSERT INTO scoop_watches (user_id, idea_title, idea_json, topic, baseline_json) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (user_id, idea_title[:300], idea_json, topic or "", json.dumps(baseline)),
+            )
+            conn.commit()
+            return int(cur.lastrowid)
+        finally:
+            conn.close()
+
+
+def update_scoop_watch(watch_id: int, baseline: List[str]) -> None:
+    with _lock:
+        conn = _get_conn()
+        try:
+            conn.execute(
+                "UPDATE scoop_watches SET baseline_json = ?, "
+                "last_checked_at = datetime('now') WHERE id = ?",
+                (json.dumps(baseline), watch_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def list_scoop_watches(user_id: int) -> List[Dict[str, Any]]:
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM scoop_watches WHERE user_id = ? AND active = 1 "
+                "ORDER BY id DESC", (user_id,),
+            ).fetchall()
+            return [_watch_row(r) for r in rows]
+        finally:
+            conn.close()
+
+
+def stop_scoop_watch(user_id: int, watch_id: int) -> bool:
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE scoop_watches SET active = 0 WHERE id = ? AND user_id = ?",
+                (watch_id, user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def due_scoop_watches(hours: float, limit: int = 200) -> List[Dict[str, Any]]:
+    """Active watches last checked at least `hours` ago, oldest first."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM scoop_watches WHERE active = 1 AND "
+                "last_checked_at <= datetime('now', ?) "
+                "ORDER BY last_checked_at LIMIT ?",
+                (f"-{float(hours)} hours", int(limit)),
+            ).fetchall()
+            return [_watch_row(r) for r in rows]
+        finally:
+            conn.close()
+
+
+def add_scoop_alert(watch_id: int, user_id: int, paper: Dict[str, Any],
+                    similarity: float) -> int:
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "INSERT INTO scoop_alerts (watch_id, user_id, paper_json, similarity) "
+                "VALUES (?, ?, ?, ?)",
+                (watch_id, user_id, json.dumps(paper, default=str), float(similarity)),
+            )
+            conn.commit()
+            return int(cur.lastrowid)
+        finally:
+            conn.close()
+
+
+def list_scoop_alerts(user_id: int, unseen_only: bool = True,
+                      limit: int = 50) -> List[Dict[str, Any]]:
+    """Alerts with their idea title, newest first."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                "SELECT a.id, a.watch_id, a.paper_json, a.similarity, a.seen, "
+                "a.created_at, w.idea_title FROM scoop_alerts a "
+                "JOIN scoop_watches w ON w.id = a.watch_id "
+                "WHERE a.user_id = ? " + ("AND a.seen = 0 " if unseen_only else "")
+                + "ORDER BY a.id DESC LIMIT ?",
+                (user_id, int(limit)),
+            ).fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["paper"] = json.loads(d.pop("paper_json"))
+                out.append(d)
+            return out
+        finally:
+            conn.close()
+
+
+def mark_scoop_alerts_seen(user_id: int) -> int:
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE scoop_alerts SET seen = 1 WHERE user_id = ? AND seen = 0",
+                (user_id,),
+            )
+            conn.commit()
+            return cur.rowcount
         finally:
             conn.close()
