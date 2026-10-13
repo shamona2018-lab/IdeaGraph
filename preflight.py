@@ -142,37 +142,59 @@ def _app_resolved_key(provider: str) -> str:
         return ""
 
 
+def check_local_server(env: Mapping[str, str], get: Any = None) -> Check:
+    """IDEAGRAPH_PROVIDER=local: is an OpenAI-compatible server answering?"""
+    base = (env.get("LOCAL_LLM_BASE_URL") or "http://localhost:11434/v1").rstrip("/")
+    try:
+        if get is None:
+            import requests
+            get = requests.get
+        r = get(f"{base}/models", timeout=3)
+        if getattr(r, "status_code", None) == 200:
+            return Check("provider", PASS, f"Local model server reachable at {base}")
+        detail = f"HTTP {getattr(r, 'status_code', '?')} from {base}/models"
+    except Exception as e:
+        detail = f"{type(e).__name__} reaching {base}/models"
+    return Check("provider", WARN, "Local model server not reachable", detail,
+                 "Start it (for Ollama: `ollama serve`, then `ollama pull llama3.1`) "
+                 "or set LOCAL_LLM_BASE_URL")
+
+
 def check_provider(env: Mapping[str, str]) -> List[Check]:
     out: List[Check] = []
     provider = (env.get("IDEAGRAPH_PROVIDER") or "").strip().lower()
     defaulted = not provider
     if defaulted:
         provider = DEFAULT_PROVIDER
-    names = PROVIDER_KEYS.get(provider)
-    if names is None:
-        out.append(Check("provider", FAIL, f"Unknown provider '{provider}'",
-                         f"Known: {', '.join(sorted(set(PROVIDER_KEYS)))}", "Fix IDEAGRAPH_PROVIDER in .env"))
-        return out
-    key = next((env.get(n) or "" for n in names if not _looks_placeholder(env.get(n) or "")), "")
-    if not key:
-        key = _app_resolved_key(provider)
-    if _looks_placeholder(key):
-        out.append(Check("provider", FAIL, f"Provider '{provider}' has no usable API key",
-                         f"{' / '.join(names)} is empty or still the placeholder.",
-                         f"Paste a real key into {names[0]} in .env"))
+    if provider == "local":
+        # Local OpenAI-compatible server: no key, just needs to be running.
+        out.append(check_local_server(env))
     else:
-        label = f"Provider '{provider}' configured"
-        if defaulted:
-            out.append(Check("provider", WARN, label + " by default",
-                             "IDEAGRAPH_PROVIDER is unset; the app falls back to deepseek.",
-                             "Set IDEAGRAPH_PROVIDER explicitly so the choice is visible"))
+        names = PROVIDER_KEYS.get(provider)
+        if names is None:
+            out.append(Check("provider", FAIL, f"Unknown provider '{provider}'",
+                             f"Known: {', '.join(sorted(set(PROVIDER_KEYS) | {'local'}))}",
+                             "Fix IDEAGRAPH_PROVIDER in .env"))
+            return out
+        key = next((env.get(n) or "" for n in names if not _looks_placeholder(env.get(n) or "")), "")
+        if not key:
+            key = _app_resolved_key(provider)
+        if _looks_placeholder(key):
+            out.append(Check("provider", FAIL, f"Provider '{provider}' has no usable API key",
+                             f"{' / '.join(names)} is empty or still the placeholder.",
+                             f"Paste a real key into {names[0]} in .env"))
         else:
-            out.append(Check("provider", PASS, label))
+            label = f"Provider '{provider}' configured"
+            if defaulted:
+                out.append(Check("provider", WARN, label + " by default",
+                                 "IDEAGRAPH_PROVIDER is unset; the app falls back to deepseek.",
+                                 "Set IDEAGRAPH_PROVIDER explicitly so the choice is visible"))
+            else:
+                out.append(Check("provider", PASS, label))
     if not (env.get("IDEAGRAPH_MODEL") or "").strip():
         out.append(Check("model", WARN, "IDEAGRAPH_MODEL not set", "The provider default model will be used.",
                          "Set IDEAGRAPH_MODEL explicitly so runs are reproducible"))
     return out
-
 
 def check_database(root: Path) -> Check:
     try:

@@ -1,0 +1,67 @@
+# Self-hosting IdeaGraph
+
+You can run your own copy of IdeaGraph for free. You bring the AI: either your own key for a hosted provider, or a model running on your own machine. Your copy has no run limits and no locked features.
+
+## 1. Start it
+
+```bash
+./run_local.sh            # macOS / Linux
+run_local.bat             # Windows
+```
+
+The launcher creates `.env` from `.env.example` the first time. Add `--demo` to try it with a stand-in model before you set anything up.
+
+## 2. Turn off plan limits
+
+Add this line to `.env`:
+
+```bash
+IDEAGRAPH_ENFORCE_PLANS=0
+```
+
+Every feature is then unlocked and runs are unlimited for every account. Without it, plans still apply, but the first account you create (user 1, the admin) is exempt.
+
+## 3. Choose your AI
+
+### Option A: your own provider key
+
+Set the provider and its key in `.env`. For example:
+
+```bash
+IDEAGRAPH_PROVIDER=deepseek
+IDEAGRAPH_MODEL=deepseek-chat
+DEEPSEEK_API_KEY=sk-...
+```
+
+`.env.example` lists every supported provider: DeepSeek, OpenAI, Groq, Gemini, Azure, Anthropic, Kimi and xAI. You pay the provider directly for what you use.
+
+### Option B: a local model (no key, no cost per run)
+
+Run any OpenAI-compatible model server on your machine. With [Ollama](https://ollama.com):
+
+```bash
+ollama pull llama3.1
+ollama serve              # if it isn't already running
+```
+
+Then set in `.env`:
+
+```bash
+IDEAGRAPH_PROVIDER=local
+IDEAGRAPH_MODEL=llama3.1
+# LOCAL_LLM_BASE_URL=http://localhost:11434/v1   # Ollama's default
+```
+
+For LM Studio, set `LOCAL_LLM_BASE_URL=http://localhost:1234/v1` and use the model name it shows. llama.cpp's `llama-server` works the same way. Small local models give rougher ideas than large hosted ones, so try a few.
+
+## 4. Check the setup
+
+```bash
+python preflight.py
+```
+
+This tells you whether your key is set or your local server is reachable.
+
+## Images and video
+
+Visual abstracts and Veo clips use separate image providers (FLUX, Imagen, Gemini or Grok) and need their own keys. Everything else works without them.

@@ -246,6 +246,11 @@ def render_landing_page() -> None:
     # ── Pricing Section ───────────────────────────────────────────────────
     st.markdown("## 💰 Simple Pricing")
     st.caption("Start free. Upgrade when you need more.")
+    st.caption(
+        "Prefer to run it yourself? IdeaGraph is free to self-host with "
+        "your own AI key or a local model, with no run limits. See "
+        "[SELF_HOSTING.md](https://github.com/shamona2018-lab/IdeaGraph/blob/main/SELF_HOSTING.md)."
+    )
 
     tiers = format_tier_comparison()
     price_cols = st.columns(4)

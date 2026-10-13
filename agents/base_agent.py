@@ -280,6 +280,12 @@ class BaseAgent:
                 api_key=config.KIMI_API_KEY,
                 base_url=config.KIMI_BASE_URL,
             )
+        if provider == "local":
+            # Ollama / LM Studio / llama.cpp server on this machine.
+            return openai.OpenAI(
+                api_key=getattr(config, "LOCAL_LLM_API_KEY", "") or "local",
+                base_url=getattr(config, "LOCAL_LLM_BASE_URL", "http://localhost:11434/v1"),
+            )
         # Default: deepseek
         return openai.OpenAI(api_key=config.DEEPSEEK_API_KEY, base_url=config.DEEPSEEK_BASE_URL)
 
@@ -460,7 +466,7 @@ class BaseAgent:
         # JSON mode: forces model to output valid JSON
         resp_fmt: Dict[str, Any] = {}
         if json_mode and config.PROVIDER in (
-            "deepseek", "openai", "gemini", "azure", "kimi", "xai",
+            "deepseek", "openai", "gemini", "azure", "kimi", "xai", "local",
         ):
             # xai (api.x.ai) is OpenAI-compatible and supports
             # `response_format: json_object` for both Grok models AND
