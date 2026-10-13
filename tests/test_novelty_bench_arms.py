@@ -63,6 +63,9 @@ def test_pairwise_table_names_arms():
 def test_arm_config_names():
     assert not nb.arm_config("v1").plan
     assert nb.arm_config("v2").plan
+    v2, v3 = nb.arm_config("v2"), nb.arm_config("v3")
+    assert not v2.fence and v2.tournament_top_k == 0 and v2.evolve_generations == 0
+    assert v3.fence and v3.tournament_top_k == 4 and v3.evolve_generations == 1 and v3.ledger_path is None
     assert nb.arm_config("deep").critic
     try:
         nb.arm_config("nope")
@@ -74,9 +77,9 @@ def test_arm_config_names():
 
 def test_run_arms_with_stand_in_model(tmp_path):
     from novelty_swarm_ui import demo_client
-    rows, sets = nb.run_arms(["few-shot learning"], ["v1", "v2", "baseline"], demo_client(),
+    rows, sets = nb.run_arms(["few-shot learning"], ["v1", "v2", "v3", "baseline"], demo_client(),
                              save_dir=tmp_path)
-    assert {r["set"] for r in rows} == {"v1", "v2", "baseline"}
+    assert {r["set"] for r in rows} == {"v1", "v2", "v3", "baseline"}
     assert all("error" not in r for r in rows)
-    assert set(sets["few-shot learning"]) == {"v1", "v2", "baseline"}
-    assert len(list(tmp_path.glob("*.json"))) == 3
+    assert set(sets["few-shot learning"]) == {"v1", "v2", "v3", "baseline"}
+    assert len(list(tmp_path.glob("*.json"))) == 4
