@@ -5331,6 +5331,14 @@ if results_ready:
                                 st.caption(f"Tags: {bk['tags']}")
                             st.caption(f"Collection: {bk.get('collection', 'default')}")
                             st.write(idea_data.get("method", ""))
+                            try:
+                                import lab_portfolio as _lab
+                                _lab.render_share_to_lab(
+                                    st, uid_bk, bk.get("idea_title") or "Untitled",
+                                    idea_data, key=f"bk_lab_{bk['id']}",
+                                )
+                            except Exception:
+                                pass
                             if st.button("Remove", key=f"rm_bk_{bk['id']}"):
                                 db.delete_bookmark(bk["id"], uid_bk)
                                 db_cache.invalidate_user_bookmarks()

@@ -100,12 +100,13 @@ def render_account_page(st_module, user_id: Optional[int]) -> None:
 
     # Top-level sections as tabs — keeps the page scannable.
     (tab_profile, tab_security, tab_billing, tab_usage,
-     tab_api, tab_data, tab_danger) = st_module.tabs([
+     tab_api, tab_lab, tab_data, tab_danger) = st_module.tabs([
         "👤 Profile",
         "🔒 Security",
         "💳 Plan & billing",
         "📈 Usage",
         "🔑 API keys",
+        "🧪 Lab",
         "📦 My data",
         "⚠️ Danger zone",
     ])
@@ -120,6 +121,12 @@ def render_account_page(st_module, user_id: Optional[int]) -> None:
         _render_usage(st_module, user_id)
     with tab_api:
         _render_api_keys(st_module, user_id)
+    with tab_lab:
+        try:
+            import lab_portfolio
+            lab_portfolio.render_lab_tab(st_module, user_id)
+        except Exception as e:
+            st_module.error(f"Lab unavailable: {e}")
     with tab_data:
         _render_data_export(st_module, user_id)
     with tab_danger:
