@@ -440,6 +440,12 @@ def generate_prior_art_report(
 
     # Drop the idea's own prior exports if the user already published it.
     hits = dedupe_hits(raw)
+    if hits:
+        try:   # grow the offline index the swarm cites when no source is reachable
+            import paper_index
+            paper_index.remember(hits)
+        except Exception:
+            pass
     report.candidates_seen = len(hits)
     if not hits:
         report.error = "no candidates returned by any source"

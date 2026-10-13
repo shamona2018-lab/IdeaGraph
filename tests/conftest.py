@@ -36,3 +36,4 @@ def _isolated_swarm_ledger(tmp_path, monkeypatch):
     """Swarm runs in tests must not write the real agent track record."""
     monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER", str(tmp_path / "swarm_ledger.json"))
     monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER_DEMO", str(tmp_path / "swarm_ledger_demo.json"))
+    monkeypatch.setenv("IDEAGRAPH_PAPER_INDEX", str(tmp_path / "paper_index.jsonl"))

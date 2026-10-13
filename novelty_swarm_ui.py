@@ -90,7 +90,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "blurb": "6 agents, 1 idea each. About a minute.",
         "skills": ("analogy", "heretic", "contradiction", "extremum", "future_back", "failure_mode"),
         "n_per_skill": 1, "rounds": 1, "judge": True, "critic": False,
-        "prior_art": False, "crossover_pairs": 1,
+        "prior_art": False, "crossover_pairs": 1, "evidence": True,
     },
     "balanced": {
         "label": "⚖️ Balanced",
@@ -102,7 +102,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "n_per_skill": 2, "rounds": 1, "judge": True, "critic": False,
         "prior_art": False, "crossover_pairs": 2,
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
-        "fence": True, "tournament_top_k": 4, "evolve_generations": 1,
+        "fence": True, "tournament_top_k": 4, "evolve_generations": 1, "evidence": True,
     },
     "deep": {
         "label": "🔬 Deep",
@@ -114,7 +114,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "n_per_skill": 2, "rounds": 2, "judge": True, "critic": True,
         "prior_art": True, "crossover_pairs": 3,
         "plan": True, "review_top_k": 6, "revise": True, "diversity_lambda": 0.7,
-        "fence": True, "tournament_top_k": 6, "evolve_generations": 3,
+        "fence": True, "tournament_top_k": 6, "evolve_generations": 3, "evidence": True,
     },
 }
 DEFAULT_PRESET = "balanced"
@@ -286,6 +286,10 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
             "Learn from past runs", value=True, key=k("_swarm_learn"),
             help="Gives more of the same budget to the agents whose ideas keep reaching the "
                  "top across your runs and get your 👍. Every agent always keeps at least one idea.")
+        overrides["evidence"] = st.toggle(
+            "Cite nearest papers (offline)", value=bool(base.get("evidence", False)), key=k("_swarm_evidence"),
+            help="Lists the closest papers from a local index for each idea. No AI calls, no network. "
+                 "The index grows every time a live prior-art check runs.")
         overrides["evolve_generations"] = st.slider(
             "Evolve the winner (generations)", 0, 5, int(base.get("evolve_generations", 0)),
             key=k("_swarm_evolve"),
@@ -338,6 +342,16 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         if not allowed:
             st.warning(why)
             run_clicked = False
+    plan_reserved = False
+    if run_clicked and not demo:
+        # With IDEAGRAPH_SWARM_COUNTS_AS_RUN=1 a real swarm run uses the plan's
+        # monthly runs like a pipeline run. Demo runs are always free.
+        ok_plan, why_plan, plan_reserved = reserve_plan_run(st.session_state.get("user_id"))
+        if not ok_plan:
+            st.warning(why_plan)
+            from run_guard import refund_run
+            refund_run("swarm", rg_key)
+            run_clicked = False
     if run_clicked:
         with st.status("Swarm launching…", expanded=True) as status:
             log_box = st.empty()
@@ -348,13 +362,14 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
                         "dedupe": "🧹", "crossover": "🧬", "allocate": "📊", "scout": "🚀",
                         "start": "🐝", "done": "✅", "plan": "🧭", "review": "🧐",
                         "revise": "✍️", "diversify": "🌈", "fence": "🚧",
-                        "tournament": "🏆", "learn": "📈", "evolve": "🧬"}.get(ev.get("phase"), "•")
+                        "tournament": "🏆", "learn": "📈", "evolve": "🧬", "evidence": "📚"}.get(ev.get("phase"), "•")
                 if ev.get("ok") is False:
                     icon = "⚠️"
                 lines.append(f"{icon} {ev.get('msg','')}")
                 log_box.markdown("\n".join(f"- {l}" for l in lines[-14:]))
                 status.update(label=f"Swarm: {ev.get('msg','')[:70]}")
 
+            produced = False
             try:
                 client = demo_client() if demo else _AUTOLOAD
                 if cfg.learn and cfg.ledger_path is None:
@@ -364,6 +379,7 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
                 d_out = result.to_dict()
                 d_out["demo"] = bool(demo)
                 st.session_state["_swarm_result"] = d_out
+                produced = bool(result.candidates)
                 if result.error and not result.candidates:
                     if not demo:
                         from run_guard import refund_run
@@ -383,6 +399,10 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
                 status.update(label="Swarm failed", state="error")
                 st.error(friendly_error(e))
                 return
+            finally:
+                if plan_reserved:
+                    # Only a run that produced ideas uses up a plan run.
+                    release_plan_run(st.session_state.get("user_id"), produced)
 
     d = st.session_state.get("_swarm_result")
     if not d:
@@ -492,6 +512,17 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                 )
             if c.get("parents"):
                 st.caption("Parents: " + " × ".join(c["parents"]))
+            ev_papers = c.get("evidence") or []
+            if ev_papers:
+                with st.expander(f"📚 Nearest papers ({len(ev_papers)}) from the offline index of "
+                                 f"{int(d.get('evidence_index_size') or 0)} papers", expanded=False):
+                    st.caption("Lexical neighbours, not a novelty verdict: the offline index is small. "
+                               "Turn on Prior-art check for a live search.")
+                    for p_ in ev_papers:
+                        name = f"[{p_['title']}]({p_['url']})" if p_.get("url") else p_["title"]
+                        st.markdown(f"- {name}" + (f" · {p_['year']}" if p_.get("year") else "")
+                                    + (f" · {p_['venue'][:60]}" if p_.get("venue") else "")
+                                    + f" · similarity {float(p_['similarity']):.2f}")
             evo = c.get("evolution") or []
             if evo:
                 n_ok = sum(1 for e in evo if e.get("accepted"))
@@ -595,6 +626,37 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
         md = f"# Novelty Swarm — {d.get('topic','')}\n\n(markdown export unavailable)"
     a4.download_button("📥 Markdown", data=md, file_name=f"novelty_swarm_{int(time.time())}.md",
                        mime="text/markdown", use_container_width=True, key="_swarm_dl_md")
+
+
+def swarm_counts_as_run() -> bool:
+    import os
+    # Off by default until the owner decides whether swarm runs use plan runs.
+    return os.environ.get("IDEAGRAPH_SWARM_COUNTS_AS_RUN", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def reserve_plan_run(user_id: Any) -> Tuple[bool, str, bool]:
+    """Reserve one monthly plan run for a real swarm run.
+    Returns (allowed, message, reserved). Signed-out users and installs
+    with IDEAGRAPH_SWARM_COUNTS_AS_RUN=0 are allowed without a reservation;
+    a failing quota service never blocks the swarm."""
+    if not user_id or not swarm_counts_as_run():
+        return True, "", False
+    try:
+        from production_optimization import get_quota_enforcer
+        ok, msg = get_quota_enforcer().try_acquire_run(int(user_id))
+    except Exception:  # noqa: BLE001
+        return True, "", False
+    if not ok:
+        return False, msg + " Demo mode still works without using a run.", False
+    return True, "", True
+
+
+def release_plan_run(user_id: Any, produced: bool) -> None:
+    try:
+        from production_optimization import get_quota_enforcer
+        get_quota_enforcer().release_run(int(user_id), success=bool(produced))
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _render_tournament(st: Any, d: Dict[str, Any]) -> None:

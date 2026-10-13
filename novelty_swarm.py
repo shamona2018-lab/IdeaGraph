@@ -64,6 +64,10 @@ presets in novelty_swarm_ui switch them on):
   evolve       the champion is mutated for a few generations (far-domain
                transfer, inversion, extremum, sharpening, fusion); a child
                replaces it only by beating it head to head in both orders.
+  evidence     each ranked idea cites its nearest papers from the offline
+               paper index (paper_index.py: bundled seed plus every paper a
+               live prior-art search has returned). Shown as evidence only;
+               it never becomes a novelty score, since the index is small.
   learn        a ledger (swarm_ledger.py) keeps each agent's track record
                across runs; round 1 splits the same idea budget towards the
                agents that keep reaching the top. Every agent keeps at
@@ -185,6 +189,7 @@ class SwarmConfig:
     ledger_path: Optional[str] = None   # cross-run agent track record (swarm_ledger); None = off
     learn: bool = True                  # use the ledger to split the round-1 budget
     evolve_generations: int = 0         # mutate the champion this many times (0 = off)
+    evidence: bool = False              # cite the nearest papers from the offline index (no calls)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -207,6 +212,7 @@ class SwarmCandidate:
     nearest_obvious: str = ""
     tournament: Dict[str, Any] = field(default_factory=dict)
     evolution: List[Dict[str, Any]] = field(default_factory=list)
+    evidence: List[Dict[str, Any]] = field(default_factory=list)   # nearest papers (offline index)
 
     @property
     def title(self) -> str:
@@ -245,6 +251,7 @@ class SwarmResult:
     obvious: List[Dict[str, str]] = field(default_factory=list)
     matches: List[Dict[str, Any]] = field(default_factory=list)
     learned_allocation: Dict[str, int] = field(default_factory=dict)
+    evidence_index_size: int = 0
 
     @property
     def ideas(self) -> List[Dict[str, Any]]:
@@ -266,6 +273,7 @@ class SwarmResult:
             "obvious": list(self.obvious),
             "matches": list(self.matches),
             "learned_allocation": dict(self.learned_allocation),
+            "evidence_index_size": self.evidence_index_size,
         }
 
 
@@ -1136,6 +1144,11 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
     if "beyond_obvious" in cand.scores and cand.nearest_obvious:
         bits.append(f"Distance from the obvious: {cand.scores['beyond_obvious']:.2f} "
                     f"(closest obvious idea: “{cand.nearest_obvious}”).")
+    if cand.evidence and not (prior and prior.get("verdict") not in (None, "unchecked")):
+        top = cand.evidence[0]
+        bits.append(f"Nearest paper in the offline index: “{top['title']}”"
+                    + (f" ({top['year']})" if top.get("year") else "")
+                    + f", similarity {top['similarity']:.2f}; a live search may find closer work.")
     evo = [e for e in (cand.evolution or []) if e.get("accepted")]
     if evo:
         bits.append(f"Evolved over {len(evo)} accepted generation(s) ("
@@ -1677,10 +1690,26 @@ def run_swarm(
         kept = mmr_order(kept, cfg.diversity_lambda)
         emit("diversify", "Ordered the list so near-variants of a higher idea move down")
 
+    # ── Offline evidence: nearest papers (optional, no LLM calls) ───────
+    evidence: Dict[int, List[Dict[str, Any]]] = {}
+    if cfg.evidence and kept:
+        try:
+            import paper_index
+            papers = paper_index.load()
+            for c in kept:
+                evidence[id(c)] = paper_index.nearest(_idea_text(c.idea), k=3, papers=papers)
+            result.evidence_index_size = len(papers)
+            n_cited = sum(1 for v in evidence.values() if v)
+            emit("evidence", f"Cited nearest papers for {n_cited} of {len(kept)} idea(s) "
+                             f"from an offline index of {len(papers)} papers")
+        except Exception as e:  # noqa: BLE001
+            emit("evidence", f"paper index unavailable: {type(e).__name__}", ok=False)
+
     # ── Narrative + stamping ────────────────────────────────────────────
     idx_of = {id(c): i for i, c in enumerate(all_cands)}
     for rank, c in enumerate(kept, 1):
         i = idx_of.get(id(c))
+        c.evidence = evidence.get(id(c), [])
         c.why_novel = _why_novel(c, critiques.get(i) if i is not None else None,
                                  priors.get(i) if i is not None else None)
         meta = c.idea.get("execution_meta")
@@ -1692,7 +1721,7 @@ def run_swarm(
             "why_novel": c.why_novel, "topic": topic,
             "angle": c.angle, "review": dict(c.review), "revised": c.revised,
             "nearest_obvious": c.nearest_obvious, "tournament": dict(c.tournament),
-            "evolution": list(c.evolution),
+            "evolution": list(c.evolution), "evidence": list(c.evidence),
         }
         c.idea["execution_meta"] = meta
         # Surface the composite where the rest of the app looks for quality.
@@ -1768,6 +1797,9 @@ def result_to_markdown(result: SwarmResult) -> str:
                   "falsification_criterion", "baseline_to_beat"):
             if c.idea.get(k):
                 lines.append(f"- **{k.replace('_', ' ').title()}.** {c.idea[k]}")
+        for p in c.evidence or []:
+            lines.append(f"- **Nearby paper.** {p['title']}" + (f" ({p['year']})" if p.get("year") else "")
+                         + (f" {p['url']}" if p.get("url") else "") + f" · similarity {p['similarity']:.2f}")
         for e in c.evolution or []:
             lines.append(f"- **Evolution gen {e['generation']}.** {e.get('operator','')}: "
                          + ("accepted" if e.get("accepted") else f"discarded ({e.get('wins', 0)}/2 wins)")
