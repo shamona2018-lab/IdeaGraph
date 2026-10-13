@@ -14,6 +14,7 @@ What is stored, per skill id (no idea text, no user data):
     score_ema     exponential moving average of its mean composite
     t_games       tournament games played (pairwise novelty matches)
     t_points      tournament points (win 1, draw 0.5)
+    up / down     👍 / 👎 votes people gave this agent's ideas
 
 How it is used:
     prior_scores(ledger, skills)  → a 0..1 track-record score per skill:
@@ -47,6 +48,7 @@ TOP_N = 5             # "made the top" means ranked within the first TOP_N
 EMA_ALPHA = 0.3       # weight of the newest run in score_ema
 TOP_WEIGHT = 0.15     # bonus per unit top-rate
 TOURNAMENT_WEIGHT = 0.10
+VOTE_WEIGHT = 0.15    # people's votes: (up - down) / (up + down + 2), so one vote moves little
 
 _lock = threading.Lock()
 
@@ -128,6 +130,25 @@ def record(path: Optional[str], result: Dict[str, Any], top_n: int = TOP_N) -> D
     return ledger
 
 
+def record_vote(path: Optional[str], skill: str, useful: bool) -> Dict[str, Dict[str, float]]:
+    """Add one 👍 (useful=True) or 👎 to an agent's record and save it."""
+    if not path or not skill:
+        return load(path)
+    with _lock:
+        ledger = load(path)
+        row = ledger.setdefault(skill, {"runs": 0, "ideas": 0, "top": 0, "score_ema": 0.0,
+                                        "t_games": 0, "t_points": 0.0})
+        key = "up" if useful else "down"
+        row[key] = int(row.get(key) or 0) + 1
+        _write(path, ledger)
+    return ledger
+
+
+def _vote_term(row: Dict[str, float]) -> float:
+    up, down = int(row.get("up") or 0), int(row.get("down") or 0)
+    return (up - down) / float(up + down + 2)
+
+
 def _raw_score(row: Dict[str, float]) -> float:
     runs = max(1, int(row.get("runs") or 0))
     top_rate = min(1.0, float(row.get("top") or 0) / runs)
@@ -135,6 +156,7 @@ def _raw_score(row: Dict[str, float]) -> float:
     games = int(row.get("t_games") or 0)
     if games:
         s += TOURNAMENT_WEIGHT * (float(row.get("t_points") or 0.0) / games - 0.5)
+    s += VOTE_WEIGHT * _vote_term(row)
     return max(0.0, min(1.0, s))
 
 
@@ -158,6 +180,7 @@ def leaderboard(ledger: Dict[str, Dict[str, float]]) -> List[Dict[str, Any]]:
             "top_rate": round(float(row.get("top") or 0) / runs, 2) if runs else 0.0,
             "score": round(float(row.get("score_ema") or 0.0), 3),
             "tournament": round(float(row.get("t_points") or 0.0) / games, 2) if games else None,
+            "votes": f"{int(row.get('up') or 0)}👍 {int(row.get('down') or 0)}👎",
             "track_record": round(_raw_score(row), 3),
             "learning": runs >= MIN_RUNS,
         })
