@@ -1922,6 +1922,22 @@ def update_subscription(user_id: int, tier: str = None,
             conn.close()
 
 
+def user_id_for_stripe_customer(customer_id: str) -> Optional[int]:
+    """The user whose subscription row carries this Stripe customer id."""
+    if not customer_id:
+        return None
+    with _lock:
+        conn = _get_conn()
+        try:
+            row = conn.execute(
+                "SELECT user_id FROM subscriptions WHERE stripe_customer_id = ? "
+                "ORDER BY updated_at DESC LIMIT 1", (str(customer_id),),
+            ).fetchone()
+            return int(row["user_id"]) if row else None
+        finally:
+            conn.close()
+
+
 def increment_run_count(user_id: int) -> int:
     """Increment user's monthly run count. Returns new count."""
     with _lock:
@@ -2005,6 +2021,22 @@ def consume_run_credit(user_id: int) -> bool:
             )
             conn.commit()
             return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def refund_run_credit(user_id: int) -> None:
+    """Give back one prepaid run that was held for a run that failed."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            conn.execute(
+                "INSERT INTO run_credits (user_id, balance) VALUES (?, 1) "
+                "ON CONFLICT(user_id) DO UPDATE SET "
+                "balance = balance + 1, updated_at = datetime('now')",
+                (user_id,),
+            )
+            conn.commit()
         finally:
             conn.close()
 
@@ -2324,14 +2356,18 @@ def rotate_lab_invite(owner_id: int, lab_id: int) -> Optional[str]:
             conn.close()
 
 
-def add_lab_member(lab_id: int, user_id: int) -> bool:
-    """Add a member. False if they were already in the lab."""
+def add_lab_member(lab_id: int, user_id: int, max_seats: int = -1) -> bool:
+    """Add a member. False if they were already in the lab, or if the lab
+    already has `max_seats` members (checked in the same statement, so two
+    simultaneous joins can't both take the last seat; -1 = no cap)."""
     with _lock:
         conn = _get_conn()
         try:
             cur = conn.execute(
-                "INSERT OR IGNORE INTO lab_members (lab_id, user_id) VALUES (?, ?)",
-                (lab_id, user_id),
+                "INSERT OR IGNORE INTO lab_members (lab_id, user_id) "
+                "SELECT ?, ? WHERE ? < 0 OR "
+                "(SELECT COUNT(*) FROM lab_members WHERE lab_id = ?) < ?",
+                (lab_id, user_id, int(max_seats), lab_id, int(max_seats)),
             )
             conn.commit()
             return cur.rowcount > 0

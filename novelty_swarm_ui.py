@@ -21,6 +21,7 @@ First-run helpers (used by app.py's home screen):
 """
 from __future__ import annotations
 
+import html
 import json
 import re
 import socket
@@ -193,7 +194,8 @@ def _score_chip(label: str, value: float, color: str) -> str:
 # ── Panel ────────────────────────────────────────────────────────────────────
 
 def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
-                      autorun_demo: bool = False, allow_add: bool = True) -> None:
+                      autorun_demo: bool = False, allow_add: bool = True,
+                      autorun: bool = False) -> None:
     """The panel. ``autorun_demo=True`` launches one run with the stand-in
     model straight away (the home screen's "Try demo mode" button)."""
     st.markdown(
@@ -205,7 +207,7 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         'idea, near-duplicates are folded, the best ideas from different agents are cross-bred, and '
         'a novelty reviewer challenges the top ideas before a reviser strengthens them. A consensus '
         'agent first lists the obvious ideas so the others steer away from them, the top ideas meet '
-        'head to head, and the swarm remembers which agents deliver across your runs. You get one '
+        'head to head, and the swarm remembers which agents deliver across runs on this app. You get one '
         'ranked list with a plain-language reason each idea is new. One click, no settings needed.'
         '</div>',
         unsafe_allow_html=True,
@@ -225,10 +227,14 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
     )
     if autorun_demo and not topic.strip():
         topic = EXAMPLE_TOPICS[0][1]
+    # A caller may preselect the preset via session_state; passing index too
+    # would make Streamlit print a conflicting-default warning.
+    _preset_kw = ({} if "_swarm_preset" in st.session_state
+                  else {"index": list(PRESETS.keys()).index(DEFAULT_PRESET)})
     preset = st.radio(
         "Effort", options=list(PRESETS.keys()),
         format_func=lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}",
-        index=list(PRESETS.keys()).index(DEFAULT_PRESET), key="_swarm_preset",
+        key="_swarm_preset", **_preset_kw,
     )
 
     # The Advanced widgets are keyed per preset. A changed key is a new widget
@@ -285,7 +291,7 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         overrides["learn"] = c12.toggle(
             "Learn from past runs", value=True, key=k("_swarm_learn"),
             help="Gives more of the same budget to the agents whose ideas keep reaching the "
-                 "top across your runs and get your 👍. Every agent always keeps at least one idea.")
+                 "top across runs on this app and earn 👍 votes. Every agent always keeps at least one idea.")
         overrides["evidence"] = st.toggle(
             "Cite nearest papers (offline)", value=bool(base.get("evidence", False)), key=k("_swarm_evidence"),
             help="Lists the closest papers from a local index for each idea. No AI calls, no network. "
@@ -329,6 +335,8 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
     )
     if autorun_demo:
         run_clicked, demo = True, True
+    elif autorun and topic.strip():
+        run_clicked = True      # "Quick brainstorm" was the click; don't ask twice
     if clear_col.button("Clear", use_container_width=True, key="_swarm_clear"):
         st.session_state.pop("_swarm_result", None)
         st.rerun()
@@ -396,6 +404,9 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
                 st.error(str(e))
                 return
             except Exception as e:  # noqa: BLE001 — never leave the user with a traceback
+                if not demo:
+                    from run_guard import refund_run
+                    refund_run("swarm", rg_key)    # crashed; don't count it
                 status.update(label="Swarm failed", state="error")
                 st.error(friendly_error(e))
                 return
@@ -507,7 +518,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                 st.markdown(
                     f'<div style="background:#f0fdf4;border-left:4px solid #10b981;border-radius:6px;'
                     f'padding:8px 12px;font-size:13px;color:#14532d;margin:6px 0 10px 0">'
-                    f'<b>Why this is new.</b> {c["why_novel"]}</div>',
+                    f'<b>Why this is new.</b> {html.escape(str(c["why_novel"]))}</div>',
                     unsafe_allow_html=True,
                 )
             if c.get("parents"):
@@ -603,7 +614,8 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                     pass
                 st.success(f"Saved as run #{rid}. Find it under My results in the sidebar.")
         except Exception as e:  # noqa: BLE001
-            st.error(f"Save failed: {e}")
+            from run_guard import show_error
+            show_error(st, "Save failed", e)
     a3.download_button("📥 JSON", data=json.dumps(d, ensure_ascii=False, indent=2),
                        file_name=f"novelty_swarm_{int(time.time())}.json", mime="application/json",
                        use_container_width=True, key="_swarm_dl_json")
@@ -741,7 +753,8 @@ def _record_feedback(st: Any, d: Dict[str, Any], title: str, verdict: str, comme
         st.toast("Thanks, recorded.", icon="✅")
         return True
     except Exception as e:  # noqa: BLE001
-        st.warning(f"Could not record feedback: {e}")
+        from run_guard import show_error
+        show_error(st, "Could not record feedback", e)
         return False
 
 

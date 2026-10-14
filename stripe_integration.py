@@ -307,8 +307,18 @@ def verify_and_apply_checkout(session_id: str) -> Dict[str, Any]:
     if hasattr(customer_id, "id"):
         customer_id = customer_id.id
     subscription_id = session.get("subscription") or ""
+    sub_status = ""
     if hasattr(subscription_id, "id"):
+        sub_status = _field(subscription_id, "status")
         subscription_id = subscription_id.id
+    # The success URL can be revisited long after the subscription ended;
+    # Stripe still reports the old session as paid. Only a live
+    # subscription grants the tier.
+    if sub_status and sub_status not in LIVE_STATUSES:
+        return {"ok": False, "error": (
+            f"This subscription is {sub_status}, so the plan was not changed. "
+            "Start a new checkout to subscribe again."
+        )}
 
     try:
         db.update_subscription(
@@ -439,22 +449,66 @@ def reconcile_stripe_subscriptions(user_id: int) -> Dict[str, Any]:
     except Exception as e:
         return {"ok": False, "error": f"Stripe lookup failed: {e}"}
     status = s.get("status") or getattr(s, "status", "")
-    # Map Stripe status → local "status" + tier (downgrade to free if canceled).
-    if status in ("canceled", "incomplete_expired", "unpaid"):
+    return _apply_subscription_status(user_id, status, sub.get("tier") or "free")
+
+
+# Stripe subscription statuses that keep the paid tier. past_due keeps it
+# while Stripe retries the card; it ends as unpaid or canceled.
+LIVE_STATUSES = ("active", "trialing", "past_due")
+ENDED_STATUSES = ("canceled", "incomplete_expired", "unpaid")
+
+
+def _field(obj: Any, key: str) -> str:
+    """Read a field from a StripeObject, dict or plain object."""
+    try:
+        v = obj.get(key) if hasattr(obj, "get") else None
+    except Exception:
+        v = None
+    if v is None:
+        v = getattr(obj, key, "")
+    return v if isinstance(v, str) else ""
+
+
+def _apply_subscription_status(user_id: int, status: str, tier: str) -> Dict[str, Any]:
+    """Map a Stripe subscription status onto the local row: an ended
+    subscription drops the user to Free, a live one keeps the tier."""
+    if status in ENDED_STATUSES:
         try:
-            db.update_subscription(
-                user_id=user_id, tier="free", status=status,
-            )
+            db.update_subscription(user_id=user_id, tier="free", status=status)
         except Exception as e:
             return {"ok": False, "error": f"Persistence failed: {e}"}
         return {"ok": True, "status": status, "tier": "free"}
-    if status in ("active", "trialing", "past_due"):
+    if status in LIVE_STATUSES:
         try:
             db.update_subscription(user_id=user_id, status=status)
         except Exception as e:
             return {"ok": False, "error": f"Persistence failed: {e}"}
-        return {"ok": True, "status": status, "tier": sub.get("tier") or "free"}
-    return {"ok": True, "status": status, "tier": sub.get("tier") or "free"}
+    return {"ok": True, "status": status, "tier": tier}
+
+
+_RECONCILED: Dict[int, float] = {}
+RECONCILE_EVERY_S = 6 * 3600
+
+
+def maybe_reconcile(user_id: Optional[int], *, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Re-check a paid user's subscription with Stripe at most every few
+    hours (called on page load). This is what ends the paid tier after a
+    cancellation even when no webhook endpoint is deployed."""
+    if not user_id or not is_configured():
+        return None
+    import time as _t
+    now = _t.time() if now is None else now
+    last = _RECONCILED.get(int(user_id))
+    if last is not None and now - last < RECONCILE_EVERY_S:
+        return None
+    _RECONCILED[int(user_id)] = now
+    try:
+        sub = db.get_user_subscription(int(user_id)) or {}
+    except Exception:
+        return None
+    if (sub.get("tier") or "free") == "free" or not sub.get("stripe_subscription_id"):
+        return None
+    return reconcile_stripe_subscriptions(int(user_id))
 
 
 def handle_webhook(payload: bytes, signature: str) -> bool:
@@ -478,24 +532,26 @@ def handle_webhook(payload: bytes, signature: str) -> bool:
     data_obj = event.get("data", {}).get("object", {})
 
     if event_type == "checkout.session.completed":
-        user_id = int(data_obj.get("metadata", {}).get("user_id", 0))
-        tier = data_obj.get("metadata", {}).get("tier", "pro")
-        customer_id = data_obj.get("customer", "")
-        subscription_id = data_obj.get("subscription", "")
-        if user_id:
-            db.update_subscription(
-                user_id=user_id, tier=tier,
-                stripe_customer_id=customer_id,
-                stripe_subscription_id=subscription_id,
-                status="active",
-            )
-            return True
+        # Same path as the browser return flow, so credit packs add credits
+        # (not a Pro plan) and each session applies once.
+        sid = data_obj.get("id", "")
+        if sid:
+            return bool(verify_and_apply_checkout(sid).get("ok"))
+        return False
 
-    elif event_type == "customer.subscription.deleted":
-        customer_id = data_obj.get("customer", "")
-        # Downgrade to free
-        # Note: requires looking up user by customer_id
-        return True
+    if event_type in ("customer.subscription.deleted", "customer.subscription.updated"):
+        user_id = db.user_id_for_stripe_customer(data_obj.get("customer", ""))
+        if not user_id:
+            return False
+        status = data_obj.get("status", "") or (
+            "canceled" if event_type == "customer.subscription.deleted" else "")
+        sub = db.get_user_subscription(user_id) or {}
+        # Ignore events about an older subscription than the one on record.
+        if sub.get("stripe_subscription_id") and data_obj.get("id") and \
+                data_obj.get("id") != sub.get("stripe_subscription_id"):
+            return False
+        return bool(_apply_subscription_status(
+            user_id, status, sub.get("tier") or "free").get("ok"))
 
     return False
 

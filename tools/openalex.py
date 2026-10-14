@@ -41,9 +41,15 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from tools import circuit_breaker as _cb
+
 
 _BASE = "https://api.openalex.org/works"
-_TIMEOUT = int(os.getenv("OPENALEX_HTTP_TIMEOUT", "20"))
+# Short connect timeout so an unreachable host fails fast; read timeout
+# overridable via env.
+_CONNECT_TIMEOUT = float(os.getenv("OPENALEX_CONNECT_TIMEOUT", "5"))
+_READ_TIMEOUT = float(os.getenv("OPENALEX_HTTP_TIMEOUT", "20"))
+_TIMEOUT = (_CONNECT_TIMEOUT, _READ_TIMEOUT)
 _USER_AGENT = "IdeaGraph/1.0 (research-ideation pipeline)"
 
 _SESSION = requests.Session()
@@ -58,8 +64,10 @@ _CACHE: "OrderedDict[str, Any]" = OrderedDict()
 _CACHE_MAX = 512
 _CACHE_LOCK = threading.RLock()
 
-_LAST_ERROR_LOCK = threading.Lock()
-_LAST_ERROR: Optional[Dict[str, Any]] = None
+# Thread-local: each thread reads the failure reason of its own request.
+_LAST_ERROR_TLS = threading.local()
+
+_BREAKER = _cb.get("openalex", label="OpenAlex")
 
 # Only pull the fields we use — keeps responses small and fast.
 _SELECT = ",".join([
@@ -84,20 +92,29 @@ def clear_cache() -> None:
 
 
 def last_error() -> Optional[Dict[str, Any]]:
-    with _LAST_ERROR_LOCK:
-        return dict(_LAST_ERROR) if _LAST_ERROR else None
+    """Why the calling thread's most recent search returned nothing, or
+    None. Thread-local, so concurrent searches never see each other's
+    errors. kind: rate_limited | network | timeout | http | parse |
+    circuit_open."""
+    le = getattr(_LAST_ERROR_TLS, "value", None)
+    return dict(le) if le else None
 
 
 def _set_last_error(kind: str, status_code: Optional[int], message: str) -> None:
-    global _LAST_ERROR
-    with _LAST_ERROR_LOCK:
-        _LAST_ERROR = {"kind": kind, "status_code": status_code, "message": message}
+    _LAST_ERROR_TLS.value = {"kind": kind, "status_code": status_code, "message": message}
 
 
 def _clear_last_error() -> None:
-    global _LAST_ERROR
-    with _LAST_ERROR_LOCK:
-        _LAST_ERROR = None
+    _LAST_ERROR_TLS.value = None
+
+
+def _record_http_outcome(status: int) -> None:
+    """5xx counts toward the breaker; any other HTTP answer proves the host
+    is reachable and closes it."""
+    if status >= 500:
+        _BREAKER.record_failure(f"HTTP {status}")
+    else:
+        _BREAKER.record_success()
 
 
 def _wait_for_slot() -> None:
@@ -111,27 +128,37 @@ def _wait_for_slot() -> None:
 
 def _http_get(params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """GET /works with the rate gate. Returns parsed JSON or None, recording
-    the failure reason via `_set_last_error`. Never raises."""
+    the failure reason via `_set_last_error`. Never raises. Skips the
+    network entirely while the circuit breaker is open, and skips the
+    in-call retry once the source has just failed."""
+    if not _BREAKER.allow():
+        _set_last_error("circuit_open", None, _BREAKER.skip_message())
+        return None
+    attempts = 1 if _BREAKER.has_recent_failure() else 2
     with _API_SEMAPHORE:
         _wait_for_slot()
-        for attempt in range(2):
+        for attempt in range(attempts):
+            last = attempt == attempts - 1
             try:
                 r = _SESSION.get(_BASE, params=params, timeout=_TIMEOUT)
             except requests.Timeout:
-                if attempt == 0:
+                if not last:
                     time.sleep(2)
                     continue
                 _set_last_error("timeout", None,
-                                f"OpenAlex took longer than {_TIMEOUT}s to respond.")
+                                f"OpenAlex took longer than {_READ_TIMEOUT:g}s to respond.")
+                _BREAKER.record_failure("timeout")
                 return None
             except Exception as e:
-                if attempt == 0:
+                if not last:
                     time.sleep(2)
                     continue
                 _set_last_error("network", None,
                                 f"network error: {type(e).__name__}: {str(e)[:200]}")
+                _BREAKER.record_failure(f"network error: {type(e).__name__}")
                 return None
             if r.status_code == 200:
+                _BREAKER.record_success()
                 try:
                     data = r.json()
                 except Exception as e:
@@ -140,15 +167,17 @@ def _http_get(params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 _clear_last_error()
                 return data
             if r.status_code in (429, 503):
-                if attempt == 0:
+                if not last:
                     time.sleep(5)
                     continue
                 _set_last_error("rate_limited", r.status_code,
                                 "OpenAlex rate-limit hit. Set OPENALEX_MAILTO in .env "
                                 "to join the polite pool, or wait a minute.")
+                _record_http_outcome(r.status_code)
                 return None
             _set_last_error("http", r.status_code,
                             f"OpenAlex returned HTTP {r.status_code}")
+            _record_http_outcome(r.status_code)
             return None
     return None
 
@@ -224,8 +253,8 @@ def search_works(
     Returns up to `limit` normalised dicts; [] on any failure (see
     `last_error()` for why). Results are LRU-cached in memory.
     """
+    _clear_last_error()
     if not query or not query.strip():
-        _clear_last_error()
         return []
     limit = max(1, min(50, int(limit)))
     params: Dict[str, Any] = {

@@ -215,6 +215,8 @@ class QuotaEnforcer:
         self._lock = threading.RLock()
         # user_id -> # of reserved (in-flight) runs, to prevent concurrent over-use.
         self._reserved: Dict[int, int] = defaultdict(int)
+        # user_id -> in-flight runs already paid for with a prepaid credit.
+        self._credit_held: Dict[int, int] = defaultdict(int)
 
     def try_acquire_run(self, user_id: int) -> Tuple[bool, str]:
         """
@@ -253,6 +255,18 @@ class QuotaEnforcer:
                     f"Wait for one to finish or upgrade."
                 )
 
+            # A run past the plan's unused runs is paid with a credit now,
+            # not at release, so the same credit can't also buy a day pass
+            # (or a second run) while this one is in flight.
+            if limit >= 0 and reserved >= plan_left:
+                if not db.consume_run_credit(user_id):
+                    return False, (
+                        f"Quota exceeded: {used}/{limit} runs used on the "
+                        f"{tier.title()} plan this month and no extra runs "
+                        f"left. Upgrade or buy extra runs to continue."
+                    )
+                self._credit_held[user_id] = self._credit_held.get(user_id, 0) + 1
+
             self._reserved[user_id] = reserved + 1
             shown = "unlimited" if limit < 0 else limit
             return True, f"reserved ({used + reserved + 1}/{shown})"
@@ -265,20 +279,35 @@ class QuotaEnforcer:
         the same run) leaves the counter correct rather than going
         negative."""
         with self._lock:
-            self._reserved[user_id] = max(0, self._reserved.get(user_id, 0) - 1)
-        if success:
-            try:
-                import billing
-                import db
-                count = db.increment_run_count(user_id)
-                tier = (db.get_user_subscription(user_id) or {}).get("tier", "free")
-                limit = billing.effective_run_limit(user_id, tier)
-                if limit >= 0 and count > limit:
-                    # Past the plan's monthly runs: this one was paid
-                    # for with a prepaid credit.
-                    db.consume_run_credit(user_id)
-            except Exception:
-                pass
+            had = self._reserved.get(user_id, 0)
+            self._reserved[user_id] = max(0, had - 1)
+            held = had > 0 and self._credit_held.get(user_id, 0) > 0
+            if held:
+                self._credit_held[user_id] -= 1
+        try:
+            import billing
+            import db
+        except Exception:
+            return
+        if not success:
+            if held:
+                try:
+                    db.refund_run_credit(user_id)
+                except Exception:
+                    pass
+            return
+        try:
+            count = db.increment_run_count(user_id)
+            if held:
+                return
+            tier = (db.get_user_subscription(user_id) or {}).get("tier", "free")
+            limit = billing.effective_run_limit(user_id, tier)
+            if limit >= 0 and count > limit:
+                # Past the plan's monthly runs (e.g. another process used
+                # the last plan run first): pay with a prepaid credit.
+                db.consume_run_credit(user_id)
+        except Exception:
+            pass
 
     def reset_user(self, user_id: int) -> int:
         """Forcibly zero a user's in-flight reservation count. Returns
@@ -288,7 +317,16 @@ class QuotaEnforcer:
         with self._lock:
             n = int(self._reserved.get(user_id, 0))
             self._reserved[user_id] = 0
-            return n
+            held = int(self._credit_held.pop(user_id, 0) or 0)
+        # Stuck runs never finished, so give their held credits back.
+        if held:
+            try:
+                import db
+                for _ in range(held):
+                    db.refund_run_credit(user_id)
+            except Exception:
+                pass
+        return n
 
     def clear(self) -> int:
         """Forcibly zero ALL in-flight reservations. Returns the total
@@ -296,7 +334,17 @@ class QuotaEnforcer:
         with self._lock:
             total = sum(int(v) for v in self._reserved.values())
             self._reserved.clear()
-            return total
+            held = {u: int(n) for u, n in self._credit_held.items() if n}
+            self._credit_held.clear()
+        if held:
+            try:
+                import db
+                for u, n in held.items():
+                    for _ in range(n):
+                        db.refund_run_credit(u)
+            except Exception:
+                pass
+        return total
 
     def snapshot(self) -> Dict[int, int]:
         """Return a copy of the {user_id: reserved_count} table — used by

@@ -138,7 +138,8 @@ def join_lab(user_id: int, code: str) -> Dict[str, Any]:
     cap = seat_limit(lab["owner_id"])
     if cap >= 0 and len(db.list_lab_members(lab["id"])) >= cap:
         return {"error": f"This lab is full ({cap} seats). Ask its owner for more seats."}
-    db.add_lab_member(lab["id"], user_id)
+    if not db.add_lab_member(lab["id"], user_id, max_seats=cap) and not db.lab_role(lab["id"], user_id):
+        return {"error": f"This lab is full ({cap} seats). Ask its owner for more seats."}
     return {"lab_id": lab["id"], "name": lab["name"]}
 
 

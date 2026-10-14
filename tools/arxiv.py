@@ -49,13 +49,17 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from tools import circuit_breaker as _cb
+
 
 _BASE = "https://export.arxiv.org/api/query"
 # arXiv's export endpoint can be SLOW under load — empirically 15-30s
-# for even a small query, occasionally up to 50s when their servers are
-# stressed. Default to 60s and let operators override via env var if
-# they need to be more or less forgiving.
-_TIMEOUT = int(os.getenv("ARXIV_HTTP_TIMEOUT", "60"))
+# for a small query. The read timeout covers that; the connect timeout is
+# short so an unreachable host fails fast instead of hanging. Both are
+# overridable via env (ARXIV_HTTP_TIMEOUT is the read timeout).
+_CONNECT_TIMEOUT = float(os.getenv("ARXIV_CONNECT_TIMEOUT", "5"))
+_READ_TIMEOUT = float(os.getenv("ARXIV_HTTP_TIMEOUT", "30"))
+_TIMEOUT = (_CONNECT_TIMEOUT, _READ_TIMEOUT)
 _USER_AGENT = "IdeaGraph/1.0 (research-ideation pipeline; +anonymized during review)"
 
 # Persistent HTTP session with keep-alive.
@@ -70,9 +74,14 @@ _MIN_GAP = 3.0
 
 # Last error state — lets the UI surface "rate limited" vs "network down"
 # vs "empty results for this query" with the right message instead of
-# silently returning [] for everything. Cleared on each successful call.
-_LAST_ERROR_LOCK = threading.Lock()
-_LAST_ERROR: Optional[Dict[str, Any]] = None
+# silently returning [] for everything. Thread-local: concurrent prior-art
+# threads each read the reason for THEIR OWN request, never another
+# thread's. Cleared at the start of every search and on success.
+_LAST_ERROR_TLS = threading.local()
+
+# Breaker: after a few consecutive network failures, skip arXiv for a
+# while instead of paying connect-error + retry on every idea.
+_BREAKER = _cb.get("arxiv", label="arXiv")
 
 # In-memory LRU cache.
 _CACHE: "OrderedDict[str, Any]" = OrderedDict()
@@ -231,37 +240,34 @@ def clear_cache() -> None:
 
 
 def last_error() -> Optional[Dict[str, Any]]:
-    """Return a snapshot of the most-recent error from `_http_get`, or
-    None if the last call succeeded. Used by the UI to distinguish
-    'rate-limited' from 'empty results for this specific query'.
+    """Return a snapshot of the most-recent error from `_http_get` in the
+    CALLING THREAD, or None if its last call succeeded. Used by the UI to
+    distinguish 'rate-limited' from 'empty results for this query'.
 
     Shape:
-        {"kind": "rate_limited" | "network" | "http" | "parse",
+        {"kind": "rate_limited" | "network" | "timeout" | "http" | "parse"
+                 | "circuit_open",
          "status_code": int | None,
          "message": str,
          "url_hint": str}
     """
-    with _LAST_ERROR_LOCK:
-        return dict(_LAST_ERROR) if _LAST_ERROR else None
+    le = getattr(_LAST_ERROR_TLS, "value", None)
+    return dict(le) if le else None
 
 
 def _set_last_error(
     kind: str, status_code: Optional[int], message: str, url_hint: str = "",
 ) -> None:
-    global _LAST_ERROR
-    with _LAST_ERROR_LOCK:
-        _LAST_ERROR = {
-            "kind": kind,
-            "status_code": status_code,
-            "message": message,
-            "url_hint": url_hint,
-        }
+    _LAST_ERROR_TLS.value = {
+        "kind": kind,
+        "status_code": status_code,
+        "message": message,
+        "url_hint": url_hint,
+    }
 
 
 def _clear_last_error() -> None:
-    global _LAST_ERROR
-    with _LAST_ERROR_LOCK:
-        _LAST_ERROR = None
+    _LAST_ERROR_TLS.value = None
 
 
 # ── Rate-limit gate ────────────────────────────────────────────────────────
@@ -278,38 +284,47 @@ def _wait_for_slot() -> None:
 
 # ── HTTP request + parse ───────────────────────────────────────────────────
 
+def _record_http_outcome(status: int) -> None:
+    """A 5xx counts toward the breaker; any other HTTP answer proves the
+    host is reachable, so it closes the breaker like a success."""
+    if status >= 500:
+        _BREAKER.record_failure(f"HTTP {status}")
+    else:
+        _BREAKER.record_success()
+
+
 def _http_get(query_str: str) -> Optional[str]:
     """Fetch raw Atom XML for an arXiv query. Returns None on failure
     and records details via `_set_last_error` so the UI can surface
-    'rate-limited' vs 'network down' vs 'parse failure'."""
+    'rate-limited' vs 'network down' vs 'parse failure'.
+
+    Circuit breaker: when arXiv has failed repeatedly, returns None at
+    once with kind="circuit_open" (no network, no rate-gate wait). After
+    a first failure the in-call retry is skipped, so a dead network costs
+    one attempt per call instead of two plus a sleep."""
     url = f"{_BASE}?{query_str}"
+    if not _BREAKER.allow():
+        _set_last_error("circuit_open", None, _BREAKER.skip_message(), url[:120])
+        return None
+    attempts = 1 if _BREAKER.has_recent_failure() else 2
     with _API_SEMAPHORE:
         _wait_for_slot()
         last_status: Optional[int] = None
-        for attempt in range(2):
+        for attempt in range(attempts):
+            last = attempt == attempts - 1
             try:
                 r = _SESSION.get(url, timeout=_TIMEOUT)
             except requests.Timeout as e:
-                # arXiv is consistently slow under load. Retry once
-                # with a longer timeout before giving up; surface a
-                # specific message so the UI says "increase timeout"
-                # rather than the generic "network error".
-                if attempt == 0:
+                if not last:
                     time.sleep(2)
                     continue
-                _set_last_error(
-                    kind="timeout",
-                    status_code=None,
-                    message=(
-                        f"arXiv took longer than {_TIMEOUT}s to respond. "
-                        f"Try a smaller pool size or set "
-                        f"ARXIV_HTTP_TIMEOUT=120 in .env."
-                    ),
-                    url_hint=url[:120],
-                )
+                msg = (f"arXiv took longer than {_READ_TIMEOUT:g}s to respond. "
+                       f"Try a smaller pool size or set ARXIV_HTTP_TIMEOUT=60 in .env.")
+                _set_last_error("timeout", None, msg, url[:120])
+                _BREAKER.record_failure("timeout")
                 return None
             except Exception as e:
-                if attempt == 0:
+                if not last:
                     time.sleep(2)
                     continue
                 _set_last_error(
@@ -321,16 +336,18 @@ def _http_get(query_str: str) -> Optional[str]:
                     ),
                     url_hint=url[:120],
                 )
+                _BREAKER.record_failure(f"network error: {type(e).__name__}")
                 return None
             last_status = r.status_code
             if r.status_code == 200:
                 _clear_last_error()
+                _BREAKER.record_success()
                 return r.text
             if r.status_code in (429, 503):
                 # arXiv's back-off signal. After our second attempt,
                 # surface a clear error so the UI can say "wait X
                 # minutes" instead of "no results".
-                if attempt == 0:
+                if not last:
                     time.sleep(10)
                     continue
                 _set_last_error(
@@ -344,6 +361,7 @@ def _http_get(query_str: str) -> Optional[str]:
                     ),
                     url_hint=url[:120],
                 )
+                _record_http_outcome(r.status_code)
                 return None
             _set_last_error(
                 kind="http",
@@ -351,6 +369,7 @@ def _http_get(query_str: str) -> Optional[str]:
                 message=f"arXiv returned HTTP {r.status_code}",
                 url_hint=url[:120],
             )
+            _record_http_outcome(r.status_code)
             return None
         # Loop exited without success/failure record (shouldn't happen).
         _set_last_error(
@@ -465,8 +484,10 @@ def search(
         until:       "YYYYMMDD" upper bound for submittedDate
         use_disk_cache: read+write `.ideagraph_arxiv_cache/`
 
-    Returns an empty list on any failure (network, parse, rate-limit).
+    Returns an empty list on any failure (network, parse, rate-limit,
+    breaker open); `last_error()` in the same thread says why.
     """
+    _clear_last_error()
     if not query or not query.strip():
         return []
     max_results = max(1, min(200, int(max_results)))
@@ -527,6 +548,7 @@ def search(
 def fetch_by_id(arxiv_id: str) -> Optional[ArxivPaper]:
     """Fetch a single paper by its arXiv ID (e.g. "2403.01234" or
     "cs.CL/0501001" for legacy ids). Returns None if not found."""
+    _clear_last_error()
     if not arxiv_id or not arxiv_id.strip():
         return None
     canonical = re.sub(r"v\d+$", "", arxiv_id.strip())

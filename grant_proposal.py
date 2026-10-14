@@ -392,8 +392,10 @@ def build_proposal(idea: Dict[str, Any], funder: str = "nsf", years: int = 3,
         try:
             from acceptance_predictor import _parse_llm_json
             resp = client.call(system=_LLM_SYSTEM.format(funder=f["label"]),
-                               user=json.dumps({"idea_title": d.get("title"), "sections": editable},
-                                               ensure_ascii=False, default=str)[:12000],
+                               user=json.dumps({"idea_title": d.get("title"), "sections": {
+                                   # Trim each section, not the JSON, so the payload stays valid.
+                                   h: str(t)[:12000 // max(1, len(editable))] for h, t in editable.items()}},
+                                   ensure_ascii=False, default=str),
                                max_tokens=3000, temperature=0.3, json_mode=True)
             parsed = _parse_llm_json(getattr(resp, "text", "")) if getattr(resp, "success", False) else None
             got = parsed.get("sections") if isinstance(parsed, dict) else None

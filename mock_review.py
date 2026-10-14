@@ -24,6 +24,7 @@ Public API:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import asdict, dataclass, field
@@ -281,7 +282,7 @@ def _llm_review(d, venue, persona, client, fallback: Review) -> Review:
         fallback.error = f"LLM call raised: {e!r}; heuristic used"
         return fallback
     parsed = _parse_llm_json(getattr(resp, "text", "")) if getattr(resp, "success", False) else None
-    if not parsed:
+    if not parsed or not isinstance(parsed, dict):
         fallback.error = "LLM unavailable or unparseable; heuristic used"
         return fallback
 
@@ -584,7 +585,12 @@ def render_panel(st, ideas: Sequence[Dict[str, Any]], venue: str, client: Any = 
     n_rev = c2.number_input("Reviewers", min_value=1, max_value=len(PERSONAS),
                             value=3, step=1, key="mr_n")
     idea = ranked[int(pick)]
-    state_key = f"_mr_{venue}_{int(pick)}_{int(n_rev)}_{bool(client)}"
+    # Key on the idea itself, not its list position: re-ranking or adding
+    # ideas must not show one idea's review under another's title.
+    idea_id = hashlib.sha1(json.dumps(
+        [idea.get("title"), idea.get("method") or idea.get("description")],
+        default=str).encode("utf-8")).hexdigest()[:12]
+    state_key = f"_mr_{venue}_{idea_id}_{int(n_rev)}_{bool(client)}"
     if st.button(f"🧑‍⚖️ Run a mock {venue} review", key="mr_run", use_container_width=True):
         with st.spinner("Reviewers are reading…"):
             st.session_state[state_key] = mock_review(idea, venue, int(n_rev), client=client)

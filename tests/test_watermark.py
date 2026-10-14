@@ -46,6 +46,7 @@ IDEAS = [{"title": "T", "motivation": "m", "method": "x", "quality_score": 0.5}]
 
 
 def test_watermarked_by_plan(tmp_db, monkeypatch):
+    monkeypatch.setenv("ADMIN_USER_IDS", "1")
     tmp_db.get_user_subscription(43)
     tmp_db.update_subscription(43, tier="pro")
     assert billing.watermarked(42) is True     # free

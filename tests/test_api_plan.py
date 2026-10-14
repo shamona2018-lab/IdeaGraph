@@ -207,3 +207,13 @@ def test_keys_only_see_their_own_runs(client, tmp_db):
     assert client.get(f"/api/ideas/{run42}", headers=_auth(k43)).status_code == 404
     assert client.get("/api/runs", headers=_auth(k43)).json() == []
     assert [r["run_id"] for r in client.get("/api/runs", headers=_auth(k42)).json()] == [run42]
+
+
+def test_anonymous_only_from_this_machine(monkeypatch):
+    """With no operator token, tokenless calls work locally but not from
+    another host or through a reverse proxy."""
+    monkeypatch.setattr(api, "_API_BEARER_TOKEN", "")
+    monkeypatch.delenv("API_ALLOW_ANONYMOUS", raising=False)
+    assert api._allow_anonymous("127.0.0.1") is True
+    assert api._allow_anonymous("203.0.113.9") is False
+    assert api._allow_anonymous("127.0.0.1", forwarded=True) is False

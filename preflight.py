@@ -239,7 +239,7 @@ def check_admin(env: Mapping[str, str], production: bool) -> Check:
     if ids:
         return Check("admin", PASS, "Admin user ids configured")
     return Check("admin", WARN if production else PASS,
-                 "No ADMIN_USER_IDS set" if production else "Admin ids not set (fine locally)",
+                 "No ADMIN_USER_IDS set" if production else "Admin ids not set (user 1 is admin on a single-user local install)",
                  "Nobody can open the admin dashboard, change providers or comp plans." if production else "",
                  "Set ADMIN_USER_IDS=1 (comma-separated user ids) after registering your account")
 
