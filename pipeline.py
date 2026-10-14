@@ -550,7 +550,7 @@ class IdeaGraphPipeline:
 
         # ── Add quality explanations to each idea in result ──────────────────
         for idea_dict in result.get("ideas", []):
-            scores = idea_dict.get("probe_scores", {})
+            scores = idea_dict.get("probe_scores") or {}
             if scores:
                 idea_dict["quality_explanation"] = explain_quality(scores, idea_dict.get("title", ""))
 

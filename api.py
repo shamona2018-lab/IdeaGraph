@@ -261,12 +261,18 @@ if HAS_FASTAPI:
     def health():
         active = sum(1 for r in _RUNS.values() if r.get("status") == "running")
         snap = health_snapshot()
+        try:
+            import prior_art
+            papers = prior_art.source_status()   # which paper sources are skipped as offline
+        except Exception:
+            papers = {}
         return {
             "status": "ok",
             "version": "2.0.0",
             "active_runs": active,
             "total_runs": len(_RUNS),
             "diagnostics": snap,
+            "paper_search": papers,
         }
 
     @app.post("/api/run", response_model=RunResponse)

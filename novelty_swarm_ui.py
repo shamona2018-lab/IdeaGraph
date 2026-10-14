@@ -202,7 +202,7 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         '<div style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2px solid #f59e0b;'
         'border-radius:12px;padding:14px 18px;margin:6px 0 12px 0;color:#78350f;font-size:13px">'
         '<div style="font-size:17px;font-weight:800;margin-bottom:4px">🐝 Novelty Swarm</div>'
-        'A strategist splits your topic into distinct angles, then twelve specialised idea agents '
+        'A strategist splits your topic into distinct angles, then up to twelve specialised idea agents '
         'work on it at the same time, each with a different creative move. A judge scores every '
         'idea, near-duplicates are folded, the best ideas from different agents are cross-bred, and '
         'a novelty reviewer challenges the top ideas before a reviser strengthens them. A consensus '

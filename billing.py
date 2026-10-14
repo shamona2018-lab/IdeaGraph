@@ -441,7 +441,7 @@ def render_pass_offer(st_module, user_id: Optional[int], feature: str, key: str)
     else:
         st_module.caption(
             f"Or unlock it for {PASS_HOURS} hours with {PASS_COST_RUNS} extra runs "
-            "(run packs are in Manage account)."
+            "(run packs are under Manage account → Plan & billing)."
         )
 
 
@@ -582,7 +582,7 @@ def locked_message(feature: str) -> str:
     name = FEATURE_IDS.get(feature, feature)
     return (
         f"{name} is included from the {plan.label} plan "
-        f"(${plan.price_usd_monthly:g}/mo). Upgrade from Manage account."
+        f"(${plan.price_usd_monthly:g}/mo). Upgrade under Manage account → Plan & billing."
     )
 
 

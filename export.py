@@ -805,7 +805,7 @@ def export_ideas_latex(ideas: List[Dict], topic: str, stats: Dict = None,
             if text:
                 lines.extend([f"\\paragraph{{{field_name}}} {text}", ""])
 
-        scores = idea.get("probe_scores", {})
+        scores = idea.get("probe_scores") or {}
         score_items = [(k, v) for k, v in scores.items() if isinstance(v, (int, float))]
         if score_items:
             lines.extend([

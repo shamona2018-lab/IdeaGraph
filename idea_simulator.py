@@ -174,10 +174,10 @@ def simulate_outcomes(idea: Dict[str, Any], n_trials: int = 1000) -> Dict[str, A
     rng = random.Random(int(seed_hash[:8], 16))
 
     quality = idea.get("quality_score", 0.5)
-    novelty = idea.get("probe_scores", {}).get("novelty", 0.5)
+    novelty = (idea.get("probe_scores") or {}).get("novelty", 0.5)
     feasibility = (
-        idea.get("probe_scores", {}).get("code", 0.5)
-        + idea.get("probe_scores", {}).get("dataset", 0.5)
+        (idea.get("probe_scores") or {}).get("code", 0.5)
+        + (idea.get("probe_scores") or {}).get("dataset", 0.5)
     ) / 2.0
 
     # Mean improvement % over baseline (anchored on quality)
@@ -375,7 +375,7 @@ def estimate_resources(idea: Dict[str, Any]) -> Dict[str, Any]:
         "data_gb": round(data_gb, 1),
         "time_weeks": time_weeks,
         "feasibility_score": (
-            idea.get("probe_scores", {}).get("constraint", 0.5) * 100
+            (idea.get("probe_scores") or {}).get("constraint", 0.5) * 100
         ),
     }
 
@@ -478,7 +478,7 @@ def simulate_with_adjustments(
     adjusted["quality_score"] = new_quality
 
     # Novelty bet: shift novelty score
-    new_probe = dict(idea.get("probe_scores", {}))
+    new_probe = dict(idea.get("probe_scores") or {})
     new_probe["novelty"] = max(0.0, min(1.0, new_probe.get("novelty", 0.5) + novelty_bet))
     adjusted["probe_scores"] = new_probe
 
@@ -1140,7 +1140,7 @@ def build_3d_idea_space(ideas: List[Dict[str, Any]], highlight_idx: int = -1):
     for i, idea in enumerate(ideas):
         cost = estimate_resources(idea)["cost_usd"]
         quality = idea.get("quality_score", 0.0) * 100
-        novelty = idea.get("probe_scores", {}).get("novelty", 0.5) * 100
+        novelty = (idea.get("probe_scores") or {}).get("novelty", 0.5) * 100
         xs.append(cost)
         ys.append(quality)
         zs.append(novelty)
@@ -1382,7 +1382,7 @@ def forecast_citations(idea: Dict[str, Any]) -> Dict[str, Any]:
     Higher quality + novelty + significance → more citations.
     """
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     novelty = probe.get("novelty", 0.5)
     significance = probe.get("significance", 0.5)
     clarity = probe.get("clarity", 0.5)
@@ -1572,7 +1572,7 @@ def build_success_funnel(idea: Dict[str, Any]):
         return None
 
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
 
     # Per-stage success probabilities (heuristic from probe scores)
     p_data = 0.5 + 0.5 * probe.get("dataset", 0.5)               # 0.5-1.0
@@ -1626,7 +1626,7 @@ def build_stage_criticality(idea: Dict[str, Any]):
     if not HAS_PLOTLY:
         return None
 
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
 
     # Compute baseline P(success)
     base_p = (
@@ -1773,7 +1773,7 @@ def build_novelty_constellation(
 
     # The star — YOUR idea
     your_x, your_y = _hash_to_2d(idea.get("title", ""))
-    novelty = idea.get("probe_scores", {}).get("novelty", 0.5)
+    novelty = (idea.get("probe_scores") or {}).get("novelty", 0.5)
 
     # Glowing halo: 3 layered scatter points with decreasing opacity
     for halo_size, halo_alpha in [(45, 0.15), (35, 0.25), (25, 0.4)]:
@@ -2054,7 +2054,7 @@ def simulate_reviewer_chat(idea: Dict[str, Any]) -> List[Dict[str, str]]:
     Predict what 3 reviewers would say about this idea, derived from
     probe scores + heuristics. No LLM call — purely template-driven.
     """
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     quality = idea.get("quality_score", 0.5)
 
     chat = []
@@ -2145,7 +2145,7 @@ def generate_tarot(idea: Dict[str, Any]) -> List[Dict[str, str]]:
     Future (predicted outcome). Auto-derived from probe scores + metadata.
     """
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     novelty = probe.get("novelty", 0.5)
     feasibility = (probe.get("code", 0.5) + probe.get("dataset", 0.5)) / 2
 
@@ -2376,7 +2376,7 @@ def build_weather_forecast(idea: Dict[str, Any]) -> List[Dict[str, Any]]:
     Each week gets a weather pattern based on which phase + risk profile.
     """
     res = estimate_resources(idea)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     quality = idea.get("quality_score", 0.5)
 
     total_weeks = max(7, min(res["time_weeks"], 16))
@@ -2603,7 +2603,7 @@ def generate_origin_story(idea: Dict[str, Any]) -> str:
     method_type = (idea.get("methodology_type") or "").replace("_", " ")
     novelty_lvl = (idea.get("novelty_level") or "moderate").lower()
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     novelty = probe.get("novelty", 0.5)
     sig = probe.get("significance", 0.5)
     code = probe.get("code", 0.5)
@@ -2761,7 +2761,7 @@ def generate_movie_trailer(idea: Dict[str, Any]) -> Dict[str, Any]:
     """Hollywood-style movie trailer for the idea: tagline, cast, rating, pitch."""
     title = idea.get("title", "Untitled")[:60]
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     novelty = probe.get("novelty", 0.5)
     sig = probe.get("significance", 0.5)
     method_type = (idea.get("methodology_type") or "").replace("_", " ").title()
@@ -2925,7 +2925,7 @@ def generate_quest_log(idea: Dict[str, Any]) -> List[Dict[str, Any]]:
     Each quest has difficulty, XP reward, and unlock condition.
     """
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     quests = []
 
     # Main quest line driven by weakest probes
@@ -3092,7 +3092,7 @@ def match_conferences(idea: Dict[str, Any]) -> List[Dict[str, Any]]:
     Score each conference for fit with this idea, sorted by best match.
     """
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
 
     matches = []
     for conf in _CONFERENCES:
@@ -3276,7 +3276,7 @@ def generate_acceptance_speech(idea: Dict[str, Any]) -> str:
     """
     title = idea.get("title", "this work")
     quality = idea.get("quality_score", 0.5)
-    probe = idea.get("probe_scores", {})
+    probe = idea.get("probe_scores") or {}
     novelty = probe.get("novelty", 0.5)
     method_type = (idea.get("methodology_type") or "research").replace("_", " ")
 

@@ -12002,8 +12002,10 @@ elif not st.session_state.running and not st.session_state.done:
     import html as _html_hub
 
     # ── Welcome banner ──────────────────────────────────────────────────────
-    # (Skipped while the Start-here card above says the same thing.)
-    if not _ob_flags["show_card"]:
+    # (Skipped while the Start-here card or the quick brainstorm panel above
+    # is showing, so a new user never sees two guides at once.)
+    _hub_guide_busy = _ob_flags["show_card"] or bool(st.session_state.get("_home_swarm_open"))
+    if not _hub_guide_busy:
         st.markdown(
             f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
             f'border:1px solid #bae6fd;border-radius:14px;padding:24px 22px;margin-bottom:16px">'
@@ -12017,7 +12019,7 @@ elif not st.session_state.running and not st.session_state.done:
         )
 
     # ── Onboarding tutorial (new users) ───────────────────────────────────
-    if _uid_hub and not _ob_flags["show_card"]:
+    if _uid_hub and not _hub_guide_busy:
         onboard = engagement.get_onboarding_state(_uid_hub)
         if not onboard.get("tutorial_dismissed") and not onboard.get("completed"):
             step_idx = min(onboard.get("step", 0), len(engagement.ONBOARDING_STEPS) - 1)
