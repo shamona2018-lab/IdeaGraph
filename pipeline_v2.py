@@ -384,16 +384,17 @@ class AutomatedScientist:
 
                 ideas = ideation_results.get("ideas", [])
 
-                if not ideas and iteration > 0 and results.get("ideas"):
-                    # A refinement pass that found nothing (usually: the budget
-                    # is spent) must not wipe the ideas the earlier pass made.
-                    # Before this, a real-model run ended on "finished without
-                    # any ideas" after a successful first pass (2026-10-17).
+                prev_ideas = results.get("ideas") or []
+                if iteration > 0 and prev_ideas and len(ideas) < max(1, len(prev_ideas) // 2):
+                    # A refinement pass that found nothing or far fewer ideas
+                    # (usually: the budget is nearly spent) must not replace the
+                    # earlier pass's ideas. Real-model runs on 2026-10-17 ended
+                    # with 0, then 1, idea after a first pass that made 9.
                     if on_progress:
-                        on_progress("Refinement pass produced no new ideas; keeping the "
-                                    "previous iteration's results.")
+                        on_progress(f"Refinement pass produced {len(ideas)} idea(s) against "
+                                    f"{len(prev_ideas)} before; keeping the previous results.")
                     iter_results["status"] = "stopped"
-                    iter_results["error"] = "No new ideas in refinement pass"
+                    iter_results["error"] = "Refinement pass produced too few ideas"
                     results["iterations"].append(iter_results)
                     break
 

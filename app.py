@@ -3805,8 +3805,8 @@ if results_ready:
                     _bs_max_ideas = _bs_cols[2].slider(
                         "Limit to top N ideas (by quality)",
                         min_value=1,
-                        max_value=min(50, len(filtered_ideas)),
-                        value=min(10, len(filtered_ideas)),
+                        max_value=max(2, min(50, len(filtered_ideas))),
+                        value=max(1, min(10, len(filtered_ideas))),
                         key="_bs_max_ideas",
                         help="Restrict compute cost. Use 50 to score all.",
                     )
@@ -3928,8 +3928,8 @@ if results_ready:
                     _df_max = _df_cols[2].slider(
                         "Top N by quality",
                         min_value=1,
-                        max_value=min(50, len(filtered_ideas)),
-                        value=min(10, len(filtered_ideas)),
+                        max_value=max(2, min(50, len(filtered_ideas))),
+                        value=max(1, min(10, len(filtered_ideas))),
                         key="_df_max",
                     )
                     _df_est = 3 * int(_df_T) * int(_df_max)
@@ -7249,8 +7249,8 @@ if results_ready:
                     )
                     _ga_pool_size = st.slider(
                         "Initial pool (top-N ideas)",
-                        min_value=4, max_value=min(20, max(4, len(ideas))),
-                        value=min(8, len(ideas)), step=1, key="_ga_pool",
+                        min_value=4, max_value=max(5, min(20, len(ideas))),
+                        value=max(4, min(8, len(ideas))), step=1, key="_ga_pool",
                     )
 
                 _est = int(_ga_n_gen) * int(_ga_pool_size)
@@ -10578,8 +10578,8 @@ if results_ready:
                     _r1, _r2 = st.columns([1, 1])
                     _study_n = _r1.slider(
                         "Number of ideas to rate",
-                        min_value=4, max_value=min(20, len(ideas)),
-                        value=min(8, len(ideas)), step=2,
+                        min_value=4, max_value=max(6, min(20, len(ideas))),
+                        value=max(4, min(8, len(ideas))), step=2,
                         key="prov_study_n",
                     )
                     _study_seed = _r2.number_input(
