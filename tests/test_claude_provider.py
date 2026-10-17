@@ -82,9 +82,9 @@ class TestPricing:
             assert all(k in p for k in ("input", "output", "cache_read", "cache_write"))
 
     def test_cost_computation(self):
-        # 1M input tokens of opus at $15
+        # 1M input tokens of opus 4.7 at $5
         cost = ClaudeClient._compute_cost("claude-opus-4-7", 1_000_000, 0)
-        assert cost == 15.0
+        assert cost == 5.0
 
     def test_cache_read_cheaper(self):
         # cache_read should be ~10% of input cost
@@ -231,3 +231,50 @@ class TestProviderDetection:
         assert not is_anthropic_provider("openai")
         assert not is_anthropic_provider("deepseek")
         assert not is_anthropic_provider("")
+
+
+class TestRealModelQuirks:
+    """Behaviour that only showed up against the live API (2026-10-17)."""
+
+    def _ok(self):
+        resp = MagicMock(status_code=200)
+        resp.json.return_value = {"content": [{"type": "text", "text": "{}"}],
+                                  "usage": {"input_tokens": 10, "output_tokens": 5},
+                                  "stop_reason": "end_turn"}
+        return resp
+
+    def test_json_mode_raises_low_token_cap(self):
+        c = ClaudeClient(api_key="sk-ant-x")
+        with patch.object(c._session, "post", return_value=self._ok()) as post:
+            r = c.call(system="s", user="u", max_tokens=700, json_mode=True)
+        assert post.call_args.kwargs["json"]["max_tokens"] >= 4096
+        assert r.stop_reason == "end_turn"
+
+    def test_plain_mode_keeps_token_cap(self):
+        c = ClaudeClient(api_key="sk-ant-x")
+        with patch.object(c._session, "post", return_value=self._ok()) as post:
+            c.call(system="s", user="u", max_tokens=700)
+        assert post.call_args.kwargs["json"]["max_tokens"] == 700
+
+    def test_opus_4_7_omits_temperature(self):
+        c = ClaudeClient(api_key="sk-ant-x", model="claude-opus-4-7")
+        with patch.object(c._session, "post", return_value=self._ok()) as post:
+            c.call(system="s", user="u", temperature=0.3)
+        assert "temperature" not in post.call_args.kwargs["json"]
+        c2 = ClaudeClient(api_key="sk-ant-x")
+        with patch.object(c2._session, "post", return_value=self._ok()) as post:
+            c2.call(system="s", user="u", temperature=0.3)
+        assert post.call_args.kwargs["json"]["temperature"] == 0.3
+
+    def test_usage_totals_accumulate(self):
+        c = ClaudeClient(api_key="sk-ant-x")
+        with patch.object(c._session, "post", return_value=self._ok()):
+            c.call(system="s", user="u")
+            c.call(system="s", user="u")
+        assert c.usage_totals["calls"] == 2
+        assert c.usage_totals["output_tokens"] == 10
+        assert c.usage_totals["cost_usd"] > 0
+
+    def test_opus_4_7_price(self):
+        assert CLAUDE_PRICING["claude-opus-4-7"]["input"] == 5.0
+        assert CLAUDE_PRICING["claude-opus-4-7"]["output"] == 25.0

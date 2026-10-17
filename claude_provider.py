@@ -12,7 +12,7 @@ Patterns ported from ChatApp's ClaudeArchitectService:
   * Token usage tracking (input, output, cache_read, cache_write)
 
 Models supported:
-  - claude-opus-4-7        (premium, $15/$75 per M tokens)
+  - claude-opus-4-7        (premium, $5/$25 per M tokens)
   - claude-sonnet-4-6      (balanced, $3/$15)
   - claude-haiku-4-5       (fast/cheap, $1/$5)
 
@@ -40,12 +40,23 @@ ANTHROPIC_VERSION = "2023-06-01"
 DEFAULT_BASE_URL = "https://aiprimetech.io"
 PROMPT_CACHING_BETA = "prompt-caching-2024-07-31"
 
+# Models that reject the `temperature` parameter with a 400 ("temperature is
+# deprecated for this model"); the request omits it for these.
+NO_TEMPERATURE_MODELS = {"claude-opus-4-7"}
+
+# JSON answers are useless when cut off, and Claude models write longer JSON
+# than the per-call caps were tuned for (a 900-token cap truncated most
+# Sonnet idea write-ups mid-object). max_tokens is only a ceiling the model
+# never sees, so raising it costs nothing unless the answer really is long.
+JSON_MIN_MAX_TOKENS = 4096
+JSON_MAX_TOKENS_CAP = 8192
+
 # Statuses we retry on (matches ChatApp's TransientStatuses set).
 TRANSIENT_STATUSES = {408, 425, 429, 500, 502, 503, 504}
 
 # Per-million-token pricing (USD) — kept in sync with config.COST_RATES.
 CLAUDE_PRICING = {
-    "claude-opus-4-7":   {"input": 15.0, "output": 75.0, "cache_read": 1.50, "cache_write": 18.75},
+    "claude-opus-4-7":   {"input":  5.0, "output": 25.0, "cache_read": 0.50, "cache_write":  6.25},
     "claude-sonnet-4-6": {"input":  3.0, "output": 15.0, "cache_read": 0.30, "cache_write":  3.75},
     "claude-haiku-4-5":  {"input":  1.0, "output":  5.0, "cache_read": 0.10, "cache_write":  1.25},
 }
@@ -88,6 +99,7 @@ class ClaudeResponse:
     model: str = ""
     error: Optional[str] = None
     attempts: int = 0
+    stop_reason: str = ""
 
 
 class ClaudeClient:
@@ -110,6 +122,8 @@ class ClaudeClient:
         self.call_budget = call_budget
         self._calls_made = 0
         self._lock = threading.Lock()
+        # Running spend since the client was created (benchmarks read deltas).
+        self.usage_totals = {"cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0, "calls": 0}
 
         # Reuse one Session for connection pooling
         self._session = requests.Session()
@@ -183,6 +197,7 @@ class ClaudeClient:
         # Build request body
         if json_mode:
             user = f"{user}\n\nReturn ONLY valid JSON. No prose, no markdown fences."
+            max_tokens = min(JSON_MAX_TOKENS_CAP, max(int(max_tokens), JSON_MIN_MAX_TOKENS))
 
         # System prompt as content-block array with cache_control for ~90% discount
         if cache_system:
@@ -197,10 +212,11 @@ class ClaudeClient:
         body = {
             "model": effective_model,
             "max_tokens": max_tokens,
-            "temperature": max(0.0, min(1.0, temperature)),
             "system": system_blocks,
             "messages": [{"role": "user", "content": user}],
         }
+        if effective_model not in NO_TEMPERATURE_MODELS:
+            body["temperature"] = max(0.0, min(1.0, temperature))
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -242,13 +258,19 @@ class ClaudeClient:
                     cost = self._compute_cost(
                         effective_model, in_tok, out_tok, cache_r, cache_w,
                     )
+                    with self._lock:
+                        t = self.usage_totals
+                        t["cost_usd"] += cost
+                        t["input_tokens"] += in_tok + cache_r + cache_w
+                        t["output_tokens"] += out_tok
+                        t["calls"] += 1
 
                     return ClaudeResponse(
                         success=True, text=text,
                         input_tokens=in_tok, output_tokens=out_tok,
                         cache_read_tokens=cache_r, cache_write_tokens=cache_w,
                         cost_usd=cost, model=effective_model,
-                        attempts=attempt,
+                        attempts=attempt, stop_reason=str(data.get("stop_reason") or ""),
                     )
 
                 # Non-2xx response

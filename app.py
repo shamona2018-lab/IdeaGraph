@@ -1992,7 +1992,7 @@ with st.sidebar:
         try:
             from claude_provider import AVAILABLE_MODELS as _CLAUDE_MODELS, CLAUDE_PRICING
             _model_labels = {
-                "claude-opus-4-7":   "Opus 4.7 — Premium ($15/$75 per M)",
+                "claude-opus-4-7":   "Opus 4.7 — Premium ($5/$25 per M)",
                 "claude-sonnet-4-6": "Sonnet 4.6 — Balanced ($3/$15)",
                 "claude-haiku-4-5":  "Haiku 4.5 — Fast & Cheap ($1/$5)",
             }

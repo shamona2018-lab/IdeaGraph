@@ -57,7 +57,44 @@ def test_pairwise_table_names_arms():
     sets = {"t1": {"v1": [{"title": "x"}], "v2": [{"title": "WINNER"}]},
             "t2": {"v1": [{"title": "y"}]}}
     rows = nb.pairwise_table(sets, "v1", "v2", _PrefersClient("WINNER"))
-    assert rows == [{"topic": "t1", "a": "v1", "b": "v2", "winner": "v2", "votes": "b/b"}]
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["topic"], r["a"], r["b"], r["winner"], r["votes"]) == ("t1", "v1", "v2", "v2", "v2/v2")
+    assert len(r["reasons"]) == 2
+
+
+def test_pairwise_failed_call_is_error_not_a_vote():
+    class _Broken:
+        def call(self, **kw):
+            raise RuntimeError("down")
+    r = nb.pairwise_judge("t", [{"title": "a"}], [{"title": "b"}], _Broken())
+    assert r["votes"] == ["error", "error"] and r["winner"] == "tie"
+
+
+def test_pairwise_passes_judge_model():
+    seen = []
+
+    class _Rec:
+        def call(self, **kw):
+            seen.append(kw.get("model_override"))
+            return type("R", (), {"text": '{"winner": "1"}'})()
+    nb.pairwise_judge("t", [{"title": "a"}], [{"title": "b"}], _Rec(), model="claude-opus-4-7")
+    assert seen == ["claude-opus-4-7", "claude-opus-4-7"]
+
+
+def test_run_arms_reports_cost_from_client_tally():
+    from novelty_swarm_ui import demo_client
+    c = demo_client()
+    c.usage_totals = {"cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0}
+    orig = c.call
+
+    def call(*a, **kw):
+        c.usage_totals["cost_usd"] += 0.01
+        c.usage_totals["output_tokens"] += 100
+        return orig(*a, **kw)
+    c.call = call
+    rows, _ = nb.run_arms(["t"], ["v2"], c, save_dir=None)
+    assert rows[0]["cost_usd"] > 0 and rows[0]["tokens_k"] > 0
 
 
 def test_arm_config_names():
