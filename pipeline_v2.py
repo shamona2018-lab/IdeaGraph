@@ -228,6 +228,11 @@ class AutomatedScientist:
         }
 
         for iteration in range(max_scientist_iterations):
+            if iteration > 0 and estimate_cost_usd() >= budget_usd * 0.9:
+                if on_progress:
+                    on_progress(f"\nBudget used (${estimate_cost_usd():.2f} of ${budget_usd:.2f}); "
+                                f"skipping refinement iteration {iteration + 1}.")
+                break
             iter_start = time.time()
             iter_results = {
                 "iteration": iteration + 1,
@@ -378,6 +383,19 @@ class AutomatedScientist:
                 )
 
                 ideas = ideation_results.get("ideas", [])
+
+                if not ideas and iteration > 0 and results.get("ideas"):
+                    # A refinement pass that found nothing (usually: the budget
+                    # is spent) must not wipe the ideas the earlier pass made.
+                    # Before this, a real-model run ended on "finished without
+                    # any ideas" after a successful first pass (2026-10-17).
+                    if on_progress:
+                        on_progress("Refinement pass produced no new ideas; keeping the "
+                                    "previous iteration's results.")
+                    iter_results["status"] = "stopped"
+                    iter_results["error"] = "No new ideas in refinement pass"
+                    results["iterations"].append(iter_results)
+                    break
 
                 # Copy v1 results into v2 for app compatibility
                 results["ideas"] = ideas

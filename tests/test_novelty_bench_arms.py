@@ -120,3 +120,42 @@ def test_run_arms_with_stand_in_model(tmp_path):
     assert all("error" not in r for r in rows)
     assert set(sets["few-shot learning"]) == {"v1", "v2", "v3", "baseline"}
     assert len(list(tmp_path.glob("*.json"))) == 4
+
+
+def test_rate_set_parses_scores():
+    class _R:
+        def call(self, **kw):
+            return type("R", (), {"text": '{"novelty": 7, "testability": 8, "impact": 6, "reason": "ok"}'})()
+    r = nb.rate_set("t", [{"title": "a"}], _R())
+    assert (r["novelty"], r["testability"], r["impact"], r["mean"]) == (7.0, 8.0, 6.0, 7.0)
+
+
+def test_rate_set_bad_answer_is_none():
+    class _R:
+        def call(self, **kw):
+            return type("R", (), {"text": "no json"})()
+    assert nb.rate_set("t", [{"title": "a"}], _R())["mean"] is None
+
+
+def test_load_arm_sets_newest_wins(tmp_path):
+    import json, os, time as _t
+    a = tmp_path / "v2_t_1.json"
+    a.write_text(json.dumps({"topic": "t", "arm": "v2", "ideas": [{"title": "old"}]}))
+    os.utime(a, (_t.time() - 100, _t.time() - 100))
+    (tmp_path / "v2_t_2.json").write_text(json.dumps({"topic": "t", "arm": "v2", "ideas": [{"title": "new"}]}))
+    (tmp_path / "v3_t_2.json").write_text(json.dumps({"topic": "t", "arm": "v3", "ideas": [{"title": "x"}]}))
+    sets = nb.load_arm_sets(tmp_path)
+    assert sets["t"]["v2"][0]["title"] == "new" and "v3" in sets["t"]
+
+
+def test_judge_markdown_reports_position_bias():
+    sets = {"t": {"v2": [{"title": "a"}], "v3": [{"title": "b"}]}}
+
+    class _Second:  # always prefers whatever is shown second; rates everything 5
+        def call(self, system="", **kw):
+            if "rate one set" in system:
+                return type("R", (), {"text": '{"novelty": 5, "testability": 5, "impact": 5}'})()
+            return type("R", (), {"text": '{"winner": "2"}'})()
+    md = "\n".join(nb.judge_markdown(sets, "v2", "v3", _Second()))
+    assert "shown second in 2 of 2 calls" in md
+    assert "Mean rating: v2 5.0, v3 5.0" in md
