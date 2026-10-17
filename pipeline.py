@@ -16,7 +16,7 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeout
-from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set
+from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 import config
 from models.archive import QDArchive
@@ -227,6 +227,15 @@ class IdeaGraphPipeline:
 
         all_ideas_so_far: List = []  # refreshed each iteration; reused in Phase 4
 
+        # Per-cell spend, measured as cells finish. Until the first iteration
+        # ends we assume a cell is ~25k input + 6k output tokens at the
+        # provider's rates (about $0.17 on Claude Sonnet, $0.01 on DeepSeek).
+        _rates = config.COST_RATES.get(config.PROVIDER, {"input": 0.27, "output": 1.10})
+        _cell_cost_guess = (25_000 * _rates["input"] + 6_000 * _rates["output"]) / 1_000_000
+        _cells_done = 0
+        _cells_spend = 0.0
+        _pending_cells: Optional[Tuple[int, float]] = None  # (n, cost before) of the last batch
+
         while iteration < max_iterations:
             # ── Runtime-control checkpoint ──────────────────────────────────
             # If the user wired in a RuntimeController, give it a chance to
@@ -299,6 +308,25 @@ class IdeaGraphPipeline:
                 f"Cells/iter: {n_cells}"
             )
 
+            # Fit the batch to the remaining budget. Cells run in parallel and
+            # cannot be stopped once launched, so a batch the budget cannot
+            # cover overshoots it: a $0.60 ideation budget spent $1.90 on
+            # Claude Sonnet (2026-10-17) before this check.
+            if _pending_cells is not None:
+                _cells_done += _pending_cells[0]
+                _cells_spend += max(0.0, estimate_cost_usd() - _pending_cells[1])
+                _pending_cells = None
+            _per_cell = (_cells_spend / _cells_done) if _cells_done else _cell_cost_guess
+            if _per_cell > 0:
+                _affordable = int((budget_usd * 0.9 - estimate_cost_usd()) // _per_cell)
+                if _affordable < 1:
+                    progress(f"Budget nearly used (${estimate_cost_usd():.3f}/${budget_usd:.2f}); "
+                             f"another cell costs about ${_per_cell:.3f}. Stopping.")
+                    break
+                if _affordable < n_cells:
+                    n_cells = _affordable
+                    progress(f"Budget fits {n_cells} more cell(s) this iteration.")
+
             # Select target cells via UCB1 (exploration decays with iteration)
             target_cells = self.diversity.select_target_cells(archive, n=n_cells, iteration=iteration)
 
@@ -327,6 +355,7 @@ class IdeaGraphPipeline:
 
             # ── Pre-cell budget gate (prevents launching cells we can't pay for) ──
             cost_before_cells = estimate_cost_usd()
+            _pending_cells = (len(target_cells), cost_before_cells)
             if cost_before_cells >= budget_usd * 0.95:
                 progress(
                     f"Budget 95% consumed (${cost_before_cells:.3f}/${budget_usd:.2f}) "

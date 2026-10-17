@@ -2733,7 +2733,8 @@ if st.session_state.running or (st.session_state.done and not results_ready):
         lm4.metric("Cost", f"${latest.get('cost_usd', 0):.3f}")
         budget = latest.get('budget_usd', 1)
         spent = latest.get('cost_usd', 0)
-        lm5.metric("Budget", f"{(1 - spent / max(budget, 0.01)) * 100:.0f}% left")
+        _left = 1 - spent / max(budget, 0.01)
+        lm5.metric("Budget", f"{_left * 100:.0f}% left" if _left >= 0 else f"over by ${spent - budget:.2f}")
 
         # ── Coverage Trend Chart ──────────────────────────────────────────
         if len(_live_events) >= 2:
