@@ -149,6 +149,29 @@ def render_landing_page() -> None:
         unsafe_allow_html=True,
     )
 
+    # Try-it box: type a topic on the landing page, press one button, and the
+    # ideas start as soon as the free account exists (app.py picks up
+    # _pending_topic after sign-in).
+    _t1, try_col, _t3 = st.columns([1, 3, 1])
+    with try_col:
+        # Plain widgets, not st.form (a form left open by a bare import of
+        # app.py breaks every later page in the same process).
+        tc1, tc2 = st.columns([3, 1.2])
+        try_topic = tc1.text_input(
+            "Your research topic", key="_landing_topic", label_visibility="collapsed",
+            placeholder="Type a research topic, e.g. early wildfire detection from satellite images",
+        )
+        try_go = tc2.button("✨ Generate ideas", type="primary", use_container_width=True,
+                            key="_landing_go")
+        st.caption("Free account, no card. Your ideas start the moment you sign up.")
+        if try_go:
+            if str(try_topic or "").strip():
+                st.session_state["_pending_topic"] = str(try_topic).strip()[:300]
+                st.session_state["_show_auth"] = True
+                st.rerun()
+            else:
+                st.warning("Type a topic first, then press Generate ideas.")
+
     # CTA buttons
     cta_col1, cta_col2, cta_col3 = st.columns([1, 2, 1])
     with cta_col2:

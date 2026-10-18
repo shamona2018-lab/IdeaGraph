@@ -51,6 +51,11 @@ NO_TEMPERATURE_MODELS = {"claude-opus-4-7"}
 JSON_MIN_MAX_TOKENS = 4096
 JSON_MAX_TOKENS_CAP = 8192
 
+# Anthropic's server-side web search tool. The basic variant works on every
+# current model and needs no code-execution sandbox; billed per search.
+WEB_SEARCH_TOOL = "web_search_20250305"
+WEB_SEARCH_USD_PER_SEARCH = 0.01
+
 # Statuses we retry on (matches ChatApp's TransientStatuses set).
 TRANSIENT_STATUSES = {408, 425, 429, 500, 502, 503, 504}
 
@@ -303,6 +308,83 @@ class ClaudeClient:
             error=f"All {max_attempts} attempts failed. Last: {last_error}",
             model=effective_model, attempts=max_attempts,
         )
+
+    def web_search(
+        self,
+        prompt: str,
+        max_uses: int = 2,
+        max_tokens: int = 1500,
+        model_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """One request with Anthropic's server-side web search tool.
+
+        Returns {"success", "text", "sources": [{"title", "url"}], "searches",
+        "cost_usd", "error"}. The search runs on Anthropic's side, so it works
+        wherever the Messages API is reachable. Each search is billed at
+        WEB_SEARCH_USD_PER_SEARCH on top of tokens; the result's cost_usd and
+        usage_totals include both. Never raises."""
+        out: Dict[str, Any] = {"success": False, "text": "", "sources": [], "searches": 0,
+                               "cost_usd": 0.0, "error": None}
+        if not self.is_configured:
+            out["error"] = "ANTHROPIC_API_KEY not configured"
+            return out
+        model = model_override if model_override in AVAILABLE_MODELS else self.model
+        if not self._reserve_slot():
+            out["error"] = f"Budget exhausted ({self.call_budget} calls)."
+            return out
+        body: Dict[str, Any] = {
+            "model": model, "max_tokens": int(max_tokens),
+            "tools": [{"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": max(1, int(max_uses))}],
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "anthropic-version": ANTHROPIC_VERSION,
+            "Content-Type": "application/json",
+        }
+        try:
+            resp = self._session.post(f"{self.base_url}/v1/messages", headers=headers, json=body,
+                                      timeout=self.timeout_s)
+        except requests.RequestException as e:
+            self._refund_slot()
+            out["error"] = str(e)[:200]
+            return out
+        if resp.status_code != 200:
+            self._refund_slot()
+            out["error"] = f"API {resp.status_code}: {(resp.text or '')[:200]}"
+            return out
+        try:
+            data = resp.json()
+        except ValueError:
+            out["error"] = "unreadable response"
+            return out
+        usage = data.get("usage") or {}
+        in_tok = int(usage.get("input_tokens", 0))
+        out_tok = int(usage.get("output_tokens", 0))
+        cache_r = int(usage.get("cache_read_input_tokens", 0))
+        cache_w = int(usage.get("cache_creation_input_tokens", 0))
+        searches = int((usage.get("server_tool_use") or {}).get("web_search_requests", 0))
+        cost = self._compute_cost(model, in_tok, out_tok, cache_r, cache_w) + searches * WEB_SEARCH_USD_PER_SEARCH
+        with self._lock:
+            t = self.usage_totals
+            t["cost_usd"] += cost
+            t["input_tokens"] += in_tok + cache_r + cache_w
+            t["output_tokens"] += out_tok
+            t["calls"] += 1
+        text, sources, seen = "", [], set()
+        for block in data.get("content") or []:
+            btype = block.get("type")
+            if btype == "text":
+                text += block.get("text", "")
+            elif btype == "web_search_tool_result" and isinstance(block.get("content"), list):
+                for r in block["content"]:
+                    url = str(r.get("url") or "")
+                    if url and url not in seen:
+                        seen.add(url)
+                        sources.append({"title": str(r.get("title") or "")[:300], "url": url,
+                                        "page_age": str(r.get("page_age") or "")})
+        out.update(success=True, text=text, sources=sources, searches=searches, cost_usd=round(cost, 6))
+        return out
 
     @staticmethod
     def _compute_cost(

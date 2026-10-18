@@ -159,6 +159,7 @@ CROSSOVER_SKILL_ID = "crossover"
 # Composite weights. prior_art only counts when it ran; weights renormalise.
 DEFAULT_WEIGHTS: Dict[str, float] = {
     "quality": 0.45, "originality": 0.35, "prior_art": 0.20, "beyond_obvious": 0.20,
+    "grounded": 0.15,   # only present when the grounding gate ran
 }
 COVERAGE_BONUS = 0.05
 
@@ -191,6 +192,10 @@ class SwarmConfig:
     learn: bool = True                  # use the ledger to split the round-1 budget
     evolve_generations: int = 0         # mutate the champion this many times (0 = off)
     evidence: bool = False              # cite the nearest papers from the offline index (no calls)
+    literature: bool = False            # literature scout: one web search for recent work on the topic
+    literature_max: int = 8             # recent papers the scout keeps
+    ground_top_k: int = 0               # grounding gate on the top k: baseline, impact, falsification (0 = off)
+    ground_prune: bool = True           # ideas that still fail the gate leave the ranked list
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -253,6 +258,9 @@ class SwarmResult:
     matches: List[Dict[str, Any]] = field(default_factory=list)
     learned_allocation: Dict[str, int] = field(default_factory=dict)
     evidence_index_size: int = 0
+    literature: List[Dict[str, Any]] = field(default_factory=list)   # recent papers the scout found
+    literature_source: str = ""          # "web_search" | "paper_search" | ""
+    pruned: List[SwarmCandidate] = field(default_factory=list)       # failed the grounding gate
 
     @property
     def ideas(self) -> List[Dict[str, Any]]:
@@ -275,6 +283,9 @@ class SwarmResult:
             "matches": list(self.matches),
             "learned_allocation": dict(self.learned_allocation),
             "evidence_index_size": self.evidence_index_size,
+            "literature": list(self.literature),
+            "literature_source": self.literature_source,
+            "pruned": [c.to_dict() for c in self.pruned],
         }
 
 
@@ -295,7 +306,7 @@ from prior_art import (  # noqa: E402
 # write past them, which left text cut mid-word ("...that d").
 _FIELD_CAPS = {300, 500, 800, 1000, 1200, 1500, 2000}
 _TEXT_FIELDS = ("motivation", "hypothesis", "method", "expected_outcome", "risk_assessment",
-                "resources", "falsification_criterion", "baseline_to_beat")
+                "resources", "falsification_criterion", "baseline_to_beat", "impact_claim")
 
 
 def _tidy_cut(text: str) -> str:
@@ -534,6 +545,8 @@ def _judge_prompt(idea: Dict[str, Any], topic: str) -> str:
         extra += f"Falsification criterion: {idea['falsification_criterion']}\n"
     if idea.get("baseline_to_beat"):
         extra += f"Baseline to beat: {idea['baseline_to_beat']}\n"
+    if idea.get("impact_claim"):
+        extra += f"Impact claim: {idea['impact_claim']}\n"
     return (
         f"Topic: {topic}\n\n"
         f"Title: {idea.get('title','')}\n"
@@ -889,9 +902,13 @@ _FENCE_SYSTEM = (
 )
 
 
-def _fence_prompt(topic: str, n: int) -> str:
+def _fence_prompt(topic: str, n: int, papers: Optional[List[Dict[str, Any]]] = None) -> str:
+    lit = ""
+    if papers:
+        lit = ("Recently published work on this topic (ideas that merely extend these are obvious):\n"
+               + "\n".join(f"- {p['title']}" for p in papers[:8]) + "\n\n")
     return (
-        f"Topic: {topic}\n\n"
+        f"Topic: {topic}\n\n" + lit +
         f"List the {n} most obvious research ideas on this topic.\n"
         "Return JSON:\n"
         '{"obvious": [{"title": "<an obvious idea title>", '
@@ -899,12 +916,13 @@ def _fence_prompt(topic: str, n: int) -> str:
     )
 
 
-def predict_obvious(topic: str, client: Any, n: int) -> List[Dict[str, str]]:
+def predict_obvious(topic: str, client: Any, n: int,
+                    papers: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, str]]:
     """One consensus call → up to n obvious ideas. Empty on any failure."""
     if n <= 0 or not _client_ready(client):
         return []
     try:
-        resp = client.call(system=_FENCE_SYSTEM, user=_fence_prompt(topic, n),
+        resp = client.call(system=_FENCE_SYSTEM, user=_fence_prompt(topic, n, papers),
                            max_tokens=700, temperature=0.3, json_mode=True)
     except Exception:  # noqa: BLE001
         return []
@@ -927,11 +945,15 @@ def predict_obvious(topic: str, client: Any, n: int) -> List[Dict[str, str]]:
     return out
 
 
-def fenced_topic(topic: str, obvious: List[Dict[str, str]]) -> str:
-    """The topic a scout sees when the fence is up."""
-    if not obvious:
-        return topic
-    return f"{topic} (avoid the obvious: {'; '.join(o['title'] for o in obvious[:5])})"
+def fenced_topic(topic: str, obvious: List[Dict[str, str]],
+                 papers: Optional[List[Dict[str, Any]]] = None) -> str:
+    """The topic a scout sees when the fence is up and/or recent work is known."""
+    bits = []
+    if obvious:
+        bits.append(f"avoid the obvious: {'; '.join(o['title'] for o in obvious[:5])}")
+    if papers:
+        bits.append(f"already published, go beyond: {literature_brief(papers)}")
+    return f"{topic} ({'; '.join(bits)})" if bits else topic
 
 
 def obviousness(idea: Dict[str, Any], obvious: List[Dict[str, str]],
@@ -968,6 +990,241 @@ def apply_fence(cands: List[SwarmCandidate], obvious: List[Dict[str, str]],
                 c.notes.append(f"fence: close to the obvious idea “{title}”")
         c.composite = composite_score(c.scores, weights)
     return flagged
+
+
+# ── Literature scout (optional) ──────────────────────────────────────────────
+# "Novel" means new relative to what exists, and the model's memory stops at
+# its training cutoff. One scout call looks up recent work on the topic:
+# Anthropic's server-side web search when the provider supports it, else the
+# free paper APIs prior_art uses (arXiv, Semantic Scholar, OpenAlex). The
+# papers feed the fence (published work counts as "obvious"), the scouts'
+# brief, the grounding gate (real baselines to name) and each idea's evidence.
+
+LITERATURE_MODEL = "claude-haiku-4-5"   # cheap model reads the search results
+LITERATURE_MAX_SEARCHES = 2
+
+_LIT_PROMPT = (
+    "Search the web for the most relevant research papers and preprints from the last "
+    "two years on this topic: {topic}\n\n"
+    "Return ONLY a JSON object, no prose: "
+    '{{"papers": [{{"title": "<exact paper title>", "year": <year or null>, '
+    '"url": "<link>", "finding": "<one sentence: what it did and found>"}}, ...]}} '
+    "with up to {n} papers, most relevant first. Only list papers you saw in the search results."
+)
+
+
+def _lit_from_web(topic: str, client: Any, n: int) -> List[Dict[str, Any]]:
+    fn = getattr(client, "web_search", None)
+    if not callable(fn):
+        return []
+    kw: Dict[str, Any] = {"max_uses": LITERATURE_MAX_SEARCHES, "max_tokens": 1800}
+    model = getattr(client, "model", "")
+    try:
+        from claude_provider import AVAILABLE_MODELS
+        if LITERATURE_MODEL in AVAILABLE_MODELS and model != LITERATURE_MODEL:
+            kw["model_override"] = LITERATURE_MODEL
+    except Exception:  # noqa: BLE001
+        pass
+    res = fn(_LIT_PROMPT.format(topic=topic, n=n), **kw)
+    if not isinstance(res, dict) or not res.get("success"):
+        return []
+    urls = {str(x.get("url") or "") for x in res.get("sources") or []}
+    obj = _parse_json(res.get("text") or "") or {}
+    out: List[Dict[str, Any]] = []
+    for p in obj.get("papers") or []:
+        if not isinstance(p, dict) or not str(p.get("title") or "").strip():
+            continue
+        url = str(p.get("url") or "").strip()
+        out.append({
+            "title": re.sub(r"\s+", " ", str(p["title"])).strip()[:300],
+            "year": p.get("year") if isinstance(p.get("year"), int) else None,
+            "url": url if re.match(r"(?i)^https?://", url) else "",
+            "finding": re.sub(r"\s+", " ", str(p.get("finding") or "")).strip()[:400],
+            "seen_in_search": url in urls,
+            "source": "web_search",
+        })
+    if not out:
+        # The model answered in prose: keep the raw search results instead.
+        out = [{"title": x["title"], "year": None, "url": x["url"], "finding": "",
+                "seen_in_search": True, "source": "web_search"}
+               for x in res.get("sources") or [] if x.get("title")]
+    return out[:n]
+
+
+def _lit_from_paper_apis(topic: str, n: int) -> List[Dict[str, Any]]:
+    try:
+        import prior_art
+        runnable = [("arxiv", prior_art._from_arxiv), ("semantic_scholar", prior_art._from_semantic_scholar),
+                    ("openalex", prior_art._from_openalex)]
+        results = prior_art._run_sources(runnable, topic, max(3, n))
+    except Exception:  # noqa: BLE001
+        return []
+    hits = []
+    for _src, r in results:
+        if isinstance(r, list):
+            hits.extend(r)
+    try:
+        import prior_art
+        hits = prior_art.dedupe_hits(hits)
+    except Exception:  # noqa: BLE001
+        pass
+    hits.sort(key=lambda h: (h.year or 0), reverse=True)
+    return [{"title": h.title[:300], "year": h.year, "url": h.url,
+             "finding": (h.abstract or "")[:300], "seen_in_search": True, "source": h.source}
+            for h in hits[:n]]
+
+
+def scout_literature(topic: str, client: Any, n: int = 8) -> Tuple[List[Dict[str, Any]], str]:
+    """(recent papers, how they were found). Empty list when nothing answered."""
+    if n <= 0:
+        return [], ""
+    papers = _lit_from_web(topic, client, n) if _client_ready(client) else []
+    if papers:
+        return papers, "web_search"
+    papers = _lit_from_paper_apis(topic, n)
+    return (papers, "paper_search") if papers else ([], "")
+
+
+def literature_brief(papers: List[Dict[str, Any]], k: int = 4) -> str:
+    return "; ".join(p["title"][:90] for p in papers[:k])
+
+
+# ── Grounding gate (optional) ────────────────────────────────────────────────
+# The real-model benchmark (2026-10-17) found the fence and tournament push
+# ideas away from the obvious but also away from concrete, testable claims:
+# fewer ideas named a baseline, and a blind judge rated their impact lower.
+# The gate makes every top idea state (1) a named baseline it must beat,
+# (2) an impact claim with a mechanism (who changes what, and why it would
+# work), and (3) a measurable result that would refute it. One call fills
+# what is missing without touching the creative core; ideas that still fail,
+# or whose own grounding says the cheap baseline would win, leave the list.
+
+GROUNDED_WEIGHT = 0.15
+BASELINE_WINS_PENALTY = 0.80
+MIN_KEEP_AFTER_PRUNE = 8
+
+_GENERIC_BASELINES = (
+    "existing method", "existing approach", "current method", "current approach",
+    "standard method", "standard approach", "state of the art", "state-of-the-art",
+    "prior work", "previous work", "traditional method", "conventional method",
+    "baseline method", "existing baseline", "the baseline", "n/a", "none",
+)
+_MECHANISM_WORDS = re.compile(r"\b(because|by|via|through|so that|which|since|mechanism|making|thereby|enabl\w+|allow\w*|lets?|caus\w+|leads? to)\b", re.I)
+_SPECIFIC_TOKEN = re.compile(r"(\d|\b[A-Za-z]*[a-z][A-Z]\w*|\b[A-Z]{2,}|\w-\w)")
+
+
+def _has_specific(text: str) -> bool:
+    """A number, acronym, CamelCase or hyphenated name, or a capitalised word
+    that does not just start a sentence ("BM25", "GPT-4", "LoRA", "Med-PaLM",
+    "Retrieval with Contriever")."""
+    if _SPECIFIC_TOKEN.search(text or ""):
+        return True
+    toks = re.findall(r"[A-Za-z][\w']*|[.!?;:]", text or "")
+    for prev, tok in zip(toks, toks[1:]):
+        if tok[0].isupper() and prev not in (".", "!", "?", ";", ":"):
+            return True
+    return False
+
+
+def _words(text: Any) -> int:
+    return len(str(text or "").split())
+
+
+def grounding_gaps(idea: Dict[str, Any]) -> List[str]:
+    """Which of "baseline", "impact", "falsification" the idea lacks.
+
+    baseline       baseline_to_beat names something concrete: at least three
+                   words, a capitalised name, acronym or number, and not only
+                   a generic phrase like "existing methods"
+    impact         impact_claim of at least eight words with a mechanism word
+                   (because, by, via, so that, enables ...)
+    falsification  falsification_criterion of at least six words"""
+    gaps: List[str] = []
+    base = str(idea.get("baseline_to_beat") or "").strip()
+    base_low = base.lower()
+    generic_only = any(g in base_low for g in _GENERIC_BASELINES) and not _has_specific(
+        re.sub("|".join(re.escape(g) for g in _GENERIC_BASELINES), "", base, flags=re.I))
+    if _words(base) < 3 or generic_only or not _has_specific(base):
+        gaps.append("baseline")
+    imp = str(idea.get("impact_claim") or "").strip()
+    if _words(imp) < 8 or not _MECHANISM_WORDS.search(imp):
+        gaps.append("impact")
+    if _words(idea.get("falsification_criterion")) < 6:
+        gaps.append("falsification")
+    return gaps
+
+
+def grounded_score(idea: Dict[str, Any]) -> float:
+    return round(1.0 - len(grounding_gaps(idea)) / 3.0, 4)
+
+
+_GROUND_SYSTEM = (
+    "You are the grounding agent of a research-ideation swarm. A bold idea is only "
+    "useful if a researcher can tell whether it worked and why it matters. For the idea "
+    "below, write: the strongest concrete baseline it must beat (a named method, model, "
+    "system or published result, not 'existing methods'); an impact claim that says who "
+    "would change what if it works and the mechanism that makes it work; and the "
+    "measurable result that would refute it, with a number. Keep the idea's creative "
+    "core exactly as it is. Be honest: if that cheap baseline would plausibly match the "
+    "idea, say so."
+)
+
+
+def _ground_prompt(idea: Dict[str, Any], topic: str, papers: List[Dict[str, Any]]) -> str:
+    lit = ""
+    if papers:
+        lit = "Recent related work (use a real one as the baseline when it fits):\n" + "\n".join(
+            f"- {p['title']}" + (f" ({p['year']})" if p.get("year") else "")
+            + (f": {p['finding']}" if p.get("finding") else "") for p in papers[:6]) + "\n\n"
+    return (
+        lit + _judge_prompt(idea, topic)
+        + "\nReturn JSON:\n"
+        '{"baseline_to_beat": "<named baseline and the number it reaches, if known>", '
+        '"impact_claim": "<who changes what if this works, and the mechanism>", '
+        '"falsification_criterion": "<the measurable result that would refute it>", '
+        '"baseline_likely_wins": <true or false>, '
+        '"why": "<one sentence on the honest comparison>"}'
+    )
+
+
+def ground_candidate(cand: SwarmCandidate, topic: str, client: Any,
+                     papers: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    """One grounding call. Returns the parsed fields or None."""
+    if not _client_ready(client):
+        return None
+    try:
+        resp = client.call(system=_GROUND_SYSTEM, user=_ground_prompt(cand.idea, topic, papers or []),
+                           max_tokens=700, temperature=0.3, json_mode=True)
+    except Exception as e:  # noqa: BLE001
+        cand.notes.append(f"grounding failed: {type(e).__name__}")
+        return None
+    if not getattr(resp, "success", False):
+        return None
+    obj = _parse_json(getattr(resp, "text", "") or "")
+    if not obj:
+        return None
+    out: Dict[str, Any] = {}
+    for k in ("baseline_to_beat", "impact_claim", "falsification_criterion", "why"):
+        v = obj.get(k)
+        if isinstance(v, str) and v.strip():
+            out[k] = re.sub(r"\s+", " ", v).strip()[:600]
+    blw = obj.get("baseline_likely_wins")
+    out["baseline_likely_wins"] = blw is True or str(blw).strip().lower() == "true"
+    return out
+
+
+def apply_grounding(cand: SwarmCandidate, g: Dict[str, Any]) -> None:
+    """Fill only the fields the idea lacks (or has in a generic form)."""
+    gaps = grounding_gaps(cand.idea)
+    field_of = {"baseline": "baseline_to_beat", "impact": "impact_claim",
+                "falsification": "falsification_criterion"}
+    for gap in gaps:
+        k = field_of[gap]
+        if g.get(k):
+            cand.idea[k] = g[k]
+    if g.get("why"):
+        cand.idea["grounding_note"] = g["why"]
+    cand.idea["baseline_likely_wins"] = bool(g.get("baseline_likely_wins"))
 
 
 # ── Pairwise novelty tournament (optional) ───────────────────────────────────
@@ -1335,10 +1592,36 @@ def run_swarm(
         else:
             emit("plan", "Strategist returned no angles; scouting the bare topic", ok=False)
 
+    # ── Literature scout (optional) ─────────────────────────────────────
+    if cfg.literature:
+        emit("literature", "Literature scout searching for recent work on the topic")
+        try:
+            result.literature, result.literature_source = scout_literature(
+                topic, client, max(1, int(cfg.literature_max)))
+        except Exception as e:  # noqa: BLE001 — the swarm runs without it
+            result.literature, result.literature_source = [], ""
+            emit("literature", f"literature scout failed: {type(e).__name__}", ok=False)
+        if result.literature_source == "web_search":
+            result.llm_calls += 1
+        if result.literature:
+            emit("literature", f"Found {len(result.literature)} recent paper(s) "
+                 f"({'web search' if result.literature_source == 'web_search' else 'paper search'}): "
+                 + " · ".join(p["title"][:50] for p in result.literature[:3]),
+                 papers=len(result.literature))
+            try:
+                import paper_index
+                paper_index.remember([{"title": p["title"], "abstract": p.get("finding", ""),
+                                       "year": p.get("year"), "url": p.get("url", ""),
+                                       "source": p.get("source", "live")} for p in result.literature])
+            except Exception:  # noqa: BLE001
+                pass
+        else:
+            emit("literature", "No recent papers found (search unavailable); continuing without", ok=False)
+
     # ── Obvious-idea fence (optional) ───────────────────────────────────
     if cfg.fence:
         emit("fence", "Consensus agent listing the ideas everyone would propose first")
-        result.obvious = predict_obvious(topic, client, max(1, int(cfg.fence_size)))
+        result.obvious = predict_obvious(topic, client, max(1, int(cfg.fence_size)), result.literature)
         if result.obvious:
             result.llm_calls += 1
             emit("fence", f"Steering away from {len(result.obvious)} obvious idea(s): "
@@ -1361,6 +1644,12 @@ def run_swarm(
             result.learned_allocation = dict(learned)
             emit("learn", "Splitting round 1 by each agent's track record from past runs",
                  allocation=learned)
+
+    # Published work counts as "obvious" for the distance score, so an idea
+    # that restates a recent paper is flagged like one that restates the fence.
+    fence_items: List[Dict[str, str]] = list(result.obvious) + [
+        {"title": p["title"], "summary": p.get("finding", "")} for p in result.literature] \
+        if (cfg.fence and result.obvious) else []
 
     def _score_batch(cands: List[SwarmCandidate], label: str) -> None:
         """Judge every candidate (in parallel) and fill quality / originality."""
@@ -1392,8 +1681,8 @@ def run_swarm(
             c.scores["quality"] = round(sum(axes[k] for k in ("feasibility", "impact", "clarity", "rigor")) / 4.0, 4)
             c.scores["originality"] = axes["novelty"]
             c.composite = composite_score(c.scores, cfg.weights)
-        if result.obvious:
-            apply_fence(cands, result.obvious, cfg.weights)
+        if fence_items:
+            apply_fence(cands, fence_items, cfg.weights)
 
     # ── Scout rounds ────────────────────────────────────────────────────
     for rnd in range(1, max(1, int(cfg.rounds)) + 1):
@@ -1418,7 +1707,8 @@ def run_swarm(
             st.requested += n
             st.error = None            # a new round gets a clean slate
             ang = skill_angle.get(s)
-            futs[pool.submit(_run_skill, SKILLS[s], fenced_topic(angled_topic(topic, ang), result.obvious),
+            futs[pool.submit(_run_skill, SKILLS[s],
+                             fenced_topic(angled_topic(topic, ang), result.obvious, result.literature),
                              n, client, rnd,
                              ang["angle"] if ang else "", topic, cancel)] = s
         done_set, pending = _fut_wait(list(futs), timeout=cfg.skill_timeout_s)
@@ -1693,6 +1983,44 @@ def run_swarm(
             emit("dedupe", f"Folded {len(kept) - len(survivors)} cross-breed(s) or revision(s) "
                            "that converged on another idea")
         kept = survivors
+
+    # ── Grounding gate on the top ideas (optional) ──────────────────────
+    k_g = min(int(cfg.ground_top_k or 0), len(kept))
+    if k_g > 0:
+        top_g = sorted(kept, key=lambda c: c.composite, reverse=True)[:k_g]
+        need = [c for c in top_g if grounding_gaps(c.idea)]
+        emit("ground", f"Grounding agent checking the top {k_g} idea(s) for a named baseline, an impact "
+                       f"mechanism and a refutation test; {len(need)} need work")
+        outs = _pmap(lambda c: ground_candidate(c, topic, client, result.literature), need, workers,
+                     timeout_s=stage_timeout)
+        for c, g in zip(need, outs):
+            if isinstance(g, Exception) or not g:
+                c.notes.append("grounding unavailable")
+                continue
+            with lock:
+                result.llm_calls += 1
+            apply_grounding(c, g)
+        failing: List[SwarmCandidate] = []
+        top_ids = {id(c) for c in top_g}
+        for c in kept:
+            c.scores["grounded"] = grounded_score(c.idea)
+            if c.idea.get("baseline_likely_wins"):
+                c.notes.append("grounding: a cheap baseline would plausibly match it")
+                c.scores["grounded"] = round(c.scores["grounded"] * BASELINE_WINS_PENALTY, 4)
+            c.composite = composite_score(c.scores, cfg.weights)
+            if id(c) in top_ids and (grounding_gaps(c.idea) or c.idea.get("baseline_likely_wins")):
+                failing.append(c)
+        pruned_n = 0
+        if cfg.ground_prune and failing:
+            for c in sorted(failing, key=lambda c: c.composite):
+                if len(kept) <= MIN_KEEP_AFTER_PRUNE:
+                    break
+                kept = [k for k in kept if k is not c]
+                c.notes.append("pruned: failed the grounding gate")
+                result.pruned.append(c)
+                pruned_n += 1
+        emit("ground", f"{k_g - len(failing)} of {k_g} top idea(s) pass the gate"
+                       + (f"; pruned {pruned_n}" if pruned_n else ""))
 
     # ── Final ranking with a small coverage bonus ───────────────────────
     kept.sort(key=lambda c: c.composite, reverse=True)

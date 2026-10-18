@@ -316,6 +316,9 @@ def show_auth_page() -> None:
 
     with tab_register:
         st.subheader("Create Account")
+        _pending = st.session_state.get("_pending_topic")
+        if _pending:
+            st.info(f"Create a free account and your ideas on “{_pending}” start right away.")
         with st.form("register_form", clear_on_submit=False):
             reg_user = st.text_input(
                 "Username", key="reg_username",

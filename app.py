@@ -2491,6 +2491,12 @@ try:
             _ob_action = "demo"
     if _ob_flags["show_card"]:
         _ob_action = _nsui.render_start_here(st, provider_ok=_provider_ok) or _ob_action
+    # A topic typed on the landing page before sign-up starts straight away.
+    _pending_topic = st.session_state.pop("_pending_topic", None)
+    if _pending_topic and _home_idle and not _ob_action:
+        st.session_state["_preset_topic"] = _pending_topic
+        st.session_state["_onboard_example"] = _pending_topic
+        _ob_action = "swarm" if _provider_ok else "demo"
     if _ob_action and _home_idle:
         # Open the swarm at the top of the page (the card steps aside).
         st.session_state["_home_swarm_open"] = True
@@ -2508,7 +2514,7 @@ try:
     if _home_idle and st.session_state.get("_home_swarm_open"):
         with st.container(border=True):
             _hs_title, _hs_close = st.columns([5, 1])
-            _hs_title.markdown("#### 🐝 Quick brainstorm")
+            _hs_title.markdown("#### ✨ Your ideas")
             if _hs_close.button("Close", key="_home_swarm_close", use_container_width=True):
                 st.session_state["_home_swarm_open"] = False
                 st.rerun()
@@ -2520,6 +2526,7 @@ try:
                     autorun_demo=bool(st.session_state.pop("_home_swarm_autorun", False)),
                     allow_add=False,
                     autorun=bool(st.session_state.pop("_home_swarm_autorun_real", False)),
+                    simple=True,
                 )
             # Hand the swarm's ideas to the full results workspace (tabs,
             # chat, export). Demo ideas are not auto-saved to the history.
