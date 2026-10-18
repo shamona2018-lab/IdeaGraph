@@ -490,6 +490,9 @@ def test_presets_turn_the_tool_on():
     import novelty_swarm_ui as ui
     assert ui.config_for("balanced").lit_tool is True
     assert ui.config_for("deep").lit_tool is True
-    assert ui.config_for("quick").lit_tool is False
+    # Quick checks its few ideas against papers (for the novelty label) but
+    # its scouts don't search first, to stay fast.
+    q = ui.config_for("quick")
+    assert q.lit_tool is True and q.lit_scouts is False and q.novelty_label_k > 0
     assert "literature search" in ui.lit_searches_summary(
         {"lit_searches": [{"via": "live"}, {"via": "cache"}], "lit_summary": {"baselines_linked": 1}})

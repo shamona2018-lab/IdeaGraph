@@ -195,8 +195,8 @@ def _run_persona(p: Persona) -> Dict[str, Any]:
         "ideas_shown": n_ideas >= 3,
         "why_new_shown": n_ideas > 0 and text.count("Why this is new") >= n_ideas,
         "why_new_one_line": bool(ideas) and all(is_one_line(why_text(i)) for i in ideas),
-        "sources_on_card": bool(re.search(r"\b(Known|Adjacent|New)\b.*\b(source|paper)", text))
-                           or "Nearest papers" in text,
+        # A checked label (not Unchecked) with the paper it was checked against.
+        "sources_on_card": bool(re.search(r"(Known|Adjacent|New)\b", text)) and "Closest paper" in text,
         "method_routes": any(len(i.get("method_routes") or []) >= 3 for i in ideas),
         "share_each_idea": n_ideas > 0 and share_buttons >= n_ideas,
         "export_one_click": bool(downloads),

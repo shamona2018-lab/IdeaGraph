@@ -1,0 +1,300 @@
+"""
+idea_cards.py — what a first-time user needs on every idea card.
+
+Phase 1 of the idea-engine plan (docs/idea-engine/plan.md). The baseline
+(benchmarks/results/phase0_baseline_2026-10-18.md) found that no shown idea
+carried a checked novelty label, "why this is new" was a 100-word paragraph,
+and no idea said how to actually do it. This module adds three things, each
+usable on its own and each safe without a model:
+
+  novelty label   Known / Adjacent / New / Unchecked, decided from the papers
+                  a live literature search returned for the idea
+                  (literature.LiteratureTool). A cheap model call can refine
+                  the label for the top ideas, but it may only cite the papers
+                  it was shown, so a reference is never invented. When no
+                  paper source answered the label is Unchecked, never New.
+  why new         one plain sentence (<= 30 words) for the card; the long
+                  provenance paragraph stays under "Details".
+  method routes   3 ways to carry the idea out, each with its trade-off, the
+                  data it needs, the main risk and a first experiment, plus a
+                  two-sentence plain-language summary of the idea.
+
+Public API
+  LABELS, LABEL_STYLE, label_key(value)
+  lexical_label(papers, status)             -> label dict (no model)
+  check_novelty(idea, papers, status, client, topic="") -> label dict
+  design_routes(idea, topic, client)        -> {"routes": [...], "plain_summary": str} | None
+  one_line_why(cand_dict)                   -> str
+  first_sentence(text, max_words)           -> str
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Dict, List, Optional
+
+LABELS = ("known", "adjacent", "new", "unchecked")
+
+# Text and colour for each label. Plain words first; the note says what it
+# means for the user's next step.
+LABEL_STYLE: Dict[str, Dict[str, str]] = {
+    "known":     {"text": "Known", "icon": "🔴", "color": "#dc2626",
+                  "note": "A paper already does this. Read it before going further."},
+    "adjacent":  {"text": "Adjacent", "icon": "🟡", "color": "#d97706",
+                  "note": "Close work exists; the idea needs a clear difference."},
+    "new":       {"text": "New", "icon": "🟢", "color": "#059669",
+                  "note": "No close paper found in the sources searched today."},
+    "unchecked": {"text": "Unchecked", "icon": "⚪", "color": "#64748b",
+                  "note": "No paper source answered, so novelty is unknown."},
+}
+
+def label_key(value: Any) -> str:
+    """'known' / 'adjacent' / 'new' / 'unchecked' from a label dict, a display
+    string ("New", as novelty_agents stamps it) or a key; '' when unknown."""
+    if isinstance(value, dict):
+        value = value.get("label")
+    v = str(value or "").strip().lower()
+    return v if v in LABELS else ""
+
+
+# Lexical cut-offs on literature._similarity (TF cosine between the idea's
+# search query and a paper's title + abstract). Only used when no model is
+# available or the model's answer is unusable; deliberately cautious, so a
+# borderline idea reads Adjacent rather than New.
+KNOWN_AT = 0.50
+ADJACENT_AT = 0.25
+CHECKED_VIA = ("live", "cache", "web_search")
+WHY_MAX_WORDS = 30
+N_ROUTES = 3
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+def _parse_json(raw: str) -> Optional[Dict[str, Any]]:
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    m = re.search(r"\{.*\}", raw, re.S)
+    if not m:
+        return None
+    try:
+        obj = json.loads(m.group(0))
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def first_sentence(text: Any, max_words: int = WHY_MAX_WORDS) -> str:
+    """First sentence of `text`, cut on a word boundary to max_words."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not t:
+        return ""
+    t = re.split(r"(?<=[.!?])\s+", t, maxsplit=1)[0]
+    words = t.split()
+    if len(words) > max_words:
+        t = " ".join(words[:max_words]).rstrip(",;:") + "…"
+    return t
+
+
+def _cite(p: Dict[str, Any]) -> Dict[str, Any]:
+    out = {k: p.get(k) for k in ("title", "year", "venue", "url", "source", "via") if p.get(k) not in (None, "")}
+    if isinstance(p.get("similarity"), (int, float)):
+        out["similarity"] = round(float(p["similarity"]), 3)
+    return out
+
+
+def is_checked(papers: List[Dict[str, Any]], status: Optional[Dict[str, Any]]) -> bool:
+    """A check counts when a paper source answered (even with no hits) or a
+    returned paper came from a live, cached or web search."""
+    st = status or {}
+    if st.get("answered"):
+        return True
+    if st.get("via") in ("cache", "web_search"):
+        return True
+    return any(p.get("via") in CHECKED_VIA for p in papers or [])
+
+
+# ── novelty label ────────────────────────────────────────────────────────────
+
+def lexical_label(papers: List[Dict[str, Any]], status: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    real = [p for p in papers or [] if p.get("via") in CHECKED_VIA or (status or {}).get("answered")]
+    real = [p for p in real if p.get("via") != "offline_index"]
+    if not is_checked(papers, status):
+        return {"label": "unchecked", "why": "", "closest": [], "method": "none",
+                "sources": list((status or {}).get("answered") or [])}
+    real.sort(key=lambda p: float(p.get("similarity") or 0.0), reverse=True)
+    top = real[0] if real else None
+    s = float(top.get("similarity") or 0.0) if top else 0.0
+    label = "known" if s >= KNOWN_AT else "adjacent" if s >= ADJACENT_AT else "new"
+    if label == "new":
+        why = "No close paper found" + (f"; the nearest is “{top['title']}”." if top else " in the sources searched.")
+    else:
+        why = f"Closest paper: “{top['title']}”" + (f" ({top['year']})" if top.get("year") else "") + "."
+    return {"label": label, "why": first_sentence(why), "closest": [_cite(p) for p in real[:3]],
+            "method": "lexical", "max_similarity": round(s, 3),
+            "sources": list((status or {}).get("answered") or []) or sorted({p.get("source", "") for p in real} - {""})}
+
+
+_NOVELTY_SYSTEM = (
+    "You are a careful novelty checker. You compare one idea with a few papers a search returned "
+    "and decide whether the idea is already known. You only use the papers given; you never cite "
+    "anything else. Reply with JSON only."
+)
+
+
+def _novelty_prompt(idea: Dict[str, Any], papers: List[Dict[str, Any]], topic: str) -> str:
+    plist = "\n".join(
+        f"[P{i}] {p.get('title', '')}" + (f" ({p['year']})" if p.get("year") else "")
+        + (f"\n     {str(p.get('abstract') or '')[:400]}" if p.get("abstract") else "")
+        for i, p in enumerate(papers, 1))
+    return (
+        f"Topic: {topic}\n\n"
+        f"Idea\nTitle: {idea.get('title', '')}\n"
+        f"Hypothesis: {str(idea.get('hypothesis') or '')[:500]}\n"
+        f"Method: {str(idea.get('method') or '')[:700]}\n\n"
+        f"Papers a literature search returned for this idea:\n{plist}\n\n"
+        "Decide:\n"
+        "- known: one paper already does essentially this (same mechanism on the same problem)\n"
+        "- adjacent: papers share the mechanism or the problem but not both, or the idea is a plain "
+        "combination of two of them\n"
+        "- new: none of the papers is close\n"
+        "Then write one plain sentence (at most 25 words, no jargon) a student would understand, "
+        "saying why it is new or what already exists. Name the closest paper by its [P#] only.\n\n"
+        'Return JSON: {"label": "<one of: adjacent, known, new>", "closest": "<P1, P2 ... or none>", '
+        '"why_new": "<one plain sentence, at most 25 words>"}'
+    )
+
+
+def check_novelty(idea: Dict[str, Any], papers: List[Dict[str, Any]], status: Optional[Dict[str, Any]],
+                  client: Any = None, topic: str = "", model_override: Optional[str] = None) -> Dict[str, Any]:
+    """Label one idea. Lexical first; a model refines it when the idea was
+    checked against at least one real paper and a client is ready."""
+    base = lexical_label(papers, status)
+    shown = [p for p in papers or [] if p.get("via") != "offline_index"][:4]
+    if base["label"] == "unchecked" or not shown or client is None:
+        return base
+    if not getattr(client, "is_configured", True):
+        return base
+    try:
+        kw: Dict[str, Any] = dict(max_tokens=300, temperature=0.1, json_mode=True)
+        if model_override:
+            kw["model_override"] = model_override
+        resp = client.call(system=_NOVELTY_SYSTEM, user=_novelty_prompt(idea, shown, topic), **kw)
+    except Exception:  # noqa: BLE001
+        return base
+    obj = _parse_json(getattr(resp, "text", "") or "") if getattr(resp, "success", False) else None
+    if not obj:
+        return base
+    label = str(obj.get("label") or "").strip().lower()
+    if label not in ("known", "adjacent", "new"):
+        return base
+    closest: List[Dict[str, Any]] = []
+    m = re.search(r"P(\d+)", str(obj.get("closest") or ""))
+    if m and 1 <= int(m.group(1)) <= len(shown):
+        closest = [_cite(shown[int(m.group(1)) - 1])]
+    if label in ("known", "adjacent") and not closest:
+        closest = base["closest"][:1]          # a "known" claim must point at a real paper
+        if not closest:
+            return base
+    # The sentence may only mention papers by [P#]; turn those into titles and
+    # drop any other bracketed reference the model invented.
+    why = str(obj.get("why_new") or "")
+
+    def _sub(mm: re.Match) -> str:
+        k = int(mm.group(1))
+        return f"“{shown[k - 1]['title']}”" if 1 <= k <= len(shown) else ""
+    why = re.sub(r"\[?P(\d+)\]?", _sub, why)
+    why = first_sentence(why) or base["why"]
+    out = dict(base)
+    out.update(label=label, why=why, method="model",
+               closest=closest + [c for c in base["closest"] if c.get("title") not in {x.get("title") for x in closest}][:2])
+    return out
+
+
+# ── method routes ────────────────────────────────────────────────────────────
+
+_ROUTES_SYSTEM = (
+    "You are a method designer. For one idea you lay out genuinely different ways to carry it out, "
+    "so the reader can choose by budget, data and risk. Plain language; specific, not generic. "
+    "Reply with JSON only."
+)
+
+
+def _routes_prompt(idea: Dict[str, Any], topic: str) -> str:
+    return (
+        f"Topic: {topic}\n\n"
+        f"Idea\nTitle: {idea.get('title', '')}\n"
+        f"Hypothesis: {str(idea.get('hypothesis') or '')[:500]}\n"
+        f"Method: {str(idea.get('method') or '')[:800]}\n\n"
+        f"Give {N_ROUTES} different routes to carry out this idea (for example: a cheap pilot with "
+        "existing data, a full study that collects new data, a simulation or theory route). Routes must "
+        "differ in approach, not just in size. For each: what you do, the trade-off, the data needed, "
+        "the main risk, and the first experiment someone could run in a week or two.\n"
+        "Also write a two-sentence plain-language summary of the idea for a non-expert.\n\n"
+        'Return JSON: {"plain_summary": "<two plain sentences>", "routes": [{"name": "<short name>", '
+        '"approach": "<what you do, one or two sentences>", "trade_off": "<what you gain and give up>", '
+        '"data_needed": "<data or resources>", "main_risk": "<what could go wrong>", '
+        '"first_experiment": "<a concrete first step>", "effort": "<one of: low, medium, high>"}]}'
+    )
+
+
+# Same keys as novelty_agents (PR #23) so both engines' routes render the same way.
+ROUTE_FIELDS = ("name", "approach", "trade_off", "data_needed", "main_risk", "first_experiment", "effort")
+
+
+def _clean_route(r: Any) -> Optional[Dict[str, str]]:
+    if not isinstance(r, dict):
+        return None
+    r = dict(r)
+    if not r.get("trade_off") and r.get("tradeoff"):
+        r["trade_off"] = r["tradeoff"]
+    out = {k: re.sub(r"\s+", " ", str(r.get(k) or "")).strip()[:400] for k in ROUTE_FIELDS}
+    if not out["name"] or not out["approach"]:
+        return None
+    if out["effort"].lower() not in ("low", "medium", "high"):
+        out["effort"] = ""
+    else:
+        out["effort"] = out["effort"].lower()
+    return out
+
+
+def design_routes(idea: Dict[str, Any], topic: str, client: Any,
+                  model_override: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Up to N_ROUTES method routes plus a plain summary; None when no model
+    answered usefully (the card then simply has no routes, never fake ones)."""
+    if client is None or not getattr(client, "is_configured", True):
+        return None
+    try:
+        kw: Dict[str, Any] = dict(max_tokens=1500, temperature=0.5, json_mode=True)
+        if model_override:
+            kw["model_override"] = model_override
+        resp = client.call(system=_ROUTES_SYSTEM, user=_routes_prompt(idea, topic), **kw)
+    except Exception:  # noqa: BLE001
+        return None
+    obj = _parse_json(getattr(resp, "text", "") or "") if getattr(resp, "success", False) else None
+    if not obj:
+        return None
+    routes = [r for r in (_clean_route(x) for x in (obj.get("routes") or [])) if r][:N_ROUTES]
+    if not routes:
+        return None
+    return {"routes": routes, "plain_summary": re.sub(r"\s+", " ", str(obj.get("plain_summary") or "")).strip()[:500]}
+
+
+# ── one-line why ─────────────────────────────────────────────────────────────
+
+def one_line_why(cand: Dict[str, Any]) -> str:
+    """The card's single line: the checked novelty sentence when there is
+    one, else the operator's move applied to this idea's angle."""
+    nov = cand.get("novelty") or {}
+    if nov.get("why") and nov.get("label") != "unchecked":
+        return first_sentence(nov["why"])
+    angle = str(cand.get("angle") or "").strip()
+    if angle:
+        return first_sentence(f"It {angle[0].lower()}{angle[1:]}") if len(angle) > 1 else ""
+    why = str(cand.get("why_novel") or "")
+    # "Produced by the X agent, which <move>." → "<Move>."
+    m = re.match(r"Produced by the .+? agent, which (.+?)\.", why)
+    if m:
+        move = m.group(1)
+        return first_sentence(f"It {move}.")
+    return first_sentence(why)

@@ -199,6 +199,12 @@ class SwarmConfig:
     lit_tool: bool = False              # agents search real papers (arXiv, S2, OpenAlex, Crossref) while they work
     lit_prior_work_k: int = 12          # the top k ideas each get a live search for their nearest papers
     lit_web_budget: int = 3             # web searches a run may spend when every paper API is unreachable
+    lit_scouts: bool = True             # with lit_tool: scouts also search for their angle before writing
+    # Idea cards (idea_cards.py, Phase 1 of docs/idea-engine/plan.md)
+    novelty_label_k: int = 0            # label the top k Known / Adjacent / New / Unchecked from their papers
+    routes_top_k: int = 0               # 3 method routes + a plain summary for the top k (one call each)
+    card_model: Optional[str] = "claude-haiku-4-5"   # cheaper model for card calls when the provider has it
+    stream_previews: bool = True        # scout events carry their ideas so the UI can show them at once
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -223,6 +229,10 @@ class SwarmCandidate:
     evolution: List[Dict[str, Any]] = field(default_factory=list)
     evidence: List[Dict[str, Any]] = field(default_factory=list)   # nearest papers (offline index)
     prior_work: List[Dict[str, Any]] = field(default_factory=list) # nearest papers a live search found
+    novelty: Dict[str, Any] = field(default_factory=dict)        # idea_cards label: known/adjacent/new/unchecked
+    why_new: str = ""                    # one plain line for the card
+    routes: List[Dict[str, str]] = field(default_factory=list)   # method routes (idea_cards.design_routes)
+    plain_summary: str = ""
 
     @property
     def title(self) -> str:
@@ -1719,7 +1729,7 @@ def run_swarm(
 
     # ── Literature tool: each scout looks up its own angle (optional) ───
     skill_papers: Dict[str, List[Dict[str, Any]]] = {}
-    if lit_tool is not None:
+    if lit_tool is not None and cfg.lit_scouts:
         import literature
         emit("literature", "Scouts searching arXiv, Semantic Scholar, OpenAlex and Crossref for their angles")
         queries: Dict[str, str] = {}
@@ -1843,8 +1853,7 @@ def run_swarm(
                              fenced_topic(angled_topic(topic, ang), result.obvious, brief_papers),
                              n, client, rnd,
                              ang["angle"] if ang else "", topic, cancel)] = s
-        done_set, pending = _fut_wait(list(futs), timeout=cfg.skill_timeout_s)
-        for fut in done_set:
+        def _scout_done(fut: Any) -> None:
             s = futs[fut]
             st = result.skill_stats[s]
             try:
@@ -1857,9 +1866,27 @@ def run_swarm(
                 st.error = err
                 emit("skill", f"{SKILLS[s].display} failed: {err}", skill=s, ok=False)
             else:
+                extra: Dict[str, Any] = {}
+                if cfg.stream_previews and cands:
+                    # Unjudged first drafts, so the UI can show ideas while the rest run.
+                    extra["preview"] = [{"title": c.title,
+                                         "hypothesis": str(c.idea.get("hypothesis") or "")[:300],
+                                         "skill": s} for c in cands]
                 emit("skill", f"{SKILLS[s].display} returned {len(cands)} idea(s)",
-                     skill=s, ok=True, n=len(cands), elapsed=round(el, 1))
+                     skill=s, ok=True, n=len(cands), elapsed=round(el, 1), **extra)
             round_cands.extend(cands)
+
+        # Handle each scout as it finishes (not all at the end), bounded by
+        # one wall-clock deadline for the round.
+        deadline = time.time() + float(cfg.skill_timeout_s)
+        pending = set(futs)
+        while pending:
+            left = max(0.0, deadline - time.time())
+            finished, pending = _fut_wait(pending, timeout=left, return_when=FIRST_COMPLETED)
+            if not finished:
+                break                                    # deadline passed
+            for fut in finished:
+                _scout_done(fut)
         for fut in pending:
             s = futs[fut]
             st = result.skill_stats[s]
@@ -2043,19 +2070,22 @@ def run_swarm(
 
     # ── Literature tool: nearest real papers for the top ideas ──────────
     pw_title: Dict[int, str] = {}       # the title each candidate's search was run for
+    pw_raw: Dict[int, Tuple[List[Dict[str, Any]], Dict[str, Any]]] = {}   # unfiltered papers + search status
 
     def _attach_prior_work(cands: List[SwarmCandidate], label: str) -> None:
         import literature
         todo = [c for c in cands if pw_title.get(id(c)) != c.title]
         if not todo:
             return
-        outs = _pmap(lambda c: lit_tool.search(literature.idea_query(c.idea), limit=5,
-                                               agent="prior-work", purpose=label),
+        outs = _pmap(lambda c: lit_tool.search_with_status(literature.idea_query(c.idea), limit=5,
+                                                           agent="prior-work", purpose=label),
                      todo, min(workers, 4), timeout_s=stage_timeout)
-        for c, papers in zip(todo, outs):
-            if isinstance(papers, Exception) or not isinstance(papers, list):
+        for c, out in zip(todo, outs):
+            if isinstance(out, Exception) or not isinstance(out, tuple):
                 c.notes.append("prior-work search failed")
                 continue
+            papers, status = out
+            pw_raw[id(c)] = (papers, status)
             c.prior_work = [literature.citation(p) | {"similarity": p.get("similarity", 0.0)}
                             for p in papers if float(p.get("similarity") or 0.0) >= PRIOR_WORK_MIN_SIM][:3]
             pw_title[id(c)] = c.title
@@ -2320,6 +2350,59 @@ def run_swarm(
                            f"{result.lit_summary['ideas_with_prior_work']} idea(s) cite a nearest paper, "
                            f"{linked} name a real paper as the baseline to beat")
 
+    # ── Idea cards: novelty label, method routes, one-line why ──────────
+    if kept and (cfg.novelty_label_k > 0 or cfg.routes_top_k > 0):
+        import idea_cards
+        card_kw: Dict[str, Any] = {}
+        if cfg.card_model:
+            try:
+                from claude_provider import AVAILABLE_MODELS
+                if (cfg.card_model in AVAILABLE_MODELS and getattr(client, "provider_name", None) is None
+                        and str(getattr(client, "model", "")).startswith("claude")
+                        and getattr(client, "model", "") != cfg.card_model):
+                    card_kw["model_override"] = cfg.card_model
+            except Exception:  # noqa: BLE001
+                pass
+        k_lab = min(max(0, int(cfg.novelty_label_k)), len(kept))
+        if k_lab:
+            to_label = kept[:k_lab]
+            if lit_tool is not None:
+                missing = [c for c in to_label if id(c) not in pw_raw]
+                if missing:
+                    _attach_prior_work(missing, "novelty label")
+            emit("novelty", f"Labelling the top {k_lab} idea(s) Known, Adjacent or New from the papers found")
+
+            def _label(c: SwarmCandidate) -> Dict[str, Any]:
+                papers, status = pw_raw.get(id(c), ([], {}))
+                return idea_cards.check_novelty(c.idea, papers, status, client, topic, **card_kw)
+            labels = _pmap(_label, to_label, min(workers, 6), timeout_s=stage_timeout)
+            for c, lab in zip(to_label, labels):
+                if isinstance(lab, dict):
+                    c.novelty = lab
+                    if lab.get("method") == "model":
+                        result.llm_calls += 1
+            counts = {k: sum(1 for c in to_label if (c.novelty or {}).get("label") == k) for k in idea_cards.LABELS}
+            emit("novelty", ", ".join(f"{v} {idea_cards.LABEL_STYLE[k]['text'].lower()}"
+                                      for k, v in counts.items() if v) or "no labels",
+                 ok=counts["unchecked"] < k_lab, counts=counts)
+        for c in kept:
+            if not c.novelty:
+                c.novelty = {"label": "unchecked", "why": "", "closest": [], "method": "not_searched", "sources": []}
+        k_rt = min(max(0, int(cfg.routes_top_k)), len(kept))
+        if k_rt:
+            to_route = kept[:k_rt]
+            emit("routes", f"Method designer writing {idea_cards.N_ROUTES} routes for the top {k_rt} idea(s)")
+            outs = _pmap(lambda c: idea_cards.design_routes(c.idea, topic, client, **card_kw), to_route,
+                         min(workers, 6), timeout_s=stage_timeout)
+            n_ok = 0
+            for c, o in zip(to_route, outs):
+                if isinstance(o, dict) and o.get("routes"):
+                    c.routes = list(o["routes"])
+                    c.plain_summary = str(o.get("plain_summary") or "")
+                    n_ok += 1
+            result.llm_calls += len(to_route)
+            emit("routes", f"{n_ok} of {k_rt} idea(s) have method routes", ok=bool(n_ok))
+
     # ── Offline evidence: nearest papers (optional, no LLM calls) ───────
     evidence: Dict[int, List[Dict[str, Any]]] = {}
     if cfg.evidence and kept:
@@ -2342,6 +2425,24 @@ def run_swarm(
         c.evidence = evidence.get(id(c), [])
         c.why_novel = _why_novel(c, critiques.get(i) if i is not None else None,
                                  priors.get(i) if i is not None else None)
+        try:
+            import idea_cards
+            c.why_new = idea_cards.one_line_why({"novelty": c.novelty, "angle": c.angle,
+                                                 "why_novel": c.why_novel})
+        except Exception:  # noqa: BLE001
+            c.why_new = ""
+        # Copied onto the idea so exports, share pages and the workspace see them.
+        if c.why_new:
+            c.idea["why_new"] = c.why_new
+        if c.routes:
+            c.idea["method_routes"] = list(c.routes)
+        if c.plain_summary:
+            c.idea["plain_summary"] = c.plain_summary
+        if c.novelty:
+            # Display string under the same key novelty_agents (PR #23) uses;
+            # the full check (closest papers, sources, why) sits next to it.
+            c.idea["novelty_label"] = idea_cards.LABEL_STYLE.get(c.novelty.get("label"), idea_cards.LABEL_STYLE["unchecked"])["text"]
+            c.idea["novelty_check"] = dict(c.novelty)
         meta = c.idea.get("execution_meta")
         if not isinstance(meta, dict):
             meta = {}
@@ -2354,6 +2455,7 @@ def run_swarm(
             "evolution": list(c.evolution), "evidence": list(c.evidence),
             "prior_work": list(c.prior_work),
             "baseline_paper": c.idea.get("baseline_paper"),
+            "novelty": dict(c.novelty), "why_new": c.why_new,
         }
         c.idea["execution_meta"] = meta
         # Surface the composite where the rest of the app looks for quality.

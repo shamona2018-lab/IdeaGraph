@@ -34,6 +34,23 @@ def test_verified_new_needs_a_check_that_answered():
     assert eb.is_checked(_idea(**_pa("published")))
 
 
+def test_card_label_counts_as_a_check():
+    assert eb.is_verified_new(_idea(novelty_label={"label": "new"}))
+    assert eb.is_checked(_idea(novelty_label={"label": "known"}))
+    assert not eb.is_verified_new(_idea(novelty_label={"label": "adjacent"}))
+    assert not eb.is_checked(_idea(novelty_label={"label": "unchecked"}))
+    # novelty_agents (PR #23) stamps a display string and says whether it was checked.
+    assert eb.is_verified_new(_idea(novelty_label="New"))
+    assert not eb.is_checked(_idea(novelty_label="New", execution_meta={"agents": {"label_checked": False}}))
+
+
+def test_streamed_previews_set_first_shown():
+    events = [{"t": 0.0, "phase": "start"}, {"t": 30.0, "phase": "skill", "ok": True, "n": 1,
+                                             "elapsed": 30.0, "preview": [{"title": "x"}]},
+              {"t": 90.0, "phase": "done"}]
+    assert eb.timing(events, 90.0)["first_shown_s"] == 30.0
+
+
 def test_one_line_why():
     assert eb.is_one_line("Uses bird flocking rules to route delivery drones.")
     assert not eb.is_one_line("")
@@ -98,3 +115,16 @@ def test_jargon_ignores_model_prose():
     ideas = [{"title": "A Pareto ablation study of things"}]
     text = pr._strip_idea_text("Header with prior-art. A Pareto ablation study of things", ideas)
     assert pr.jargon_hits(text) == {"prior-art": 1}
+
+
+def test_relabel_saved_uses_live_papers_without_a_model(monkeypatch):
+    import literature
+
+    def fake(self, query, limit=6, *, agent="", purpose=""):
+        return [], {"via": "live", "answered": ["openalex"]}
+    monkeypatch.setattr(literature.LiteratureTool, "search_with_status", fake)
+    run = {"arm": "v2", "ideas": [_idea(title="a"), _idea(title="b")]}
+    out = eb.relabel_saved([run], top_k=1)
+    assert out[0]["arm"] == "v2+labels" and "novelty_check" not in run["ideas"][0]   # input untouched
+    m = eb.run_metrics(out[0])
+    assert m["verified_new"] == 0.5 and m["checked"] == 0.5

@@ -88,10 +88,13 @@ def is_demo_result(d: Dict[str, Any]) -> bool:
 PRESETS: Dict[str, Dict[str, Any]] = {
     "quick": {
         "label": "⚡ Quick",
-        "blurb": "6 agents, 1 idea each. About a minute.",
+        "blurb": "6 agents, 1 idea each. Each idea is checked against real papers and gets "
+                 "ways to carry it out. About a minute.",
         "skills": ("analogy", "heretic", "contradiction", "extremum", "future_back", "failure_mode"),
         "n_per_skill": 1, "rounds": 1, "judge": True, "critic": False,
         "prior_art": False, "crossover_pairs": 1, "evidence": True,
+        "lit_tool": True, "lit_scouts": False, "lit_prior_work_k": 6,
+        "novelty_label_k": 6, "routes_top_k": 3,
     },
     "balanced": {
         "label": "⚖️ Balanced",
@@ -105,6 +108,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "prior_art": False, "crossover_pairs": 2,
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
         "evidence": True, "lit_tool": True,
+        "novelty_label_k": 12, "routes_top_k": 5,
     },
     "deep": {
         "label": "🔬 Deep",
@@ -118,6 +122,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "plan": True, "review_top_k": 6, "revise": True, "diversity_lambda": 0.7,
         "fence": True, "tournament_top_k": 6, "evolve_generations": 3, "evidence": True,
         "lit_tool": True, "lit_prior_work_k": 30,
+        "novelty_label_k": 30, "routes_top_k": 10,
     },
 }
 DEFAULT_PRESET = "balanced"
@@ -161,6 +166,8 @@ def estimate_calls(cfg: SwarmConfig) -> int:
     if getattr(cfg, "literature", False):
         calls += 1                              # one web search request
     calls += int(getattr(cfg, "ground_top_k", 0) or 0)   # at most one grounding call each
+    calls += int(getattr(cfg, "novelty_label_k", 0) or 0)  # one short label call each (cheap model)
+    calls += int(getattr(cfg, "routes_top_k", 0) or 0)     # one method-routes call each
     return int(calls)
 
 
@@ -210,6 +217,7 @@ _STAGES: Tuple[Tuple[Tuple[str, ...], float, str], ...] = (
     (("review", "revise"), 0.72, "A reviewer is challenging the top ideas; a reviser fixes them"),
     (("ground",), 0.80, "Checking each top idea names a baseline to beat and a way to prove it wrong"),
     (("tournament", "evolve"), 0.88, "The best ideas compete head to head"),
+    (("novelty", "routes"), 0.92, "Checking each top idea against real papers and planning how to do it"),
     (("diversify", "evidence"), 0.96, "Ordering the list and citing nearby papers"),
     (("done",), 1.0, "Done"),
 )
@@ -247,6 +255,20 @@ def _render_lit_searches(st: Any, d: Dict[str, Any]) -> None:
                         + (f"; top: {e['top']}" if e.get("top") else ""))
 
 
+def preview_markdown(previews: List[Dict[str, Any]], limit: int = 8) -> str:
+    """First drafts shown while the swarm is still checking them."""
+    rows = [f"**First ideas ({len(previews)}), still being checked:**"]
+    for p_ in previews[:limit]:
+        title = re.sub(r"\s+", " ", str(p_.get("title") or "")).strip()
+        hyp = re.sub(r"\s+", " ", str(p_.get("hypothesis") or "")).strip()
+        if len(hyp) > 160:
+            hyp = hyp[:160].rsplit(" ", 1)[0] + " …"
+        rows.append(f"- **{title}**" + (f" · {hyp}" if hyp else ""))
+    if len(previews) > limit:
+        rows.append(f"- … and {len(previews) - limit} more")
+    return "\n".join(rows)
+
+
 def progress_view(events: List[Dict[str, Any]], n_agents: int = 12) -> Tuple[float, str]:
     """(fraction 0..1, plain-language headline) for the latest swarm event.
     Agent replies move the bar within the writing stage."""
@@ -276,6 +298,17 @@ def idea_share_text(topic: str, cand: Dict[str, Any]) -> str:
     if topic:
         lines.append(f"_Topic: {topic}_")
         lines.append("")
+    lab = label_of(cand)
+    why = cand.get("why_new") or idea.get("why_new") or ""
+    lines.append(f"{lab['icon']} **{lab['text']}**" + (f": {why}" if why else ""))
+    for p_ in (cand.get("novelty") or {}).get("closest") or []:
+        if p_.get("title"):
+            lines.append(f"  - Closest paper: {p_['title']}" + (f" ({p_['year']})" if p_.get("year") else "")
+                         + (f" {p_['url']}" if p_.get("url") else ""))
+            break
+    lines.append("")
+    if cand.get("plain_summary") or idea.get("plain_summary"):
+        lines += [str(cand.get("plain_summary") or idea.get("plain_summary")), ""]
     for k, lbl in (("hypothesis", "Hypothesis"), ("method", "How to test it"),
                    ("baseline_to_beat", "Baseline to beat"), ("impact_claim", "Why it matters"),
                    ("falsification_criterion", "What would prove it wrong")):
@@ -284,8 +317,125 @@ def idea_share_text(topic: str, cand: Dict[str, Any]) -> str:
             if k == "method" and len(v) > 400:
                 v = v[:400].rsplit(" ", 1)[0] + " …"
             lines.append(f"- **{lbl}:** {v}")
+    routes = cand.get("routes") or idea.get("method_routes") or []
+    if routes:
+        lines += ["", "**Ways to do it**"]
+        for n_, r in enumerate(routes, 1):
+            lines.append(f"{n_}. **{r.get('name', '')}**" + (f" ({r['effort']} effort)" if r.get("effort") else "")
+                         + f": {r.get('approach', '')}")
+            if r.get("first_experiment"):
+                lines.append(f"   - First step: {r['first_experiment']}")
     lines += ["", "Generated with IdeaGraph's Novelty Swarm."]
     return "\n".join(lines)
+
+
+def label_of(cand: Dict[str, Any]) -> Dict[str, str]:
+    """Display text, icon, colour and note for a candidate's novelty label."""
+    from idea_cards import LABEL_STYLE, label_key
+    idea = cand.get("idea") or {}
+    nov = cand.get("novelty") or idea.get("novelty_check") or {}
+    key = label_key(nov) or label_key(idea.get("novelty_label")) or "unchecked"
+    out = dict(LABEL_STYLE[key])
+    out["key"] = key
+    if key == "unchecked" and nov.get("method") == "not_searched":
+        out["note"] = "Not checked against papers in this run."
+    return out
+
+
+def _paper_link(p_: Dict[str, Any]) -> str:
+    t = html.escape(str(p_.get("title") or "paper"))
+    url = safe_url(p_.get("url"))
+    y = f" ({int(p_['year'])})" if isinstance(p_.get("year"), int) else ""
+    return (f'<a href="{html.escape(url)}" target="_blank" rel="noopener">{t}</a>{y}' if url else f"{t}{y}")
+
+
+def safe_url(u: Any) -> str:
+    u = str(u or "").strip()
+    return u if re.match(r"(?i)^https?://", u) else ""
+
+
+def novelty_badge_html(cand: Dict[str, Any]) -> str:
+    lab = label_of(cand)
+    nov = cand.get("novelty") or (cand.get("idea") or {}).get("novelty_check") or {}
+    closest = [p_ for p_ in (nov.get("closest") or []) if p_.get("title")]
+    srcs = ", ".join(nov.get("sources") or [])
+    near = f'<div style="margin-top:3px">Closest paper: {_paper_link(closest[0])}</div>' if closest else ""
+    checked = f'<span style="color:#64748b"> · searched {html.escape(srcs)}</span>' if srcs else ""
+    return (f'<div style="border-left:4px solid {lab["color"]};background:{lab["color"]}10;border-radius:6px;'
+            f'padding:6px 10px;margin:4px 0 8px 0;font-size:13px;color:#0f172a">'
+            f'<b style="color:{lab["color"]}">{lab["icon"]} {lab["text"]}</b> · {html.escape(lab["note"])}'
+            f'{checked}{near}</div>')
+
+
+def routes_html(routes: List[Dict[str, Any]]) -> str:
+    """Method routes as small cards that wrap on a phone."""
+    if not routes:
+        return ""
+    cells = []
+    for n_, r in enumerate(routes, 1):
+        r = {**r, "trade_off": r.get("trade_off") or r.get("tradeoff") or ""}
+        rows = "".join(
+            f'<div style="margin-top:3px"><b>{lbl}</b> {html.escape(str(r.get(k) or ""))}</div>'
+            for k, lbl in (("trade_off", "Trade-off:"), ("data_needed", "Needs:"), ("main_risk", "Risk:"),
+                           ("first_experiment", "First step:")) if r.get(k))
+        effort = f' <span style="color:#64748b;font-weight:400">· {html.escape(r["effort"])} effort</span>' \
+            if r.get("effort") else ""
+        cells.append(
+            '<div style="flex:1 1 220px;min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;'
+            'background:#f8fafc;color:#0f172a;font-size:13px">'
+            f'<div style="font-weight:800">{n_}. {html.escape(str(r.get("name") or ""))}{effort}</div>'
+            f'<div style="margin-top:2px">{html.escape(str(r.get("approach") or ""))}</div>{rows}</div>')
+    return ('<div style="font-weight:800;font-size:14px;margin:6px 0 4px 0">Ways to do it</div>'
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' + "".join(cells) + "</div>")
+
+
+def _share_row(st: Any, d: Dict[str, Any], c: Dict[str, Any], key: str) -> None:
+    """Download, copy and share-link buttons for one idea."""
+    idea = c.get("idea") or {}
+    text = idea_share_text(d.get("topic", ""), c)
+    slug = re.sub(r"[^a-z0-9]+", "_", str(idea.get("title") or "idea").lower())[:40].strip("_") or "idea"
+    b1, b2, b3 = st.columns(3)
+    b1.download_button("📥 Download", data=text, file_name=f"ideagraph_{slug}.md",
+                       mime="text/markdown", use_container_width=True, key=f"{key}_dl")
+    with b2.popover("📋 Copy", use_container_width=True):
+        st.caption("Copy with the button at the top right of the box.")
+        st.code(text, language="markdown")
+    uid = st.session_state.get("user_id")
+    if is_demo_result(d):
+        b3.button("🔗 Share link", disabled=True, use_container_width=True, key=f"{key}_share",
+                  help="Share links are for real runs, not demo ideas.")
+    elif not uid:
+        b3.button("🔗 Share link", disabled=True, use_container_width=True, key=f"{key}_share",
+                  help="Log in to create a public link to this idea.")
+    elif b3.button("🔗 Share link", use_container_width=True, key=f"{key}_share",
+                   help="Creates a public page for this idea with a dated novelty check."):
+        try:
+            import sharing
+            st.session_state[f"{key}_url"] = sharing.create_share_url(int(uid), dict(idea), d.get("topic", ""))
+        except Exception as e:  # noqa: BLE001
+            st.warning(friendly_error(e))
+    if st.session_state.get(f"{key}_url"):
+        st.code(st.session_state[f"{key}_url"], language=None)
+
+
+def _render_card_top(st: Any, d: Dict[str, Any], c: Dict[str, Any], i: int) -> None:
+    """Plain card first: the novelty label with its closest paper, one line
+    on why it is new, a plain summary, ways to do it, and share buttons."""
+    idea = c.get("idea") or {}
+    st.markdown(novelty_badge_html(c), unsafe_allow_html=True)
+    why = c.get("why_new") or idea.get("why_new")
+    if why:
+        st.markdown(f'<div style="font-size:14px;margin:2px 0 6px 0;color:#0f172a"><b>Why this is new.</b> '
+                    f'{html.escape(str(why))}</div>', unsafe_allow_html=True)
+    summary = c.get("plain_summary") or idea.get("plain_summary")
+    if summary:
+        st.markdown(str(summary))
+    elif idea.get("hypothesis"):
+        st.markdown(f"**The idea.** {str(idea['hypothesis'])[:400]}")
+    routes = c.get("routes") or idea.get("method_routes") or []
+    if routes:
+        st.markdown(routes_html(routes), unsafe_allow_html=True)
+    _share_row(st, d, c, key=f"_swarm_card_{i}")
 
 
 def _render_best_idea(st: Any, d: Dict[str, Any]) -> None:
@@ -303,12 +453,14 @@ def _render_best_idea(st: Any, d: Dict[str, Any]) -> None:
         if v:
             rows += (f'<div style="margin:4px 0"><b>{lbl}.</b> {html.escape(v[:420])}'
                      f'{" …" if len(v) > 420 else ""}</div>')
-    why = str(c.get("why_novel") or "").strip()
+    why = str(c.get("why_new") or idea.get("why_new") or c.get("why_novel") or "").strip()
     first_why = re.split(r"(?<=\.)\s", why, maxsplit=1)[0] if why else ""
+    lab = label_of(c)
     st.markdown(
         '<div style="background:linear-gradient(135deg,#ecfeff,#f0fdf4);border:2px solid #10b981;'
         'border-radius:14px;padding:14px 18px;margin:8px 0 10px 0;color:#0f172a;font-size:14px">'
-        '<div style="font-size:12px;font-weight:800;letter-spacing:.06em;color:#047857">🏅 BEST IDEA</div>'
+        '<div style="font-size:12px;font-weight:800;letter-spacing:.06em;color:#047857">🏅 BEST IDEA'
+        f' <span style="color:{lab["color"]};letter-spacing:0">· {lab["icon"]} {lab["text"]}</span></div>'
         f'<div style="font-size:19px;font-weight:800;margin:2px 0 6px 0">{html.escape(str(idea.get("title", "Untitled")))}</div>'
         + rows
         + (f'<div style="margin-top:6px;color:#14532d;font-size:13px"><b>Why it is new.</b> '
@@ -551,6 +703,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         with st.status("Swarm launching…", expanded=True) as status:
             bar = st.progress(0.0, text="Starting the agents")
             log_box = st.empty()
+            preview_box = st.empty()
+            previews: List[Dict[str, Any]] = []
             lines: List[str] = []
             seen_events: List[Dict[str, Any]] = []
 
@@ -571,6 +725,12 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                     icon = "⚠️"
                 lines.append(f"{icon} {ev.get('msg','')}")
                 log_box.caption("  \n".join(lines[-8:]))
+                if ev.get("preview"):
+                    previews.extend(ev["preview"])
+                    try:
+                        preview_box.markdown(preview_markdown(previews))
+                    except Exception:  # noqa: BLE001 — a preview is a bonus
+                        pass
                 status.update(label=f"Swarm: {ev.get('msg','')[:70]}")
 
             produced = False
@@ -709,10 +869,14 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
         sc = c.get("scores") or {}
         comp = float(c.get("composite") or 0)
         color = "#10b981" if comp >= 0.7 else "#f59e0b" if comp >= 0.5 else "#64748b"
+        lab = label_of(c)
         with st.expander(
-            f"#{i} · {comp:.2f} · {idea.get('title','Untitled')} · {_skill_display(c.get('skill',''))}",
+            f"#{i} · {lab['icon']} {lab['text']} · {idea.get('title','Untitled')}",
             expanded=(i == 1),
         ):
+            _render_card_top(st, d, c, i)
+            details = st.expander("Details: scores, papers, how it was made", expanded=False)
+            details.__enter__()
             chips = _score_chip("overall", comp, color)
             for ax in JUDGE_AXES:
                 if ax in sc:
@@ -732,7 +896,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                 st.markdown(
                     f'<div style="background:#f0fdf4;border-left:4px solid #10b981;border-radius:6px;'
                     f'padding:8px 12px;font-size:13px;color:#14532d;margin:6px 0 10px 0">'
-                    f'<b>Why this is new.</b> {html.escape(str(c["why_novel"]))}</div>',
+                    f'<b>How this idea was made.</b> {html.escape(str(c["why_novel"]))}</div>',
                     unsafe_allow_html=True,
                 )
             if c.get("parents"):
@@ -810,6 +974,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                                     + (f"  \n  **Fix:** {t['fix']}" if t.get("fix") else ""))
                     if c.get("revised") and idea.get("revision_note"):
                         st.caption(f"Revision: {idea['revision_note']}")
+            details.__exit__(None, None, None)
             b_add, b_up, b_down = st.columns([4, 1, 1])
             # On the home screen there is no Ideas tab yet; the caller offers
             # "Open in the full workspace" instead (allow_add=False).

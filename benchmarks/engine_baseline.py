@@ -81,8 +81,26 @@ def prior_art_of(idea: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return pa if isinstance(pa, dict) else None
 
 
+def novelty_label_of(idea: Dict[str, Any]) -> str:
+    """The idea card's label (idea_cards.py), "" when the run had none."""
+    meta = idea.get("execution_meta") or {}
+    for v in (idea.get("novelty_check"), idea.get("novelty_label"), (meta.get("swarm") or {}).get("novelty")):
+        if isinstance(v, dict):
+            v = v.get("label")
+        v = str(v or "").strip().lower()
+        if v in ("known", "adjacent", "new", "unchecked"):
+            # novelty_agents (PR #23) marks a judge-only label as not checked.
+            if v != "unchecked" and (meta.get("agents") or {}).get("label_checked") is False:
+                return "unchecked"
+            return v
+    return ""
+
+
 def is_checked(idea: Dict[str, Any]) -> bool:
-    """A check counts only when at least one paper source answered."""
+    """A check counts only when at least one paper source answered: either
+    the card's novelty label (Known / Adjacent / New) or a prior-art report."""
+    if novelty_label_of(idea) in ("known", "adjacent", "new"):
+        return True
     pa = prior_art_of(idea)
     if not pa or pa.get("offline") or pa.get("verdict") in (None, "", "unchecked"):
         return False
@@ -90,6 +108,8 @@ def is_checked(idea: Dict[str, Any]) -> bool:
 
 
 def is_verified_new(idea: Dict[str, Any]) -> bool:
+    if novelty_label_of(idea) == "new":
+        return True
     return is_checked(idea) and str((prior_art_of(idea) or {}).get("verdict", "")) in NEW_VERDICTS
 
 
@@ -151,7 +171,9 @@ def timing(events: List[Dict[str, Any]], elapsed: Optional[float]) -> Dict[str, 
         first_ready = round(plan_end + fastest, 1)
     done = [e["t"] for e in events if e.get("phase") == "done"]
     done_s = round(done[-1], 1) if done else elapsed
-    streamed = [e["t"] for e in events if e.get("phase") == "idea_shown"]
+    # Scout events that carry their drafts are shown at once by the UI.
+    streamed = [e["t"] for e in events if e.get("phase") == "idea_shown"
+                or (e.get("phase") == "skill" and e.get("preview"))]
     first_shown = round(min(streamed), 1) if streamed else done_s
     return {"first_ready_s": first_ready, "first_shown_s": first_shown, "done_s": done_s}
 
@@ -211,6 +233,27 @@ def stub_runs(presets=("quick", "balanced"), topics=STUB_TOPICS) -> List[Dict[st
     return out
 
 
+def relabel_saved(runs: List[Dict[str, Any]], top_k: int = 12) -> List[Dict[str, Any]]:
+    """Label the top ideas of saved real runs Known / Adjacent / New with a
+    live paper search and the lexical rule only (no model, no cost). Needs
+    network access to arXiv / Semantic Scholar / OpenAlex / Crossref; in a
+    sandbox without it every idea comes back Unchecked."""
+    import copy
+    import idea_cards
+    import literature
+    tool = literature.LiteratureTool(None, web_budget=0)
+    out = []
+    for r in runs:
+        r2 = copy.deepcopy(r)
+        r2["arm"] = f"{r.get('arm', '?')}+labels"
+        for idea in (r2.get("ideas") or [])[:top_k]:
+            papers, status = tool.search_with_status(literature.idea_query(idea), limit=5,
+                                                     agent="baseline", purpose="relabel")
+            idea["novelty_check"] = idea_cards.lexical_label(papers, status)
+        out.append(r2)
+    return out
+
+
 # ── report ───────────────────────────────────────────────────────────────────
 
 def _mean(rows: List[Dict[str, Any]], k: str) -> Optional[float]:
@@ -243,12 +286,18 @@ def to_markdown(summary: Dict[str, Dict[str, Any]]) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--stub", action="store_true", help="also run Quick and Balanced on the stand-in model")
+    ap.add_argument("--relabel", action="store_true",
+                    help="also label the top 12 ideas of each saved real run against live papers "
+                         "(free, needs network access to the paper APIs)")
     ap.add_argument("--json", default="", help="write per-run rows as JSON here")
     ap.add_argument("--out", default="", help="write the summary table (markdown) here")
     a = ap.parse_args(argv)
-    rows = [run_metrics(r) for r in load_saved_runs()]
-    for r, src in zip(rows, load_saved_runs()):
+    saved = load_saved_runs()
+    rows = [run_metrics(r) for r in saved]
+    for r, src in zip(rows, saved):
         r["arm"] = f"real-{src.get('arm', '?')}"
+    if a.relabel:
+        rows += [{**run_metrics(r), "arm": f"real-{r['arm']}"} for r in relabel_saved(saved)]
     if a.stub:
         rows += [run_metrics(r) for r in stub_runs()]
     md = to_markdown(summarise(rows))
