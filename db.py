@@ -547,6 +547,41 @@ def migrate_db() -> None:
                 );
             """)
 
+            # Migration 12: Labs — a group that shares ideas into one
+            # portfolio map. Members pin ideas explicitly; nothing of
+            # theirs is shared by joining.
+            _try_exec(conn, """
+                CREATE TABLE IF NOT EXISTS labs (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name        TEXT    NOT NULL,
+                    owner_id    INTEGER NOT NULL,
+                    invite_code TEXT    NOT NULL UNIQUE,
+                    created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+                    FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS lab_members (
+                    lab_id    INTEGER NOT NULL,
+                    user_id   INTEGER NOT NULL,
+                    role      TEXT    NOT NULL DEFAULT 'member',
+                    joined_at TEXT    NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY (lab_id, user_id),
+                    FOREIGN KEY (lab_id) REFERENCES labs(id) ON DELETE CASCADE,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS lab_ideas (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    lab_id      INTEGER NOT NULL,
+                    user_id     INTEGER NOT NULL,
+                    idea_title  TEXT    NOT NULL,
+                    idea_json   TEXT    NOT NULL,
+                    added_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+                    UNIQUE (lab_id, user_id, idea_title),
+                    FOREIGN KEY (lab_id) REFERENCES labs(id) ON DELETE CASCADE,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_lab_members_user ON lab_members(user_id);
+            """)
+
         finally:
             conn.close()
 
@@ -2199,5 +2234,233 @@ def mark_scoop_alerts_seen(user_id: int) -> int:
             )
             conn.commit()
             return cur.rowcount
+        finally:
+            conn.close()
+
+
+# ── Labs (shared portfolio map) ───────────────────────────────────────────
+
+def _new_invite_code() -> str:
+    import secrets
+    return secrets.token_urlsafe(9)
+
+
+def create_lab(owner_id: int, name: str) -> Dict[str, Any]:
+    """Create a lab owned by `owner_id`, who joins it as owner."""
+    code = _new_invite_code()
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "INSERT INTO labs (name, owner_id, invite_code) VALUES (?, ?, ?)",
+                ((name or "My lab").strip()[:80] or "My lab", owner_id, code),
+            )
+            lab_id = cur.lastrowid
+            conn.execute(
+                "INSERT INTO lab_members (lab_id, user_id, role) VALUES (?, ?, 'owner')",
+                (lab_id, owner_id),
+            )
+            conn.commit()
+            return {"id": lab_id, "invite_code": code}
+        finally:
+            conn.close()
+
+
+def get_lab(lab_id: int) -> Optional[Dict[str, Any]]:
+    with _lock:
+        conn = _get_conn()
+        try:
+            r = conn.execute(
+                "SELECT id, name, owner_id, invite_code, created_at FROM labs WHERE id = ?",
+                (lab_id,),
+            ).fetchone()
+            return dict(r) if r else None
+        finally:
+            conn.close()
+
+
+def lab_for_invite(code: str) -> Optional[Dict[str, Any]]:
+    with _lock:
+        conn = _get_conn()
+        try:
+            r = conn.execute(
+                "SELECT id, name, owner_id, invite_code, created_at FROM labs WHERE invite_code = ?",
+                ((code or "").strip(),),
+            ).fetchone()
+            return dict(r) if r else None
+        finally:
+            conn.close()
+
+
+def rotate_lab_invite(owner_id: int, lab_id: int) -> Optional[str]:
+    """New invite code (old one stops working). Owner only."""
+    code = _new_invite_code()
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE labs SET invite_code = ? WHERE id = ? AND owner_id = ?",
+                (code, lab_id, owner_id),
+            )
+            conn.commit()
+            return code if cur.rowcount else None
+        finally:
+            conn.close()
+
+
+def add_lab_member(lab_id: int, user_id: int) -> bool:
+    """Add a member. False if they were already in the lab."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO lab_members (lab_id, user_id) VALUES (?, ?)",
+                (lab_id, user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def remove_lab_member(lab_id: int, user_id: int) -> bool:
+    """Remove a member and the ideas they shared. The owner can't be removed."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "DELETE FROM lab_members WHERE lab_id = ? AND user_id = ? AND role != 'owner'",
+                (lab_id, user_id),
+            )
+            if cur.rowcount:
+                conn.execute(
+                    "DELETE FROM lab_ideas WHERE lab_id = ? AND user_id = ?",
+                    (lab_id, user_id),
+                )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def delete_lab(owner_id: int, lab_id: int) -> bool:
+    with _lock:
+        conn = _get_conn()
+        try:
+            conn.execute("DELETE FROM lab_ideas WHERE lab_id = ? AND lab_id IN "
+                         "(SELECT id FROM labs WHERE owner_id = ?)", (lab_id, owner_id))
+            conn.execute("DELETE FROM lab_members WHERE lab_id = ? AND lab_id IN "
+                         "(SELECT id FROM labs WHERE owner_id = ?)", (lab_id, owner_id))
+            cur = conn.execute("DELETE FROM labs WHERE id = ? AND owner_id = ?",
+                               (lab_id, owner_id))
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def list_user_labs(user_id: int) -> List[Dict[str, Any]]:
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                """SELECT l.id, l.name, l.owner_id, l.invite_code, l.created_at, m.role
+                   FROM labs l JOIN lab_members m ON m.lab_id = l.id
+                   WHERE m.user_id = ? ORDER BY l.created_at""",
+                (user_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+
+def lab_role(lab_id: int, user_id: int) -> Optional[str]:
+    with _lock:
+        conn = _get_conn()
+        try:
+            r = conn.execute(
+                "SELECT role FROM lab_members WHERE lab_id = ? AND user_id = ?",
+                (lab_id, user_id),
+            ).fetchone()
+            return r["role"] if r else None
+        finally:
+            conn.close()
+
+
+def list_lab_members(lab_id: int) -> List[Dict[str, Any]]:
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                """SELECT m.user_id, u.username, m.role, m.joined_at
+                   FROM lab_members m JOIN users u ON u.id = m.user_id
+                   WHERE m.lab_id = ? ORDER BY m.role = 'owner' DESC, m.joined_at""",
+                (lab_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+
+def add_lab_idea(lab_id: int, user_id: int, idea_title: str,
+                 idea: Dict[str, Any]) -> bool:
+    """Share an idea into a lab. Members only; the same title from the same
+    member is stored once. Returns True if it was added."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            if not conn.execute(
+                "SELECT 1 FROM lab_members WHERE lab_id = ? AND user_id = ?",
+                (lab_id, user_id),
+            ).fetchone():
+                return False
+            cur = conn.execute(
+                """INSERT OR IGNORE INTO lab_ideas (lab_id, user_id, idea_title, idea_json)
+                   VALUES (?, ?, ?, ?)""",
+                (lab_id, user_id, (idea_title or "Untitled")[:300],
+                 json.dumps(idea, ensure_ascii=False, default=str)),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def list_lab_ideas(lab_id: int) -> List[Dict[str, Any]]:
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                """SELECT i.id, i.user_id, u.username, i.idea_title, i.idea_json, i.added_at
+                   FROM lab_ideas i JOIN users u ON u.id = i.user_id
+                   WHERE i.lab_id = ? ORDER BY i.added_at DESC""",
+                (lab_id,),
+            ).fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                try:
+                    d["idea"] = json.loads(d.pop("idea_json") or "{}")
+                except (ValueError, TypeError):
+                    d["idea"] = {}
+                out.append(d)
+            return out
+        finally:
+            conn.close()
+
+
+def remove_lab_idea(lab_id: int, user_id: int, idea_id: int) -> bool:
+    """Remove a shared idea: its sharer or the lab owner may do this."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                """DELETE FROM lab_ideas WHERE id = ? AND lab_id = ? AND (
+                       user_id = ? OR EXISTS (SELECT 1 FROM labs
+                           WHERE id = ? AND owner_id = ?))""",
+                (idea_id, lab_id, user_id, lab_id, user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
         finally:
             conn.close()
