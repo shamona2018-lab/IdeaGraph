@@ -238,6 +238,17 @@ def _render_billing_tab(st_module, user_id: int) -> None:
         )
         return
     billing.render_plan_card(st_module, user_id)
+    try:
+        passes = db.list_feature_passes(user_id) if _HAS_DB else []
+    except Exception:
+        passes = []
+    if passes:
+        st_module.markdown("**Active day passes**")
+        for p in passes:
+            st_module.caption(
+                f"{billing.FEATURE_IDS.get(p['feature'], p['feature'])} · "
+                f"until {p['expires_at']} UTC"
+            )
 
     # ── Manage payment method / cancel via Stripe Customer Portal ───────
     # Only useful for users who already have a Stripe customer record
