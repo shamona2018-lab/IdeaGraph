@@ -4570,6 +4570,125 @@ if results_ready:
                                             except ImportError:
                                                 pass
 
+                        # ── 🔎 Prior-art report panel ──────────────────────────
+                        # The nearest EXISTING works to THIS idea, with links
+                        # and similarity, so the novelty claim is checkable.
+                        # Free: arXiv, top 3. Pro+: + Semantic Scholar +
+                        # OpenAlex, top 10, Markdown export. Runs on demand;
+                        # the result is stamped on the idea and cached in
+                        # session state so re-renders never re-query.
+                        try:
+                            from prior_art import (
+                                ALL_SOURCES as _PA_ALL_SOURCES,
+                                generate_prior_art_report as _pa_generate,
+                                render_prior_art_html as _pa_render,
+                                report_to_markdown as _pa_markdown,
+                                report_from_dict as _pa_from_dict,
+                            )
+                            _pa_ok = True
+                        except ImportError:
+                            _pa_ok = False
+                        if _pa_ok:
+                            _pa_key = f"_prior_art_{i}_{hash(title) & 0xffff:04x}"
+                            try:
+                                import billing as _pa_billing
+                                _pa_uid = st.session_state.get("user_id")
+                                _pa_allowed = _pa_billing.has_feature(
+                                    _pa_uid, "prior_art_report",
+                                )
+                                _pa_full = _pa_billing.has_feature(
+                                    _pa_uid, "prior_art_all_sources",
+                                )
+                            except Exception:
+                                _pa_allowed, _pa_full = True, False
+                            _pa_report = st.session_state.get(_pa_key)
+                            if _pa_report is None:
+                                # Restore a report stamped on a saved result.
+                                _pa_report = _pa_from_dict(
+                                    (idea.get("execution_meta") or {}).get("prior_art")
+                                )
+                                if _pa_report is not None:
+                                    st.session_state[_pa_key] = _pa_report
+                            _pa_label = "🔎 Prior-art report"
+                            if _pa_report is not None and not _pa_report.error:
+                                _pa_label += f" — {_pa_report.verdict_label}"
+                            with st.expander(_pa_label, expanded=False):
+                                st.caption(
+                                    "Finds the closest already-published works "
+                                    "to this idea and links to them, so you can "
+                                    "verify the novelty claim yourself."
+                                )
+                                if not _pa_allowed:
+                                    st.info(
+                                        "Prior-art reports are not included in "
+                                        "your plan. Upgrade under Account → Plan."
+                                    )
+                                else:
+                                    _pa_sources = (
+                                        _PA_ALL_SOURCES if _pa_full else ("arxiv",)
+                                    )
+                                    _pa_top_k = 10 if _pa_full else 3
+                                    _pa_c1, _pa_c2 = st.columns([2, 1])
+                                    _pa_btn_label = (
+                                        "🔄 Re-run search" if _pa_report is not None
+                                        else "🔎 Find nearest existing works"
+                                    )
+                                    if _pa_c1.button(
+                                        _pa_btn_label,
+                                        key=f"{_pa_key}_run",
+                                        use_container_width=True,
+                                        help=(
+                                            "Queries "
+                                            + " + ".join(
+                                                {"arxiv": "arXiv",
+                                                 "semantic_scholar": "Semantic Scholar",
+                                                 "openalex": "OpenAlex"}.get(s_, s_)
+                                                for s_ in _pa_sources
+                                            )
+                                            + f" and ranks the top {_pa_top_k} by "
+                                            "text similarity. No LLM cost."
+                                        ),
+                                    ):
+                                        with st.spinner("Searching the literature…"):
+                                            _pa_report = _pa_generate(
+                                                idea,
+                                                topic=(
+                                                    results.get("topic", "")
+                                                    if isinstance(results, dict) else ""
+                                                ),
+                                                sources=_pa_sources,
+                                                top_k=_pa_top_k,
+                                            )
+                                        st.session_state[_pa_key] = _pa_report
+                                        st.rerun()
+                                    if _pa_report is not None and _pa_full:
+                                        _pa_c2.download_button(
+                                            "📥 Markdown",
+                                            data=_pa_markdown(_pa_report),
+                                            file_name=(
+                                                "prior_art_"
+                                                + "".join(
+                                                    ch if ch.isalnum() else "_"
+                                                    for ch in title[:40]
+                                                ).strip("_")
+                                                + ".md"
+                                            ),
+                                            mime="text/markdown",
+                                            use_container_width=True,
+                                            key=f"{_pa_key}_dl",
+                                        )
+                                    if _pa_report is not None:
+                                        st.markdown(
+                                            _pa_render(_pa_report),
+                                            unsafe_allow_html=True,
+                                        )
+                                    if not _pa_full:
+                                        st.caption(
+                                            "⭐ Pro adds Semantic Scholar + OpenAlex "
+                                            "(250M works across all fields), 10 "
+                                            "results and Markdown export."
+                                        )
+
                         # ── Chat-to-optimize panel ──────────────────────────────
                         # Lets the user converse with the LLM about THIS idea,
                         # then crystallize the dialogue into a refined version
@@ -5822,6 +5941,7 @@ if results_ready:
         # If it's disabled and the user previously had it selected, fall
         # back to the first option so the radio doesn't raise.
         _novelty_options = [
+            "swarm",
             "adversarial", "contradiction", "ensemble",
             "constraint", "future_back", "frontier", "genetic",
             "heretic", "persona", "counterfactual",
@@ -5848,6 +5968,7 @@ if results_ready:
             "Mode",
             options=_novelty_options,
             format_func=lambda k: {
+                "swarm": "🐝 Novelty Swarm — 12 agents in parallel, judged, cross-bred, ranked (one click)",
                 "adversarial": "🎯 Adversarial Novelty Critic — attack & revise",
                 "contradiction": "⚔️ Contradiction-driven — TRIZ-style",
                 "ensemble": "🧪 Multi-LLM Ensemble — cross-provider diversity",
@@ -5872,8 +5993,19 @@ if results_ready:
             key="novelty_mode",
         )
 
+        # ── Mode 0: Novelty Swarm (default) ─────────────────────────────
+        # Runs every skill agent in parallel, judges, dedupes, cross-breeds
+        # and ranks. Panel lives in novelty_swarm_ui.py.
+        if _novelty_mode == "swarm":
+            try:
+                from novelty_swarm_ui import render_swarm_mode as _render_swarm
+            except ImportError as _e:
+                st.error(f"novelty_swarm unavailable: {_e}")
+            else:
+                _render_swarm(st, results, ideas)
+
         # ── Mode A: Adversarial novelty critic ──────────────────────────
-        if _novelty_mode == "adversarial":
+        elif _novelty_mode == "adversarial":
             try:
                 from agents.novelty_critic import (
                     critique_novelty, attack_and_revise,
@@ -11146,7 +11278,9 @@ if results_ready:
         )
 
     # ── Auto-save results on first display (skip if thread already saved) ─
-    if not st.session_state.get("result_saved") and ideas and not results.get("_auto_saved"):
+    if (not st.session_state.get("result_saved") and ideas
+            and not results.get("_auto_saved")
+            and not auth_ui.is_loaded_result(results)):   # loaded rows are already saved
         uid_autosave = st.session_state.get("user_id")
         if uid_autosave:
             try:

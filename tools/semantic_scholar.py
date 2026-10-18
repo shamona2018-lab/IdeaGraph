@@ -182,3 +182,58 @@ def get_references(paper_id: str, limit: int = 10, api_key: str = "") -> List[Di
         if p["paperId"] and p["paperId"] != paper_id:
             papers.append(p)
     return papers
+
+
+# ── Rich search (prior-art report) ───────────────────────────────────────────
+# The default `search_papers` keeps its narrow field list because the
+# Bayesian-Surprise and corpus-novelty callers only need title/abstract
+# counts. The prior-art report needs clickable links, authors and venue,
+# so it asks for a wider field set via this separate entry point.
+
+_RICH_FIELDS = (
+    "paperId,title,abstract,year,citationCount,authors,venue,"
+    "externalIds,url,openAccessPdf"
+)
+
+
+def _normalise_rich(raw: Dict[str, Any]) -> Dict[str, Any]:
+    base = _normalise(raw)
+    ext = raw.get("externalIds") or {}
+    doi = str(ext.get("DOI") or "")
+    arxiv_id = str(ext.get("ArXiv") or "")
+    url = str(raw.get("url") or "")
+    if doi:
+        url = f"https://doi.org/{doi}"
+    elif arxiv_id:
+        url = f"https://arxiv.org/abs/{arxiv_id}"
+    elif not url and base["paperId"]:
+        url = f"https://www.semanticscholar.org/paper/{base['paperId']}"
+    base.update({
+        "authors": [
+            str(a.get("name")) for a in (raw.get("authors") or [])[:8]
+            if isinstance(a, dict) and a.get("name")
+        ],
+        "venue": str(raw.get("venue") or ""),
+        "doi": doi,
+        "arxiv_id": arxiv_id,
+        "url": url,
+    })
+    return base
+
+
+def search_papers_rich(
+    query: str, limit: int = 20, api_key: str = "",
+) -> List[Dict[str, Any]]:
+    """Like `search_papers` but with authors, venue, DOI / arXiv ids and a
+    resolvable `url` on each hit. Used by the prior-art report."""
+    url = f"{_BASE}/paper/search"
+    params = {"query": query, "limit": min(limit, 100), "fields": _RICH_FIELDS}
+    data = _get(url, params, api_key)
+    if not data:
+        return []
+    papers = []
+    for item in data.get("data", []):
+        p = _normalise_rich(item)
+        if p["paperId"]:
+            papers.append(p)
+    return papers

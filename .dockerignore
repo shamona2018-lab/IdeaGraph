@@ -44,3 +44,7 @@ docker-compose.yml
 # OS
 .DS_Store
 Thumbs.db
+
+# Deploy manifests (read by the host, not by the app)
+fly.toml
+render.yaml

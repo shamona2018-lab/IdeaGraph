@@ -4,3 +4,6 @@
 # match the blobs the host serves. See AUTHOR_CHECKLIST.md.
 *.jsonl -text
 *.json -text
+
+# cmd.exe mishandles goto/labels in LF-only batch files; check them out with CRLF.
+*.bat text eol=crlf

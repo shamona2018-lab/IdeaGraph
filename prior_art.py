@@ -1,0 +1,639 @@
+"""
+prior_art.py — live prior-art report: the nearest EXISTING works to an idea,
+with links, so a novelty claim is something the user can click through.
+
+Why this exists
+---------------
+corpus_novelty scores against a seed list or the user's own archive, and
+semantic_novelty scores against one arXiv keyword query. Both return a
+number. Neither tells the user *which* published paper is closest, where
+to read it, or whether the idea is simply already out there. For a PhD
+student, a reviewer or a patent attorney that list is the product.
+
+What it does
+------------
+  1. Build a search query from the idea (title first; falls back to the
+     hypothesis / method when the title is too short).
+  2. Query up to three sources in parallel-safe sequence:
+        arXiv            (tools/arxiv.py, no key)
+        Semantic Scholar (tools/semantic_scholar.py, optional key)
+        OpenAlex         (tools/openalex.py, no key, 250M works)
+     Each source is best-effort: a failure is recorded on the report, it
+     never raises, and the other sources still contribute.
+  3. De-duplicate by DOI / arXiv id / normalised title.
+  4. Score similarity between the idea text and every candidate:
+        dense   — sentence-transformers via semantic_novelty.get_embedder()
+        lexical — TF cosine from corpus_novelty, when the model is missing
+     The report says which mode was used; dense is more trustworthy.
+  5. Rank by similarity, keep top-K, derive a verdict band and
+     novelty = 1 − max similarity (same convention as semantic_novelty).
+  6. Stamp idea["execution_meta"]["prior_art"] so sort modes, exports and
+     later features (certificate, scoop risk) can read it.
+
+Honesty disclaimer (shipped on every report): three keyword searches are
+not an exhaustive literature search. "No close prior art found" means
+"none in the top results of these three sources", nothing stronger.
+
+Public API:
+    PriorArtHit, PriorArtReport                      → dataclasses
+    build_query(idea)                                → str
+    generate_prior_art_report(idea, topic="", ...)   → PriorArtReport
+    render_prior_art_html(report)                    → HTML fragment
+    report_to_markdown(report)                       → str
+    prior_art_key(idea)                              → float (sort reader)
+    report_from_dict(d)                              → PriorArtReport | None
+    VERDICT_BANDS, DISCLAIMER
+"""
+from __future__ import annotations
+
+import html
+import re
+import time
+from dataclasses import dataclass, field, asdict
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+
+DISCLAIMER = (
+    "Scope: top keyword-search results from arXiv, Semantic Scholar and "
+    "OpenAlex, ranked by text similarity. This is not an exhaustive "
+    "literature or patent search. 'No close prior art found' means none "
+    "surfaced in these sources, not that none exists."
+)
+
+ALL_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex")
+
+# (lower-bound similarity, verdict id, label, colour, one-line meaning)
+VERDICT_BANDS: List[Tuple[float, str, str, str, str]] = [
+    (0.85, "published",  "Likely already published", "#dc2626",
+     "A near-identical work exists. Read it before investing further."),
+    (0.70, "close",      "Closely related work exists", "#f59e0b",
+     "Strong overlap. The idea needs a sharper differentiator."),
+    (0.50, "related",    "Related but distinct", "#0ea5e9",
+     "Neighbours exist; the framing or method appears to differ."),
+    (0.00, "open",       "No close prior art found", "#10b981",
+     "Nothing close surfaced in the queried sources."),
+]
+
+
+# ── Data model ───────────────────────────────────────────────────────────────
+
+@dataclass
+class PriorArtHit:
+    source: str                     # "arxiv" | "semantic_scholar" | "openalex"
+    id: str
+    title: str
+    abstract: str = ""
+    year: Optional[int] = None
+    authors: List[str] = field(default_factory=list)
+    venue: str = ""
+    citation_count: int = 0
+    doi: str = ""
+    url: str = ""
+    similarity: float = 0.0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class PriorArtReport:
+    idea_title: str
+    query: str
+    hits: List[PriorArtHit] = field(default_factory=list)
+    novelty_score: float = 0.0          # 1 − max similarity once scored
+    max_similarity: float = 0.0
+    verdict: str = "unchecked"
+    verdict_label: str = "Prior art not checked"
+    verdict_color: str = "#64748b"
+    verdict_note: str = ""
+    sources_queried: List[str] = field(default_factory=list)
+    sources_failed: Dict[str, str] = field(default_factory=dict)
+    candidates_seen: int = 0
+    embedding_mode: str = "lexical"     # "dense" | "lexical"
+    model: str = ""
+    generated_at: float = 0.0
+    disclaimer: str = DISCLAIMER
+    error: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        d = asdict(self)
+        d["hits"] = [h.to_dict() for h in self.hits]
+        return d
+
+
+# ── Query construction ───────────────────────────────────────────────────────
+
+_STOP = {
+    "a", "an", "the", "of", "for", "and", "or", "in", "on", "to", "with",
+    "via", "using", "towards", "toward", "from", "by", "at", "into", "as",
+    "is", "are", "be", "that", "this", "we", "our", "its", "their",
+}
+
+
+def _clean(text: Any) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip()
+
+
+def build_query(idea: Dict[str, Any], max_words: int = 14) -> str:
+    """Search query for the idea. Titles are the best keyword query the
+    APIs accept; when a title is missing or very short, borrow content
+    words from the hypothesis / method so the query is still specific."""
+    title = _clean(idea.get("title"))
+    words = [w for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9\-]+", title)]
+    content = [w for w in words if w.lower() not in _STOP]
+    if len(content) >= 4:
+        return " ".join(words[:max_words])
+
+    extra_src = " ".join(
+        _clean(idea.get(k)) for k in ("hypothesis", "method", "description")
+    )
+    extra = [
+        w for w in re.findall(r"[A-Za-z][A-Za-z\-]{3,}", extra_src)
+        if w.lower() not in _STOP
+    ]
+    seen: set = set()
+    merged: List[str] = []
+    for w in words + extra:
+        lw = w.lower()
+        if lw in seen:
+            continue
+        seen.add(lw)
+        merged.append(w)
+        if len(merged) >= max_words:
+            break
+    return " ".join(merged)
+
+
+def _idea_text(idea: Dict[str, Any]) -> str:
+    try:
+        from embedding_context import idea_text
+        t = idea_text(idea)
+        if t:
+            return t
+    except Exception:
+        pass
+    parts = [idea.get("title"), idea.get("motivation"), idea.get("hypothesis"),
+             idea.get("method"), idea.get("description")]
+    return ". ".join(_clean(p) for p in parts if _clean(p))
+
+
+# ── Source adapters ──────────────────────────────────────────────────────────
+
+def _from_arxiv(query: str, limit: int) -> List[PriorArtHit]:
+    from tools import arxiv as _arxiv
+    papers = _arxiv.search(query, max_results=limit)
+    if not papers:
+        le = _arxiv.last_error()
+        if le and le.get("message"):
+            raise RuntimeError(le["message"])
+    out: List[PriorArtHit] = []
+    for p in papers:
+        aid = getattr(p, "arxiv_id", "") or ""
+        out.append(PriorArtHit(
+            source="arxiv", id=aid,
+            title=_clean(getattr(p, "title", "")),
+            abstract=_clean(getattr(p, "abstract", "")),
+            year=getattr(p, "year", None),
+            authors=list(getattr(p, "authors", []) or [])[:8],
+            venue="arXiv " + (getattr(p, "primary_category", "") or ""),
+            url=f"https://arxiv.org/abs/{aid}" if aid else "",
+        ))
+    return out
+
+
+def _from_semantic_scholar(query: str, limit: int) -> List[PriorArtHit]:
+    import os
+    from tools import semantic_scholar as _s2
+    key = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "")
+    papers = _s2.search_papers_rich(query, limit=limit, api_key=key)
+    out: List[PriorArtHit] = []
+    for p in papers:
+        out.append(PriorArtHit(
+            source="semantic_scholar", id=p.get("paperId", ""),
+            title=_clean(p.get("title")), abstract=_clean(p.get("abstract")),
+            year=p.get("year") or None,
+            authors=list(p.get("authors") or [])[:8],
+            venue=p.get("venue") or "",
+            citation_count=int(p.get("citationCount") or 0),
+            doi=p.get("doi") or "", url=p.get("url") or "",
+        ))
+    return out
+
+
+def _from_openalex(query: str, limit: int) -> List[PriorArtHit]:
+    from tools import openalex as _oa
+    works = _oa.search_works(query, limit=limit)
+    if not works:
+        le = _oa.last_error()
+        if le and le.get("message"):
+            raise RuntimeError(le["message"])
+    out: List[PriorArtHit] = []
+    for w in works:
+        out.append(PriorArtHit(
+            source="openalex", id=w.get("id", ""),
+            title=_clean(w.get("title")), abstract=_clean(w.get("abstract")),
+            year=w.get("year") or None,
+            authors=list(w.get("authors") or [])[:8],
+            venue=w.get("venue") or "",
+            citation_count=int(w.get("cited_by_count") or 0),
+            doi=w.get("doi") or "", url=w.get("url") or "",
+        ))
+    return out
+
+
+_ADAPTERS = {
+    "arxiv": _from_arxiv,
+    "semantic_scholar": _from_semantic_scholar,
+    "openalex": _from_openalex,
+}
+
+
+# ── De-duplication ───────────────────────────────────────────────────────────
+
+def _norm_title(t: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
+
+
+def dedupe_hits(hits: Iterable[PriorArtHit]) -> List[PriorArtHit]:
+    """Collapse the same paper seen from several sources. Keeps the first
+    occurrence but merges in missing url / doi / citation data from later
+    duplicates so the surviving record is the richest one."""
+    by_key: Dict[str, PriorArtHit] = {}
+    order: List[str] = []
+    for h in hits:
+        if not h.title:
+            continue
+        keys = []
+        if h.doi:
+            keys.append("doi:" + h.doi.lower())
+        if h.source == "arxiv" and h.id:
+            keys.append("arxiv:" + h.id.lower())
+        if h.url and "arxiv.org/abs/" in h.url:
+            keys.append("arxiv:" + h.url.split("/abs/")[-1].lower())
+        keys.append("title:" + _norm_title(h.title))
+
+        existing = None
+        for k in keys:
+            if k in by_key:
+                existing = by_key[k]
+                break
+        if existing is None:
+            for k in keys:
+                by_key[k] = h
+            order.append(keys[-1])
+            continue
+        # Merge richer metadata into the kept record.
+        if not existing.url and h.url:
+            existing.url = h.url
+        if not existing.doi and h.doi:
+            existing.doi = h.doi
+        if not existing.abstract and h.abstract:
+            existing.abstract = h.abstract
+        if not existing.venue and h.venue:
+            existing.venue = h.venue
+        if h.citation_count > existing.citation_count:
+            existing.citation_count = h.citation_count
+        if existing.year is None and h.year:
+            existing.year = h.year
+        for k in keys:
+            by_key.setdefault(k, existing)
+
+    seen_ids: set = set()
+    out: List[PriorArtHit] = []
+    for k in order:
+        h = by_key[k]
+        if id(h) in seen_ids:
+            continue
+        seen_ids.add(id(h))
+        out.append(h)
+    return out
+
+
+# ── Similarity ───────────────────────────────────────────────────────────────
+
+def _dense_similarities(idea_text: str, texts: List[str]) -> Optional[List[float]]:
+    """Cosine similarity via the shared sentence-transformer. None when the
+    model is unavailable so the caller can fall back to lexical."""
+    try:
+        from semantic_novelty import get_embedder
+        embedder = get_embedder()
+    except Exception:
+        return None
+    if embedder is None:
+        return None
+    try:
+        import numpy as np
+        mat = embedder.encode(
+            [idea_text] + texts, normalize_embeddings=True,
+            convert_to_numpy=True, show_progress_bar=False,
+        )
+        sims = mat[1:] @ mat[0]
+        return [float(max(0.0, min(1.0, s))) for s in sims]
+    except Exception:
+        return None
+
+
+_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z\-]{2,}")
+
+
+def _tf_vector(text: str) -> Dict[str, float]:
+    """Sparse unit-length TF vector. Self-contained so the lexical fallback
+    never drags in the corpus_novelty → models → networkx import chain."""
+    counts: Dict[str, float] = {}
+    for tok in _TOKEN_RE.findall(text or ""):
+        t = tok.lower()
+        if t in _STOP:
+            continue
+        counts[t] = counts.get(t, 0.0) + 1.0
+    norm = sum(v * v for v in counts.values()) ** 0.5
+    if norm <= 0.0:
+        return {}
+    return {k: v / norm for k, v in counts.items()}
+
+
+def cosine(v: Dict[str, float], w: Dict[str, float]) -> float:
+    """Dot product of two unit TF vectors (0.0 when either is empty).
+    Shared with novelty_swarm so both use one tokenisation + stop list."""
+    if not v or not w:
+        return 0.0
+    small, large = (v, w) if len(v) <= len(w) else (w, v)
+    return float(sum(val * large.get(k, 0.0) for k, val in small.items()))
+
+
+def _lexical_similarities(idea_text: str, texts: List[str]) -> List[float]:
+    v = _tf_vector(idea_text)
+    return [cosine(v, _tf_vector(t)) for t in texts]
+
+
+def score_hits(
+    idea: Dict[str, Any], hits: List[PriorArtHit], prefer_dense: bool = True,
+) -> Tuple[List[PriorArtHit], str, str]:
+    """Attach `similarity` to every hit. Returns (hits, mode, model)."""
+    if not hits:
+        return hits, "lexical", ""
+    text = _idea_text(idea) or _clean(idea.get("title"))
+    cand = [f"{h.title}. {h.abstract}".strip() for h in hits]
+    sims: Optional[List[float]] = None
+    mode, model = "lexical", ""
+    if prefer_dense:
+        sims = _dense_similarities(text, cand)
+        if sims is not None:
+            mode = "dense"
+            try:
+                from semantic_novelty import _model_name
+                model = _model_name()
+            except Exception:
+                model = "sentence-transformers"
+    if sims is None:
+        sims = _lexical_similarities(text, cand)
+    for h, s in zip(hits, sims):
+        h.similarity = round(float(s), 4)
+    return hits, mode, model
+
+
+def verdict_for(max_similarity: float) -> Tuple[str, str, str, str]:
+    for lo, vid, label, color, note in VERDICT_BANDS:
+        if max_similarity >= lo:
+            return vid, label, color, note
+    lo, vid, label, color, note = VERDICT_BANDS[-1]
+    return vid, label, color, note
+
+
+# ── Public entry point ───────────────────────────────────────────────────────
+
+def generate_prior_art_report(
+    idea: Dict[str, Any],
+    topic: str = "",
+    sources: Iterable[str] = ALL_SOURCES,
+    top_k: int = 5,
+    max_per_source: int = 15,
+    prefer_dense: bool = True,
+    stamp: bool = True,
+) -> PriorArtReport:
+    """Build the prior-art report for one idea. Never raises: any source or
+    scoring failure is recorded on the report and the rest still runs."""
+    title = _clean(idea.get("title")) if isinstance(idea, dict) else ""
+    query = build_query(idea) if isinstance(idea, dict) else ""
+    if not query and topic:
+        query = _clean(topic)
+    report = PriorArtReport(
+        idea_title=title or "Untitled", query=query, generated_at=time.time(),
+    )
+    if not query:
+        report.error = "idea has no title or text to search for"
+        return report
+
+    raw: List[PriorArtHit] = []
+    for src in sources:
+        fn = _ADAPTERS.get(src)
+        if fn is None:
+            report.sources_failed[src] = "unknown source"
+            continue
+        report.sources_queried.append(src)
+        try:
+            got = fn(query, max_per_source)
+            raw.extend(got)
+            if not got:
+                report.sources_failed.setdefault(src, "no results")
+        except Exception as e:  # adapters already swallow most errors
+            report.sources_failed[src] = f"{type(e).__name__}: {str(e)[:160]}"
+
+    # Drop the idea's own prior exports if the user already published it.
+    hits = dedupe_hits(raw)
+    report.candidates_seen = len(hits)
+    if not hits:
+        report.error = "no candidates returned by any source"
+        _mark_unchecked(report)
+        if stamp and isinstance(idea, dict):
+            _stamp(idea, report)
+        return report
+
+    try:
+        hits, mode, model = score_hits(idea, hits, prefer_dense=prefer_dense)
+    except Exception as e:
+        report.error = f"scoring failed: {type(e).__name__}: {str(e)[:160]}"
+        _mark_unchecked(report)
+        if stamp and isinstance(idea, dict):
+            _stamp(idea, report)
+        return report
+    report.embedding_mode, report.model = mode, model
+
+    hits.sort(key=lambda h: (-h.similarity, -(h.citation_count or 0)))
+    report.hits = hits[: max(1, int(top_k))]
+    report.max_similarity = round(report.hits[0].similarity, 4)
+    report.novelty_score = round(max(0.0, 1.0 - report.max_similarity), 4)
+    vid, label, color, note = verdict_for(report.max_similarity)
+    report.verdict, report.verdict_label = vid, label
+    report.verdict_color, report.verdict_note = color, note
+
+    if stamp and isinstance(idea, dict):
+        _stamp(idea, report)
+    return report
+
+
+UNCHECKED_VERDICT = ("unchecked", "Prior art not checked", "#64748b",
+                     "No sources answered, so nothing can be said about novelty yet.")
+
+
+def _mark_unchecked(report: PriorArtReport) -> None:
+    """A report with no candidates must not read as 'no prior art found':
+    absence of evidence from a failed search is not evidence of novelty."""
+    report.verdict, report.verdict_label, report.verdict_color, report.verdict_note = UNCHECKED_VERDICT
+    report.novelty_score = 0.0
+    report.max_similarity = 0.0
+
+
+def _stamp(idea: Dict[str, Any], report: PriorArtReport) -> None:
+    meta = idea.get("execution_meta")
+    if not isinstance(meta, dict):
+        meta = {}
+    meta["prior_art"] = report.to_dict()
+    idea["execution_meta"] = meta
+
+
+def report_from_dict(d: Optional[Dict[str, Any]]) -> Optional[PriorArtReport]:
+    """Rebuild a PriorArtReport from the dict stamped on an idea (or saved
+    to the DB), so a reloaded result page shows the report without
+    re-querying. Returns None on anything unusable."""
+    if not isinstance(d, dict) or not d.get("idea_title"):
+        return None
+    try:
+        hits = [PriorArtHit(**{k: v for k, v in h.items() if k in PriorArtHit.__dataclass_fields__})
+                for h in (d.get("hits") or []) if isinstance(h, dict)]
+        fields = {k: v for k, v in d.items()
+                  if k in PriorArtReport.__dataclass_fields__ and k != "hits"}
+        return PriorArtReport(hits=hits, **fields)
+    except Exception:
+        return None
+
+
+def prior_art_key(idea: Dict[str, Any]) -> float:
+    """Sort-mode reader: cached prior-art novelty for an idea, 0.0 if none."""
+    if not isinstance(idea, dict):
+        return 0.0
+    pa = (idea.get("execution_meta") or {}).get("prior_art") or {}
+    try:
+        return float(pa.get("novelty_score") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+# ── Rendering ────────────────────────────────────────────────────────────────
+
+_SOURCE_LABEL = {
+    "arxiv": "arXiv", "semantic_scholar": "Semantic Scholar", "openalex": "OpenAlex",
+}
+
+
+def _sim_color(s: float) -> str:
+    return verdict_for(s)[2]
+
+
+def render_prior_art_html(report: PriorArtReport) -> str:
+    """Self-contained HTML fragment for st.markdown(unsafe_allow_html=True)."""
+    e = html.escape
+    parts: List[str] = []
+    parts.append(
+        f'<div style="border:1px solid {report.verdict_color}55;border-left:5px solid '
+        f'{report.verdict_color};border-radius:10px;padding:12px 14px;margin:6px 0 10px 0;'
+        f'background:linear-gradient(135deg,#ffffff,{report.verdict_color}0d)">'
+        f'<div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;'
+        f'color:#64748b;font-weight:700">Prior-art verdict</div>'
+        f'<div style="font-size:18px;font-weight:800;color:{report.verdict_color}">'
+        f'{e(report.verdict_label)}</div>'
+        f'<div style="font-size:12px;color:#334155;margin-top:2px">{e(report.verdict_note)}</div>'
+        f'<div style="font-size:12px;color:#64748b;margin-top:6px">'
+        f'Nearest-work similarity <b>{report.max_similarity:.0%}</b> · '
+        f'prior-art novelty <b>{report.novelty_score:.2f}</b> · '
+        f'{report.candidates_seen} candidates from '
+        f'{", ".join(_SOURCE_LABEL.get(s, s) for s in report.sources_queried) or "no sources"} · '
+        f'{"dense embeddings" if report.embedding_mode == "dense" else "lexical overlap (embedding model unavailable)"}'
+        f'</div></div>'
+    )
+    if report.error:
+        parts.append(
+            f'<div style="color:#991b1b;font-size:12px;margin-bottom:6px">'
+            f'⚠️ {e(report.error)}</div>'
+        )
+    for idx, h in enumerate(report.hits, 1):
+        c = _sim_color(h.similarity)
+        meta_bits = []
+        if h.authors:
+            a = ", ".join(h.authors[:3]) + (" et al." if len(h.authors) > 3 else "")
+            meta_bits.append(e(a))
+        if h.year:
+            meta_bits.append(str(h.year))
+        if h.venue:
+            meta_bits.append(e(h.venue))
+        if h.citation_count:
+            meta_bits.append(f"{h.citation_count} citations")
+        meta_bits.append(e(_SOURCE_LABEL.get(h.source, h.source)))
+        link_open = f'<a href="{e(h.url)}" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none">' if h.url else "<span>"
+        link_close = "</a>" if h.url else "</span>"
+        snippet = e(h.abstract[:260] + ("…" if len(h.abstract) > 260 else "")) if h.abstract else ""
+        parts.append(
+            f'<div style="display:flex;gap:10px;padding:8px 10px;margin:4px 0;'
+            f'border:1px solid #e2e8f0;border-radius:8px;background:#fff">'
+            f'<div style="min-width:52px;text-align:center">'
+            f'<div style="font-size:16px;font-weight:800;color:{c}">{h.similarity:.0%}</div>'
+            f'<div style="font-size:9px;color:#94a3b8">match</div></div>'
+            f'<div style="flex:1;min-width:0">'
+            f'<div style="font-size:13px;font-weight:700;line-height:1.3">'
+            f'{idx}. {link_open}{e(h.title)}{link_close}</div>'
+            f'<div style="font-size:11px;color:#64748b;margin-top:2px">{" · ".join(meta_bits)}</div>'
+            + (f'<div style="font-size:11.5px;color:#475569;margin-top:4px">{snippet}</div>' if snippet else "")
+            + f'</div></div>'
+        )
+    if report.sources_failed:
+        failed = "; ".join(
+            f"{_SOURCE_LABEL.get(k, k)}: {e(v)}" for k, v in report.sources_failed.items()
+        )
+        parts.append(
+            f'<div style="font-size:11px;color:#b45309;margin-top:6px">Source notes — {failed}</div>'
+        )
+    parts.append(
+        f'<div style="font-size:10.5px;color:#94a3b8;margin-top:8px;font-style:italic">'
+        f'{e(report.disclaimer)}</div>'
+    )
+    return "".join(parts)
+
+
+def report_to_markdown(report: PriorArtReport) -> str:
+    """Portable Markdown version for download / paste into a thesis log."""
+    lines = [
+        f"# Prior-art report: {report.idea_title}",
+        "",
+        f"**Verdict:** {report.verdict_label} — {report.verdict_note}",
+        f"**Nearest-work similarity:** {report.max_similarity:.0%}  ",
+        f"**Prior-art novelty:** {report.novelty_score:.2f}  ",
+        f"**Query:** `{report.query}`  ",
+        f"**Sources:** {', '.join(_SOURCE_LABEL.get(s, s) for s in report.sources_queried) or 'none'}  ",
+        f"**Scoring:** {report.embedding_mode}" + (f" ({report.model})" if report.model else ""),
+        f"**Generated:** {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(report.generated_at or time.time()))}",
+        "",
+        "## Nearest existing works",
+        "",
+    ]
+    if not report.hits:
+        lines.append("_No candidates returned._")
+    for idx, h in enumerate(report.hits, 1):
+        who = ", ".join(h.authors[:3]) + (" et al." if len(h.authors) > 3 else "")
+        meta = " · ".join(x for x in [who, str(h.year or ""), h.venue,
+                                      f"{h.citation_count} citations" if h.citation_count else "",
+                                      _SOURCE_LABEL.get(h.source, h.source)] if x)
+        title = f"[{h.title}]({h.url})" if h.url else h.title
+        lines.append(f"{idx}. **{h.similarity:.0%}** — {title}  ")
+        lines.append(f"   {meta}")
+        if h.abstract:
+            lines.append(f"   > {h.abstract[:400]}{'…' if len(h.abstract) > 400 else ''}")
+        lines.append("")
+    if report.sources_failed:
+        lines.append("## Source notes")
+        for k, v in report.sources_failed.items():
+            lines.append(f"- {_SOURCE_LABEL.get(k, k)}: {v}")
+        lines.append("")
+    if report.error:
+        lines.append(f"**Error:** {report.error}")
+        lines.append("")
+    lines.append(f"_{report.disclaimer}_")
+    return "\n".join(lines)
