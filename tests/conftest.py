@@ -37,3 +37,7 @@ def _isolated_swarm_ledger(tmp_path, monkeypatch):
     monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER", str(tmp_path / "swarm_ledger.json"))
     monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER_DEMO", str(tmp_path / "swarm_ledger_demo.json"))
     monkeypatch.setenv("IDEAGRAPH_PAPER_INDEX", str(tmp_path / "paper_index.jsonl"))
+    # The literature tool never touches the network in tests unless a test
+    # turns it on (with recorded fixtures), and never writes the real cache.
+    monkeypatch.setenv("IDEAGRAPH_LIT_LIVE", "0")
+    monkeypatch.setenv("IDEAGRAPH_LIT_CACHE_DIR", str(tmp_path / "lit_cache"))

@@ -15,6 +15,7 @@ import prior_art as pa
 from prior_art import PriorArtHit
 from tools import arxiv as ax
 from tools import circuit_breaker as cb
+from tools import crossref as cr
 from tools import openalex as oa
 from tools import semantic_scholar as s2
 
@@ -25,7 +26,8 @@ def _clean(monkeypatch):
     ax.clear_cache()
     oa.clear_cache()
     s2.clear_cache()
-    for mod in (ax, oa, s2):
+    cr.clear_cache()
+    for mod in (ax, oa, s2, cr):
         monkeypatch.setattr(mod, "_MIN_GAP", 0.0)
         monkeypatch.setattr(mod.time, "sleep", lambda s: None)
     monkeypatch.setattr(pa, "_dense_similarities", lambda t, c: None)
@@ -283,6 +285,7 @@ def test_report_with_real_wrappers_and_open_breakers_is_instant(monkeypatch):
     monkeypatch.setattr(ax._SESSION, "get", _conn_error)
     monkeypatch.setattr(oa._SESSION, "get", _conn_error)
     monkeypatch.setattr(s2._SESSION, "get", _conn_error)
+    monkeypatch.setattr(cr._SESSION, "get", _conn_error)
     monkeypatch.setattr(ax, "_disk_cache_get", lambda k: None)
     for i in range(3):     # trip all three breakers
         pa.generate_prior_art_report({"title": f"{IDEA['title']} {i}"}, stamp=False)
@@ -298,12 +301,13 @@ def test_report_with_real_wrappers_and_open_breakers_is_instant(monkeypatch):
 def test_partial_outage_is_reported_but_not_offline(monkeypatch):
     monkeypatch.setitem(pa._ADAPTERS, "arxiv", _down)
     monkeypatch.setitem(pa._ADAPTERS, "semantic_scholar", lambda q, n: [])
+    monkeypatch.setitem(pa._ADAPTERS, "crossref", lambda q, n: [])
     monkeypatch.setitem(pa._ADAPTERS, "openalex", lambda q, n: [PriorArtHit(
         source="openalex", id="W1", title="Contrastive tabular anomaly detection",
         doi="10.1/x")])
     r = pa.generate_prior_art_report(IDEA, stamp=False)
     assert r.offline is False
-    assert r.sources_answered == ["semantic_scholar", "openalex"]
+    assert r.sources_answered == ["semantic_scholar", "openalex", "crossref"]
     assert list(r.sources_down) == ["arxiv"]
     assert r.sources_failed["arxiv"].startswith("offline:")
     assert r.hits and r.error is None

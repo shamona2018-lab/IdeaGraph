@@ -97,13 +97,14 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "label": "⚖️ Balanced",
         "blurb": "A strategist spreads all 12 agents across distinct angles, the top 3 get a "
                  "novelty review and a revision, and the list is ordered for variety. Each idea "
-                 "shows its nearest known papers. The default: in a 7-topic test with a blind "
+                 "is checked against real papers the agents look up on arXiv, Semantic Scholar, "
+                 "OpenAlex and Crossref. The default: in a 7-topic test with a blind "
                  "judge it matched the heavier settings at lower cost.",
         "skills": DEFAULT_SKILLS,
         "n_per_skill": 2, "rounds": 1, "judge": True, "critic": False,
         "prior_art": False, "crossover_pairs": 2,
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
-        "evidence": True,
+        "evidence": True, "lit_tool": True,
     },
     "deep": {
         "label": "🔬 Deep",
@@ -116,6 +117,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "prior_art": True, "crossover_pairs": 3,
         "plan": True, "review_top_k": 6, "revise": True, "diversity_lambda": 0.7,
         "fence": True, "tournament_top_k": 6, "evolve_generations": 3, "evidence": True,
+        "lit_tool": True, "lit_prior_work_k": 30,
     },
 }
 DEFAULT_PRESET = "balanced"
@@ -211,6 +213,38 @@ _STAGES: Tuple[Tuple[Tuple[str, ...], float, str], ...] = (
     (("diversify", "evidence"), 0.96, "Ordering the list and citing nearby papers"),
     (("done",), 1.0, "Done"),
 )
+
+
+_VIA_LABEL = {"live": "live search", "cache": "cache", "web_search": "web search",
+              "offline_index": "offline index", "none": "nothing found"}
+
+
+def lit_searches_summary(d: Dict[str, Any]) -> str:
+    """One line on the searches the agents ran, or "" when the tool was off."""
+    log = d.get("lit_searches") or []
+    if not log:
+        return ""
+    by: Dict[str, int] = {}
+    for e in log:
+        by[e.get("via", "none")] = by.get(e.get("via", "none"), 0) + 1
+    parts = ", ".join(f"{n} {_VIA_LABEL.get(v, v)}" for v, n in sorted(by.items(), key=lambda t: -t[1]))
+    summ = d.get("lit_summary") or {}
+    extra = ""
+    if summ.get("baselines_linked"):
+        extra = f"; {summ['baselines_linked']} idea(s) name a real paper as the baseline to beat"
+    return f"Agents ran {len(log)} literature search(es) ({parts}){extra}."
+
+
+def _render_lit_searches(st: Any, d: Dict[str, Any]) -> None:
+    line = lit_searches_summary(d)
+    if not line:
+        return
+    with st.expander("🔎 Searches the agents ran", expanded=False):
+        st.caption(line)
+        for e in (d.get("lit_searches") or [])[:60]:
+            st.markdown(f"- **{e.get('agent') or 'agent'}** ({e.get('purpose', '')}): `{e.get('query', '')}` "
+                        f"→ {e.get('n', 0)} paper(s) via {_VIA_LABEL.get(e.get('via', ''), e.get('via', ''))}"
+                        + (f"; top: {e['top']}" if e.get("top") else ""))
 
 
 def progress_view(events: List[Dict[str, Any]], n_agents: int = 12) -> Tuple[float, str]:
@@ -427,6 +461,12 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             "Learn from past runs", value=True, key=k("_swarm_learn"),
             help="Gives more of the same budget to the agents whose ideas keep reaching the "
                  "top across runs on this app and earn 👍 votes. Every agent always keeps at least one idea.")
+        overrides["lit_tool"] = st.toggle(
+            "Agents search real papers", value=bool(base.get("lit_tool", False)), key=k("_swarm_littool"),
+            help="Scouts, the critic and the reviewer look up papers on arXiv, Semantic Scholar, OpenAlex "
+                 "and Crossref while they work (free, cached). Each top idea shows its nearest real papers "
+                 "and, when one fits, a real paper as the baseline to beat. No extra AI calls unless the "
+                 "reviewer asks for a second search.")
         overrides["evidence"] = st.toggle(
             "Cite nearest papers (offline)", value=bool(base.get("evidence", False)), key=k("_swarm_evidence"),
             help="Lists the closest papers from a local index for each idea. No AI calls, no network. "
@@ -661,6 +701,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
         _render_tournament(st, d)
     _render_leaderboard(st, d)
 
+    _render_lit_searches(st, d)
     cands = d.get("candidates") or []
     st.markdown(f"### {len(cands)} ranked idea(s)")
     for i, c in enumerate(cands, 1):
@@ -696,7 +737,23 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                 )
             if c.get("parents"):
                 st.caption("Parents: " + " × ".join(c["parents"]))
-            ev_papers = c.get("evidence") or []
+            pw = c.get("prior_work") or []
+            if pw:
+                offline = all(p_.get("via") == "offline_index" for p_ in pw)
+                with st.expander(f"🔎 Nearest real papers ({len(pw)})"
+                                 + (" · offline index" if offline else " · from a literature search"),
+                                 expanded=False):
+                    st.caption("Found by searching arXiv, Semantic Scholar, OpenAlex and Crossref for this idea. "
+                               "Closest first; read the top one before investing."
+                               if not offline else
+                               "The paper APIs were unreachable, so these come from the offline index.")
+                    for p_ in pw:
+                        name = f"[{p_.get('title', '')}]({p_['url']})" if p_.get("url") else p_.get("title", "")
+                        st.markdown(f"- {name}" + (f" · {p_['year']}" if p_.get("year") else "")
+                                    + (f" · {str(p_['venue'])[:60]}" if p_.get("venue") else "")
+                                    + (f" · similarity {float(p_['similarity']):.2f}"
+                                       if isinstance(p_.get("similarity"), (int, float)) else ""))
+            ev_papers = [] if pw else (c.get("evidence") or [])
             if ev_papers:
                 with st.expander(f"📚 Nearest papers ({len(ev_papers)}) from the offline index of "
                                  f"{int(d.get('evidence_index_size') or 0)} papers", expanded=False):
@@ -724,6 +781,10 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                            ("impact_claim", "Why it matters")):
                 if idea.get(k):
                     st.markdown(f"**{lbl}.** {idea[k]}")
+                    bp = idea.get("baseline_paper") or {}
+                    if k == "baseline_to_beat" and bp.get("title"):
+                        link = f"[{bp['title']}]({bp['url']})" if bp.get("url") else bp["title"]
+                        st.caption(f"📄 Baseline paper: {link}" + (f" ({bp['year']})" if bp.get("year") else ""))
             rv = c.get("review") or {}
             if rv:
                 badge = {"proceed": "🟢 proceed", "revise": "🟡 revise", "stop": "🔴 stop"}.get(
@@ -739,6 +800,9 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                         st.markdown(rchips, unsafe_allow_html=True)
                     if rv.get("nearest_competitor"):
                         st.markdown(f"**Nearest competitor.** {rv['nearest_competitor']}")
+                        ncp = rv.get("nearest_competitor_paper") or {}
+                        if ncp.get("url"):
+                            st.caption(f"📄 [{ncp.get('title', 'paper')}]({ncp['url']})")
                     if rv.get("strongest_contribution"):
                         st.markdown(f"**Where the novelty lives.** {rv['strongest_contribution']}")
                     for t in rv.get("threats") or []:

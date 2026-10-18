@@ -54,13 +54,13 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
 DISCLAIMER = (
-    "Scope: top keyword-search results from arXiv, Semantic Scholar and "
-    "OpenAlex, ranked by text similarity. This is not an exhaustive "
+    "Scope: top keyword-search results from arXiv, Semantic Scholar, "
+    "OpenAlex and Crossref, ranked by text similarity. This is not an exhaustive "
     "literature or patent search. 'No close prior art found' means none "
     "surfaced in these sources, not that none exists."
 )
 
-ALL_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex")
+ALL_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex", "crossref")
 
 # (lower-bound similarity, verdict id, label, colour, one-line meaning)
 VERDICT_BANDS: List[Tuple[float, str, str, str, str]] = [
@@ -269,10 +269,30 @@ def _from_openalex(query: str, limit: int) -> List[PriorArtHit]:
     return out
 
 
+def _from_crossref(query: str, limit: int) -> List[PriorArtHit]:
+    from tools import crossref as _cr
+    works = _cr.search_works(query, limit=limit)
+    if not works:
+        _raise_for(_cr.last_error())
+    out: List[PriorArtHit] = []
+    for w in works:
+        out.append(PriorArtHit(
+            source="crossref", id=w.get("id", ""),
+            title=_clean(w.get("title")), abstract=_clean(w.get("abstract")),
+            year=w.get("year") or None,
+            authors=list(w.get("authors") or [])[:8],
+            venue=w.get("venue") or "",
+            citation_count=int(w.get("cited_by_count") or 0),
+            doi=w.get("doi") or "", url=w.get("url") or "",
+        ))
+    return out
+
+
 _ADAPTERS = {
     "arxiv": _from_arxiv,
     "semantic_scholar": _from_semantic_scholar,
     "openalex": _from_openalex,
+    "crossref": _from_crossref,
 }
 
 
@@ -645,6 +665,7 @@ def prior_art_key(idea: Dict[str, Any]) -> float:
 
 _SOURCE_LABEL = {
     "arxiv": "arXiv", "semantic_scholar": "Semantic Scholar", "openalex": "OpenAlex",
+    "crossref": "Crossref",
 }
 
 
