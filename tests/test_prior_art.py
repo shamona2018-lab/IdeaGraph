@@ -68,6 +68,12 @@ def mocked_sources(monkeypatch):
     monkeypatch.setitem(pa._ADAPTERS, "arxiv", arxiv)
     monkeypatch.setitem(pa._ADAPTERS, "semantic_scholar", s2_src)
     monkeypatch.setitem(pa._ADAPTERS, "openalex", openalex)
+
+    def crossref(q, n):
+        calls["crossref"] = (q, n)
+        return []
+
+    monkeypatch.setitem(pa._ADAPTERS, "crossref", crossref)
     return calls
 
 
@@ -136,7 +142,7 @@ def test_report_end_to_end_lexical(no_dense, mocked_sources):
     assert isinstance(r, PriorArtReport)
     assert r.error is None
     assert r.embedding_mode == "lexical"
-    assert set(r.sources_queried) == {"arxiv", "semantic_scholar", "openalex"}
+    assert set(r.sources_queried) == {"arxiv", "semantic_scholar", "openalex", "crossref"}
     assert "openalex" in r.sources_failed and "simulated outage" in r.sources_failed["openalex"]
     # Duplicate across arXiv + S2 collapsed → 2 unique candidates.
     assert r.candidates_seen == 2

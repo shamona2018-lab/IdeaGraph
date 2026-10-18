@@ -196,6 +196,9 @@ class SwarmConfig:
     literature_max: int = 8             # recent papers the scout keeps
     ground_top_k: int = 0               # grounding gate on the top k: baseline, impact, falsification (0 = off)
     ground_prune: bool = True           # ideas that still fail the gate leave the ranked list
+    lit_tool: bool = False              # agents search real papers (arXiv, S2, OpenAlex, Crossref) while they work
+    lit_prior_work_k: int = 12          # the top k ideas each get a live search for their nearest papers
+    lit_web_budget: int = 3             # web searches a run may spend when every paper API is unreachable
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -219,6 +222,7 @@ class SwarmCandidate:
     tournament: Dict[str, Any] = field(default_factory=dict)
     evolution: List[Dict[str, Any]] = field(default_factory=list)
     evidence: List[Dict[str, Any]] = field(default_factory=list)   # nearest papers (offline index)
+    prior_work: List[Dict[str, Any]] = field(default_factory=list) # nearest papers a live search found
 
     @property
     def title(self) -> str:
@@ -261,6 +265,8 @@ class SwarmResult:
     literature: List[Dict[str, Any]] = field(default_factory=list)   # recent papers the scout found
     literature_source: str = ""          # "web_search" | "paper_search" | ""
     pruned: List[SwarmCandidate] = field(default_factory=list)       # failed the grounding gate
+    lit_searches: List[Dict[str, Any]] = field(default_factory=list) # every search an agent ran
+    lit_summary: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def ideas(self) -> List[Dict[str, Any]]:
@@ -286,6 +292,8 @@ class SwarmResult:
             "literature": list(self.literature),
             "literature_source": self.literature_source,
             "pruned": [c.to_dict() for c in self.pruned],
+            "lit_searches": list(self.lit_searches),
+            "lit_summary": dict(self.lit_summary),
         }
 
 
@@ -767,23 +775,46 @@ def _review_prompt(idea: Dict[str, Any], topic: str) -> str:
         '"nearest_competitor": "<the closest existing work and how it differs>", '
         '"strongest_contribution": "<where the real novelty of this idea lives>", '
         '"threats": [{"threat": "<a specific weakness>", "fix": "<a concrete fix>"}, ...], '
-        '"reframed_claim": "<the novelty claim rewritten to what survives review>"}'
+        '"reframed_claim": "<the novelty claim rewritten to what survives review>", '
+        '"baseline_to_beat": "<the strongest existing method or result this idea must beat, '
+        'named concretely (cite a paper above as [P#] when one is it)>"}'
     )
 
 
-def review_candidate(cand: SwarmCandidate, topic: str, client: Any) -> Optional[Dict[str, Any]]:
-    """One reviewer call. Returns a normalised review dict or None."""
+PRIOR_WORK_MIN_SIM = 0.05   # a "nearest paper" sharing less than this with the idea is noise
+
+
+def review_candidate(cand: SwarmCandidate, topic: str, client: Any,
+                     tool: Any = None) -> Optional[Dict[str, Any]]:
+    """One reviewer call. Returns a normalised review dict or None.
+
+    With a literature `tool` the reviewer sees the real papers a search found
+    for the idea, may ask for one more search, and must cite the nearest
+    competitor as one of them; the cited paper comes back in
+    review["nearest_competitor_paper"] and review["calls"] counts the calls."""
     if not _client_ready(client):
         return None
+    papers: List[Dict[str, Any]] = []
+    calls = 1
     try:
-        resp = client.call(system=_REVIEW_SYSTEM, user=_review_prompt(cand.idea, topic),
-                           max_tokens=900, temperature=0.3, json_mode=True)
+        if tool is not None:
+            import literature
+            seeds = [literature.idea_query(cand.idea)]
+            resp, obj, papers, calls = literature.call_with_literature(
+                client, tool, system=_REVIEW_SYSTEM, user=_review_prompt(cand.idea, topic),
+                seed_queries=seeds, agent="reviewer", max_tokens=900, temperature=0.3, json_mode=True)
+            papers = literature.merge(papers, cand.prior_work, cap=8)
+        else:
+            resp = client.call(system=_REVIEW_SYSTEM, user=_review_prompt(cand.idea, topic),
+                               max_tokens=900, temperature=0.3, json_mode=True)
+            obj = None
     except Exception as e:  # noqa: BLE001
         cand.notes.append(f"review failed: {type(e).__name__}")
         return None
     if not getattr(resp, "success", False):
         return None
-    obj = _parse_json(getattr(resp, "text", "") or "")
+    if obj is None and tool is None:
+        obj = _parse_json(getattr(resp, "text", "") or "")
     if not obj:
         return None
     verdict = str(obj.get("verdict") or "").strip().lower()
@@ -798,10 +829,26 @@ def review_candidate(cand: SwarmCandidate, topic: str, client: Any) -> Optional[
     for k in REVIEW_AXES:
         if k in obj:
             review[k] = round(_unit(obj.get(k)), 4)
-    for k in ("nearest_competitor", "strongest_contribution", "reframed_claim"):
+    if papers:
+        import literature
+        near = literature.citation(literature.resolve_citation(obj.get("nearest_competitor"), papers))
+        if near:
+            review["nearest_competitor_paper"] = near
+        bp = literature.citation(literature.resolve_citation(obj.get("baseline_to_beat"), papers))
+        if bp:
+            review["baseline_paper"] = bp
+        review["papers"] = [literature.citation(p) for p in papers]
+        for t in review["threats"]:
+            t["threat"] = literature.expand_refs(t["threat"], papers)
+            t["fix"] = literature.expand_refs(t["fix"], papers)
+    for k in ("nearest_competitor", "strongest_contribution", "reframed_claim", "baseline_to_beat"):
         v = str(obj.get(k) or "").strip()
+        if papers:
+            import literature
+            v = literature.expand_refs(v, papers)
         if v:
             review[k] = v[:400]
+    review["calls"] = calls
     return review
 
 
@@ -821,8 +868,9 @@ def _revise_prompt(idea: Dict[str, Any], review: Dict[str, Any], topic: str) -> 
         + f"\nReview verdict: {review.get('verdict','revise')}\n"
         + (f"Reframed claim: {review['reframed_claim']}\n" if review.get("reframed_claim") else "")
         + (f"Nearest competitor: {review['nearest_competitor']}\n" if review.get("nearest_competitor") else "")
-        + f"Threats:\n{threats or '- none listed'}\n\n"
-        "Return JSON:\n"
+        + f"Threats:\n{threats or '- none listed'}\n"
+        + _papers_for_baseline(review.get("papers") or [])
+        + "\nReturn JSON:\n"
         '{"title": "<revised title>", "motivation": "<revised motivation>", '
         '"hypothesis": "<revised hypothesis>", "method": "<revised method with the core mechanism defined>", '
         '"expected_outcome": "<revised expected outcome>", "risk_assessment": "<revised risks and controls>", '
@@ -830,6 +878,15 @@ def _revise_prompt(idea: Dict[str, Any], review: Dict[str, Any], topic: str) -> 
         '"baseline_to_beat": "<the strongest cheap baseline and why it may fail>", '
         '"changes_made": "<one sentence on what changed and why>"}'
     )
+
+
+def _papers_for_baseline(papers: List[Dict[str, Any]]) -> str:
+    if not papers:
+        return ""
+    lines = "\n".join(f"[P{i}] {p.get('title', '')}" + (f" ({p['year']})" if p.get("year") else "")
+                      for i, p in enumerate(papers[:8], 1))
+    return ("Real papers a literature search found (when one is the right baseline, name it in "
+            "baseline_to_beat as [P#]; do not invent a citation):\n" + lines + "\n")
 
 
 _REVISION_FIELDS = ("title", "motivation", "hypothesis", "method", "expected_outcome",
@@ -861,6 +918,16 @@ def revise_candidate(cand: SwarmCandidate, review: Dict[str, Any], topic: str,
     if str(obj.get("changes_made") or "").strip():
         new["revision_note"] = str(obj["changes_made"]).strip()[:300]
     new["revised_from"] = cand.title
+    if new.get("baseline_to_beat") != cand.idea.get("baseline_to_beat"):
+        new.pop("baseline_paper", None)        # the old link described the old baseline
+    papers = [p for p in review.get("papers") or [] if p]
+    if papers:
+        import literature
+        bp = literature.citation(literature.resolve_citation(new.get("baseline_to_beat"), papers))
+        if bp:
+            new["baseline_paper"] = bp
+        if new.get("baseline_to_beat"):
+            new["baseline_to_beat"] = literature.expand_refs(new["baseline_to_beat"], papers)
     return new
 
 
@@ -1173,9 +1240,12 @@ _GROUND_SYSTEM = (
 def _ground_prompt(idea: Dict[str, Any], topic: str, papers: List[Dict[str, Any]]) -> str:
     lit = ""
     if papers:
-        lit = "Recent related work (use a real one as the baseline when it fits):\n" + "\n".join(
-            f"- {p['title']}" + (f" ({p['year']})" if p.get("year") else "")
-            + (f": {p['finding']}" if p.get("finding") else "") for p in papers[:6]) + "\n\n"
+        lit = ("Real related work a literature search found (when one is the right baseline, "
+               "name it in baseline_to_beat as [P#]; do not invent a citation):\n" + "\n".join(
+                   f"[P{i}] {p['title']}" + (f" ({p['year']})" if p.get("year") else "")
+                   + (f": {(p.get('finding') or p.get('abstract') or '')[:200]}"
+                      if (p.get("finding") or p.get("abstract")) else "")
+                   for i, p in enumerate(papers[:6], 1)) + "\n\n")
     return (
         lit + _judge_prompt(idea, topic)
         + "\nReturn JSON:\n"
@@ -1210,6 +1280,13 @@ def ground_candidate(cand: SwarmCandidate, topic: str, client: Any,
             out[k] = re.sub(r"\s+", " ", v).strip()[:600]
     blw = obj.get("baseline_likely_wins")
     out["baseline_likely_wins"] = blw is True or str(blw).strip().lower() == "true"
+    if papers and out.get("baseline_to_beat"):
+        import literature
+        shown = list(papers[:6])
+        bp = literature.citation(literature.resolve_citation(out["baseline_to_beat"], shown))
+        if bp:
+            out["baseline_paper"] = bp
+        out["baseline_to_beat"] = literature.expand_refs(out["baseline_to_beat"], shown)
     return out
 
 
@@ -1222,6 +1299,8 @@ def apply_grounding(cand: SwarmCandidate, g: Dict[str, Any]) -> None:
         k = field_of[gap]
         if g.get(k):
             cand.idea[k] = g[k]
+            if k == "baseline_to_beat" and g.get("baseline_paper"):
+                cand.idea["baseline_paper"] = g["baseline_paper"]
     if g.get("why"):
         cand.idea["grounding_note"] = g["why"]
     cand.idea["baseline_likely_wins"] = bool(g.get("baseline_likely_wins"))
@@ -1447,6 +1526,9 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
         if verdict:
             bits.append(f"Adversarial critic verdict: {verdict}"
                         + (f" (originality {orig:.2f})." if isinstance(orig, (int, float)) else "."))
+        cited = list(getattr(critique, "prior_work_papers", []) or [])[:1]
+        if cited and cited[0].get("title"):
+            bits.append(f"The critic found it echoes “{cited[0]['title']}”.")
         pivots = list(getattr(critique, "pivots", []) or [])[:1]
         if pivots:
             bits.append(f"Suggested pivot: {pivots[0]}")
@@ -1463,7 +1545,17 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
     if "beyond_obvious" in cand.scores and cand.nearest_obvious:
         bits.append(f"Distance from the obvious: {cand.scores['beyond_obvious']:.2f} "
                     f"(closest obvious idea: “{cand.nearest_obvious}”).")
-    if cand.evidence and not (prior and prior.get("verdict") not in (None, "unchecked")):
+    if cand.prior_work:
+        top = cand.prior_work[0]
+        bits.append(f"Nearest paper a literature search found: “{top.get('title', '')}”"
+                    + (f" ({top['year']})" if top.get("year") else "")
+                    + (f", similarity {top['similarity']:.2f}" if isinstance(top.get("similarity"), (int, float)) else "")
+                    + ".")
+    bp = cand.idea.get("baseline_paper") if isinstance(cand.idea, dict) else None
+    if bp and bp.get("title"):
+        bits.append(f"Baseline to beat is a real paper: “{bp['title']}”"
+                    + (f" ({bp['year']})" if bp.get("year") else "") + ".")
+    if cand.evidence and not cand.prior_work and not (prior and prior.get("verdict") not in (None, "unchecked")):
         top = cand.evidence[0]
         bits.append(f"Nearest paper in the offline index: “{top['title']}”"
                     + (f" ({top['year']})" if top.get("year") else "")
@@ -1565,6 +1657,13 @@ def run_swarm(
         )
     _ensure_headroom(client, cfg)
     calls_before = getattr(client, "_calls_made", None)
+    lit_tool = None
+    if cfg.lit_tool:
+        try:
+            import literature
+            lit_tool = literature.LiteratureTool(client, web_budget=cfg.lit_web_budget)
+        except Exception:  # noqa: BLE001 — the swarm runs without it
+            lit_tool = None
     stage_timeout = cfg.stage_timeout_s
     rng = random.Random(cfg.seed)
     n_per_skill = max(1, int(cfg.n_per_skill))
@@ -1617,6 +1716,36 @@ def run_swarm(
                 pass
         else:
             emit("literature", "No recent papers found (search unavailable); continuing without", ok=False)
+
+    # ── Literature tool: each scout looks up its own angle (optional) ───
+    skill_papers: Dict[str, List[Dict[str, Any]]] = {}
+    if lit_tool is not None:
+        import literature
+        emit("literature", "Scouts searching arXiv, Semantic Scholar, OpenAlex and Crossref for their angles")
+        queries: Dict[str, str] = {}
+        for s in skills:
+            ang = skill_angle.get(s)
+            q = topic if not ang else " ".join(f"{topic} {ang['angle']}".split()[:16])
+            queries[s] = q
+        uniq = list(dict.fromkeys(queries.values()))
+        outs = _pmap(lambda q: lit_tool.search(q, limit=5, agent="scout", purpose="ideation"), uniq,
+                     min(workers, 4), timeout_s=stage_timeout)
+        found = {q: (o if isinstance(o, list) else []) for q, o in zip(uniq, outs)}
+        for s, q in queries.items():
+            skill_papers[s] = found.get(q, [])
+        topic_papers = found.get(topic) or literature.merge(*found.values(), cap=6)
+        if not result.literature:
+            live = [p for p in topic_papers if p.get("via") != "offline_index"]
+            if live:
+                result.literature = [{"title": p["title"], "year": p.get("year"), "url": p.get("url", ""),
+                                      "finding": p.get("abstract", "")[:300], "seen_in_search": True,
+                                      "source": p.get("source", "")} for p in live]
+                result.literature_source = "paper_search"
+        n_found = len({p["title"] for v in found.values() for p in v})
+        vias = sorted({p.get("via", "") for v in found.values() for p in v} - {""})
+        emit("literature", f"Scouts found {n_found} paper(s) to go beyond"
+             + (f" (via {', '.join(vias)})" if vias else " (no source answered)"),
+             ok=bool(n_found), papers=n_found)
 
     # ── Obvious-idea fence (optional) ───────────────────────────────────
     if cfg.fence:
@@ -1707,8 +1836,11 @@ def run_swarm(
             st.requested += n
             st.error = None            # a new round gets a clean slate
             ang = skill_angle.get(s)
+            brief_papers = result.literature
+            if skill_papers.get(s):
+                brief_papers = [{"title": p["title"]} for p in skill_papers[s]] + list(result.literature)
             futs[pool.submit(_run_skill, SKILLS[s],
-                             fenced_topic(angled_topic(topic, ang), result.obvious, result.literature),
+                             fenced_topic(angled_topic(topic, ang), result.obvious, brief_papers),
                              n, client, rnd,
                              ang["angle"] if ang else "", topic, cancel)] = s
         done_set, pending = _fut_wait(list(futs), timeout=cfg.skill_timeout_s)
@@ -1773,8 +1905,14 @@ def run_swarm(
             if done == total or done % 8 == 0:
                 emit("critic", f"critic reviewed {done}/{total}", done=done, total=total)
 
-        outs = _pmap(lambda c: critique_novelty(c.idea, claude_client=client), cands, workers, _progress,
-                     timeout_s=stage_timeout)
+        def _crit(c: SwarmCandidate) -> Any:
+            if lit_tool is None:
+                return critique_novelty(c.idea, claude_client=client)
+            import literature
+            papers = lit_tool.search(literature.idea_query(c.idea), limit=5, agent="critic", purpose="review")
+            return critique_novelty(c.idea, claude_client=client, papers=papers)
+
+        outs = _pmap(_crit, cands, workers, _progress, timeout_s=stage_timeout)
         for k, (c, cr) in enumerate(zip(cands, outs)):
             if isinstance(cr, Exception):
                 c.notes.append(f"critic failed: {type(cr).__name__}")
@@ -1903,11 +2041,39 @@ def run_swarm(
                 st.mean_composite = round(sum(vals) / len(vals), 4)
                 st.best_composite = round(max(vals), 4)
 
+    # ── Literature tool: nearest real papers for the top ideas ──────────
+    pw_title: Dict[int, str] = {}       # the title each candidate's search was run for
+
+    def _attach_prior_work(cands: List[SwarmCandidate], label: str) -> None:
+        import literature
+        todo = [c for c in cands if pw_title.get(id(c)) != c.title]
+        if not todo:
+            return
+        outs = _pmap(lambda c: lit_tool.search(literature.idea_query(c.idea), limit=5,
+                                               agent="prior-work", purpose=label),
+                     todo, min(workers, 4), timeout_s=stage_timeout)
+        for c, papers in zip(todo, outs):
+            if isinstance(papers, Exception) or not isinstance(papers, list):
+                c.notes.append("prior-work search failed")
+                continue
+            c.prior_work = [literature.citation(p) | {"similarity": p.get("similarity", 0.0)}
+                            for p in papers if float(p.get("similarity") or 0.0) >= PRIOR_WORK_MIN_SIM][:3]
+            pw_title[id(c)] = c.title
+
+    k_pw = min(max(0, int(cfg.lit_prior_work_k)), len(kept))
+    if lit_tool is not None and k_pw:
+        top_pw = sorted(kept, key=lambda c: c.composite, reverse=True)[:k_pw]
+        emit("literature", f"Searching real papers nearest to the top {k_pw} idea(s)")
+        _attach_prior_work(top_pw, "prior work")
+        n_with = sum(1 for c in top_pw if c.prior_work)
+        emit("literature", f"{n_with} of {k_pw} idea(s) have a nearest paper from a search",
+             ok=bool(n_with))
+
     # ── Novelty review + revision of the top ideas (optional) ───────────
     if cfg.review_top_k > 0 and kept:
         top = sorted(kept, key=lambda c: c.composite, reverse=True)[:int(cfg.review_top_k)]
         emit("review", f"Novelty reviewer examining the top {len(top)} idea(s)")
-        reviews = _pmap(lambda c: review_candidate(c, topic, client), top, workers,
+        reviews = _pmap(lambda c: review_candidate(c, topic, client, lit_tool), top, workers,
                         timeout_s=stage_timeout)
         to_revise: List[Tuple[SwarmCandidate, Dict[str, Any]]] = []
         for c, rv in zip(top, reviews):
@@ -1915,7 +2081,7 @@ def run_swarm(
                 c.notes.append("novelty review unavailable")
                 continue
             with lock:
-                result.llm_calls += 1
+                result.llm_calls += int(rv.pop("calls", 1) or 1)
             c.review = rv
             for k in REVIEW_AXES:
                 if k in rv:
@@ -1959,6 +2125,12 @@ def run_swarm(
             else:
                 c.notes.append("revision scored lower; original kept")
         for c in top:
+            # The reviewer names a baseline for every idea it reads; ideas whose
+            # rewrite was not kept still get it.
+            if c.review.get("baseline_to_beat") and not c.idea.get("baseline_to_beat"):
+                c.idea["baseline_to_beat"] = c.review["baseline_to_beat"]
+                if c.review.get("baseline_paper"):
+                    c.idea["baseline_paper"] = c.review["baseline_paper"]
             if c.review.get("verdict") == "stop" and not c.revised:
                 c.composite = round(c.composite * STOP_PENALTY, 4)
                 c.notes.append("demoted: reviewer verdict stop")
@@ -1991,7 +2163,13 @@ def run_swarm(
         need = [c for c in top_g if grounding_gaps(c.idea)]
         emit("ground", f"Grounding agent checking the top {k_g} idea(s) for a named baseline, an impact "
                        f"mechanism and a refutation test; {len(need)} need work")
-        outs = _pmap(lambda c: ground_candidate(c, topic, client, result.literature), need, workers,
+        def _ground_papers(c: SwarmCandidate) -> List[Dict[str, Any]]:
+            if lit_tool is None:
+                return result.literature
+            import literature
+            return literature.merge(c.prior_work, result.literature, cap=6)
+
+        outs = _pmap(lambda c: ground_candidate(c, topic, client, _ground_papers(c)), need, workers,
                      timeout_s=stage_timeout)
         for c, g in zip(need, outs):
             if isinstance(g, Exception) or not g:
@@ -2121,6 +2299,27 @@ def run_swarm(
         kept = mmr_order(kept, cfg.diversity_lambda)
         emit("diversify", "Ordered the list so near-variants of a higher idea move down")
 
+    # ── Literature tool: refresh rewritten ideas, link baselines ────────
+    if lit_tool is not None and kept:
+        import literature
+        top_ids = {id(c) for c in kept[:k_pw]} if k_pw else set()
+        _attach_prior_work([c for c in kept if id(c) in top_ids or c.prior_work], "prior work (rewritten ideas)")
+        linked = 0
+        for c in kept:
+            if c.prior_work and c.idea.get("baseline_to_beat") and not c.idea.get("baseline_paper"):
+                bp = literature.citation(literature.resolve_citation(c.idea["baseline_to_beat"], c.prior_work))
+                if bp:
+                    c.idea["baseline_paper"] = bp
+            if c.idea.get("baseline_paper"):
+                linked += 1
+        result.lit_searches = list(lit_tool.log)
+        result.lit_summary = lit_tool.summary()
+        result.lit_summary["baselines_linked"] = linked
+        result.lit_summary["ideas_with_prior_work"] = sum(1 for c in kept if c.prior_work)
+        emit("literature", f"Agents ran {result.lit_summary['searches']} literature search(es); "
+                           f"{result.lit_summary['ideas_with_prior_work']} idea(s) cite a nearest paper, "
+                           f"{linked} name a real paper as the baseline to beat")
+
     # ── Offline evidence: nearest papers (optional, no LLM calls) ───────
     evidence: Dict[int, List[Dict[str, Any]]] = {}
     if cfg.evidence and kept:
@@ -2153,6 +2352,8 @@ def run_swarm(
             "angle": c.angle, "review": dict(c.review), "revised": c.revised,
             "nearest_obvious": c.nearest_obvious, "tournament": dict(c.tournament),
             "evolution": list(c.evolution), "evidence": list(c.evidence),
+            "prior_work": list(c.prior_work),
+            "baseline_paper": c.idea.get("baseline_paper"),
         }
         c.idea["execution_meta"] = meta
         # Surface the composite where the rest of the app looks for quality.
@@ -2228,7 +2429,15 @@ def result_to_markdown(result: SwarmResult) -> str:
                   "falsification_criterion", "baseline_to_beat"):
             if c.idea.get(k):
                 lines.append(f"- **{k.replace('_', ' ').title()}.** {c.idea[k]}")
-        for p in c.evidence or []:
+        for p in c.prior_work or []:
+            lines.append(f"- **Prior work (search).** {p.get('title', '')}" + (f" ({p['year']})" if p.get("year") else "")
+                         + (f" {p['url']}" if p.get("url") else "")
+                         + (f" · similarity {p['similarity']:.2f}" if isinstance(p.get("similarity"), (int, float)) else ""))
+        bp = c.idea.get("baseline_paper") or {}
+        if bp.get("title"):
+            lines.append(f"- **Baseline paper.** {bp['title']}" + (f" ({bp['year']})" if bp.get("year") else "")
+                         + (f" {bp['url']}" if bp.get("url") else ""))
+        for p in ([] if c.prior_work else (c.evidence or [])):
             lines.append(f"- **Nearby paper.** {p['title']}" + (f" ({p['year']})" if p.get("year") else "")
                          + (f" {p['url']}" if p.get("url") else "") + f" · similarity {p['similarity']:.2f}")
         for e in c.evolution or []:

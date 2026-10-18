@@ -1,0 +1,14 @@
+{"total": 2, "offset": 0, "next": 2, "data": [
+ {"paperId": "s2-fixture-shuster-2021", "title": "Retrieval Augmentation Reduces Hallucination in Conversation",
+  "abstract": "Despite showing increasingly human-like conversational abilities, state-of-the-art dialogue models often suffer from factual incorrectness and hallucination of knowledge. We explore retrieval-augmented neural architectures for knowledge-grounded dialogue.",
+  "year": 2021, "citationCount": 600, "venue": "Findings of EMNLP",
+  "authors": [{"authorId": "1", "name": "Kurt Shuster"}, {"authorId": "2", "name": "Spencer Poff"}],
+  "externalIds": {"ArXiv": "2104.07567", "DOI": "10.18653/v1/2021.findings-emnlp.320"},
+  "url": "https://www.semanticscholar.org/paper/s2-fixture-shuster-2021", "openAccessPdf": null},
+ {"paperId": "s2-fixture-lewis-2020", "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+  "abstract": "Large pre-trained language models have been shown to store factual knowledge in their parameters.",
+  "year": 2020, "citationCount": 5000, "venue": "NeurIPS",
+  "authors": [{"authorId": "3", "name": "Patrick Lewis"}],
+  "externalIds": {"ArXiv": "2005.11401"},
+  "url": "https://www.semanticscholar.org/paper/s2-fixture-lewis-2020", "openAccessPdf": null}
+]}
