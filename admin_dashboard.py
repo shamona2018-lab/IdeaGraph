@@ -1011,7 +1011,7 @@ def _render_llm_provider_panel(st) -> None:
         try:
             from claude_provider import AVAILABLE_MODELS as CLAUDE_MODELS
             labels = {
-                "claude-opus-4-7":   "Opus 4.7 — Premium ($15/$75 per M)",
+                "claude-opus-4-7":   "Opus 4.7 — Premium ($5/$25 per M)",
                 "claude-sonnet-4-6": "Sonnet 4.6 — Balanced ($3/$15)",
                 "claude-haiku-4-5":  "Haiku 4.5 — Fast & Cheap ($1/$5)",
             }

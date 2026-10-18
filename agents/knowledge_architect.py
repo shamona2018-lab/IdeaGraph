@@ -67,7 +67,7 @@ class KnowledgeArchitect(BaseAgent):
         def _search_one(q: str) -> List[Dict[str, Any]]:
             return search_papers(q, limit=20, api_key=config.SEMANTIC_SCHOLAR_API_KEY)
 
-        with ThreadPoolExecutor(max_workers=min(len(queries), 3)) as pool:
+        with ThreadPoolExecutor(max_workers=max(1, min(len(queries), 3))) as pool:
             futures = {pool.submit(_search_one, q): (i, q) for i, q in enumerate(queries)}
             for future in as_completed(futures):
                 i, q = futures[future]
@@ -545,7 +545,7 @@ class KnowledgeArchitect(BaseAgent):
 
         # Batch into groups of 10 and classify all batches in parallel
         batches = [edges[i: i + 10] for i in range(0, len(edges), 10)]
-        with ThreadPoolExecutor(max_workers=min(len(batches), 4)) as pool:
+        with ThreadPoolExecutor(max_workers=max(1, min(len(batches), 4))) as pool:
             futures = [pool.submit(self._classify_edge_batch, dag, batch) for batch in batches]
             for future in as_completed(futures, timeout=180):
                 try:
@@ -650,7 +650,7 @@ class KnowledgeArchitect(BaseAgent):
             return cid, {"theme": f"Research cluster {cid}", "open_questions": [], "maturity": "developing"}
 
         # Annotate all clusters in parallel
-        with ThreadPoolExecutor(max_workers=min(len(cluster_ids), 6)) as pool:
+        with ThreadPoolExecutor(max_workers=max(1, min(len(cluster_ids), 6))) as pool:
             futures = {pool.submit(_annotate_one, cid): cid for cid in cluster_ids}
             for future in as_completed(futures):
                 try:

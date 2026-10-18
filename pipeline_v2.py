@@ -228,6 +228,11 @@ class AutomatedScientist:
         }
 
         for iteration in range(max_scientist_iterations):
+            if iteration > 0 and estimate_cost_usd() >= budget_usd * 0.9:
+                if on_progress:
+                    on_progress(f"\nBudget used (${estimate_cost_usd():.2f} of ${budget_usd:.2f}); "
+                                f"skipping refinement iteration {iteration + 1}.")
+                break
             iter_start = time.time()
             iter_results = {
                 "iteration": iteration + 1,
@@ -378,6 +383,20 @@ class AutomatedScientist:
                 )
 
                 ideas = ideation_results.get("ideas", [])
+
+                prev_ideas = results.get("ideas") or []
+                if iteration > 0 and prev_ideas and len(ideas) < max(1, len(prev_ideas) // 2):
+                    # A refinement pass that found nothing or far fewer ideas
+                    # (usually: the budget is nearly spent) must not replace the
+                    # earlier pass's ideas. Real-model runs on 2026-10-17 ended
+                    # with 0, then 1, idea after a first pass that made 9.
+                    if on_progress:
+                        on_progress(f"Refinement pass produced {len(ideas)} idea(s) against "
+                                    f"{len(prev_ideas)} before; keeping the previous results.")
+                    iter_results["status"] = "stopped"
+                    iter_results["error"] = "Refinement pass produced too few ideas"
+                    results["iterations"].append(iter_results)
+                    break
 
                 # Copy v1 results into v2 for app compatibility
                 results["ideas"] = ideas

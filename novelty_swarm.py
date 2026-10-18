@@ -291,15 +291,41 @@ from prior_art import (  # noqa: E402
 )
 
 
+# Hard length caps the skill modules apply to idea fields. Real models often
+# write past them, which left text cut mid-word ("...that d").
+_FIELD_CAPS = {300, 500, 800, 1000, 1200, 1500, 2000}
+_TEXT_FIELDS = ("motivation", "hypothesis", "method", "expected_outcome", "risk_assessment",
+                "resources", "falsification_criterion", "baseline_to_beat")
+
+
+def _tidy_cut(text: str) -> str:
+    """If text looks hard-truncated at a field cap, end it at the last full
+    sentence (or word) and mark the cut with an ellipsis."""
+    if len(text) not in _FIELD_CAPS or text.rstrip()[-1:] in ".!?)\"'”":
+        return text
+    head = text
+    cut = max(head.rfind(". "), head.rfind("; "), head.rfind("! "), head.rfind("? "))
+    if cut >= len(text) * 0.6:
+        return head[: cut + 1] + " …"
+    sp = head.rfind(" ")
+    return (head[:sp] if sp > 0 else head).rstrip(" ,;:-") + " …"
+
+
 def _as_dict(idea: Any) -> Optional[Dict[str, Any]]:
+    d: Optional[Dict[str, Any]] = None
     if isinstance(idea, dict):
-        return dict(idea)
-    if hasattr(idea, "to_dict"):
+        d = dict(idea)
+    elif hasattr(idea, "to_dict"):
         try:
-            return dict(idea.to_dict())
+            d = dict(idea.to_dict())
         except Exception:
             return None
-    return None
+    if d is not None:
+        for k in _TEXT_FIELDS:
+            v = d.get(k)
+            if isinstance(v, str) and v:
+                d[k] = _tidy_cut(v)
+    return d
 
 
 def _unit(x: Any, default: float = 0.0) -> float:

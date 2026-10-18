@@ -210,6 +210,14 @@ def run_swarm_bench(topics: List[str], preset: str = "balanced", client: Any = _
     return rows
 
 
+def _spend(client: Any) -> Optional[Tuple[float, int]]:
+    """(USD, tokens) the client has spent so far, when it keeps a tally."""
+    t = getattr(client, "usage_totals", None)
+    if not isinstance(t, dict):
+        return None
+    return float(t.get("cost_usd", 0.0)), int(t.get("input_tokens", 0)) + int(t.get("output_tokens", 0))
+
+
 def arm_config(arm: str) -> SwarmConfig:
     """Swarm configuration for a named benchmark arm."""
     if arm == "v1":
@@ -244,10 +252,13 @@ def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
     rows: List[Dict[str, Any]] = []
     sets: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
     n_target = 12
+    from novelty_swarm import _resolve_client
+    client = _resolve_client(client)
     for topic in topics:
         sets[topic] = {}
         for arm in arms:
             t0 = time.time()
+            spent0 = _spend(client)
             try:
                 if arm == "baseline":
                     cfg = SwarmConfig(skills=("analogy",), n_per_skill=n_target, rounds=1, judge=False,
@@ -264,12 +275,21 @@ def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
             row = {"set": arm, "topic": topic, **score_idea_set(ideas, topic, prior_art),
                    "agents_ok": sum(1 for s, v in res.skill_stats.items() if not v.error and s in SKILLS),
                    "llm_calls": res.llm_calls, "elapsed_s": round(time.time() - t0, 1)}
+            spent1 = _spend(client)
+            if spent0 is not None and spent1 is not None:
+                row["cost_usd"] = round(spent1[0] - spent0[0], 3)
+                row["tokens_k"] = round((spent1[1] - spent0[1]) / 1000, 1)
             rows.append(row)
             if save_dir:
                 save_dir.mkdir(parents=True, exist_ok=True)
                 p = save_dir / f"{arm}_{_slug(topic)}_{int(time.time())}.json"
+                d = res.to_dict()
                 p.write_text(json.dumps({"topic": topic, "arm": arm, "ideas": ideas,
-                                         "config": cfg.to_dict()}, ensure_ascii=False, indent=2))
+                                         "config": cfg.to_dict(), "llm_calls": res.llm_calls,
+                                         "cost_usd": row.get("cost_usd"),
+                                         "skill_stats": d.get("skill_stats"),
+                                         "events": d.get("events")},
+                                        ensure_ascii=False, indent=2, default=str))
                 row["file"] = str(p)
     return rows, sets
 
@@ -292,36 +312,126 @@ def _set_block(ideas: List[Any], k: int = 8) -> str:
     return "\n".join(out) or "(empty)"
 
 
-def pairwise_judge(topic: str, a: List[Any], b: List[Any], client: Any) -> Dict[str, Any]:
+def pairwise_judge(topic: str, a: List[Any], b: List[Any], client: Any,
+                   model: Optional[str] = None) -> Dict[str, Any]:
     """Blind A/B in both orders. winner is 'a', 'b' or 'tie' ('tie' unless
-    one set wins both orders)."""
-    votes = []
+    one set wins both orders). A call that fails or returns no verdict is an
+    'error' vote, which also makes the topic a tie. model, when given, is
+    passed as model_override so a different model can judge."""
+    votes: List[str] = []
+    reasons: List[str] = []
     for first, second, label in ((a, b, ("a", "b")), (b, a, ("b", "a"))):
         user = (f"Topic: {topic}\n\nSet 1:\n{_set_block(first)}\n\nSet 2:\n{_set_block(second)}\n")
+        kw: Dict[str, Any] = {"model_override": model} if model else {}
         try:
-            resp = client.call(system=_PAIRWISE_SYSTEM, user=user, max_tokens=200,
-                               temperature=0.0, json_mode=True)
+            resp = client.call(system=_PAIRWISE_SYSTEM, user=user, max_tokens=300,
+                               temperature=0.0, json_mode=True, **kw)
             txt = getattr(resp, "text", "") or ""
             m = re.search(r"\{.*\}", txt, flags=re.S)
             obj = json.loads(m.group(0)) if m else {}
         except Exception:  # noqa: BLE001
             obj = {}
-        w = str(obj.get("winner", "tie")).strip()
-        votes.append(label[0] if w == "1" else label[1] if w == "2" else "tie")
-    winner = votes[0] if votes[0] == votes[1] and votes[0] != "tie" else "tie"
-    return {"topic": topic, "winner": winner, "votes": votes}
+        w = str(obj.get("winner", "")).strip().strip('"')
+        votes.append(label[0] if w == "1" else label[1] if w == "2" else "tie" if w == "tie" else "error")
+        reasons.append(str(obj.get("reason", "") or "").strip())
+    winner = votes[0] if votes[0] == votes[1] and votes[0] in ("a", "b") else "tie"
+    return {"topic": topic, "winner": winner, "votes": votes, "reasons": reasons}
 
 
 def pairwise_table(sets: Dict[str, Dict[str, List[Dict[str, Any]]]], arm_a: str, arm_b: str,
-                   client: Any) -> List[Dict[str, Any]]:
+                   client: Any, model: Optional[str] = None) -> List[Dict[str, Any]]:
     rows = []
     for topic, by_arm in sets.items():
         if arm_a in by_arm and arm_b in by_arm:
-            r = pairwise_judge(topic, by_arm[arm_a], by_arm[arm_b], client)
+            r = pairwise_judge(topic, by_arm[arm_a], by_arm[arm_b], client, model=model)
+            names = {"a": arm_a, "b": arm_b}
             rows.append({"topic": topic, "a": arm_a, "b": arm_b,
-                         "winner": {"a": arm_a, "b": arm_b}.get(r["winner"], "tie"),
-                         "votes": "/".join(r["votes"])})
+                         "winner": names.get(r["winner"], "tie"),
+                         "votes": "/".join(names.get(v, v) for v in r["votes"]),
+                         "reasons": r["reasons"]})
     return rows
+
+
+_RATE_SYSTEM = (
+    "You rate one set of research ideas on a topic, as a senior researcher deciding "
+    "whether to hand it to a new PhD student. Score 1-10 for how genuinely novel the "
+    "best ideas are (not the obvious next paper), 1-10 for how specific and testable "
+    "they are, and 1-10 for likely impact if they work. Ignore length and formatting. "
+    'Return ONLY JSON: {"novelty": n, "testability": n, "impact": n, "reason": "<one sentence>"}'
+)
+
+
+def rate_set(topic: str, ideas: List[Any], client: Any, model: Optional[str] = None) -> Dict[str, Any]:
+    """Absolute 1-10 rating of one set, seen alone. Complements the pairwise
+    judge, which can be position-biased (always preferring 'Set 2')."""
+    kw: Dict[str, Any] = {"model_override": model} if model else {}
+    try:
+        resp = client.call(system=_RATE_SYSTEM, user=f"Topic: {topic}\n\nIdeas:\n{_set_block(ideas)}\n",
+                           max_tokens=300, temperature=0.0, json_mode=True, **kw)
+        m = re.search(r"\{.*\}", getattr(resp, "text", "") or "", flags=re.S)
+        obj = json.loads(m.group(0)) if m else {}
+    except Exception:  # noqa: BLE001
+        obj = {}
+    out: Dict[str, Any] = {}
+    for k in ("novelty", "testability", "impact"):
+        try:
+            out[k] = float(obj[k])
+        except (KeyError, TypeError, ValueError):
+            out[k] = None
+    vals = [v for v in out.values() if v is not None]
+    out["mean"] = round(sum(vals) / len(vals), 2) if vals else None
+    out["reason"] = str(obj.get("reason", "") or "")
+    return out
+
+
+def load_arm_sets(directory: str | Path) -> Dict[str, Dict[str, List[Dict[str, Any]]]]:
+    """{topic: {arm: ideas}} from the <arm>_<topic>_<ts>.json files run_arms saves.
+    When a topic/arm was saved more than once, the newest file wins."""
+    sets: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+    for p in sorted(Path(directory).glob("*.json"), key=lambda q: q.stat().st_mtime):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        if isinstance(d, dict) and d.get("arm") and d.get("topic"):
+            sets.setdefault(str(d["topic"]), {})[str(d["arm"])] = list(d.get("ideas") or [])
+    return sets
+
+
+def judge_markdown(sets: Dict[str, Dict[str, List[Dict[str, Any]]]], arm_a: str, arm_b: str,
+                   client: Any, model: Optional[str] = None) -> List[str]:
+    """Pairwise (both orders) plus absolute ratings, as Markdown lines."""
+    pw = pairwise_table(sets, arm_a, arm_b, client, model=model)
+    judge = model or "the generating model"
+    md = ["", f"## Blind pairwise judge: {arm_a} vs {arm_b}", "",
+          f"Judge: {judge}. Each topic is judged twice with the set order swapped; "
+          "a set wins a topic only when it wins both orders.", "",
+          "| topic | winner | votes (order 1 / order 2) | judge's reasons |", "|---|---|---|---|"]
+    md += [f"| {r['topic']} | {r['winner']} | {r['votes']} | "
+           + " / ".join(x.replace("|", "/") for x in r["reasons"] if x) + " |" for r in pw]
+    wins = {k: sum(r["winner"] == k for r in pw) for k in (arm_a, arm_b, "tie")}
+    md += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in wins.items())]
+    second = sum(1 for r in pw for v, pos in zip(r["votes"].split("/"), (arm_b, arm_a)) if v == pos)
+    md += [f"Position check: the judge picked whichever set was shown second in {second} of "
+           f"{2 * len(pw)} calls."]
+    md += ["", f"## Absolute ratings (each set rated alone, 1-10, judge: {judge})", "",
+           f"| topic | {arm_a} novelty/testability/impact | {arm_a} mean | "
+           f"{arm_b} novelty/testability/impact | {arm_b} mean |", "|---|---|---|---|---|"]
+    means: Dict[str, List[float]] = {arm_a: [], arm_b: []}
+    for topic, by_arm in sets.items():
+        if arm_a not in by_arm or arm_b not in by_arm:
+            continue
+        cells = []
+        for arm in (arm_a, arm_b):
+            r = rate_set(topic, by_arm[arm], client, model=model)
+            if r["mean"] is not None:
+                means[arm].append(r["mean"])
+            fmt = lambda v: "?" if v is None else f"{v:g}"  # noqa: E731
+            cells += [f"{fmt(r['novelty'])}/{fmt(r['testability'])}/{fmt(r['impact'])}", fmt(r["mean"])]
+        md.append(f"| {topic} | " + " | ".join(cells) + " |")
+    avg = {k: (round(sum(v) / len(v), 2) if v else None) for k, v in means.items()}
+    md += ["", f"Mean rating: {arm_a} {avg[arm_a]}, {arm_b} {avg[arm_b]}"]
+    return md
 
 
 # ── Comparing sets from anywhere ─────────────────────────────────────────────
@@ -349,7 +459,8 @@ def compare(sets: Dict[str, List[Any]], topic: str = "", prior_art: bool = False
 # ── Output ───────────────────────────────────────────────────────────────────
 
 _COLS = ("rank", "set", "topic", "n", "distinct", "diversity", "completeness", "quality", "best",
-         "prior_art", "score", "falsifiable", "baseline", "agents_ok", "llm_calls", "elapsed_s", "error")
+         "prior_art", "score", "falsifiable", "baseline", "agents_ok", "llm_calls", "tokens_k", "cost_usd",
+         "elapsed_s", "error")
 
 
 def to_markdown(rows: List[Dict[str, Any]], title: str = "Novelty benchmark") -> str:
@@ -383,8 +494,25 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "v1,v2,deep,baseline (replaces the default swarm-vs-baseline run)")
     ap.add_argument("--pairwise", nargs=2, metavar=("ARM_A", "ARM_B"), default=None,
                     help="blind LLM pairwise judge between two arms (needs a real provider)")
+    ap.add_argument("--judge-model", default="", help="model for the pairwise judge (default: the "
+                    "generating model)")
+    ap.add_argument("--rejudge", default="", metavar="DIR",
+                    help="re-run only the judges (--pairwise A B) on idea sets saved in DIR")
     ap.add_argument("--out", default="", help="markdown output path (default: benchmarks/results/<ts>.md)")
     args = ap.parse_args(argv)
+    if args.rejudge:
+        if not args.pairwise:
+            ap.error("--rejudge needs --pairwise ARM_A ARM_B")
+        from novelty_swarm import _resolve_client
+        md = "\n".join(["# Re-judged idea sets", "", f"_Sets from {args.rejudge}, judged "
+                         f"{time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}_"]
+                        + judge_markdown(load_arm_sets(args.rejudge), args.pairwise[0], args.pairwise[1],
+                                         _resolve_client(_AUTOLOAD), model=args.judge_model or None)) + "\n"
+        out = Path(args.out) if args.out else RESULTS_DIR / f"rejudge_{int(time.time())}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(md, encoding="utf-8")
+        print(md)
+        return 0
     if args.pairwise and (args.demo or not args.arms):
         ap.error("--pairwise needs --arms and a real provider (the stand-in model cannot judge)")
 
@@ -408,13 +536,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             title = "Arms: " + " vs ".join(arms) + (title[len("Novelty benchmark"):] if args.demo else "")
             if args.pairwise:
                 from novelty_swarm import _resolve_client
-                pw = pairwise_table(sets_by_topic, args.pairwise[0], args.pairwise[1],
-                                    _resolve_client(_AUTOLOAD))
-                extra_md = ["", f"## Blind pairwise judge: {args.pairwise[0]} vs {args.pairwise[1]}", "",
-                            "| topic | winner | votes (order 1 / order 2) |", "|---|---|---|"]
-                extra_md += [f"| {r['topic']} | {r['winner']} | {r['votes']} |" for r in pw]
-                wins = {k: sum(r["winner"] == k for r in pw) for k in (*args.pairwise, "tie")}
-                extra_md += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in wins.items())]
+                extra_md = judge_markdown(sets_by_topic, args.pairwise[0], args.pairwise[1],
+                                          _resolve_client(_AUTOLOAD), model=args.judge_model or None)
         else:
             rows += run_swarm_bench(args.topics, args.preset, client, baseline=not args.no_baseline,
                                     prior_art=args.prior_art, save_dir=out.parent)
