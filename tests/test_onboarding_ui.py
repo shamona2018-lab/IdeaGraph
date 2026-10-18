@@ -1,5 +1,5 @@
 """
-First-run experience for non-technical users: the "Start here" card, the
+First-run experience for non-technical users: the START card, the
 "no AI provider" banner, demo mode reachable from the home screen, and
 errors shown as one plain sentence with a next step.
 
@@ -118,6 +118,9 @@ def _harness(**state):
     return at.run()
 
 
+START = "What do you want new ideas about?"
+
+
 def _md(at) -> str:
     return " ".join(str(m.value) for m in at.markdown)
 
@@ -127,26 +130,31 @@ def test_card_without_provider_offers_demo(monkeypatch):
     at = _harness()
     assert not at.exception
     text = _md(at)
-    assert "Start here" in text and "No AI provider is connected yet" in text
-    assert "placeholder ideas" in text
+    assert START in text and "No AI provider is connected yet" in text
+    assert "placeholder" in text
     assert "No AI provider connected." not in text      # banner waits while the card is up
-    # Three numbered steps.
-    assert all(f"{n}. **" in text for n in (1, 2, 3))
-    # Only one demo button on screen: the card's. The banner keeps quiet.
+    # One button on screen: the card's. It says it runs a demo, and waits for a topic.
     keys = {b.key for b in at.button}
-    assert "_ob_demo" in keys and "_ob_banner_demo" not in keys and "_ob_swarm" not in keys
-    at.button(key="_ob_demo").click().run()
+    assert "_ob_go_btn" in keys and "_ob_banner_demo" not in keys
+    btn = at.button(key="_ob_go_btn")
+    assert "demo" in btn.label
+    btn.click().run()                     # no topic yet: a hint, no run
+    assert "last_action" not in at.session_state
+    assert any("Type a topic first" in str(w.value) for w in at.warning)
+    at.text_input(key="_ob_topic").input("protein design with diffusion models")
+    at.button(key="_ob_go_btn").click().run()
     assert at.session_state["last_action"] == "demo"
+    assert at.session_state["_preset_topic"] == "protein design with diffusion models"
 
 
-def test_example_topic_fills_the_topic(monkeypatch):
+def test_example_topic_starts_in_one_click(monkeypatch):
     _no_provider(monkeypatch)
     at = _harness()
     at.button(key="_ob_ex_2").click().run()
     assert not at.exception
     want = ui.EXAMPLE_TOPICS[2][1]
     assert at.session_state["_preset_topic"] == want
-    assert any(want in str(c.value) and "Topic set to" in str(c.value) for c in at.caption)
+    assert at.session_state["last_action"] == "demo"
 
 
 def test_card_can_be_dismissed_and_banner_takes_over(monkeypatch):
@@ -154,7 +162,7 @@ def test_card_can_be_dismissed_and_banner_takes_over(monkeypatch):
     at = _harness()
     at.button(key="_ob_hide").click().run()
     assert not at.exception
-    assert "Start here" not in _md(at)
+    assert START not in _md(at)
     assert "No AI provider connected." in _md(at)
     assert at.session_state[ui.ONBOARD_DISMISSED_KEY] is True
     at.button(key="_ob_banner_demo").click().run()
@@ -166,10 +174,13 @@ def test_configured_provider_never_sees_banner_or_demo(monkeypatch):
     at = _harness()
     assert not at.exception
     text = _md(at)
-    assert "Start here" in text
+    assert START in text
     assert "No AI provider" not in text and "placeholder" not in text
     keys = {b.key for b in at.button}
-    assert "_ob_swarm" in keys and "_ob_demo" not in keys and "_ob_banner_demo" not in keys
+    assert "_ob_go_btn" in keys and "_ob_banner_demo" not in keys
+    assert "demo" not in at.button(key="_ob_go_btn").label
+    at.button(key="_ob_ex_0").click().run()
+    assert at.session_state["last_action"] == "swarm"
     at.button(key="_ob_hide").click().run()
     assert "No AI provider" not in _md(at)
 
@@ -178,7 +189,7 @@ def test_banner_stays_while_results_exist_but_card_goes(monkeypatch):
     _no_provider(monkeypatch)
     at = _harness(has_results=True)
     text = _md(at)
-    assert "Start here" not in text and "No AI provider connected" in text
+    assert START not in text and "No AI provider connected" in text
     assert "_ob_banner_demo" not in {b.key for b in at.button}
 
 
@@ -210,26 +221,22 @@ def test_app_first_run_demo_end_to_end(logged_in_app, monkeypatch):
     _no_provider(monkeypatch)
     at = logged_in_app().run()
     assert not at.exception, [e.value for e in at.exception]
-    assert "Start here" in _md(at) and "No AI provider is connected yet" in _md(at)
+    assert START in _md(at) and "No AI provider is connected yet" in _md(at)
     # The sidebar warns before a run that cannot work.
     assert any("No AI provider is connected" in str(c.value) for c in at.caption)
 
-    # An example topic lands in the sidebar box and stays there.
+    # One click on an example: the topic lands in the sidebar box and the
+    # swarm runs on it with the stand-in model.
     at.button(key="_ob_ex_1").click().run()
     want = ui.EXAMPLE_TOPICS[1][1]
-    assert at.text_area[0].value == want
-    at.run()
-    assert at.text_area[0].value == want
-
-    # One click: the swarm runs on that topic with the stand-in model.
-    at.button(key="_ob_demo").click().run()
     assert not at.exception, [e.value for e in at.exception]
+    assert at.text_area[0].value == want
     d = at.session_state["_swarm_result"]
     assert d["demo"] is True and d["candidates"] and d["topic"] == want
     assert any("Demo run" in str(w.value) for w in at.warning)
     # The card and banner step aside so the swarm sits at the top (its own
     # notice explains demo mode); no second demo button anywhere.
-    assert "Start here" not in _md(at) and "No AI provider connected." not in _md(at)
+    assert START not in _md(at) and "No AI provider connected." not in _md(at)
     assert "_ob_banner_demo" not in {b.key for b in at.button}
 
     # The ideas open in the full results workspace without errors and are
@@ -239,7 +246,7 @@ def test_app_first_run_demo_end_to_end(logged_in_app, monkeypatch):
     assert at.session_state["results"]["mode"] == "novelty_swarm"
     assert at.session_state["result_saved"] is True
     assert len(at.tabs) > 0
-    assert "Start here" not in _md(at)
+    assert START not in _md(at)
 
 
 def test_app_configured_provider_sees_no_demo_prompts(logged_in_app, monkeypatch):
@@ -249,7 +256,7 @@ def test_app_configured_provider_sees_no_demo_prompts(logged_in_app, monkeypatch
     text = _md(at)
     assert "No AI provider" not in text
     assert not any("No AI provider" in str(c.value) for c in at.caption)
-    assert "_ob_demo" not in {b.key for b in at.button}
+    assert "demo" not in at.button(key="_ob_go_btn").label
 
 
 def test_app_pipeline_error_is_one_plain_sentence(logged_in_app, monkeypatch):

@@ -290,8 +290,9 @@ def test_unwritable_ledger_never_fails_the_run(skills, tmp_path):
 
 def test_presets_and_cost_estimate_include_new_stages():
     import novelty_swarm_ui as ui
-    bal = ui.config_for("balanced")
+    bal = ui.config_for("balanced", {"fence": True, "tournament_top_k": 4})
     assert bal.fence is True and bal.tournament_top_k == 4
+    assert ui.config_for("deep").fence is True
     quick = ui.config_for("quick")
     assert quick.fence is False and quick.tournament_top_k == 0
     base = ui.estimate_calls(ui.config_for("balanced", {"fence": False, "tournament_top_k": 0}))
@@ -312,7 +313,7 @@ def test_demo_swarm_end_to_end_with_stub():
     ledger all run with no API key."""
     import novelty_swarm_ui as ui
     cfg = ui.config_for("balanced", {"skills": ("analogy", "heretic", "inversion", "extremum"),
-                                     "n_per_skill": 1})
+                                     "n_per_skill": 1, "fence": True, "tournament_top_k": 4})
     cfg.ledger_path = swarm_ledger.default_path(demo=True)
     res = ns.run_swarm("graph learning", cfg, claude_client=ui.demo_client())
     assert res.obvious and res.matches

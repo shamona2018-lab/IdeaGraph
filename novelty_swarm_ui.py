@@ -95,15 +95,15 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "balanced": {
         "label": "⚖️ Balanced",
-        "blurb": "A strategist spreads all 12 agents across distinct angles and away from the "
-                 "obvious ideas, the top 3 get a novelty review and a revision, the top 4 play a "
-                 "head-to-head tournament, the winner gets one round of evolution, and the list is "
-                 "ordered for variety. The default.",
+        "blurb": "A strategist spreads all 12 agents across distinct angles, the top 3 get a "
+                 "novelty review and a revision, and the list is ordered for variety. Each idea "
+                 "shows its nearest known papers. The default: in a 7-topic test with a blind "
+                 "judge it matched the heavier settings at lower cost.",
         "skills": DEFAULT_SKILLS,
         "n_per_skill": 2, "rounds": 1, "judge": True, "critic": False,
         "prior_art": False, "crossover_pairs": 2,
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
-        "fence": True, "tournament_top_k": 4, "evolve_generations": 1, "evidence": True,
+        "evidence": True,
     },
     "deep": {
         "label": "🔬 Deep",
@@ -156,6 +156,9 @@ def estimate_calls(cfg: SwarmConfig) -> int:
     g = int(cfg.evolve_generations or 0)
     if g > 0:
         calls += g * (2 + (2 if cfg.judge else 0) + 2)   # 2 mutations, judge them, duel twice
+    if getattr(cfg, "literature", False):
+        calls += 1                              # one web search request
+    calls += int(getattr(cfg, "ground_top_k", 0) or 0)   # at most one grounding call each
     return int(calls)
 
 
@@ -191,13 +194,138 @@ def _score_chip(label: str, value: float, color: str) -> str:
     )
 
 
+# ── Plain-language progress ──────────────────────────────────────────────────
+# A newcomer should see what the agents are doing in words, not a raw log.
+
+_STAGES: Tuple[Tuple[Tuple[str, ...], float, str], ...] = (
+    (("start",), 0.02, "Starting the agents"),
+    (("literature",), 0.06, "Reading recent papers so the ideas go beyond them"),
+    (("plan",), 0.10, "Splitting your topic into different angles of attack"),
+    (("fence",), 0.13, "Writing down the obvious ideas, to steer away from them"),
+    (("learn", "allocate", "scout", "skill"), 0.18, "Idea agents are writing, each with a different creative move"),
+    (("judge", "critic", "prior_art"), 0.55, "Scoring every idea for novelty, impact and rigor"),
+    (("dedupe", "crossover"), 0.65, "Merging look-alikes and cross-breeding the best ideas"),
+    (("review", "revise"), 0.72, "A reviewer is challenging the top ideas; a reviser fixes them"),
+    (("ground",), 0.80, "Checking each top idea names a baseline to beat and a way to prove it wrong"),
+    (("tournament", "evolve"), 0.88, "The best ideas compete head to head"),
+    (("diversify", "evidence"), 0.96, "Ordering the list and citing nearby papers"),
+    (("done",), 1.0, "Done"),
+)
+
+
+def progress_view(events: List[Dict[str, Any]], n_agents: int = 12) -> Tuple[float, str]:
+    """(fraction 0..1, plain-language headline) for the latest swarm event.
+    Agent replies move the bar within the writing stage."""
+    if not events:
+        return 0.0, "Starting the agents"
+    ev = events[-1]
+    phase = ev.get("phase", "")
+    frac, text = 0.02, "Working"
+    for i, (phases, f, t) in enumerate(_STAGES):
+        if phase in phases:
+            frac, text = f, t
+            if phase in ("skill", "scout"):
+                replied = sum(1 for e in events if e.get("phase") == "skill")
+                nxt = _STAGES[i + 1][1]
+                frac = f + (nxt - f) * min(1.0, replied / max(1, n_agents))
+                text = f"{t} ({min(replied, n_agents)} of {n_agents} replied)"
+            break
+    if phase == "done" and ev.get("ok") is False:
+        text = "Finished without ideas"
+    return round(min(1.0, frac), 3), text
+
+
+def idea_share_text(topic: str, cand: Dict[str, Any]) -> str:
+    """A short Markdown card for one idea, for pasting into chat or email."""
+    idea = cand.get("idea") or {}
+    lines = [f"**{idea.get('title', 'Untitled')}**", ""]
+    if topic:
+        lines.append(f"_Topic: {topic}_")
+        lines.append("")
+    for k, lbl in (("hypothesis", "Hypothesis"), ("method", "How to test it"),
+                   ("baseline_to_beat", "Baseline to beat"), ("impact_claim", "Why it matters"),
+                   ("falsification_criterion", "What would prove it wrong")):
+        v = str(idea.get(k) or "").strip()
+        if v:
+            if k == "method" and len(v) > 400:
+                v = v[:400].rsplit(" ", 1)[0] + " …"
+            lines.append(f"- **{lbl}:** {v}")
+    lines += ["", "Generated with IdeaGraph's Novelty Swarm."]
+    return "\n".join(lines)
+
+
+def _render_best_idea(st: Any, d: Dict[str, Any]) -> None:
+    """The first thing a newcomer sees: the top idea, why it is new, and
+    one-click ways to keep or share it."""
+    cands = d.get("candidates") or []
+    if not cands:
+        return
+    c = cands[0]
+    idea = c.get("idea") or {}
+    rows = ""
+    for k, lbl in (("hypothesis", "Hypothesis"), ("baseline_to_beat", "Baseline to beat"),
+                   ("impact_claim", "Why it matters"), ("falsification_criterion", "What would prove it wrong")):
+        v = str(idea.get(k) or "").strip()
+        if v:
+            rows += (f'<div style="margin:4px 0"><b>{lbl}.</b> {html.escape(v[:420])}'
+                     f'{" …" if len(v) > 420 else ""}</div>')
+    why = str(c.get("why_novel") or "").strip()
+    first_why = re.split(r"(?<=\.)\s", why, maxsplit=1)[0] if why else ""
+    st.markdown(
+        '<div style="background:linear-gradient(135deg,#ecfeff,#f0fdf4);border:2px solid #10b981;'
+        'border-radius:14px;padding:14px 18px;margin:8px 0 10px 0;color:#0f172a;font-size:14px">'
+        '<div style="font-size:12px;font-weight:800;letter-spacing:.06em;color:#047857">🏅 BEST IDEA</div>'
+        f'<div style="font-size:19px;font-weight:800;margin:2px 0 6px 0">{html.escape(str(idea.get("title", "Untitled")))}</div>'
+        + rows
+        + (f'<div style="margin-top:6px;color:#14532d;font-size:13px"><b>Why it is new.</b> '
+           f'{html.escape(first_why[:300])}</div>' if first_why else "")
+        + '</div>',
+        unsafe_allow_html=True,
+    )
+    text = idea_share_text(d.get("topic", ""), c)
+    b1, b2, b3 = st.columns(3)
+    b1.download_button("📥 Download this idea", data=text, file_name="ideagraph_best_idea.md",
+                       mime="text/markdown", use_container_width=True, key="_swarm_best_dl")
+    with b2.popover("📋 Copy to share", use_container_width=True):
+        st.caption("Copy with the button at the top right of the box.")
+        st.code(text, language="markdown")
+    uid = st.session_state.get("user_id")
+    if is_demo_result(d):
+        b3.button("🔗 Share link", disabled=True, use_container_width=True, key="_swarm_best_share",
+                  help="Share links are for real runs, not demo ideas.")
+    elif not uid:
+        b3.button("🔗 Share link", disabled=True, use_container_width=True, key="_swarm_best_share",
+                  help="Log in to create a public link to this idea.")
+    elif b3.button("🔗 Share link", use_container_width=True, key="_swarm_best_share",
+                   help="Creates a public page for this idea with a dated novelty check."):
+        try:
+            import sharing
+            st.session_state["_swarm_best_url"] = sharing.create_share_url(int(uid), dict(idea), d.get("topic", ""))
+        except Exception as e:  # noqa: BLE001
+            st.warning(friendly_error(e))
+    if st.session_state.get("_swarm_best_url"):
+        st.code(st.session_state["_swarm_best_url"], language=None)
+
+
 # ── Panel ────────────────────────────────────────────────────────────────────
 
 def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                       autorun_demo: bool = False, allow_add: bool = True,
-                      autorun: bool = False) -> None:
+                      autorun: bool = False, simple: bool = False) -> None:
     """The panel. ``autorun_demo=True`` launches one run with the stand-in
-    model straight away (the home screen's "Try demo mode" button)."""
+    model straight away (the home screen's "Try demo mode" button).
+    ``simple=True`` (the home screen) shows only the topic and the button,
+    with effort, agents and demo mode folded into one Options expander."""
+    if simple:
+        st.caption("Twelve idea agents work on your topic at once, a judge ranks what they write, "
+                   "and you get the best ideas first, each with why it is new.")
+    else:
+        _render_intro(st)
+    _render_panel(st, results, ideas, autorun_demo=autorun_demo, allow_add=allow_add,
+                  autorun=autorun, simple=simple)
+
+
+def _render_intro(st: Any) -> None:
     st.markdown(
         '<div style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2px solid #f59e0b;'
         'border-radius:12px;padding:14px 18px;margin:6px 0 12px 0;color:#78350f;font-size:13px">'
@@ -213,6 +341,10 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         unsafe_allow_html=True,
     )
 
+
+def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
+                  autorun_demo: bool, allow_add: bool, autorun: bool, simple: bool) -> None:
+    import contextlib
     # Seed the topic through session_state (not `value=`) so the home screen's
     # example-topic buttons can fill it; re-seed when the caller's topic changes.
     seed = (results or {}).get("topic", "") if isinstance(results, dict) else ""
@@ -227,6 +359,9 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
     )
     if autorun_demo and not topic.strip():
         topic = EXAMPLE_TOPICS[0][1]
+    opts = st.expander("⚙️ Options: effort, agents, demo mode", expanded=False) if simple \
+        else contextlib.nullcontext()
+    opts.__enter__()
     # A caller may preselect the preset via session_state; passing index too
     # would make Streamlit print a conflicting-default warning.
     _preset_kw = ({} if "_swarm_preset" in st.session_state
@@ -296,6 +431,17 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
             "Cite nearest papers (offline)", value=bool(base.get("evidence", False)), key=k("_swarm_evidence"),
             help="Lists the closest papers from a local index for each idea. No AI calls, no network. "
                  "The index grows every time a live prior-art check runs.")
+        c13, c14 = st.columns(2)
+        overrides["literature"] = c13.toggle(
+            "Read recent papers first", value=bool(base.get("literature", False)), key=k("_swarm_lit"),
+            help="One web search for recent work on the topic (Anthropic web search, or arXiv / "
+                 "Semantic Scholar / OpenAlex). Agents are told to go beyond these papers, and an idea "
+                 "that restates one is scored as obvious.")
+        overrides["ground_top_k"] = c14.slider(
+            "Grounding check on top", 0, 16, int(base.get("ground_top_k", 0)), key=k("_swarm_ground"),
+            help="Each top idea must name a concrete baseline to beat, say why it matters and how, and "
+                 "state what result would prove it wrong. Missing parts are filled in; ideas that still "
+                 "fail, or that a cheap baseline would match, are moved out of the list.")
         overrides["evolve_generations"] = st.slider(
             "Evolve the winner (generations)", 0, 5, int(base.get("evolve_generations", 0)),
             key=k("_swarm_evolve"),
@@ -327,10 +473,11 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
         help="Runs the whole swarm against a local stand-in model. Free and instant, "
              "but the text is placeholder prose, not research.",
     )
+    opts.__exit__(None, None, None)
 
     run_col, clear_col = st.columns([3, 1])
     run_clicked = run_col.button(
-        "🐝 Launch the swarm", type="primary", use_container_width=True,
+        "✨ Generate ideas" if simple else "🐝 Launch the swarm", type="primary", use_container_width=True,
         disabled=not topic.strip(), key="_swarm_run",
     )
     if autorun_demo:
@@ -362,19 +509,28 @@ def render_swarm_mode(st: Any, results: Dict[str, Any], ideas: List[Dict[str, An
             run_clicked = False
     if run_clicked:
         with st.status("Swarm launching…", expanded=True) as status:
+            bar = st.progress(0.0, text="Starting the agents")
             log_box = st.empty()
             lines: List[str] = []
+            seen_events: List[Dict[str, Any]] = []
 
             def on_event(ev: Dict[str, Any]) -> None:
+                seen_events.append(ev)
+                frac, headline = progress_view(seen_events, n_agents=len(cfg.skills))
+                try:
+                    bar.progress(frac, text=headline)
+                except Exception:  # noqa: BLE001 — the log below still updates
+                    pass
                 icon = {"skill": "🤖", "judge": "⚖️", "critic": "🎯", "prior_art": "🔎",
                         "dedupe": "🧹", "crossover": "🧬", "allocate": "📊", "scout": "🚀",
                         "start": "🐝", "done": "✅", "plan": "🧭", "review": "🧐",
                         "revise": "✍️", "diversify": "🌈", "fence": "🚧",
-                        "tournament": "🏆", "learn": "📈", "evolve": "🧬", "evidence": "📚"}.get(ev.get("phase"), "•")
+                        "tournament": "🏆", "learn": "📈", "evolve": "🧬", "evidence": "📚",
+                        "literature": "🌐", "ground": "⚓"}.get(ev.get("phase"), "•")
                 if ev.get("ok") is False:
                     icon = "⚠️"
                 lines.append(f"{icon} {ev.get('msg','')}")
-                log_box.markdown("\n".join(f"- {l}" for l in lines[-14:]))
+                log_box.caption("  \n".join(lines[-8:]))
                 status.update(label=f"Swarm: {ev.get('msg','')[:70]}")
 
             produced = False
@@ -442,6 +598,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             st.info("Want to see the swarm work while you fix the provider connection? "
                     "Switch on **Demo mode** above and launch again. No key needed.")
         return
+    _render_best_idea(st, d)
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Ranked ideas", s["ideas"])
     m2.metric("Agents", f"{s['agents_ok']} ok", delta=(f"-{s['agents_failed']} failed" if s["agents_failed"] else None),
@@ -484,6 +641,22 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                        "Each ranked idea shows how far it lands from the closest of these.")
             for o in d["obvious"]:
                 st.markdown(f"- **{o.get('title','')}**" + (f"  \n  {o['summary']}" if o.get("summary") else ""))
+    if d.get("literature"):
+        src = "web search" if d.get("literature_source") == "web_search" else "paper search"
+        with st.expander(f"🌐 {len(d['literature'])} recent papers the agents were told to go beyond ({src})",
+                         expanded=False):
+            for p_ in d["literature"]:
+                name = f"[{p_['title']}]({p_['url']})" if p_.get("url") else p_.get("title", "")
+                st.markdown(f"- {name}" + (f" ({p_['year']})" if p_.get("year") else "")
+                            + (f"  \n  {p_['finding']}" if p_.get("finding") else ""))
+    if d.get("pruned"):
+        with st.expander(f"⚓ {len(d['pruned'])} idea(s) removed by the grounding check", expanded=False):
+            st.caption("These could not name a concrete baseline, a reason they matter, or a result "
+                       "that would prove them wrong, or their own check said a cheap baseline would match them.")
+            for c_ in d["pruned"]:
+                i_ = c_.get("idea") or {}
+                st.markdown(f"- **{i_.get('title', '')}**"
+                            + (f"  \n  {i_['grounding_note']}" if i_.get("grounding_note") else ""))
     if d.get("matches"):
         _render_tournament(st, d)
     _render_leaderboard(st, d)
@@ -547,7 +720,8 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                            ("method", "Method"), ("expected_outcome", "Expected outcome"),
                            ("risk_assessment", "Risks"),
                            ("falsification_criterion", "What would prove it wrong"),
-                           ("baseline_to_beat", "Baseline to beat")):
+                           ("baseline_to_beat", "Baseline to beat"),
+                           ("impact_claim", "Why it matters")):
                 if idea.get(k):
                     st.markdown(f"**{lbl}.** {idea[k]}")
             rv = c.get("review") or {}
@@ -873,58 +1047,79 @@ def render_provider_banner(st: Any, *, offer_demo: bool, key: str = "_ob_banner_
     return bool(clicked)
 
 
+def _start_example(st: Any, topic: str) -> None:
+    # on_click: fill the topic everywhere and ask the card to start the run.
+    _pick_example(st, topic)
+    st.session_state["_ob_topic"] = topic
+    st.session_state["_ob_go"] = True
+
+
 def render_start_here(st: Any, *, provider_ok: bool) -> Optional[str]:
-    """The first-run card. Returns "demo" (Try demo mode), "swarm" (Quick
-    brainstorm with the configured provider) or None."""
+    """The first-run card: one topic box, one button, or one tap on an
+    example. Returns "demo" (no provider: run with placeholder ideas),
+    "swarm" (Quick brainstorm with the configured provider) or None."""
     action: Optional[str] = None
     with st.container(border=True):
         st.markdown(
-            '<div style="font-size:20px;font-weight:700;color:#0c4a6e;margin-bottom:2px">'
-            '👋 Start here</div>'
-            '<div style="font-size:14.5px;color:#334155;margin-bottom:8px">'
-            'IdeaGraph turns a research topic into a ranked list of new, testable research '
-            'ideas, each with a plain reason why it is new.</div>',
+            '<div style="font-size:21px;font-weight:800;color:#0c4a6e;margin-bottom:2px">'
+            '✨ What do you want new ideas about?</div>'
+            '<div style="font-size:14.5px;color:#334155;margin-bottom:6px">'
+            'Type a research topic and press <b>Generate ideas</b>. Twelve AI agents work on it at once '
+            'and hand back a ranked list, best idea first, each with why it is new, the baseline it must '
+            'beat and what would prove it wrong.</div>',
             unsafe_allow_html=True,
         )
-        st.markdown(
-            "1. **Pick a topic.** Type it in the *Research topic* box in the sidebar "
-            "(on a phone, tap **»** at the top left), or tap an example below.\n"
-            "2. **Generate.** Press **Run Automated Scientist** at the bottom of the sidebar "
-            "for the full pipeline (a few minutes), or **Quick brainstorm** here for ideas "
-            "in about a minute.\n"
-            "3. **Review.** Ideas come back ranked. Save, export or refine the ones you like."
+        if "_ob_topic" not in st.session_state:
+            st.session_state["_ob_topic"] = st.session_state.get("_onboard_example", "")
+        # A form, so Enter submits and the typed text counts on the first click.
+        # Plain widgets, not st.form: importing app.py outside a Streamlit run
+        # (tests do this) would leave a form context open and break later pages.
+        topic = st.text_input("Your topic", key="_ob_topic", autocomplete="off",
+                              placeholder="e.g. " + EXAMPLE_TOPICS[0][1],
+                              label_visibility="collapsed")
+        go = st.button(
+            "✨ Generate ideas" + ("" if provider_ok else " (demo: placeholder ideas)"),
+            type="primary", use_container_width=True, key="_ob_go_btn",
+            help=("About a minute. Uses one run of your plan." if provider_ok else
+                  "No AI provider is connected, so a built-in stand-in model answers with placeholder "
+                  "text. Free and instant; shows exactly how it works."),
         )
-        st.caption("Try an example topic:")
-        # Two per row so the full topic fits on the button at desktop width.
+        if go and not str(topic or "").strip():
+            st.warning("Type a topic first, or tap an example below.")
+        st.caption("Or tap an example to start right away:")
         for row in range(0, len(EXAMPLE_TOPICS), 2):
             cols = st.columns(2)
             for j, (icon, t) in enumerate(EXAMPLE_TOPICS[row:row + 2]):
                 cols[j].button(f"{icon} {t}", key=f"_ob_ex_{row + j}", use_container_width=True,
-                               on_click=_pick_example, args=(st, t))
-        picked = st.session_state.get("_onboard_example")
-        if picked:
-            st.caption(f"Topic set to “{picked}”. It is in the sidebar, ready to run.")
+                               on_click=_start_example, args=(st, t))
+        if st.session_state.pop("_ob_go", False):
+            go = True
+            topic = st.session_state.get("_ob_topic", "")
+        if go and str(topic or "").strip():
+            # The sidebar topic box and the swarm both read _preset_topic.
+            st.session_state["_preset_topic"] = str(topic).strip()
+            st.session_state["_onboard_example"] = str(topic).strip()
+            action = "swarm" if provider_ok else "demo"
         if not provider_ok:
             st.markdown(
                 '<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;'
-                'padding:8px 12px;font-size:13.5px;color:#78350f;margin:6px 0">'
-                '<b>No AI provider is connected yet</b>, so real idea generation will not work. '
-                'Try <b>demo mode</b> to see how it works: a built-in stand-in model answers '
-                'with <b>placeholder ideas</b>, free and instant.</div>',
+                'padding:8px 12px;font-size:13px;color:#78350f;margin:6px 0">'
+                '<b>No AI provider is connected yet</b>, so ideas come from a stand-in model as '
+                '<b>placeholder text</b>. Add an API key in <b>Admin Dashboard → LLM Provider</b> or '
+                '<code>.env</code> for real ideas.</div>',
                 unsafe_allow_html=True,
             )
-        a_col, b_col = st.columns([2, 1])
-        if not provider_ok:
-            if a_col.button("🐝 Try demo mode (placeholder ideas)", type="primary",
-                            use_container_width=True, key="_ob_demo"):
-                action = "demo"
-        else:
-            if a_col.button("🐝 Quick brainstorm (about a minute)", type="primary",
-                            use_container_width=True, key="_ob_swarm",
-                            help="Opens the Novelty Swarm: 12 idea agents work on your topic "
-                                 "at once and return one ranked list."):
-                action = "swarm"
-        if b_col.button("Hide this guide", use_container_width=True, key="_ob_hide"):
-            st.session_state[ONBOARD_DISMISSED_KEY] = True
-            st.rerun()
+        with st.expander("More ways to work", expanded=False):
+            st.markdown(
+                "- **Full pipeline.** The *Research topic* box in the sidebar (on a phone, tap **»** at the "
+                "top left) and **Run Automated Scientist** run the full research pipeline: literature, "
+                "gaps, ideas, reviews. A few minutes.\n"
+                "- **Deeper swarm.** After the quick run, open **Options** above the results to pick "
+                "Balanced or Deep effort.\n"
+                "- **Keep or share.** Every result can be downloaded, copied, saved to your history or "
+                "shared as a link."
+            )
+            if st.button("Hide this guide", key="_ob_hide"):
+                st.session_state[ONBOARD_DISMISSED_KEY] = True
+                st.rerun()
     return action
