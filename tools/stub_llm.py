@@ -60,6 +60,8 @@ def _topic_of(text: str) -> str:
     # The swarm's strategist appends "(angle: …)" to the topic a scout sees;
     # echoing it into every placeholder would make all stub ideas look alike.
     topic = re.sub(r"\s*\(angle:.*$", "", topic)
+    # …and the obvious-idea fence appends "(avoid the obvious: …)".
+    topic = re.sub(r"\s*\(avoid the obvious:.*$", "", topic)
     return topic[:80]
 
 
@@ -194,6 +196,16 @@ def fill_template(prompt_text: str) -> str:
             "rigor": round(_seeded(seed + "r"), 2),
             "one_line_verdict": f"[{TAG}] plausible but needs a stronger baseline",
         })
+    if "tournament judge" in prompt_text:
+        # Pick by a per-title seed, so the stub has a stable preference that
+        # does not depend on which idea it reads first (the swarm replays each
+        # match with the order swapped).
+        ta = re.search(r"Idea A\s*\nTitle:\s*(.+)", prompt_text)
+        tb = re.search(r"Idea B\s*\nTitle:\s*(.+)", prompt_text)
+        a_t, b_t = (ta.group(1) if ta else "A"), (tb.group(1) if tb else "B")
+        win = "A" if _seeded(a_t) >= _seeded(b_t) else "B"
+        return json.dumps({"winner": win,
+                           "reason": f"[{TAG}] stand-in preference for idea {win}; not a research judgement"})
     skel = _extract_skeleton(prompt_text)
     if skel:
         try:

@@ -28,8 +28,11 @@ Metrics per idea set (all in 0..1 unless noted)
 
 Arms (--arms): compare swarm configurations on the same topics.
   v1        the swarm as first shipped: 12 agents, judge, dedupe, cross-breeds
-  v2        the current Balanced preset: v1 + strategist angles, novelty
-            review and revision of the top 3, diversity-aware order
+  v2        v1 + strategist angles, novelty review and revision of the
+            top 3, diversity-aware order (Balanced as of PR #2)
+  v3        the current Balanced preset: v2 + obvious-idea fence, top-4
+            head-to-head tournament, one generation of evolution for the
+            winner, offline nearest-paper evidence
   deep      the Deep preset
   baseline  one agent asked for the same number of ideas
 
@@ -214,13 +217,24 @@ def arm_config(arm: str) -> SwarmConfig:
         return SwarmConfig(n_per_skill=2, rounds=1, judge=True, critic=False, prior_art=False,
                            crossover_pairs=2)
     if arm == "v2":
-        return _preset_config("balanced")
+        # Balanced as of PR #2: strategist, review + revision of the top 3,
+        # diversity order. Pinned so later presets don't silently change it.
+        return SwarmConfig(n_per_skill=2, rounds=1, judge=True, critic=False, prior_art=False,
+                           crossover_pairs=2, plan=True, review_top_k=3, revise=True,
+                           diversity_lambda=0.75)
+    if arm == "v3":
+        # Current Balanced: v2 + obvious-idea fence, top-4 tournament, one
+        # generation of evolution and offline nearest-paper evidence. No
+        # ledger, so every topic starts from the same even split.
+        cfg = _preset_config("balanced")
+        cfg.ledger_path = None
+        return cfg
     if arm == "deep":
         return _preset_config("deep")
-    raise ValueError(f"unknown arm {arm!r}; choose from v1, v2, deep, baseline")
+    raise ValueError(f"unknown arm {arm!r}; choose from v1, v2, v3, deep, baseline")
 
 
-ARMS = ("v1", "v2", "deep", "baseline")
+ARMS = ("v1", "v2", "v3", "deep", "baseline")
 
 
 def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,

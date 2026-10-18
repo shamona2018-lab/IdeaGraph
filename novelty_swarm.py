@@ -52,6 +52,26 @@ presets in novelty_swarm_ui switch them on):
                at least as well.
   diversify    final order by maximal marginal relevance: each next pick
                trades score against similarity to the ideas already shown.
+  fence        a consensus agent first writes the ideas most of the field
+               would propose. Scouts are told to steer clear of them, and
+               every candidate is scored on how far it lands from the
+               nearest one ("beyond obvious"), with that idea named.
+  tournament   the top-k ideas meet in a round robin of pairwise matches.
+               Each pair is judged twice with the order swapped, so a judge
+               that prefers whichever idea comes first only produces draws.
+               The standings decide the order of those k ideas, shown
+               as a win-loss record with the judge's best reason.
+  evolve       the champion is mutated for a few generations (far-domain
+               transfer, inversion, extremum, sharpening, fusion); a child
+               replaces it only by beating it head to head in both orders.
+  evidence     each ranked idea cites its nearest papers from the offline
+               paper index (paper_index.py: bundled seed plus every paper a
+               live prior-art search has returned). Shown as evidence only;
+               it never becomes a novelty score, since the index is small.
+  learn        a ledger (swarm_ledger.py) keeps each agent's track record
+               across runs; round 1 splits the same idea budget towards the
+               agents that keep reaching the top. Every agent keeps at
+               least one idea, so a demoted agent can earn its budget back.
 
 Every candidate carries execution_meta["swarm"] with its skill, round,
 parents, all scores and a one-paragraph "why novel" built from the
@@ -138,7 +158,7 @@ CROSSOVER_SKILL_ID = "crossover"
 
 # Composite weights. prior_art only counts when it ran; weights renormalise.
 DEFAULT_WEIGHTS: Dict[str, float] = {
-    "quality": 0.45, "originality": 0.35, "prior_art": 0.20,
+    "quality": 0.45, "originality": 0.35, "prior_art": 0.20, "beyond_obvious": 0.20,
 }
 COVERAGE_BONUS = 0.05
 
@@ -163,6 +183,13 @@ class SwarmConfig:
     review_top_k: int = 0               # novelty-review the top k ideas (0 = off)
     revise: bool = True                 # rewrite reviewed ideas to answer their threats
     diversity_lambda: Optional[float] = None   # MMR final order; None keeps score order
+    fence: bool = False                 # consensus agent writes the obvious ideas to steer away from
+    fence_size: int = 5
+    tournament_top_k: int = 0           # pairwise round robin among the top k (0 = off)
+    ledger_path: Optional[str] = None   # cross-run agent track record (swarm_ledger); None = off
+    learn: bool = True                  # use the ledger to split the round-1 budget
+    evolve_generations: int = 0         # mutate the champion this many times (0 = off)
+    evidence: bool = False              # cite the nearest papers from the offline index (no calls)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -182,6 +209,10 @@ class SwarmCandidate:
     angle: str = ""
     review: Dict[str, Any] = field(default_factory=dict)
     revised: bool = False
+    nearest_obvious: str = ""
+    tournament: Dict[str, Any] = field(default_factory=dict)
+    evolution: List[Dict[str, Any]] = field(default_factory=list)
+    evidence: List[Dict[str, Any]] = field(default_factory=list)   # nearest papers (offline index)
 
     @property
     def title(self) -> str:
@@ -217,6 +248,10 @@ class SwarmResult:
     config: Dict[str, Any] = field(default_factory=dict)
     error: Optional[str] = None
     angles: List[Dict[str, str]] = field(default_factory=list)
+    obvious: List[Dict[str, str]] = field(default_factory=list)
+    matches: List[Dict[str, Any]] = field(default_factory=list)
+    learned_allocation: Dict[str, int] = field(default_factory=dict)
+    evidence_index_size: int = 0
 
     @property
     def ideas(self) -> List[Dict[str, Any]]:
@@ -235,6 +270,10 @@ class SwarmResult:
             "config": dict(self.config),
             "error": self.error,
             "angles": list(self.angles),
+            "obvious": list(self.obvious),
+            "matches": list(self.matches),
+            "learned_allocation": dict(self.learned_allocation),
+            "evidence_index_size": self.evidence_index_size,
         }
 
 
@@ -375,10 +414,10 @@ def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
             d["source_strategy"] = skill.code
         if angle:
             d.setdefault("swarm_angle", angle)
-            # Skills stamp the topic they were given; keep the user's topic on
-            # the idea and the angle in its own field.
-            if base_topic and d.get("topic") == topic:
-                d["topic"] = base_topic
+        # Skills stamp the topic they were given (with any angle or fence
+        # appended); keep the user's topic on the idea.
+        if base_topic and topic != base_topic and d.get("topic") == topic:
+            d["topic"] = base_topic
         out.append(SwarmCandidate(idea=d, skill=skill.id, round=rnd, angle=angle))
     if not out:
         why = rec.last_error or "empty or unparseable answer"
@@ -772,6 +811,305 @@ def mmr_order(cands: List[SwarmCandidate], lam: float) -> List[SwarmCandidate]:
     return picked
 
 
+# ── Obvious-idea fence (optional) ────────────────────────────────────────────
+# Novel is relative to what the field would do anyway. One consensus call
+# writes those default ideas down; scouts are told to avoid them, and each
+# candidate is scored on its distance from the nearest one.
+
+FENCE_PENALTY_AT = 0.55    # obviousness at or above this is flagged as a restatement
+
+_FENCE_SYSTEM = (
+    "You are the consensus agent of a research-ideation swarm. Write down the "
+    "ideas that most researchers in this field would propose first on the "
+    "topic: the incremental, already-crowded next papers. Be concrete and "
+    "honest; do not try to be creative. The swarm will use your list as a "
+    "fence to steer away from."
+)
+
+
+def _fence_prompt(topic: str, n: int) -> str:
+    return (
+        f"Topic: {topic}\n\n"
+        f"List the {n} most obvious research ideas on this topic.\n"
+        "Return JSON:\n"
+        '{"obvious": [{"title": "<an obvious idea title>", '
+        '"summary": "<one sentence on the obvious method and claim>"}, ...]}'
+    )
+
+
+def predict_obvious(topic: str, client: Any, n: int) -> List[Dict[str, str]]:
+    """One consensus call → up to n obvious ideas. Empty on any failure."""
+    if n <= 0 or not _client_ready(client):
+        return []
+    try:
+        resp = client.call(system=_FENCE_SYSTEM, user=_fence_prompt(topic, n),
+                           max_tokens=700, temperature=0.3, json_mode=True)
+    except Exception:  # noqa: BLE001
+        return []
+    if not getattr(resp, "success", False):
+        return []
+    obj = _parse_json(getattr(resp, "text", "") or "") or {}
+    out: List[Dict[str, str]] = []
+    seen: set = set()
+    for o in obj.get("obvious") or []:
+        if not isinstance(o, dict):
+            continue
+        title = re.sub(r"\s+", " ", str(o.get("title") or "")).strip()
+        if not title or title.lower() in seen:
+            continue
+        seen.add(title.lower())
+        out.append({"title": title[:160],
+                    "summary": re.sub(r"\s+", " ", str(o.get("summary") or "")).strip()[:300]})
+        if len(out) >= n:
+            break
+    return out
+
+
+def fenced_topic(topic: str, obvious: List[Dict[str, str]]) -> str:
+    """The topic a scout sees when the fence is up."""
+    if not obvious:
+        return topic
+    return f"{topic} (avoid the obvious: {'; '.join(o['title'] for o in obvious[:5])})"
+
+
+def obviousness(idea: Dict[str, Any], obvious: List[Dict[str, str]],
+                vecs: Optional[List[Dict[str, float]]] = None) -> Tuple[float, str]:
+    """(max lexical similarity to any obvious idea, that idea's title)."""
+    if not obvious:
+        return 0.0, ""
+    v = _tf(_idea_text(idea))
+    vecs = vecs or [_tf(f"{o['title']} {o.get('summary', '')}") for o in obvious]
+    best, title = 0.0, ""
+    for o, ov in zip(obvious, vecs):
+        sim = _cos(v, ov)
+        if sim > best:
+            best, title = sim, o["title"]
+    return round(best, 4), title
+
+
+def apply_fence(cands: List[SwarmCandidate], obvious: List[Dict[str, str]],
+                weights: Optional[Dict[str, float]] = None) -> int:
+    """Score every candidate's distance from the fence. Returns how many
+    were flagged as restating an obvious idea."""
+    if not obvious:
+        return 0
+    vecs = [_tf(f"{o['title']} {o.get('summary', '')}") for o in obvious]
+    flagged = 0
+    for c in cands:
+        sim, title = obviousness(c.idea, obvious, vecs)
+        c.scores["obviousness"] = sim
+        c.scores["beyond_obvious"] = round(1.0 - sim, 4)
+        c.nearest_obvious = title
+        if sim >= FENCE_PENALTY_AT:
+            flagged += 1
+            if not any(n.startswith("fence:") for n in c.notes):
+                c.notes.append(f"fence: close to the obvious idea “{title}”")
+        c.composite = composite_score(c.scores, weights)
+    return flagged
+
+
+# ── Pairwise novelty tournament (optional) ───────────────────────────────────
+# Absolute 0..1 scores from one judge call are noisy and compress at the
+# top. Head-to-head comparisons are easier to judge and harder to game, so
+# the top-k ideas play a round robin. Every pair is played twice with the
+# order swapped; a judge that always prefers the first idea it reads only
+# produces draws, never a fake winner.
+
+ELO_START = 1000.0
+ELO_K = 24.0
+MAX_TOURNAMENT = 8          # 8 players = 28 pairs = 56 short calls
+
+_TOURNAMENT_SYSTEM = (
+    "You are the tournament judge of a research-ideation swarm. Two ideas "
+    "on the same topic meet head to head. Pick the one a top-venue area "
+    "chair would call more genuinely novel while still testable within a "
+    "year. Ignore length and polish; reward a non-obvious mechanism, a "
+    "falsifiable claim and a real gap. Ties are not allowed."
+)
+
+
+def _match_prompt(a: Dict[str, Any], b: Dict[str, Any], topic: str) -> str:
+    def _brief(d: Dict[str, Any]) -> str:
+        return (f"Title: {d.get('title', '')}\n"
+                f"Hypothesis: {d.get('hypothesis', '')}\n"
+                f"Method: {str(d.get('method', ''))[:600]}\n")
+    return (
+        f"Topic: {topic}\n\n"
+        f"Idea A\n{_brief(a)}\nIdea B\n{_brief(b)}\n"
+        "Return JSON:\n"
+        '{"winner": "<one of: A, B>", "reason": "<one sentence on why the winner is more novel>"}'
+    )
+
+
+def judge_match(a: SwarmCandidate, b: SwarmCandidate, topic: str, client: Any) -> Optional[Tuple[str, str]]:
+    """One ordered match: ('A' | 'B', reason) or None when the call failed."""
+    try:
+        resp = client.call(system=_TOURNAMENT_SYSTEM, user=_match_prompt(a.idea, b.idea, topic),
+                           max_tokens=200, temperature=0.2, json_mode=True)
+    except Exception:  # noqa: BLE001
+        return None
+    if not getattr(resp, "success", False):
+        return None
+    obj = _parse_json(getattr(resp, "text", "") or "") or {}
+    w = str(obj.get("winner") or "").strip().upper()[:1]
+    if w not in ("A", "B"):
+        return None
+    return w, str(obj.get("reason") or "").strip()[:300]
+
+
+def _elo(ra: float, rb: float, score_a: float) -> Tuple[float, float]:
+    ea = 1.0 / (1.0 + 10 ** ((rb - ra) / 400.0))
+    return ra + ELO_K * (score_a - ea), rb + ELO_K * ((1.0 - score_a) - (1.0 - ea))
+
+
+def run_tournament(players: List[SwarmCandidate], topic: str, client: Any,
+                   workers: int = 4) -> List[Dict[str, Any]]:
+    """Round robin with swapped replays. Fills each player's .tournament
+    ({elo, wins, losses, draws, games, win_rate, best_win}) and returns the
+    match log. A pair whose two calls disagree, or that failed, is a draw
+    (or not counted when both calls failed)."""
+    pairs = [(i, j) for i in range(len(players)) for j in range(i + 1, len(players))]
+    jobs = [(i, j, False) for i, j in pairs] + [(i, j, True) for i, j in pairs]
+
+    def _play(job: Tuple[int, int, bool]) -> Optional[Tuple[str, str]]:
+        i, j, swapped = job
+        a, b = (players[j], players[i]) if swapped else (players[i], players[j])
+        return judge_match(a, b, topic, client)
+
+    outs = _pmap(_play, jobs, workers)
+    by_pair: Dict[Tuple[int, int], List[Tuple[Optional[int], str]]] = {p: [] for p in pairs}
+    for (i, j, swapped), res in zip(jobs, outs):
+        if isinstance(res, Exception) or not res:
+            by_pair[(i, j)].append((None, ""))
+            continue
+        w, reason = res
+        first, second = (j, i) if swapped else (i, j)
+        by_pair[(i, j)].append((first if w == "A" else second, reason))
+
+    rec = {k: {"elo": ELO_START, "wins": 0, "losses": 0, "draws": 0, "games": 0, "best_win": ""}
+           for k in range(len(players))}
+    log: List[Dict[str, Any]] = []
+    for (i, j) in pairs:                       # deterministic order → reproducible Elo
+        votes = [v for v, _ in by_pair[(i, j)] if v is not None]
+        if not votes:
+            continue
+        reasons = [r for v, r in by_pair[(i, j)] if v is not None and r]
+        if len(votes) == 2 and votes[0] == votes[1]:
+            winner = votes[0]
+        elif len(votes) == 1:
+            winner = votes[0]
+        else:
+            winner = None                      # the judge flipped with the order: a draw
+        score_i = 1.0 if winner == i else 0.0 if winner == j else 0.5
+        rec[i]["elo"], rec[j]["elo"] = _elo(rec[i]["elo"], rec[j]["elo"], score_i)
+        for k in (i, j):
+            rec[k]["games"] += 1
+        if winner is None:
+            rec[i]["draws"] += 1
+            rec[j]["draws"] += 1
+        else:
+            loser = j if winner == i else i
+            rec[winner]["wins"] += 1
+            rec[loser]["losses"] += 1
+            if reasons and not rec[winner]["best_win"]:
+                rec[winner]["best_win"] = f"beat “{players[loser].title}”: {reasons[0]}"
+        log.append({"a": players[i].title, "b": players[j].title,
+                    "winner": players[winner].title if winner is not None else None,
+                    "split": winner is None, "reason": reasons[0] if reasons else ""})
+    for k, p in enumerate(players):
+        r = rec[k]
+        r["elo"] = round(r["elo"], 1)
+        r["win_rate"] = round((r["wins"] + 0.5 * r["draws"]) / r["games"], 3) if r["games"] else 0.5
+        p.tournament = r
+    return log
+
+
+# ── Evolve the winner (optional) ─────────────────────────────────────────────
+# The tournament names a champion; evolution keeps pushing it. Each
+# generation applies two different mutation operators, judges the children
+# like any idea, and lets the best child challenge its parent head to head
+# (twice, order swapped). A child replaces the parent only when it wins
+# both orders, so the champion can only move to something a judge
+# consistently prefers.
+
+MUTATIONS: Dict[str, str] = {
+    "far_transfer": "Rebuild the core mechanism around a working mechanism from a distant field "
+                    "(biology, economics, physics, logistics, linguistics); name the field and the mapping.",
+    "invert": "Reverse the key assumption the idea still shares with the field and redesign the "
+              "study so the reversed assumption is what gets tested.",
+    "extreme": "Push one design axis (data scale, latency, cost, population, time horizon) to its "
+               "limit and redesign the idea for that regime.",
+    "sharpen": "Keep the idea but make its claim sharper: a numeric falsification criterion, the "
+               "cheapest experiment that could kill it in a week, and the baseline it must beat.",
+    "combine": "Fuse the idea with the most surprising neighbouring idea listed below so the "
+               "result does something neither does alone.",
+}
+
+_MUTATE_SYSTEM = (
+    "You are the mutation agent of a research-ideation swarm. You take the current champion "
+    "idea and apply exactly one mutation operator to produce a bolder variant. Keep it "
+    "testable within a year; do not retreat to a safer, more ordinary idea."
+)
+
+
+def _mutate_prompt(idea: Dict[str, Any], op: str, topic: str, neighbours: List[str],
+                   obvious: List[Dict[str, str]]) -> str:
+    extra = ""
+    if op == "combine" and neighbours:
+        extra += "Neighbouring ideas:\n" + "\n".join(f"- {t}" for t in neighbours[:4]) + "\n"
+    if obvious:
+        extra += "Stay away from these obvious ideas:\n" + "\n".join(f"- {o['title']}" for o in obvious[:5]) + "\n"
+    return (
+        _judge_prompt(idea, topic)
+        + f"\nMutation operator ({op}): {MUTATIONS[op]}\n" + extra
+        + "Return JSON:\n"
+        '{"title": "<mutated title>", "motivation": "<motivation>", "hypothesis": "<hypothesis>", '
+        '"method": "<method with the core mechanism defined>", "expected_outcome": "<expected outcome>", '
+        '"risk_assessment": "<risks and controls>", '
+        '"falsification_criterion": "<the measurable result that would refute it>", '
+        '"mutation_note": "<one sentence on what the mutation changed>"}'
+    )
+
+
+def mutate_candidate(cand: SwarmCandidate, op: str, topic: str, client: Any,
+                     neighbours: Optional[List[str]] = None,
+                     obvious: Optional[List[Dict[str, str]]] = None) -> Optional[Dict[str, Any]]:
+    """One mutation call → a child idea dict, or None."""
+    try:
+        resp = client.call(system=_MUTATE_SYSTEM,
+                           user=_mutate_prompt(cand.idea, op, topic, neighbours or [], obvious or []),
+                           max_tokens=1100, temperature=0.8, json_mode=True)
+    except Exception:  # noqa: BLE001
+        return None
+    if not getattr(resp, "success", False):
+        return None
+    obj = _parse_json(getattr(resp, "text", "") or "")
+    if not obj or not str(obj.get("title") or "").strip():
+        return None
+    child = dict(cand.idea)
+    for k in _REVISION_FIELDS:
+        v = obj.get(k)
+        if isinstance(v, str) and v.strip():
+            child[k] = v.strip()
+    child["mutation_operator"] = op
+    if str(obj.get("mutation_note") or "").strip():
+        child["mutation_note"] = str(obj["mutation_note"]).strip()[:300]
+    child["evolved_from"] = cand.title
+    return child
+
+
+def _duel(a: SwarmCandidate, b: SwarmCandidate, topic: str, client: Any) -> Tuple[int, str]:
+    """a vs b twice (order swapped). Returns (wins of a in 0..2, a reason)."""
+    wins, reason = 0, ""
+    r1 = judge_match(a, b, topic, client)
+    if r1 and r1[0] == "A":
+        wins, reason = wins + 1, r1[1]
+    r2 = judge_match(b, a, topic, client)
+    if r2 and r2[0] == "B":
+        wins, reason = wins + 1, reason or r2[1]
+    return wins, reason
+
+
 # ── Why-novel narrative ──────────────────────────────────────────────────────
 
 def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Dict[str, Any]]) -> str:
@@ -803,6 +1141,24 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
             bits.append("Prior-art check could not run (no source answered).")
     if cand.angle:
         bits.append(f"Angle of attack: {cand.angle}.")
+    if "beyond_obvious" in cand.scores and cand.nearest_obvious:
+        bits.append(f"Distance from the obvious: {cand.scores['beyond_obvious']:.2f} "
+                    f"(closest obvious idea: “{cand.nearest_obvious}”).")
+    if cand.evidence and not (prior and prior.get("verdict") not in (None, "unchecked")):
+        top = cand.evidence[0]
+        bits.append(f"Nearest paper in the offline index: “{top['title']}”"
+                    + (f" ({top['year']})" if top.get("year") else "")
+                    + f", similarity {top['similarity']:.2f}; a live search may find closer work.")
+    evo = [e for e in (cand.evolution or []) if e.get("accepted")]
+    if evo:
+        bits.append(f"Evolved over {len(evo)} accepted generation(s) ("
+                    + " → ".join(e["operator"] for e in evo) + "), each child beating its parent "
+                    "head to head in both orders"
+                    + (f"; last change: {evo[-1]['note']}" if evo[-1].get("note") else "") + ".")
+    t = cand.tournament or {}
+    if t.get("games"):
+        bits.append(f"Head-to-head: {t['wins']} win(s), {t['losses']} loss(es), {t['draws']} draw(s)"
+                    + (f"; {t['best_win']}" if t.get("best_win") else "") + ".")
     rv = cand.review or {}
     if rv:
         line = f"Novelty review: {rv.get('verdict', 'revise')}."
@@ -885,6 +1241,33 @@ def run_swarm(
         else:
             emit("plan", "Strategist returned no angles; scouting the bare topic", ok=False)
 
+    # ── Obvious-idea fence (optional) ───────────────────────────────────
+    if cfg.fence:
+        emit("fence", "Consensus agent listing the ideas everyone would propose first")
+        result.obvious = predict_obvious(topic, client, max(1, int(cfg.fence_size)))
+        if result.obvious:
+            result.llm_calls += 1
+            emit("fence", f"Steering away from {len(result.obvious)} obvious idea(s): "
+                 + " · ".join(o["title"][:50] for o in result.obvious), obvious=result.obvious)
+        else:
+            emit("fence", "Consensus agent returned nothing; no fence this run", ok=False)
+
+    # ── Learned round-1 split (optional, no LLM calls) ──────────────────
+    learned: Dict[str, int] = {}
+    if cfg.ledger_path and cfg.learn and cfg.rounds >= 1:
+        try:
+            import swarm_ledger
+            priors = swarm_ledger.prior_scores(swarm_ledger.load(cfg.ledger_path), skills)
+        except Exception as e:  # noqa: BLE001
+            priors = {}
+            emit("learn", f"agent ledger unavailable: {type(e).__name__}", ok=False)
+        if priors:
+            prior_stats = {s: SkillStats(skill=s, produced=1, mean_composite=v) for s, v in priors.items()}
+            learned = allocate(prior_stats, skills, n_per_skill * len(skills))
+            result.learned_allocation = dict(learned)
+            emit("learn", "Splitting round 1 by each agent's track record from past runs",
+                 allocation=learned)
+
     def _score_batch(cands: List[SwarmCandidate], label: str) -> None:
         """Judge every candidate (in parallel) and fill quality / originality."""
         nonlocal used_llm_judge
@@ -915,11 +1298,13 @@ def run_swarm(
             c.scores["quality"] = round(sum(axes[k] for k in ("feasibility", "impact", "clarity", "rigor")) / 4.0, 4)
             c.scores["originality"] = axes["novelty"]
             c.composite = composite_score(c.scores, cfg.weights)
+        if result.obvious:
+            apply_fence(cands, result.obvious, cfg.weights)
 
     # ── Scout rounds ────────────────────────────────────────────────────
     for rnd in range(1, max(1, int(cfg.rounds)) + 1):
         if rnd == 1:
-            alloc = {s: n_per_skill for s in skills}
+            alloc = learned or {s: n_per_skill for s in skills}
         else:
             alloc = allocate(result.skill_stats, skills, n_per_skill * len(skills))
             emit("allocate", "Re-allocating effort to the skills that scored best",
@@ -938,7 +1323,8 @@ def run_swarm(
             st.requested += n
             st.error = None            # a new round gets a clean slate
             ang = skill_angle.get(s)
-            futs[pool.submit(_run_skill, SKILLS[s], angled_topic(topic, ang), n, client, rnd,
+            futs[pool.submit(_run_skill, SKILLS[s], fenced_topic(angled_topic(topic, ang), result.obvious),
+                             n, client, rnd,
                              ang["angle"] if ang else "", topic)] = s
         done_set, pending = _fut_wait(list(futs), timeout=cfg.skill_timeout_s)
         for fut in done_set:
@@ -1219,14 +1605,111 @@ def run_swarm(
         c.scores["coverage_bonus"] = bonus
         c.composite = round(min(1.0, c.composite + bonus), 4)
     kept.sort(key=lambda c: c.composite, reverse=True)
+
+    # ── Pairwise tournament among the top ideas (optional) ──────────────
+    k_t = min(int(cfg.tournament_top_k or 0), MAX_TOURNAMENT, len(kept))
+    if k_t >= 2:
+        players = kept[:k_t]
+        n_pairs = k_t * (k_t - 1) // 2
+        emit("tournament", f"Top {k_t} ideas play {n_pairs} head-to-head match(es), each twice with the order swapped")
+        result.matches = run_tournament(players, topic, client, workers=min(workers, 8))
+        played = sum(1 for _ in result.matches)
+        with lock:
+            result.llm_calls += 2 * n_pairs
+        # The tournament decides the order inside the top-k block: players
+        # swap score slots, so nothing outside the block moves and a later
+        # diversity pass still sees the tournament's order.
+        slots = sorted((p.composite for p in players), reverse=True)
+        standing = sorted(players, key=lambda p: (p.tournament.get("win_rate", 0.5),
+                                                  p.tournament.get("elo", ELO_START), p.composite),
+                          reverse=True)
+        for p, slot in zip(standing, slots):
+            if p.tournament.get("games"):
+                p.scores["tournament"] = p.tournament["win_rate"]
+            p.scores["pre_tournament"] = p.composite
+            p.composite = slot
+        kept[:k_t] = standing
+        splits = sum(1 for m in result.matches if m["split"])
+        if played:
+            champ = max(players, key=lambda p: (p.tournament.get("win_rate", 0), p.tournament.get("elo", 0)))
+            emit("tournament", f"{played} pair(s) decided, {splits} split by order; "
+                               f"most wins: {champ.title[:60]}")
+        else:
+            emit("tournament", "No match could be judged; ranking unchanged", ok=False)
+
+    # ── Evolve the champion (optional) ──────────────────────────────────
+    gens = max(0, int(cfg.evolve_generations or 0))
+    if gens and kept:
+        champ = kept[0]
+        emit("evolve", f"Evolving the champion for {gens} generation(s): {champ.title[:60]}")
+        accepted_n = 0
+        for g in range(1, gens + 1):
+            ops = [o for o in MUTATIONS if o != "combine" or len(kept) > 1]
+            picks = rng.sample(ops, k=min(2, len(ops)))
+            neighbours = [c.title for c in kept[1:5]]
+            outs = _pmap(lambda op: mutate_candidate(champ, op, topic, client, neighbours, result.obvious),
+                         picks, workers)
+            kids: List[SwarmCandidate] = []
+            for op, child in zip(picks, outs):
+                if isinstance(child, Exception) or not child:
+                    continue
+                with lock:
+                    result.llm_calls += 1
+                kids.append(SwarmCandidate(idea=child, skill=champ.skill, round=champ.round,
+                                           parents=[champ.title], angle=champ.angle))
+            if not kids:
+                champ.evolution.append({"generation": g, "operator": ",".join(picks), "accepted": False,
+                                        "title": "", "wins": 0, "reason": "mutation calls failed"})
+                emit("evolve", f"Generation {g}: no child was produced", ok=False)
+                continue
+            _score_batch(kids, f"Generation {g}")
+            best = max(kids, key=lambda c: c.composite)
+            wins, reason = _duel(best, champ, topic, client)
+            with lock:
+                result.llm_calls += 2
+            ok = wins == 2
+            champ.evolution.append({
+                "generation": g, "operator": best.idea.get("mutation_operator", ""),
+                "title": best.title, "accepted": ok, "wins": wins, "reason": reason,
+                "note": best.idea.get("mutation_note", ""), "replaced": champ.title if ok else "",
+            })
+            if ok:
+                accepted_n += 1
+                champ.idea = best.idea
+                for k2, v in best.scores.items():
+                    if k2 not in ("coverage_bonus", "tournament", "pre_tournament"):
+                        champ.scores[k2] = v
+                champ.nearest_obvious = best.nearest_obvious or champ.nearest_obvious
+                champ.notes.append(f"evolved (gen {g}, {best.idea.get('mutation_operator','')})")
+            emit("evolve", f"Generation {g}: {best.idea.get('mutation_operator','')} child "
+                           + ("beat the champion in both orders and replaced it" if ok
+                              else f"won {wins} of 2 and was discarded"))
+        emit("evolve", f"{accepted_n} of {gens} generation(s) improved the champion")
+
     if cfg.diversity_lambda is not None and len(kept) > 2:
         kept = mmr_order(kept, cfg.diversity_lambda)
         emit("diversify", "Ordered the list so near-variants of a higher idea move down")
+
+    # ── Offline evidence: nearest papers (optional, no LLM calls) ───────
+    evidence: Dict[int, List[Dict[str, Any]]] = {}
+    if cfg.evidence and kept:
+        try:
+            import paper_index
+            papers = paper_index.load()
+            for c in kept:
+                evidence[id(c)] = paper_index.nearest(_idea_text(c.idea), k=3, papers=papers)
+            result.evidence_index_size = len(papers)
+            n_cited = sum(1 for v in evidence.values() if v)
+            emit("evidence", f"Cited nearest papers for {n_cited} of {len(kept)} idea(s) "
+                             f"from an offline index of {len(papers)} papers")
+        except Exception as e:  # noqa: BLE001
+            emit("evidence", f"paper index unavailable: {type(e).__name__}", ok=False)
 
     # ── Narrative + stamping ────────────────────────────────────────────
     idx_of = {id(c): i for i, c in enumerate(all_cands)}
     for rank, c in enumerate(kept, 1):
         i = idx_of.get(id(c))
+        c.evidence = evidence.get(id(c), [])
         c.why_novel = _why_novel(c, critiques.get(i) if i is not None else None,
                                  priors.get(i) if i is not None else None)
         meta = c.idea.get("execution_meta")
@@ -1237,6 +1720,8 @@ def run_swarm(
             "scores": dict(c.scores), "composite": c.composite,
             "why_novel": c.why_novel, "topic": topic,
             "angle": c.angle, "review": dict(c.review), "revised": c.revised,
+            "nearest_obvious": c.nearest_obvious, "tournament": dict(c.tournament),
+            "evolution": list(c.evolution), "evidence": list(c.evidence),
         }
         c.idea["execution_meta"] = meta
         # Surface the composite where the rest of the app looks for quality.
@@ -1254,6 +1739,12 @@ def run_swarm(
     if isinstance(calls_before, int) and isinstance(calls_after, int):
         # Clients that count their own calls give the true total (skills included).
         result.llm_calls = max(result.llm_calls, calls_after - calls_before)
+    if cfg.ledger_path:
+        try:
+            import swarm_ledger
+            swarm_ledger.record(cfg.ledger_path, result.to_dict())
+        except Exception as e:  # noqa: BLE001 — memory is a bonus, never a failure
+            emit("learn", f"could not update the agent ledger: {type(e).__name__}", ok=False)
     return result
 
 
@@ -1283,13 +1774,21 @@ def result_to_markdown(result: SwarmResult) -> str:
                 f"breaks: {a['assumption_to_break']}" if a.get("assumption_to_break") else "",
                 f"borrows from: {a['far_domain']}" if a.get("far_domain") else "") if x)
             lines.append(f"- **{a['angle']}**" + (f" ({extra})" if extra else ""))
+    if result.obvious:
+        lines += ["", "## Obvious ideas the swarm steered away from", ""]
+        for o in result.obvious:
+            lines.append(f"- **{o['title']}**" + (f": {o['summary']}" if o.get("summary") else ""))
     lines += ["", "## Ranked ideas", ""]
     for i, c in enumerate(result.candidates, 1):
         label = SKILLS[c.skill].display if c.skill in SKILLS else "🧬 Crossover"
         lines.append(f"### {i}. {c.title}")
         lines.append(f"**Score {c.composite:.2f}** · {label}"
                      + (f" · parents: {' × '.join(c.parents)}" if c.parents else ""))
-        axes = ", ".join(f"{k} {c.scores[k]:.2f}" for k in JUDGE_AXES if k in c.scores)
+        axes = ", ".join(f"{k} {c.scores[k]:.2f}" for k in JUDGE_AXES + ("beyond_obvious",)
+                         if k in c.scores)
+        t = c.tournament or {}
+        if t.get("games"):
+            axes += (", " if axes else "") + f"tournament {t['wins']}-{t['losses']}-{t['draws']} (Elo {t['elo']:.0f})"
         if axes:
             lines.append(f"_{axes}_")
         if c.why_novel:
@@ -1298,6 +1797,13 @@ def result_to_markdown(result: SwarmResult) -> str:
                   "falsification_criterion", "baseline_to_beat"):
             if c.idea.get(k):
                 lines.append(f"- **{k.replace('_', ' ').title()}.** {c.idea[k]}")
+        for p in c.evidence or []:
+            lines.append(f"- **Nearby paper.** {p['title']}" + (f" ({p['year']})" if p.get("year") else "")
+                         + (f" {p['url']}" if p.get("url") else "") + f" · similarity {p['similarity']:.2f}")
+        for e in c.evolution or []:
+            lines.append(f"- **Evolution gen {e['generation']}.** {e.get('operator','')}: "
+                         + ("accepted" if e.get("accepted") else f"discarded ({e.get('wins', 0)}/2 wins)")
+                         + (f". {e['note']}" if e.get("note") else ""))
         rv = c.review or {}
         if rv:
             lines.append(f"- **Novelty review.** {rv.get('verdict', 'revise')}"
