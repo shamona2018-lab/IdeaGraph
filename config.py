@@ -4,7 +4,7 @@ Loads .env and exposes all settings as module-level constants.
 """
 
 import os
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -335,6 +335,27 @@ COST_RATES = {
     "xai":       {"input": 2.00, "output": 10.00},  # xAI Grok grok-2 / grok-3 (similar to GPT-4o tier)
     "local":     {"input": 0.00, "output": 0.00},  # runs on your own machine
 }
+
+
+
+def cost_rates(provider: str = "", model: str = "") -> Dict[str, float]:
+    """Input/output USD per million tokens for a provider, per model on Claude.
+
+    Claude prices differ a lot by model (Haiku $1/$5 up to Fable $10/$50), so
+    the Anthropic entry above is only a fallback for unknown model names."""
+    provider = (provider or PROVIDER or "").lower()
+    if not model and provider == (PROVIDER or "").lower():
+        model = MODEL
+    if provider == "anthropic":
+        try:
+            from claude_provider import CLAUDE_PRICING
+            r = CLAUDE_PRICING.get(model or "")
+            if r:
+                return {"input": r["input"], "output": r["output"]}
+        except Exception:
+            pass
+    return dict(COST_RATES.get(provider, {"input": 0.27, "output": 1.10}))
+
 
 # ── DAG construction parameters ───────────────────────────────────────────────
 SEED_QUERIES: int = int(os.getenv("SEED_QUERIES", "5"))

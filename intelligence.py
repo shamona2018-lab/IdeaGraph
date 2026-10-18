@@ -763,6 +763,7 @@ def compute_maturity(idea: Dict[str, Any], has_experiment: bool = False,
 def predict_run_cost(
     budget_usd: float, iterations: int,
     debate_enabled: bool = False, provider: str = "deepseek",
+    model: str = "",
 ) -> Dict[str, Any]:
     rates = {
         "deepseek":  {"input": 0.27, "output": 1.10},
@@ -773,6 +774,14 @@ def predict_run_cost(
         "anthropic": {"input": 3.00, "output": 15.00},  # Sonnet default
     }
     rate = rates.get(provider, rates["deepseek"])
+    if provider == "anthropic" and model:
+        try:
+            from claude_provider import CLAUDE_PRICING
+            if model in CLAUDE_PRICING:
+                rate = {"input": CLAUDE_PRICING[model]["input"],
+                        "output": CLAUDE_PRICING[model]["output"]}
+        except Exception:
+            pass
     dag_tokens = 3000
     per_cell_tokens = 4000
     cells_per_iter = 5

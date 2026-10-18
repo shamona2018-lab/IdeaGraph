@@ -230,7 +230,7 @@ class IdeaGraphPipeline:
         # Per-cell spend, measured as cells finish. Until the first iteration
         # ends we assume a cell is ~25k input + 6k output tokens at the
         # provider's rates (about $0.17 on Claude Sonnet, $0.01 on DeepSeek).
-        _rates = config.COST_RATES.get(config.PROVIDER, {"input": 0.27, "output": 1.10})
+        _rates = config.cost_rates()
         _cell_cost_guess = (25_000 * _rates["input"] + 6_000 * _rates["output"]) / 1_000_000
         _cells_done = 0
         _cells_spend = 0.0
