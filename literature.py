@@ -276,9 +276,18 @@ class LiteratureTool:
     def search(self, query: str, limit: int = 6, *, agent: str = "", purpose: str = "") -> List[Dict[str, Any]]:
         """Up to `limit` papers for `query`, closest first, each with a
         "similarity" to the query and "via" saying how it was found."""
+        return self.search_with_status(query, limit, agent=agent, purpose=purpose)[0]
+
+    def search_with_status(self, query: str, limit: int = 6, *, agent: str = "",
+                           purpose: str = "") -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        """search() plus its log entry: "via" (live | cache | web_search |
+        offline_index | none) and, for a live search, the sources that
+        "answered". The novelty label needs to know whether any source
+        answered, since an empty answer from a live source means "nothing
+        close" while an empty answer from a dead network means "unknown"."""
         q = _norm_query(query)
         if not q:
-            return []
+            return [], {"via": "none", "query": ""}
         key = _key(q, self.sources)
         entry: Dict[str, Any] = {"agent": agent, "purpose": purpose, "query": q, "t": round(time.time(), 2)}
         papers: Optional[List[Dict[str, Any]]] = None
@@ -326,7 +335,7 @@ class LiteratureTool:
         entry["top"] = papers[0]["title"][:120] if papers else ""
         with self._lock:
             self.log.append(entry)
-        return papers
+        return papers, dict(entry)
 
     def summary(self) -> Dict[str, Any]:
         with self._lock:
