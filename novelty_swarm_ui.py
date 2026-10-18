@@ -342,6 +342,166 @@ def label_of(cand: Dict[str, Any]) -> Dict[str, str]:
     return out
 
 
+# ── Idea map (Phase 2) ──────────────────────────────────────────────────────
+# The 7 x 3 MAP-Elites grid (models/archive.py) in plain words: what kind of
+# work an idea is, and how big a step it takes.
+MAP_ROWS: Tuple[Tuple[str, str], ...] = (
+    ("empirical_study", "Test it with an experiment"),
+    ("theoretical_analysis", "Explain it with theory"),
+    ("system_design", "Build a system"),
+    ("dataset_creation", "Make a new dataset"),
+    ("survey_meta_analysis", "Review what is known"),
+    ("tool_library", "Make a tool others use"),
+    ("interdisciplinary_bridge", "Bridge two fields"),
+)
+MAP_COLS: Tuple[Tuple[str, str], ...] = (
+    ("incremental", "Small step"), ("moderate", "Clear step"), ("substantial", "Big leap"),
+)
+
+
+def idea_map(cands: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Where each ranked idea sits on the grid. cells[(row, col)] lists
+    (rank, title, label key); ideas without a kind or step size are counted
+    in `unplaced`."""
+    rows = {r for r, _ in MAP_ROWS}
+    cols = {c for c, _ in MAP_COLS}
+    cells: Dict[Tuple[str, str], List[Tuple[int, str, str]]] = {}
+    unplaced = 0
+    for i, c in enumerate(cands or [], 1):
+        idea = c.get("idea") or {}
+        r, col = idea.get("methodology_type"), idea.get("novelty_level")
+        if r in rows and col in cols:
+            cells.setdefault((r, col), []).append((i, str(idea.get("title") or "Untitled"), label_of(c)["key"]))
+        else:
+            unplaced += 1
+    size = len(MAP_ROWS) * len(MAP_COLS)
+    return {"cells": cells, "filled": len(cells), "size": size,
+            "coverage": round(len(cells) / size, 4), "unplaced": unplaced}
+
+
+def idea_map_html(cands: List[Dict[str, Any]]) -> str:
+    """A compact grid that fits a phone: one row per kind of work, one
+    column per step size, each filled cell lists the idea numbers in it."""
+    m = idea_map(cands)
+    head = "".join(f'<th style="padding:4px 6px;font-weight:700;text-align:center">{html.escape(t)}</th>'
+                   for _, t in MAP_COLS)
+    body = []
+    for r, rt in MAP_ROWS:
+        tds = []
+        for col, _ in MAP_COLS:
+            ideas = m["cells"].get((r, col), [])
+            if ideas:
+                chips = " ".join(
+                    f'<span title="{html.escape(t)}" style="display:inline-block;background:#10b981;color:#fff;'
+                    f'border-radius:999px;padding:0 7px;margin:1px;font-weight:700">#{n}</span>'
+                    for n, t, _k in ideas[:6])
+                tds.append(f'<td style="background:#ecfdf5;border:1px solid #a7f3d0;padding:4px;text-align:center">'
+                           f'{chips}</td>')
+            else:
+                tds.append('<td style="background:#f8fafc;border:1px dashed #cbd5e1;padding:4px;'
+                           'text-align:center;color:#94a3b8">open</td>')
+        body.append(f'<tr><th style="padding:4px 6px;text-align:left;font-weight:600">{html.escape(rt)}</th>'
+                    + "".join(tds) + "</tr>")
+    note = (f'{m["filled"]} of {m["size"]} kinds of idea covered. Open cells are directions nobody '
+            'took in this run; run again or ask for one of them.')
+    return ('<div style="overflow-x:auto"><table style="border-collapse:separate;border-spacing:3px;'
+            'width:100%;font-size:12px;color:#0f172a;min-width:300px">'
+            f'<tr><th></th>{head}</tr>' + "".join(body) + '</table></div>'
+            f'<div style="font-size:12px;color:#475569;margin-top:2px">{html.escape(note)}</div>')
+
+
+def _render_gaps(st: Any, d: Dict[str, Any]) -> None:
+    gaps = d.get("gaps") or []
+    if not gaps:
+        return
+    with st.expander(f"🕳️ {len(gaps)} gap(s) found in the papers", expanded=False):
+        st.caption("Places where papers disagree, a combination nobody tried, or a thread that went "
+                   "quiet. \"Backed by papers\" means both sides cite a real paper the search returned; "
+                   "\"Hypothesised\" means no paper was found to back it yet.")
+        for g in gaps:
+            status = "Backed by papers" if str(g.get("status") or "") == "found" else "Hypothesised"
+            st.markdown(f"- **{html.escape(str(g.get('gap') or ''))}** · {status}"
+                        + (f"  \n  Test that would settle it: {html.escape(str(g['deciding_experiment']))}"
+                           if g.get("deciding_experiment") else "")
+                        + "".join(f"  \n  {html.escape(str(e.get('claim') or ''))} {_paper_link(e['paper'])}"
+                                  for e in (g.get("evidence") or [])[:3]
+                                  if isinstance(e, dict) and isinstance(e.get("paper"), dict)),
+                        unsafe_allow_html=True)
+
+
+# ── Lineage learning (Phase 2) ───────────────────────────────────────────────
+
+def lineage_track(st: Any, d: Dict[str, Any], c: Dict[str, Any], action: str) -> bool:
+    """Record what the person did with an idea (save, export, share, keep,
+    upvote, dismiss) so the operators behind kept ideas rank higher next
+    time. Demo runs and runs that were not recorded are skipped."""
+    run_id = d.get("lineage_run_id")
+    if not run_id or is_demo_result(d):
+        return False
+    try:
+        import lineage
+        title = (c.get("idea") or {}).get("title") or ""
+        return lineage.record_outcome_by_title(title, run_id, action, st.session_state.get("user_id"))
+    except Exception:  # noqa: BLE001 — learning is a bonus, never a failure
+        return False
+
+
+def lineage_weights_for(user_id: Any) -> Optional[Dict[str, float]]:
+    """This person's operator weights, or None when they have no history yet."""
+    if not user_id:
+        return None
+    try:
+        import lineage
+        w = lineage.operator_weights(int(user_id))
+    except Exception:  # noqa: BLE001
+        return None
+    return w if any(abs(v - 1.0) > 1e-6 for v in w.values()) else None
+
+
+def record_lineage_run(result: Any, d_out: Dict[str, Any], user_id: Any) -> None:
+    """Remember where each idea of a real run came from."""
+    if d_out.get("demo"):
+        return
+    try:
+        import uuid
+        import lineage
+        run_id = "swarm-" + uuid.uuid4().hex[:12]
+        lineage.record_run(result, run_id, int(user_id) if user_id else None)
+        d_out["lineage_run_id"] = run_id
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# ── Agent panel engine (novelty_agents, PR #23) ──────────────────────────────
+
+AGENT_PRESETS: Dict[str, Dict[str, Any]] = {
+    "quick": {"n_angles": 3, "n_gaps": 2, "n_analogy": 1, "n_triz": 1, "keep": 8, "method_top_k": 3,
+              "synth_pairs": 1},
+    "balanced": {},
+    "deep": {"rounds": 2, "keep": 16, "method_top_k": 6, "synth_pairs": 3},
+}
+
+
+def agents_config_for(preset_id: str) -> Any:
+    import novelty_agents as na
+    return na.AgentsConfig(**AGENT_PRESETS.get(preset_id, {}))
+
+
+def normalize_agents_result(d: Dict[str, Any]) -> Dict[str, Any]:
+    """The agent panel stamps cards on the idea; copy them where the cards look."""
+    from idea_cards import first_sentence
+    for c in d.get("candidates") or []:
+        idea = c.get("idea") or {}
+        if not c.get("why_new"):
+            src = idea.get("why_new") or idea.get("plain_summary") or c.get("why_novel") or ""
+            c["why_new"] = first_sentence(str(src)) if src else ""
+        if not c.get("routes") and idea.get("method_routes"):
+            c["routes"] = list(idea["method_routes"])
+        if not c.get("plain_summary") and idea.get("plain_summary"):
+            c["plain_summary"] = idea["plain_summary"]
+    return d
+
+
 def _paper_link(p_: Dict[str, Any]) -> str:
     t = html.escape(str(p_.get("title") or "paper"))
     url = safe_url(p_.get("url"))
@@ -396,7 +556,8 @@ def _share_row(st: Any, d: Dict[str, Any], c: Dict[str, Any], key: str) -> None:
     slug = re.sub(r"[^a-z0-9]+", "_", str(idea.get("title") or "idea").lower())[:40].strip("_") or "idea"
     b1, b2, b3 = st.columns(3)
     b1.download_button("📥 Download", data=text, file_name=f"ideagraph_{slug}.md",
-                       mime="text/markdown", use_container_width=True, key=f"{key}_dl")
+                       mime="text/markdown", use_container_width=True, key=f"{key}_dl",
+                       on_click=lineage_track, args=(st, d, c, "export"))
     with b2.popover("📋 Copy", use_container_width=True):
         st.caption("Copy with the button at the top right of the box.")
         st.code(text, language="markdown")
@@ -409,6 +570,7 @@ def _share_row(st: Any, d: Dict[str, Any], c: Dict[str, Any], key: str) -> None:
                   help="Log in to create a public link to this idea.")
     elif b3.button("🔗 Share link", use_container_width=True, key=f"{key}_share",
                    help="Creates a public page for this idea with a dated novelty check."):
+        lineage_track(st, d, c, "share")
         try:
             import sharing
             st.session_state[f"{key}_url"] = sharing.create_share_url(int(uid), dict(idea), d.get("topic", ""))
@@ -471,7 +633,8 @@ def _render_best_idea(st: Any, d: Dict[str, Any]) -> None:
     text = idea_share_text(d.get("topic", ""), c)
     b1, b2, b3 = st.columns(3)
     b1.download_button("📥 Download this idea", data=text, file_name="ideagraph_best_idea.md",
-                       mime="text/markdown", use_container_width=True, key="_swarm_best_dl")
+                       mime="text/markdown", use_container_width=True, key="_swarm_best_dl",
+                       on_click=lineage_track, args=(st, d, c, "export"))
     with b2.popover("📋 Copy to share", use_container_width=True):
         st.caption("Copy with the button at the top right of the box.")
         st.code(text, language="markdown")
@@ -484,6 +647,7 @@ def _render_best_idea(st: Any, d: Dict[str, Any]) -> None:
                   help="Log in to create a public link to this idea.")
     elif b3.button("🔗 Share link", use_container_width=True, key="_swarm_best_share",
                    help="Creates a public page for this idea with a dated novelty check."):
+        lineage_track(st, d, c, "share")
         try:
             import sharing
             st.session_state["_swarm_best_url"] = sharing.create_share_url(int(uid), dict(idea), d.get("topic", ""))
@@ -557,6 +721,12 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         format_func=lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}",
         key="_swarm_preset", **_preset_kw,
     )
+    engine_agents = st.toggle(
+        "🧪 Agent panel with gap mining (experimental)", value=False, key="_swarm_engine_agents",
+        help="Nine named agents instead of the twelve-operator swarm: a Gap Miner reads real papers for "
+             "contradictions and untried combinations, four judges score each idea and an idea that "
+             "splits them but looks new is kept, and losing ideas are kept as seeds. Not yet the "
+             "default: it has not beaten the standard swarm in a fair test.")
 
     # The Advanced widgets are keyed per preset. A changed key is a new widget
     # to Streamlit, so switching presets always shows that preset's defaults;
@@ -647,10 +817,15 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             cfg.diversity_lambda = None
         elif cfg.diversity_lambda is None:
             cfg.diversity_lambda = 0.75
-    st.caption(
-        f"{len(cfg.skills)} agents · {cfg.n_per_skill} idea(s) each · {cfg.rounds} round(s) · "
-        f"≈ {estimate_calls(cfg)} LLM calls"
-    )
+    if engine_agents:
+        import novelty_agents as _na
+        acfg = agents_config_for(preset)
+        st.caption(f"9 named agents · {acfg.rounds} round(s) · ≈ {_na.estimate_calls(acfg)} LLM calls")
+    else:
+        st.caption(
+            f"{len(cfg.skills)} agents · {cfg.n_per_skill} idea(s) each · {cfg.rounds} round(s) · "
+            f"≈ {estimate_calls(cfg)} LLM calls"
+        )
 
     ready = provider_ready()
     if not ready:
@@ -736,12 +911,22 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             produced = False
             try:
                 client = demo_client() if demo else _AUTOLOAD
-                if cfg.learn and cfg.ledger_path is None:
-                    import swarm_ledger
-                    cfg.ledger_path = swarm_ledger.default_path(demo=bool(demo))
-                result = run_swarm(topic.strip(), cfg, claude_client=client, on_event=on_event)
-                d_out = result.to_dict()
+                uid_run = st.session_state.get("user_id")
+                if engine_agents:
+                    import novelty_agents as _na
+                    result = _na.run_novelty_agents(topic.strip(), agents_config_for(preset),
+                                                    claude_client=client, on_event=on_event)
+                    d_out = normalize_agents_result(result.to_dict())
+                else:
+                    if cfg.learn and cfg.ledger_path is None:
+                        import swarm_ledger
+                        cfg.ledger_path = swarm_ledger.default_path(demo=bool(demo))
+                    if cfg.learn and not demo:
+                        cfg.operator_weights = lineage_weights_for(uid_run)
+                    result = run_swarm(topic.strip(), cfg, claude_client=client, on_event=on_event)
+                    d_out = result.to_dict()
                 d_out["demo"] = bool(demo)
+                record_lineage_run(result, d_out, uid_run)
                 st.session_state["_swarm_result"] = d_out
                 produced = bool(result.candidates)
                 if result.error and not result.candidates:
@@ -799,6 +984,10 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                     "Switch on **Demo mode** above and launch again. No key needed.")
         return
     _render_best_idea(st, d)
+    if d.get("candidates"):
+        with st.expander("🗺️ Idea map: what kind of idea each one is", expanded=True):
+            st.markdown(idea_map_html(d["candidates"]), unsafe_allow_html=True)
+    _render_gaps(st, d)
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Ranked ideas", s["ideas"])
     m2.metric("Agents", f"{s['agents_ok']} ok", delta=(f"-{s['agents_failed']} failed" if s["agents_failed"] else None),
@@ -981,10 +1170,13 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             if allow_add and b_add.button("➕ Add this idea to the session", key=f"_swarm_add_{i}",
                                           use_container_width=True):
                 ideas.append(dict(idea))
+                lineage_track(st, d, c, "keep")
                 st.success("Added. It now shows in the Ideas tab with its swarm metadata.")
             if b_up.button("👍", key=f"_swarm_up_{i}", use_container_width=True, help="Useful"):
+                lineage_track(st, d, c, "upvote")
                 _record_feedback(st, d, idea.get("title", ""), "useful", skill=c.get("skill", ""))
             if b_down.button("👎", key=f"_swarm_down_{i}", use_container_width=True, help="Not useful"):
+                lineage_track(st, d, c, "dismiss")
                 _record_feedback(st, d, idea.get("title", ""), "not_useful", skill=c.get("skill", ""))
 
     _render_run_feedback(st, d)

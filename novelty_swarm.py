@@ -151,9 +151,17 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
     SwarmSkill("stakeholder_pareto", "Stakeholder Pareto", "🤹", "stakeholder_pareto_ideation",
                "stakeholder_pareto_batch", "S",
                "finds a design where every stakeholder measurably wins"),
+    # Opt-in operators (creative_ops.py): not in DEFAULT_SKILLS until a paid
+    # benchmark shows they beat the v2 line-up.
+    SwarmSkill("scamper", "SCAMPER", "🛠️", "creative_ops", "scamper_batch", "J",
+               "applies one SCAMPER move (substitute, combine, adapt, modify, other use, eliminate, reverse)"),
+    SwarmSkill("option_matrix", "Option matrix", "🔢", "creative_ops", "option_matrix_batch", "O",
+               "splits the problem into design dimensions and builds from combinations nobody tries"),
 ]}
 
-DEFAULT_SKILLS: Tuple[str, ...] = tuple(SKILLS.keys())
+OPT_IN_SKILLS: Tuple[str, ...] = ("scamper", "option_matrix")
+# The benchmarked line-up (v2, PRs #19/#20). New skills join it only after a benchmark.
+DEFAULT_SKILLS: Tuple[str, ...] = tuple(k for k in SKILLS if k not in OPT_IN_SKILLS)
 CROSSOVER_SKILL_ID = "crossover"
 
 # Composite weights. prior_art only counts when it ran; weights renormalise.
@@ -205,6 +213,11 @@ class SwarmConfig:
     routes_top_k: int = 0               # 3 method routes + a plain summary for the top k (one call each)
     card_model: Optional[str] = "claude-haiku-4-5"   # cheaper model for card calls when the provider has it
     stream_previews: bool = True        # scout events carry their ideas so the UI can show them at once
+    # Lineage learning (lineage.py): operator -> weight from what this person
+    # saved, shared or dismissed before. None = off. The nudge is at most
+    # ±lineage_strength on the 0..1 composite, and 0 when there is no history.
+    operator_weights: Optional[Dict[str, float]] = None
+    lineage_strength: float = 0.1
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -2229,6 +2242,23 @@ def run_swarm(
                 pruned_n += 1
         emit("ground", f"{k_g - len(failing)} of {k_g} top idea(s) pass the gate"
                        + (f"; pruned {pruned_n}" if pruned_n else ""))
+
+    # ── Lineage nudge: operators whose ideas this person keeps rank a bit higher
+    if cfg.operator_weights:
+        try:
+            import lineage
+            nudged = 0
+            for c in kept:
+                b = lineage.selection_bonus(lineage.operator_of(c), cfg.operator_weights,
+                                            strength=float(cfg.lineage_strength))
+                if b:
+                    c.scores["lineage_bonus"] = b
+                    c.composite = round(max(0.0, min(1.0, c.composite + b)), 4)
+                    nudged += 1
+            if nudged:
+                emit("learn", f"Your saves and shares nudged {nudged} idea(s) in the ranking")
+        except Exception as e:  # noqa: BLE001 — learning is a bonus, never a failure
+            emit("learn", f"could not apply lineage weights: {type(e).__name__}", ok=False)
 
     # ── Final ranking with a small coverage bonus ───────────────────────
     kept.sort(key=lambda c: c.composite, reverse=True)

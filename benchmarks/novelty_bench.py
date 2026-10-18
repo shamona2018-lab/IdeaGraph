@@ -251,6 +251,13 @@ def arm_config(arm: str) -> SwarmConfig:
         return SwarmConfig(n_per_skill=2, rounds=1, judge=True, critic=False, prior_art=False,
                            crossover_pairs=2, plan=True, review_top_k=3, revise=True,
                            diversity_lambda=0.75)
+    if arm == "v2ops":
+        # v2 plus the two opt-in operators from Phase 2 (SCAMPER, option
+        # matrix): tests whether new creative moves widen the idea map.
+        cfg = arm_config("v2")
+        from novelty_swarm import DEFAULT_SKILLS, OPT_IN_SKILLS
+        cfg.skills = tuple(DEFAULT_SKILLS) + tuple(OPT_IN_SKILLS)
+        return cfg
     if arm == "v3":
         # Balanced as of PR #16: v2 + obvious-idea fence, top-4 tournament, one
         # generation of evolution and offline nearest-paper evidence. Pinned.
@@ -277,7 +284,7 @@ def arm_config(arm: str) -> SwarmConfig:
 
 
 AGENT_ARMS = ("agents", "agents2")
-ARMS = ("v1", "v2", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
+ARMS = ("v1", "v2", "v2ops", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
 
 
 def agents_config(arm: str) -> Any:
