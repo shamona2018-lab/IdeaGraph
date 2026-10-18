@@ -23,6 +23,7 @@ services:
       DATABASE_URL: postgresql://ideagraph:ideagraph@postgres:5432/ideagraph
       API_ALLOWED_ORIGINS: http://localhost:8510,http://localhost:3000
       LOG_LEVEL: INFO
+      PORT: "8510"                    # pin it so a PORT in .env cannot break the 8510 mapping
     ports:
       - "8510:8510"
     depends_on:

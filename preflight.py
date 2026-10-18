@@ -12,6 +12,12 @@ Every check is PASS, WARN or FAIL with a one-line fix. Exit code is 1 when
 any check FAILs (2 when --strict and anything WARNs), so it slots into CI
 and container entrypoints.
 
+Production-hardening checks: visitors never see tracebacks
+(.streamlit/config.toml client.showErrorDetails), XSRF protection stays on,
+per-user run limits (IDEAGRAPH_RUNS_PER_HOUR, enforced by run_guard.py) are
+not disabled, and .dockerignore keeps .env, the local database and session
+tokens out of the image.
+
 The checks never print secret values, only whether they are set.
 
 Public API:
@@ -25,6 +31,7 @@ import importlib
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -55,6 +62,11 @@ PROVIDER_KEYS: Dict[str, tuple] = {
 }
 LITERATURE_HOSTS = ("export.arxiv.org", "api.semanticscholar.org", "api.openalex.org")
 SECRET_FILES = ("data/.session_recovery.json", "data/.remember_token.json", ".env")
+# Paths that must never be copied into the Docker image (secrets, per-user
+# state, the local database). Checked against .dockerignore.
+DOCKER_MUST_EXCLUDE = (".env", "data/ideagraph.db", "data/.session_recovery.json",
+                       "data/.remember_token.json")
+HIDDEN_ERROR_DETAILS = {"none", "type"}
 
 
 @dataclass
@@ -235,6 +247,132 @@ def check_secret_hygiene(root: Path) -> List[Check]:
     return out
 
 
+def _load_toml(path: Path) -> Dict[str, Any]:
+    try:
+        import tomllib  # Python 3.11+
+    except ModuleNotFoundError:  # pragma: no cover
+        import tomli as tomllib  # type: ignore
+    with open(path, "rb") as fh:
+        return tomllib.load(fh)
+
+
+def check_streamlit_config(root: Path, env: Mapping[str, str], production: bool) -> List[Check]:
+    """Visitors must not see tracebacks; XSRF protection must stay on."""
+    out: List[Check] = []
+    path = root / ".streamlit" / "config.toml"
+    cfg: Dict[str, Any] = {}
+    if path.exists():
+        try:
+            cfg = _load_toml(path)
+        except Exception as e:  # noqa: BLE001
+            return [Check("st:config", FAIL, ".streamlit/config.toml does not parse",
+                          f"{type(e).__name__}: {str(e)[:120]}", "Fix the TOML syntax")]
+    bad = FAIL if production else WARN
+    # Env vars override config.toml (Streamlit reads STREAMLIT_<SECTION>_<OPTION>).
+    details = env.get("STREAMLIT_CLIENT_SHOW_ERROR_DETAILS")
+    source = "STREAMLIT_CLIENT_SHOW_ERROR_DETAILS"
+    if details is None:
+        details, source = cfg.get("client", {}).get("showErrorDetails", "full"), "config.toml"
+    details_s = str(details).strip().strip('"').lower()
+    if details_s in HIDDEN_ERROR_DETAILS:
+        out.append(Check("st:errors", PASS, f"Error details hidden from visitors ({details_s})"))
+    else:
+        out.append(Check("st:errors", bad, "Visitors would see tracebacks",
+                         f"client.showErrorDetails = {details_s} (from {source}).",
+                         'Set showErrorDetails = "none" under [client] in .streamlit/config.toml '
+                         "and unset STREAMLIT_CLIENT_SHOW_ERROR_DETAILS in production"))
+    xsrf = env.get("STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION")
+    xsrf_on = (str(xsrf).strip().lower() not in {"false", "0", "no"} if xsrf is not None
+               else cfg.get("server", {}).get("enableXsrfProtection", True) is not False)
+    out.append(Check("st:xsrf", PASS, "XSRF protection on") if xsrf_on else
+               Check("st:xsrf", bad, "XSRF protection is off", "",
+                     "Remove enableXsrfProtection = false / STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION"))
+    return out
+
+
+def _env_limit(env: Mapping[str, str], name: str) -> Optional[int]:
+    raw = (env.get(name) or "").strip()
+    if not raw:
+        return None
+    try:
+        return int(float(raw))
+    except ValueError:
+        return None
+
+
+def check_rate_limit(env: Mapping[str, str], production: bool) -> Check:
+    """run_guard's per-user run limit should be on for a public deployment."""
+    import run_guard
+    effective = {k: run_guard.runs_per_hour(k, env) for k in ("swarm", "pipeline")}
+    disabled = [k for k, v in effective.items() if v <= 0]
+    if not disabled:
+        shown = ", ".join(f"{k} {v}/h" for k, v in effective.items())
+        return Check("ratelimit", PASS, f"Per-user run limits on ({shown})")
+    return Check("ratelimit", WARN if production else PASS,
+                 f"Run limit disabled for: {', '.join(disabled)}",
+                 "One visitor could spend your whole LLM budget." if production else "Fine for local use.",
+                 "Set IDEAGRAPH_RUNS_PER_HOUR (default 30) to a positive number in production")
+
+
+def _dockerignore_regex(pattern: str) -> "re.Pattern[str]":
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out += "(?:.*/)?"
+            i += 3
+        elif pattern.startswith("**", i):
+            out += ".*"
+            i += 2
+        elif pattern[i] == "*":
+            out += "[^/]*"
+            i += 1
+        elif pattern[i] == "?":
+            out += "[^/]"
+            i += 1
+        else:
+            out += re.escape(pattern[i])
+            i += 1
+    return re.compile(out + r"\Z")
+
+
+def dockerignore_excludes(rules: Iterable[str], rel: str) -> bool:
+    """Approximate Docker's .dockerignore matching (root-anchored, last rule
+    wins, a matching directory excludes its contents)."""
+    parts = rel.strip("/").split("/")
+    candidates = ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
+    excluded = False
+    for line in rules:
+        pat = line.strip()
+        if not pat or pat.startswith("#"):
+            continue
+        negate = pat.startswith("!")
+        pat = pat[1:] if negate else pat
+        pat = pat.strip().strip("/")
+        if pat.startswith("./"):
+            pat = pat[2:]
+        rx = _dockerignore_regex(pat)
+        if any(rx.match(c) for c in candidates):
+            excluded = not negate
+    return excluded
+
+
+def check_dockerignore(root: Path, production: bool) -> Check:
+    if not (root / "Dockerfile").exists():
+        return Check("dockerignore", PASS, "No Dockerfile; .dockerignore not needed")
+    path = root / ".dockerignore"
+    bad = FAIL if production else WARN
+    if not path.exists():
+        return Check("dockerignore", bad, "No .dockerignore next to the Dockerfile",
+                     "`COPY . /app` would bake .env and the local database into the image.",
+                     "Restore .dockerignore (it must list .env and **/*.db)")
+    rules = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    leaks = [rel for rel in DOCKER_MUST_EXCLUDE if not dockerignore_excludes(rules, rel)]
+    if not leaks:
+        return Check("dockerignore", PASS, ".dockerignore keeps secrets and local data out of the image")
+    return Check("dockerignore", bad, ".dockerignore lets private files into the image", ", ".join(leaks),
+                 "Add .env, **/*.db, data/.session_recovery.json and data/.remember_token.json to .dockerignore")
+
+
 def check_network(hosts: Iterable[str] = LITERATURE_HOSTS, timeout: float = 8.0) -> List[Check]:
     out: List[Check] = []
     try:
@@ -274,6 +412,9 @@ def run_checks(production: bool = False, network: bool = False,
     checks.append(check_admin(env, production))
     checks.append(check_billing(env))
     checks += check_secret_hygiene(root)
+    checks += check_streamlit_config(root, env, production)
+    checks.append(check_rate_limit(env, production))
+    checks.append(check_dockerignore(root, production))
     if network:
         checks += check_network()
     return checks

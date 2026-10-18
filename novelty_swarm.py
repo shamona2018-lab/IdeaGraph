@@ -33,6 +33,26 @@ This module does that over the existing skills, without rewriting them:
                small skill-coverage bonus so the top of the list spans
                operators instead of one skill's echoes.
 
+Optional frontier stages (off by default; the Balanced and Frontier
+presets in novelty_swarm_ui switch them on):
+
+  strategist   one call maps the topic into distinct angles of attack, each
+               naming a settled assumption to break and a far domain to
+               borrow from. Scouts are spread across the angles so twelve
+               agents do not converge on the same obvious idea.
+  reviewer     the top-k ideas get a supervisor-panel novelty review (the
+               rubric of the novelty-review skill): proceed / revise / stop,
+               a scorecard, the nearest competitor, the strongest latent
+               contribution, and concrete threats with fixes (cheap baseline
+               that would win, no falsification criterion, too few arms,
+               undefined core mechanism).
+  reviser      rewrites each reviewed idea to answer its threats and adds a
+               falsification criterion and the baseline to beat. The rewrite
+               is judged again and only replaces the original when it scores
+               at least as well.
+  diversify    final order by maximal marginal relevance: each next pick
+               trades score against similarity to the ideas already shown.
+
 Every candidate carries execution_meta["swarm"] with its skill, round,
 parents, all scores and a one-paragraph "why novel" built from the
 operator, the critic verdict and the prior-art verdict.
@@ -139,6 +159,10 @@ class SwarmConfig:
     dedupe_threshold: float = 0.80
     seed: Optional[int] = None
     weights: Dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    plan: bool = False                  # strategist maps the topic into angles first
+    review_top_k: int = 0               # novelty-review the top k ideas (0 = off)
+    revise: bool = True                 # rewrite reviewed ideas to answer their threats
+    diversity_lambda: Optional[float] = None   # MMR final order; None keeps score order
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -155,6 +179,9 @@ class SwarmCandidate:
     why_novel: str = ""
     duplicate_of: Optional[str] = None
     notes: List[str] = field(default_factory=list)
+    angle: str = ""
+    review: Dict[str, Any] = field(default_factory=dict)
+    revised: bool = False
 
     @property
     def title(self) -> str:
@@ -189,6 +216,7 @@ class SwarmResult:
     judge_mode: str = "heuristic"       # "llm" | "heuristic"
     config: Dict[str, Any] = field(default_factory=dict)
     error: Optional[str] = None
+    angles: List[Dict[str, str]] = field(default_factory=list)
 
     @property
     def ideas(self) -> List[Dict[str, Any]]:
@@ -206,6 +234,7 @@ class SwarmResult:
             "judge_mode": self.judge_mode,
             "config": dict(self.config),
             "error": self.error,
+            "angles": list(self.angles),
         }
 
 
@@ -327,7 +356,7 @@ class _ErrorRecorder:
 
 
 def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
-               rnd: int) -> Tuple[List[SwarmCandidate], Optional[str], float]:
+               rnd: int, angle: str = "", base_topic: str = "") -> Tuple[List[SwarmCandidate], Optional[str], float]:
     t0 = time.time()
     rec = _ErrorRecorder(client)
     try:
@@ -344,7 +373,13 @@ def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
             continue
         if not d.get("source_strategy"):
             d["source_strategy"] = skill.code
-        out.append(SwarmCandidate(idea=d, skill=skill.id, round=rnd))
+        if angle:
+            d.setdefault("swarm_angle", angle)
+            # Skills stamp the topic they were given; keep the user's topic on
+            # the idea and the angle in its own field.
+            if base_topic and d.get("topic") == topic:
+                d["topic"] = base_topic
+        out.append(SwarmCandidate(idea=d, skill=skill.id, round=rnd, angle=angle))
     if not out:
         why = rec.last_error or "empty or unparseable answer"
         return out, f"returned 0 ideas: {why}", time.time() - t0
@@ -393,6 +428,11 @@ _JUDGE_SYSTEM = (
 
 
 def _judge_prompt(idea: Dict[str, Any], topic: str) -> str:
+    extra = ""
+    if idea.get("falsification_criterion"):
+        extra += f"Falsification criterion: {idea['falsification_criterion']}\n"
+    if idea.get("baseline_to_beat"):
+        extra += f"Baseline to beat: {idea['baseline_to_beat']}\n"
     return (
         f"Topic: {topic}\n\n"
         f"Title: {idea.get('title','')}\n"
@@ -401,6 +441,7 @@ def _judge_prompt(idea: Dict[str, Any], topic: str) -> str:
         f"Method: {idea.get('method','')}\n"
         f"Expected outcome: {idea.get('expected_outcome','')}\n"
         f"Risks: {idea.get('risk_assessment','')}\n"
+        + extra
     )
 
 
@@ -508,6 +549,229 @@ def allocate(stats: Dict[str, SkillStats], skills: List[str], total: int,
     return base
 
 
+# ── Strategist (optional) ────────────────────────────────────────────────────
+
+_STRATEGIST_SYSTEM = (
+    "You are the strategist agent of a research-ideation swarm. Before any "
+    "idea is written you map where the non-obvious ideas on a topic hide. "
+    "Each angle of attack must question one assumption the field treats as "
+    "settled and name one distant field whose working mechanism might "
+    "transfer. Angles must not overlap, and none may be the obvious next "
+    "paper everyone in the field is already writing."
+)
+
+
+def _strategist_prompt(topic: str, n: int) -> str:
+    return (
+        f"Topic: {topic}\n\n"
+        f"Propose {n} distinct angles of attack on this topic.\n"
+        "Return JSON:\n"
+        '{"angles": [{"angle": "<a one-line angle of attack>", '
+        '"assumption_to_break": "<the settled assumption this angle questions>", '
+        '"far_domain": "<a distant field whose mechanism may transfer>"}, ...]}'
+    )
+
+
+def plan_angles(topic: str, client: Any, n: int) -> List[Dict[str, str]]:
+    """One strategist call → up to n angles. Empty list on any failure, so
+    the swarm simply scouts the bare topic."""
+    if n <= 0 or not _client_ready(client):
+        return []
+    try:
+        resp = client.call(system=_STRATEGIST_SYSTEM, user=_strategist_prompt(topic, n),
+                           max_tokens=700, temperature=0.8, json_mode=True)
+    except Exception:  # noqa: BLE001
+        return []
+    if not getattr(resp, "success", False):
+        return []
+    obj = _parse_json(getattr(resp, "text", "") or "") or {}
+    out: List[Dict[str, str]] = []
+    seen: set = set()
+    for a in obj.get("angles") or []:
+        if not isinstance(a, dict):
+            continue
+        angle = re.sub(r"\s+", " ", str(a.get("angle") or "")).strip()
+        if not angle or angle.lower() in seen:
+            continue
+        seen.add(angle.lower())
+        out.append({
+            "angle": angle[:200],
+            "assumption_to_break": re.sub(r"\s+", " ", str(a.get("assumption_to_break") or "")).strip()[:200],
+            "far_domain": re.sub(r"\s+", " ", str(a.get("far_domain") or "")).strip()[:80],
+        })
+        if len(out) >= n:
+            break
+    return out
+
+
+def angled_topic(topic: str, angle: Optional[Dict[str, str]]) -> str:
+    """The topic string a scout sees when it is assigned an angle."""
+    if not angle:
+        return topic
+    bits = [f"angle: {angle['angle']}"]
+    if angle.get("assumption_to_break"):
+        bits.append(f"question the assumption that {angle['assumption_to_break']}")
+    if angle.get("far_domain"):
+        bits.append(f"consider borrowing from {angle['far_domain']}")
+    return f"{topic} ({'; '.join(bits)})"
+
+
+# ── Novelty reviewer + reviser (optional) ────────────────────────────────────
+# The reviewer applies the supervisor-panel rubric of the novelty-review
+# skill to a single idea: verdict first, a scorecard, the nearest
+# competitor, where the real contribution lives, and threats that each come
+# with a concrete fix. The reviser then answers those threats.
+
+REVIEW_VERDICTS: Tuple[str, ...] = ("proceed", "revise", "stop")
+REVIEW_AXES: Tuple[str, ...] = ("problem_novelty", "method_novelty", "artifact_novelty", "feasibility_risk")
+STOP_PENALTY = 0.85        # a "stop" verdict that no revision rescued demotes the idea
+
+_REVIEW_SYSTEM = (
+    "You are a supervisor panel reviewing one research idea for novelty, as "
+    "an area chair would before a student commits a year to it. Be specific "
+    "and skeptical; every criticism must be checkable. Look hard for these "
+    "failure modes: the core mechanism is described but never defined; a "
+    "cheap baseline (retrieval, an off-the-shelf model, prompting with no "
+    "training, a simple heuristic) would plausibly match it; too few "
+    "experimental arms to isolate the claimed effect; a hypothesis with no "
+    "falsification criterion or margin; a metric that is invalid for this "
+    "setting; no dataset size or statistics. Name the nearest existing work "
+    "you know of, and say where the strongest contribution actually lives "
+    "(it is often a dataset, benchmark or evaluation artifact rather than "
+    "the headline method). Verdict: proceed, revise or stop. "
+    "Scorecard values are 0.0 to 1.0; for feasibility_risk higher means riskier."
+)
+
+
+def _review_prompt(idea: Dict[str, Any], topic: str) -> str:
+    return (
+        _judge_prompt(idea, topic)
+        + "\nReturn JSON:\n"
+        '{"verdict": "<one of: proceed, revise, stop>", '
+        '"problem_novelty": <0..1 problem novelty>, "method_novelty": <0..1 method novelty>, '
+        '"artifact_novelty": <0..1 artifact novelty>, "feasibility_risk": <0..1 feasibility risk>, '
+        '"nearest_competitor": "<the closest existing work and how it differs>", '
+        '"strongest_contribution": "<where the real novelty of this idea lives>", '
+        '"threats": [{"threat": "<a specific weakness>", "fix": "<a concrete fix>"}, ...], '
+        '"reframed_claim": "<the novelty claim rewritten to what survives review>"}'
+    )
+
+
+def review_candidate(cand: SwarmCandidate, topic: str, client: Any) -> Optional[Dict[str, Any]]:
+    """One reviewer call. Returns a normalised review dict or None."""
+    if not _client_ready(client):
+        return None
+    try:
+        resp = client.call(system=_REVIEW_SYSTEM, user=_review_prompt(cand.idea, topic),
+                           max_tokens=900, temperature=0.3, json_mode=True)
+    except Exception as e:  # noqa: BLE001
+        cand.notes.append(f"review failed: {type(e).__name__}")
+        return None
+    if not getattr(resp, "success", False):
+        return None
+    obj = _parse_json(getattr(resp, "text", "") or "")
+    if not obj:
+        return None
+    verdict = str(obj.get("verdict") or "").strip().lower()
+    if verdict not in REVIEW_VERDICTS:
+        verdict = "revise"
+    threats = []
+    for t in obj.get("threats") or []:
+        if isinstance(t, dict) and str(t.get("threat") or "").strip():
+            threats.append({"threat": str(t["threat"]).strip()[:300],
+                            "fix": str(t.get("fix") or "").strip()[:300]})
+    review: Dict[str, Any] = {"verdict": verdict, "threats": threats[:5]}
+    for k in REVIEW_AXES:
+        if k in obj:
+            review[k] = round(_unit(obj.get(k)), 4)
+    for k in ("nearest_competitor", "strongest_contribution", "reframed_claim"):
+        v = str(obj.get(k) or "").strip()
+        if v:
+            review[k] = v[:400]
+    return review
+
+
+_REVISE_SYSTEM = (
+    "You are the reviser agent of a research-ideation swarm. Rewrite the "
+    "idea so it survives the review: answer every threat with a concrete "
+    "change, define the core mechanism, add a falsification criterion with "
+    "a number, and name the strongest cheap baseline it must beat. Keep the "
+    "original creative core; do not retreat to a safer, more ordinary idea."
+)
+
+
+def _revise_prompt(idea: Dict[str, Any], review: Dict[str, Any], topic: str) -> str:
+    threats = "\n".join(f"- {t['threat']} → fix: {t.get('fix','')}" for t in review.get("threats") or [])
+    return (
+        _judge_prompt(idea, topic)
+        + f"\nReview verdict: {review.get('verdict','revise')}\n"
+        + (f"Reframed claim: {review['reframed_claim']}\n" if review.get("reframed_claim") else "")
+        + (f"Nearest competitor: {review['nearest_competitor']}\n" if review.get("nearest_competitor") else "")
+        + f"Threats:\n{threats or '- none listed'}\n\n"
+        "Return JSON:\n"
+        '{"title": "<revised title>", "motivation": "<revised motivation>", '
+        '"hypothesis": "<revised hypothesis>", "method": "<revised method with the core mechanism defined>", '
+        '"expected_outcome": "<revised expected outcome>", "risk_assessment": "<revised risks and controls>", '
+        '"falsification_criterion": "<the measurable result that would refute the hypothesis>", '
+        '"baseline_to_beat": "<the strongest cheap baseline and why it may fail>", '
+        '"changes_made": "<one sentence on what changed and why>"}'
+    )
+
+
+_REVISION_FIELDS = ("title", "motivation", "hypothesis", "method", "expected_outcome",
+                    "risk_assessment", "falsification_criterion", "baseline_to_beat")
+
+
+def revise_candidate(cand: SwarmCandidate, review: Dict[str, Any], topic: str,
+                     client: Any) -> Optional[Dict[str, Any]]:
+    """One reviser call → a new idea dict (original fields kept where the
+    reviser returned nothing), or None."""
+    if not _client_ready(client):
+        return None
+    try:
+        resp = client.call(system=_REVISE_SYSTEM, user=_revise_prompt(cand.idea, review, topic),
+                           max_tokens=1200, temperature=0.5, json_mode=True)
+    except Exception as e:  # noqa: BLE001
+        cand.notes.append(f"revision failed: {type(e).__name__}")
+        return None
+    if not getattr(resp, "success", False):
+        return None
+    obj = _parse_json(getattr(resp, "text", "") or "")
+    if not obj or not str(obj.get("title") or "").strip():
+        return None
+    new = dict(cand.idea)
+    for k in _REVISION_FIELDS:
+        v = obj.get(k)
+        if isinstance(v, str) and v.strip():
+            new[k] = v.strip()
+    if str(obj.get("changes_made") or "").strip():
+        new["revision_note"] = str(obj["changes_made"]).strip()[:300]
+    new["revised_from"] = cand.title
+    return new
+
+
+# ── Diversity-aware final order ──────────────────────────────────────────────
+
+def mmr_order(cands: List[SwarmCandidate], lam: float) -> List[SwarmCandidate]:
+    """Maximal marginal relevance: repeatedly pick the candidate with the
+    best lam·composite − (1−lam)·(max similarity to anything already picked).
+    lam=1 is plain score order; lower values push near-variants down."""
+    lam = _unit(lam, 1.0)
+    pool = sorted(cands, key=lambda c: c.composite, reverse=True)
+    vecs = {id(c): _tf(_idea_text(c.idea)) for c in pool}
+    picked: List[SwarmCandidate] = []
+    while pool:
+        best, best_val = None, -1e9
+        for c in pool:
+            sim = max((_cos(vecs[id(c)], vecs[id(p)]) for p in picked), default=0.0)
+            val = lam * c.composite - (1.0 - lam) * sim
+            if val > best_val:
+                best, best_val = c, val
+        picked.append(best)
+        pool.remove(best)
+    return picked
+
+
 # ── Why-novel narrative ──────────────────────────────────────────────────────
 
 def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Dict[str, Any]]) -> str:
@@ -537,6 +801,19 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
             bits.append(f"Prior-art check: {lbl}.{near}")
         elif lbl:
             bits.append("Prior-art check could not run (no source answered).")
+    if cand.angle:
+        bits.append(f"Angle of attack: {cand.angle}.")
+    rv = cand.review or {}
+    if rv:
+        line = f"Novelty review: {rv.get('verdict', 'revise')}."
+        if rv.get("strongest_contribution"):
+            line += f" Strongest contribution: {rv['strongest_contribution']}."
+        if rv.get("nearest_competitor"):
+            line += f" Nearest competitor: {rv['nearest_competitor']}."
+        bits.append(line)
+        if cand.revised:
+            note = cand.idea.get("revision_note")
+            bits.append("Revised to answer the review" + (f": {note}" if note else "."))
     judge_note = next((n for n in cand.notes if n.startswith("Judge:")), None)
     if judge_note:
         bits.append(judge_note)
@@ -593,6 +870,21 @@ def run_swarm(
     all_cands: List[SwarmCandidate] = []
     used_llm_judge = False
 
+    # ── Strategist (optional) ───────────────────────────────────────────
+    skill_angle: Dict[str, Dict[str, str]] = {}
+    if cfg.plan:
+        emit("plan", "Strategist mapping angles of attack")
+        angles = plan_angles(topic, client, n=min(len(skills), 6))
+        if angles:
+            result.llm_calls += 1
+            result.angles = angles
+            for i, s in enumerate(skills):
+                skill_angle[s] = angles[i % len(angles)]
+            emit("plan", f"{len(angles)} angle(s): " + " · ".join(a["angle"][:60] for a in angles),
+                 angles=angles)
+        else:
+            emit("plan", "Strategist returned no angles; scouting the bare topic", ok=False)
+
     def _score_batch(cands: List[SwarmCandidate], label: str) -> None:
         """Judge every candidate (in parallel) and fill quality / originality."""
         nonlocal used_llm_judge
@@ -645,7 +937,9 @@ def run_swarm(
             st = result.skill_stats[s]
             st.requested += n
             st.error = None            # a new round gets a clean slate
-            futs[pool.submit(_run_skill, SKILLS[s], topic, n, client, rnd)] = s
+            ang = skill_angle.get(s)
+            futs[pool.submit(_run_skill, SKILLS[s], angled_topic(topic, ang), n, client, rnd,
+                             ang["angle"] if ang else "", topic)] = s
         done_set, pending = _fut_wait(list(futs), timeout=cfg.skill_timeout_s)
         for fut in done_set:
             s = futs[fut]
@@ -715,6 +1009,7 @@ def run_swarm(
             else:
                 critiques[offset + k] = cr
                 c.scores["originality"] = round(_unit(getattr(cr, "originality_score", 0.0)), 4)
+                c.scores["critic_originality"] = c.scores["originality"]
                 with lock:
                     result.llm_calls += 1
             c.composite = composite_score(c.scores, cfg.weights)
@@ -834,6 +1129,85 @@ def run_swarm(
                 st.mean_composite = round(sum(vals) / len(vals), 4)
                 st.best_composite = round(max(vals), 4)
 
+    # ── Novelty review + revision of the top ideas (optional) ───────────
+    if cfg.review_top_k > 0 and kept:
+        top = sorted(kept, key=lambda c: c.composite, reverse=True)[:int(cfg.review_top_k)]
+        emit("review", f"Novelty reviewer examining the top {len(top)} idea(s)")
+        reviews = _pmap(lambda c: review_candidate(c, topic, client), top, workers)
+        to_revise: List[Tuple[SwarmCandidate, Dict[str, Any]]] = []
+        for c, rv in zip(top, reviews):
+            if isinstance(rv, Exception) or not rv:
+                c.notes.append("novelty review unavailable")
+                continue
+            with lock:
+                result.llm_calls += 1
+            c.review = rv
+            for k in REVIEW_AXES:
+                if k in rv:
+                    c.scores[f"review_{k}"] = rv[k]
+            if cfg.revise:
+                to_revise.append((c, rv))
+        verdicts = [c.review.get("verdict") for c in top if c.review]
+        if verdicts:
+            emit("review", "Verdicts: " + ", ".join(f"{verdicts.count(v)} {v}" for v in REVIEW_VERDICTS
+                                                   if verdicts.count(v)))
+        revisions: List[Any] = []
+        if to_revise:
+            emit("revise", f"Reviser answering the threats in {len(to_revise)} idea(s)")
+            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic, client), to_revise, workers)
+        accepted = 0
+        for (c, rv), new in zip(to_revise, revisions):
+            if isinstance(new, Exception) or not new:
+                continue
+            with lock:
+                result.llm_calls += 1
+            trial = SwarmCandidate(idea=new, skill=c.skill, round=c.round, parents=list(c.parents),
+                                   angle=c.angle)
+            _score_batch([trial], "Revisions")
+            # The critic and prior-art checks were not re-run on the rewrite;
+            # keep their verdicts, since the revision targets rigor, not the core claim.
+            if "prior_art" in c.scores:
+                trial.scores["prior_art"] = c.scores["prior_art"]
+            if "critic_originality" in c.scores:
+                trial.scores["originality"] = c.scores.get("originality", trial.scores["originality"])
+            trial.composite = composite_score(trial.scores, cfg.weights)
+            if trial.composite + 1e-9 >= c.composite:
+                old_title = c.title
+                c.idea = trial.idea
+                for k, v in trial.scores.items():
+                    c.scores[k] = v
+                c.composite = trial.composite
+                c.revised = True
+                c.notes.append(f"revised from: {old_title}")
+                accepted += 1
+            else:
+                c.notes.append("revision scored lower; original kept")
+        for c in top:
+            if c.review.get("verdict") == "stop" and not c.revised:
+                c.composite = round(c.composite * STOP_PENALTY, 4)
+                c.notes.append("demoted: reviewer verdict stop")
+        if to_revise:
+            emit("revise", f"{accepted} of {len(to_revise)} revision(s) scored at least as well and replaced the original")
+
+    # ── Second fold: cross-breeds and rewrites can land on a kept idea ──
+    if children or any(c.revised for c in kept):
+        survivors: List[SwarmCandidate] = []
+        surv_vecs: List[Dict[str, float]] = []
+        for c in sorted(kept, key=lambda c: c.composite, reverse=True):
+            v = _tf(_idea_text(c.idea))
+            twin = next((k for k, kv in zip(survivors, surv_vecs)
+                         if _cos(v, kv) >= cfg.dedupe_threshold), None)
+            if twin is not None:
+                c.duplicate_of = twin.title
+                result.duplicates.append(c)
+            else:
+                survivors.append(c)
+                surv_vecs.append(v)
+        if len(survivors) < len(kept):
+            emit("dedupe", f"Folded {len(kept) - len(survivors)} cross-breed(s) or revision(s) "
+                           "that converged on another idea")
+        kept = survivors
+
     # ── Final ranking with a small coverage bonus ───────────────────────
     kept.sort(key=lambda c: c.composite, reverse=True)
     seen_skill: set = set()
@@ -845,6 +1219,9 @@ def run_swarm(
         c.scores["coverage_bonus"] = bonus
         c.composite = round(min(1.0, c.composite + bonus), 4)
     kept.sort(key=lambda c: c.composite, reverse=True)
+    if cfg.diversity_lambda is not None and len(kept) > 2:
+        kept = mmr_order(kept, cfg.diversity_lambda)
+        emit("diversify", "Ordered the list so near-variants of a higher idea move down")
 
     # ── Narrative + stamping ────────────────────────────────────────────
     idx_of = {id(c): i for i, c in enumerate(all_cands)}
@@ -859,6 +1236,7 @@ def run_swarm(
             "skill": c.skill, "round": c.round, "rank": rank, "parents": list(c.parents),
             "scores": dict(c.scores), "composite": c.composite,
             "why_novel": c.why_novel, "topic": topic,
+            "angle": c.angle, "review": dict(c.review), "revised": c.revised,
         }
         c.idea["execution_meta"] = meta
         # Surface the composite where the rest of the app looks for quality.
@@ -898,6 +1276,13 @@ def result_to_markdown(result: SwarmResult) -> str:
         status = "ok" if not st.error else f"failed: {st.error}"
         lines.append(f"| {label} | {st.requested} | {st.produced} | {st.kept} | "
                      f"{st.mean_composite:.2f} | {st.best_composite:.2f} | {status} |")
+    if result.angles:
+        lines += ["", "## Angles of attack (strategist)", ""]
+        for a in result.angles:
+            extra = "; ".join(x for x in (
+                f"breaks: {a['assumption_to_break']}" if a.get("assumption_to_break") else "",
+                f"borrows from: {a['far_domain']}" if a.get("far_domain") else "") if x)
+            lines.append(f"- **{a['angle']}**" + (f" ({extra})" if extra else ""))
     lines += ["", "## Ranked ideas", ""]
     for i, c in enumerate(result.candidates, 1):
         label = SKILLS[c.skill].display if c.skill in SKILLS else "🧬 Crossover"
@@ -909,9 +1294,16 @@ def result_to_markdown(result: SwarmResult) -> str:
             lines.append(f"_{axes}_")
         if c.why_novel:
             lines.append(f"> {c.why_novel}")
-        for k in ("motivation", "hypothesis", "method", "expected_outcome", "risk_assessment"):
+        for k in ("motivation", "hypothesis", "method", "expected_outcome", "risk_assessment",
+                  "falsification_criterion", "baseline_to_beat"):
             if c.idea.get(k):
                 lines.append(f"- **{k.replace('_', ' ').title()}.** {c.idea[k]}")
+        rv = c.review or {}
+        if rv:
+            lines.append(f"- **Novelty review.** {rv.get('verdict', 'revise')}"
+                         + (" · revised to answer it" if c.revised else ""))
+            for t in rv.get("threats") or []:
+                lines.append(f"  - Threat: {t['threat']}" + (f" Fix: {t['fix']}" if t.get("fix") else ""))
         lines.append("")
     if result.duplicates:
         lines.append("## Folded near-duplicates")

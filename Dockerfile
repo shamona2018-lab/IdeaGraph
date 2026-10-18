@@ -3,6 +3,8 @@
 # IdeaGraph — multi-stage, slim, non-root production image.
 # Build:   docker build -t ideagraph:latest .
 # Run:     docker run --env-file .env -p 8510:8510 ideagraph:latest
+# Port:    listens on $PORT when the host injects one (Railway, Heroku, Cloud
+#          Run, Render), otherwise on $STREAMLIT_SERVER_PORT (8510).
 # ──────────────────────────────────────────────────────────────────────────
 
 # ── Stage 1: builder — install wheels into a throwaway layer ─────────────
@@ -60,10 +62,12 @@ USER app
 
 EXPOSE 8510 8502
 
-# Healthcheck hits the Streamlit internal endpoint.
+# Healthcheck hits the Streamlit internal endpoint on whichever port is live.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD curl -fsS "http://127.0.0.1:${STREAMLIT_SERVER_PORT}/_stcore/health" || exit 1
+  CMD curl -fsS "http://127.0.0.1:${PORT:-${STREAMLIT_SERVER_PORT}}/_stcore/health" || exit 1
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
 # Default command: Streamlit UI. Override with `api` or `worker` (see entrypoint).
-CMD ["bash", "-lc", "streamlit run app.py --server.port=${STREAMLIT_SERVER_PORT} --server.address=0.0.0.0"]
+# $PORT (injected by most PaaS hosts) wins over STREAMLIT_SERVER_PORT. `exec`
+# makes Streamlit PID 1's direct child so tini forwards SIGTERM to it.
+CMD ["bash", "-lc", "exec streamlit run app.py --server.port=${PORT:-${STREAMLIT_SERVER_PORT}} --server.address=0.0.0.0"]

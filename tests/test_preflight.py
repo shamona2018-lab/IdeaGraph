@@ -84,10 +84,13 @@ def test_run_checks_and_summary(tmp_path, monkeypatch):
            "APP_BASE_URL": "https://x.app", "ADMIN_USER_IDS": "1"}
     monkeypatch.setattr(pf, "check_database", lambda root: pf.Check("db", pf.PASS, "stub"))
     monkeypatch.setattr(pf, "check_secret_hygiene", lambda root: [])
+    (tmp_path / ".streamlit").mkdir()
+    (tmp_path / ".streamlit" / "config.toml").write_text('[client]\nshowErrorDetails = "none"\n')
     checks = pf.run_checks(production=True, env=env, root=tmp_path)
     s = pf.summarize(checks)
     assert s["fail"] == 0 and s["ready"] is True
-    assert {c.id for c in checks} >= {"python", "deps", "provider", "db", "url", "admin", "billing"}
+    assert {c.id for c in checks} >= {"python", "deps", "provider", "db", "url", "admin", "billing",
+                                      "st:errors", "st:xsrf", "ratelimit", "dockerignore"}
     assert not any(c.id.startswith("net:") for c in checks)
 
 
@@ -107,3 +110,95 @@ def test_main_exit_codes(monkeypatch, capsys, tmp_path):
     assert pf.main(["--json"]) == 1
     payload = json.loads(capsys.readouterr().out)
     assert payload["summary"]["fail"] == 1 and payload["checks"][0]["id"] == "a"
+
+
+# ── Production hardening ────────────────────────────────────────────────────
+
+REPO = Path(pf.__file__).resolve().parent
+
+
+def _write_cfg(root, body):
+    (root / ".streamlit").mkdir(exist_ok=True)
+    (root / ".streamlit" / "config.toml").write_text(body)
+
+
+def _by_id(checks):
+    return {c.id: c for c in checks}
+
+
+def test_repo_streamlit_config_hides_errors_and_keeps_xsrf():
+    checks = _by_id(pf.check_streamlit_config(REPO, {}, production=True))
+    assert checks["st:errors"].status == pf.PASS
+    assert checks["st:xsrf"].status == pf.PASS
+
+
+def test_streamlit_config_missing_means_full_details(tmp_path):
+    checks = _by_id(pf.check_streamlit_config(tmp_path, {}, production=True))
+    assert checks["st:errors"].status == pf.FAIL
+    assert _by_id(pf.check_streamlit_config(tmp_path, {}, production=False))["st:errors"].status == pf.WARN
+
+
+@pytest.mark.parametrize("value,status", [("none", pf.PASS), ("type", pf.PASS), ("full", pf.FAIL),
+                                          ("stacktrace", pf.FAIL)])
+def test_streamlit_config_values(tmp_path, value, status):
+    _write_cfg(tmp_path, f'[client]\nshowErrorDetails = "{value}"\n')
+    assert _by_id(pf.check_streamlit_config(tmp_path, {}, True))["st:errors"].status == status
+
+
+def test_streamlit_env_override_wins(tmp_path):
+    _write_cfg(tmp_path, '[client]\nshowErrorDetails = "none"\n')
+    env = {"STREAMLIT_CLIENT_SHOW_ERROR_DETAILS": "full"}
+    c = _by_id(pf.check_streamlit_config(tmp_path, env, True))["st:errors"]
+    assert c.status == pf.FAIL and "STREAMLIT_CLIENT_SHOW_ERROR_DETAILS" in c.detail
+
+
+def test_streamlit_xsrf_off_and_bad_toml(tmp_path):
+    _write_cfg(tmp_path, '[client]\nshowErrorDetails = "none"\n[server]\nenableXsrfProtection = false\n')
+    assert _by_id(pf.check_streamlit_config(tmp_path, {}, True))["st:xsrf"].status == pf.FAIL
+    _write_cfg(tmp_path, "[client\nbroken")
+    assert pf.check_streamlit_config(tmp_path, {}, True)[0].status == pf.FAIL
+
+
+@pytest.mark.parametrize("env,prod,status", [
+    ({}, True, pf.PASS),
+    ({"IDEAGRAPH_RUNS_PER_HOUR": "10"}, True, pf.PASS),
+    ({"IDEAGRAPH_RUNS_PER_HOUR": "0"}, True, pf.WARN),
+    ({"IDEAGRAPH_RUNS_PER_HOUR": "0"}, False, pf.PASS),
+    ({"IDEAGRAPH_SWARM_RUNS_PER_HOUR": "-1"}, True, pf.WARN),
+    ({"IDEAGRAPH_RUNS_PER_HOUR": "0", "IDEAGRAPH_SWARM_RUNS_PER_HOUR": "5",
+      "IDEAGRAPH_PIPELINE_RUNS_PER_HOUR": "5"}, True, pf.PASS),
+])
+def test_rate_limit_check(env, prod, status):
+    assert pf.check_rate_limit(env, prod).status == status
+
+
+def test_repo_dockerignore_is_safe():
+    assert pf.check_dockerignore(REPO, production=True).status == pf.PASS
+    rules = (REPO / ".dockerignore").read_text().splitlines()
+    # Reference data the app ships with must still be copied.
+    assert not pf.dockerignore_excludes(rules, "data/crossval/crossval100.jsonl")
+    assert not pf.dockerignore_excludes(rules, ".env.example")
+    assert not pf.dockerignore_excludes(rules, "app.py")
+
+
+@pytest.mark.parametrize("rules,rel,excluded", [
+    (["*.db"], "data/ideagraph.db", False),          # root-anchored like Docker
+    (["**/*.db"], "data/ideagraph.db", True),
+    (["data/*.db"], "data/ideagraph.db", True),
+    (["data/"], "data/.session_recovery.json", True),
+    ([".env*", "!.env.example"], ".env.example", False),
+    ([".env*", "!.env.example"], ".env", True),
+    (["# .env", ""], ".env", False),
+])
+def test_dockerignore_matcher(rules, rel, excluded):
+    assert pf.dockerignore_excludes(rules, rel) is excluded
+
+
+def test_dockerignore_missing_or_leaky(tmp_path):
+    (tmp_path / "Dockerfile").write_text("FROM python:3.12-slim\n")
+    assert pf.check_dockerignore(tmp_path, production=True).status == pf.FAIL
+    (tmp_path / ".dockerignore").write_text(".env\n")
+    c = pf.check_dockerignore(tmp_path, production=False)
+    assert c.status == pf.WARN and "data/ideagraph.db" in c.detail
+    (tmp_path / ".dockerignore").write_text(".env\n**/*.db\ndata/.session_recovery.json\ndata/.remember_token.json\n")
+    assert pf.check_dockerignore(tmp_path, production=True).status == pf.PASS
