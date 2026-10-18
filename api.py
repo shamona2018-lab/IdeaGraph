@@ -9,6 +9,15 @@ Endpoints:
   GET  /api/runs         — List all runs
   GET  /api/health       — Health check
 
+Auth (send `Authorization: Bearer <token>`):
+  - Personal API key (`ig_…`, created under Manage account → API keys):
+    Team plan and up. Each run counts against the owner's monthly runs and
+    extra-run credits, and a key only sees its owner's runs.
+  - API_BEARER_TOKEN (operator): unmetered, sees every run.
+  - No token: allowed only while API_BEARER_TOKEN is unset and
+    API_ALLOW_ANONYMOUS isn't 0 (local development). Set
+    API_ALLOW_ANONYMOUS=0 on a public deployment.
+
 Usage:
   uvicorn api:app --port 8502
   # or
@@ -58,6 +67,13 @@ _ALLOWED_ORIGINS = [
 ]
 # Optional bearer token for API auth (opt-in; set API_BEARER_TOKEN to enforce).
 _API_BEARER_TOKEN = os.getenv("API_BEARER_TOKEN", "").strip()
+
+
+def _allow_anonymous() -> bool:
+    """Tokenless calls are a local-development convenience."""
+    if _API_BEARER_TOKEN:
+        return False
+    return os.getenv("API_ALLOW_ANONYMOUS", "1").strip().lower() not in ("0", "false", "no", "off")
 
 # Run-retention: drop completed runs older than N seconds to bound memory.
 _RUN_RETENTION_S = int(os.getenv("API_RUN_RETENTION_S", "3600"))
@@ -140,17 +156,40 @@ if HAS_FASTAPI:
             return fwd.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
-    def _require_auth(authorization: Optional[str]) -> None:
-        """If API_BEARER_TOKEN is configured, require it. Otherwise allow (dev mode)."""
-        if not _API_BEARER_TOKEN:
-            return
-        if not authorization or not authorization.lower().startswith("bearer "):
+    def _require_auth(authorization: Optional[str]) -> Dict[str, Any]:
+        """Identify the caller: {"kind": "operator" | "user" | "anonymous",
+        "user_id": int | None}. Raises 401 when no valid credential is
+        given and tokenless access isn't allowed."""
+        token = ""
+        if authorization and authorization.lower().startswith("bearer "):
+            token = authorization.split(" ", 1)[1].strip()
+        if not token:
+            if _allow_anonymous():
+                return {"kind": "anonymous", "user_id": None}
             raise HTTPException(401, "Missing bearer token")
-        token = authorization.split(" ", 1)[1].strip()
         # Constant-time comparison to thwart timing attacks.
         import hmac
-        if not hmac.compare_digest(token, _API_BEARER_TOKEN):
-            raise HTTPException(401, "Invalid bearer token")
+        if _API_BEARER_TOKEN and hmac.compare_digest(token, _API_BEARER_TOKEN):
+            return {"kind": "operator", "user_id": None}
+        try:
+            import db
+            user_id = db.user_for_api_key(token)
+        except Exception:
+            user_id = None
+        if user_id:
+            return {"kind": "user", "user_id": user_id}
+        raise HTTPException(401, "Invalid bearer token")
+
+    def _visible(run: Dict[str, Any], caller: Dict[str, Any]) -> bool:
+        """Personal keys only see their own runs."""
+        return caller["kind"] != "user" or run.get("owner_id") == caller["user_id"]
+
+    def _get_run(run_id: str, caller: Dict[str, Any]) -> Dict[str, Any]:
+        with _RUNS_LOCK:
+            run = _RUNS.get(run_id)
+        if not run or not _visible(run, caller):
+            raise HTTPException(404, "Run not found")
+        return run
 
     def _run_pipeline_bg(run_id: str, params: dict) -> None:
         """Run pipeline in background thread."""
@@ -222,7 +261,20 @@ if HAS_FASTAPI:
         request: Request,
         authorization: Optional[str] = Header(None),
     ):
-        _require_auth(authorization)
+        caller = _require_auth(authorization)
+        owner_id = caller["user_id"]
+
+        # 0. Personal keys: plan must include the API, the shared
+        #    server's provider/model can't be switched, and the run must
+        #    fit the owner's monthly runs + credits.
+        if caller["kind"] == "user":
+            import billing
+            if not billing.has_feature(owner_id, "api_access"):
+                raise HTTPException(403, billing.locked_message("api_access"))
+            if (req.provider or "").strip() or (req.model or "").strip():
+                raise HTTPException(
+                    400, "provider and model overrides need the operator token",
+                )
 
         # 1. Rate limit.
         ip = _client_ip(request)
@@ -238,17 +290,31 @@ if HAS_FASTAPI:
         except InputValidationError as exc:
             raise HTTPException(400, str(exc))
 
-        # 3. Global concurrency cap.
+        # 3. Monthly runs (personal keys only; operator runs are unmetered).
+        if owner_id is not None:
+            from production_optimization import get_quota_enforcer
+            ok_q, reason_q = get_quota_enforcer().try_acquire_run(owner_id)
+            if not ok_q:
+                raise HTTPException(402, reason_q)
+
+        def _release_quota(success: bool) -> None:
+            if owner_id is not None:
+                from production_optimization import get_quota_enforcer
+                get_quota_enforcer().release_run(owner_id, success=success)
+
+        # 4. Global concurrency cap.
         ok_c, reason_c = get_concurrency_guard().acquire(user_id=None)
         if not ok_c:
+            _release_quota(False)
             raise HTTPException(503, reason_c)
 
-        # 4. Reject providers with an open circuit breaker.
+        # 5. Reject providers with an open circuit breaker.
         provider_pref = (req.provider or "").strip().lower() or None
         if provider_pref:
             ok_cb, reason_cb = get_circuit_breaker().allow(provider_pref)
             if not ok_cb:
                 get_concurrency_guard().release(user_id=None)
+                _release_quota(False)
                 raise HTTPException(503, reason_cb)
 
         _gc_runs()
@@ -263,7 +329,7 @@ if HAS_FASTAPI:
                 "status": "queued", "topic": clean_topic,
                 "params": params, "progress": [],
                 "results": None, "error": None, "created_at": time.time(),
-                "client_ip": ip,
+                "client_ip": ip, "owner_id": owner_id,
             }
 
         def _bg_wrapper(_rid: str, _params: dict) -> None:
@@ -271,6 +337,9 @@ if HAS_FASTAPI:
                 _run_pipeline_bg(_rid, _params)
             finally:
                 get_concurrency_guard().release(user_id=None)
+                with _RUNS_LOCK:
+                    _ok = _RUNS.get(_rid, {}).get("status") == "completed"
+                _release_quota(_ok)
 
         thread = threading.Thread(target=_bg_wrapper, args=(run_id, params), daemon=True)
         thread.start()
@@ -281,14 +350,11 @@ if HAS_FASTAPI:
         run_id: str, request: Request,
         authorization: Optional[str] = Header(None),
     ):
-        _require_auth(authorization)
+        caller = _require_auth(authorization)
         ok, reason = get_rate_limiter().check(ip=_client_ip(request))
         if not ok:
             raise HTTPException(429, reason)
-        with _RUNS_LOCK:
-            run = _RUNS.get(run_id)
-        if not run:
-            raise HTTPException(404, "Run not found")
+        run = _get_run(run_id, caller)
         elapsed = 0
         if run.get("started_at"):
             elapsed = (run.get("completed_at") or time.time()) - run["started_at"]
@@ -299,32 +365,28 @@ if HAS_FASTAPI:
         )
 
     @app.get("/api/results/{run_id}")
-    def get_results(run_id: str):
-        with _RUNS_LOCK:
-            run = _RUNS.get(run_id)
-        if not run:
-            raise HTTPException(404, "Run not found")
+    def get_results(run_id: str, authorization: Optional[str] = Header(None)):
+        run = _get_run(run_id, _require_auth(authorization))
         if run["status"] != "completed":
             raise HTTPException(400, f"Run not complete yet (status: {run['status']})")
         return {"run_id": run_id, "topic": run["topic"], "results": run["results"]}
 
     @app.get("/api/ideas/{run_id}")
-    def get_ideas(run_id: str):
-        with _RUNS_LOCK:
-            run = _RUNS.get(run_id)
-        if not run:
-            raise HTTPException(404, "Run not found")
+    def get_ideas(run_id: str, authorization: Optional[str] = Header(None)):
+        run = _get_run(run_id, _require_auth(authorization))
         if run["status"] != "completed":
             raise HTTPException(400, f"Run not complete (status: {run['status']})")
         ideas = (run.get("results") or {}).get("ideas", [])
         return {"run_id": run_id, "topic": run["topic"], "ideas_count": len(ideas), "ideas": ideas}
 
     @app.get("/api/runs")
-    def list_runs():
+    def list_runs(authorization: Optional[str] = Header(None)):
+        caller = _require_auth(authorization)
         with _RUNS_LOCK:
             return [
                 {"run_id": rid, "topic": r["topic"], "status": r["status"], "created_at": r.get("created_at", 0)}
                 for rid, r in sorted(_RUNS.items(), key=lambda x: x[1].get("created_at", 0), reverse=True)
+                if _visible(r, caller)
             ]
 
 else:

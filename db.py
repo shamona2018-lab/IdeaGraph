@@ -502,6 +502,22 @@ def migrate_db() -> None:
             # runs_this_month starts over each calendar month.
             _try_exec(conn, "ALTER TABLE subscriptions ADD COLUMN runs_period TEXT;")
 
+            # Migration 10: Per-user API keys for the REST API. Only a
+            # SHA-256 of each key is stored; the key itself is shown once.
+            _try_exec(conn, """
+                CREATE TABLE IF NOT EXISTS api_keys (
+                    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id      INTEGER NOT NULL,
+                    key_hash     TEXT    NOT NULL UNIQUE,
+                    prefix       TEXT    NOT NULL,
+                    label        TEXT    NOT NULL DEFAULT '',
+                    created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
+                    last_used_at TEXT,
+                    revoked_at   TEXT,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+            """)
+
         finally:
             conn.close()
 
@@ -1909,6 +1925,89 @@ def consume_run_credit(user_id: int) -> bool:
             )
             conn.commit()
             return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+# ── API keys ──────────────────────────────────────────────────────────────────
+
+API_KEY_PREFIX = "ig_"
+
+
+def _hash_api_key(key: str) -> str:
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def create_api_key(user_id: int, label: str = "") -> str:
+    """Create an API key for `user_id` and return it. Only its hash is
+    stored, so this is the only time the full key is available."""
+    import secrets
+    key = API_KEY_PREFIX + secrets.token_urlsafe(32)
+    with _lock:
+        conn = _get_conn()
+        try:
+            conn.execute(
+                "INSERT INTO api_keys (user_id, key_hash, prefix, label) "
+                "VALUES (?, ?, ?, ?)",
+                (user_id, _hash_api_key(key), key[:10], (label or "")[:80]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    return key
+
+
+def list_api_keys(user_id: int) -> List[Dict[str, Any]]:
+    """The user's active keys (prefix only, never the key), newest first."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                "SELECT id, prefix, label, created_at, last_used_at FROM api_keys "
+                "WHERE user_id = ? AND revoked_at IS NULL ORDER BY id DESC",
+                (user_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+
+def revoke_api_key(user_id: int, key_id: int) -> bool:
+    """Revoke one of the user's keys. False if it isn't theirs or is gone."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE api_keys SET revoked_at = datetime('now') "
+                "WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
+                (key_id, user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def user_for_api_key(key: str) -> Optional[int]:
+    """The user id an active API key belongs to, or None."""
+    if not key or not key.startswith(API_KEY_PREFIX):
+        return None
+    with _lock:
+        conn = _get_conn()
+        try:
+            row = conn.execute(
+                "SELECT id, user_id FROM api_keys "
+                "WHERE key_hash = ? AND revoked_at IS NULL",
+                (_hash_api_key(key),),
+            ).fetchone()
+            if not row:
+                return None
+            conn.execute(
+                "UPDATE api_keys SET last_used_at = datetime('now') WHERE id = ?",
+                (row["id"],),
+            )
+            conn.commit()
+            return int(row["user_id"])
         finally:
             conn.close()
 
