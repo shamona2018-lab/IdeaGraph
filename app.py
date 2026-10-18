@@ -1104,6 +1104,7 @@ if _checkout_flag == "success":
             if _verify.get("ok"):
                 st.session_state["_stripe_just_paid"] = {
                     "tier": _verify.get("tier"),
+                    "credits": _verify.get("credits"),
                     "session_id": _session_id,
                 }
             else:
@@ -2316,7 +2317,12 @@ with st.sidebar:
     # Surface the result of the Checkout verification done up top. Show
     # once, then clear so a rerun doesn't repeat the banner.
     _just_paid = st.session_state.pop("_stripe_just_paid", None)
-    if _just_paid:
+    if _just_paid and _just_paid.get("credits"):
+        st.success(
+            f"🎉 Payment confirmed — **{_just_paid['credits']} extra runs** "
+            f"added to your account."
+        )
+    elif _just_paid:
         st.success(
             f"🎉 Payment confirmed — you're now on the "
             f"**{_just_paid.get('tier', '?').title()}** plan!"
@@ -2324,6 +2330,11 @@ with st.sidebar:
     _stripe_err = st.session_state.pop("_stripe_error", None)
     if _stripe_err:
         st.warning(_stripe_err)
+    try:
+        from landing import resume_pending_upgrade
+        resume_pending_upgrade(st, st.session_state.get("user_id"))
+    except Exception as _e:
+        st.warning(f"Couldn't start checkout: {_e}")
 
     # ── Subscription / Plan widget ────────────────────────────────────────
     # Compact summary in the sidebar (tier + usage bar); full feature

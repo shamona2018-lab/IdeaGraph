@@ -233,11 +233,16 @@ class QuotaEnforcer:
             used = int(sub.get("runs_this_month", 0))
             limit = billing.effective_run_limit(user_id, tier)
             reserved = self._reserved.get(user_id, 0)
+            credits = billing.credit_balance(user_id) if limit >= 0 else 0
 
-            if limit >= 0 and used + reserved >= limit:
+            # Runs past the plan's limit were paid with credits, which
+            # are already deducted, so only the plan's unused runs count.
+            plan_left = max(0, limit - used) if limit >= 0 else 0
+            if limit >= 0 and reserved >= plan_left + credits:
                 return False, (
                     f"Quota exceeded: {used}/{limit} runs used on the "
-                    f"{tier.title()} plan this month. Upgrade to continue."
+                    f"{tier.title()} plan this month and no extra runs "
+                    f"left. Upgrade or buy extra runs to continue."
                 )
 
             # Also cap concurrent in-flight per tier.
@@ -263,8 +268,15 @@ class QuotaEnforcer:
             self._reserved[user_id] = max(0, self._reserved.get(user_id, 0) - 1)
         if success:
             try:
+                import billing
                 import db
-                db.increment_run_count(user_id)
+                count = db.increment_run_count(user_id)
+                tier = (db.get_user_subscription(user_id) or {}).get("tier", "free")
+                limit = billing.effective_run_limit(user_id, tier)
+                if limit >= 0 and count > limit:
+                    # Past the plan's monthly runs: this one was paid
+                    # for with a prepaid credit.
+                    db.consume_run_credit(user_id)
             except Exception:
                 pass
 
