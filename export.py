@@ -37,7 +37,15 @@ except ImportError:
     HAS_REPORTLAB = False
 
 
-def export_ideas_markdown(ideas: List[Dict], topic: str, stats: Dict = None) -> str:
+# Free-plan exports carry this line (billing.watermarked decides who).
+WATERMARK_TEXT = "Made with IdeaGraph Free"
+WATERMARK_NOTE = (
+    f"_{WATERMARK_TEXT}. Upgrade to Pro to export without this line._"
+)
+
+
+def export_ideas_markdown(ideas: List[Dict], topic: str, stats: Dict = None,
+                          watermark: bool = False) -> str:
     """Export all ideas as a formatted Markdown report."""
     lines = [
         f"# IdeaGraph Research Report",
@@ -109,12 +117,15 @@ def export_ideas_markdown(ideas: List[Dict], topic: str, stats: Dict = None) -> 
             "",
         ])
 
+    if watermark:
+        lines.extend([WATERMARK_NOTE, ""])
     return "\n".join(lines)
 
 
-def export_ideas_html(ideas: List[Dict], topic: str, stats: Dict = None) -> str:
+def export_ideas_html(ideas: List[Dict], topic: str, stats: Dict = None,
+                      watermark: bool = False) -> str:
     """Export ideas as styled HTML (for PDF conversion)."""
-    md = export_ideas_markdown(ideas, topic, stats)
+    md = export_ideas_markdown(ideas, topic, stats, watermark=watermark)
     # Simple markdown → HTML conversion
     html_lines = [
         "<!DOCTYPE html><html><head>",
@@ -157,6 +168,7 @@ def export_ideas_html(ideas: List[Dict], topic: str, stats: Dict = None) -> str:
 def export_full_zip(
     results: Dict[str, Any],
     topic: str,
+    watermark: bool = False,
 ) -> bytes:
     """
     Export everything as a ZIP archive containing:
@@ -175,11 +187,11 @@ def export_full_zip(
 
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         # Ideas report
-        md_report = export_ideas_markdown(ideas, topic, stats)
+        md_report = export_ideas_markdown(ideas, topic, stats, watermark=watermark)
         zf.writestr("ideas_report.md", md_report)
 
         # HTML report
-        html_report = export_ideas_html(ideas, topic, stats)
+        html_report = export_ideas_html(ideas, topic, stats, watermark=watermark)
         zf.writestr("ideas_report.html", html_report)
 
         # Raw ideas JSON
@@ -201,7 +213,8 @@ def export_full_zip(
         final_paper = results.get("final_paper")
         if final_paper:
             if final_paper.get("markdown"):
-                zf.writestr("paper.md", final_paper["markdown"])
+                zf.writestr("paper.md", final_paper["markdown"]
+                            + (f"\n\n{WATERMARK_NOTE}\n" if watermark else ""))
             if final_paper.get("latex"):
                 zf.writestr("paper.tex", final_paper["latex"])
 
@@ -239,7 +252,8 @@ def export_full_zip(
     return buf.read()
 
 
-def export_paper_html(paper: Dict[str, Any], topic: str) -> str:
+def export_paper_html(paper: Dict[str, Any], topic: str,
+                      watermark: bool = False) -> str:
     """Export a generated paper as styled HTML."""
     title = paper.get("title", topic)
     md = paper.get("markdown", "")
@@ -268,6 +282,9 @@ def export_paper_html(paper: Dict[str, Any], topic: str) -> str:
             processed = _RE_ITALIC.sub(r'<em>\1</em>', processed)
             html.append(f"<p>{processed}</p>")
 
+    if watermark:
+        html.append(f"<hr><p style='color:#64748b;font-size:12px'>{WATERMARK_TEXT}. "
+                    "Upgrade to Pro to export without this line.</p>")
     html.append("</body></html>")
     return "\n".join(html)
 
@@ -349,7 +366,37 @@ def _quality_badge_color(q: float) -> str:
     return "#e74c3c"
 
 
-def generate_ideas_pdf(ideas: List[Dict], topic: str, stats: Dict = None) -> bytes:
+def _draw_watermark(canvas, doc) -> None:
+    """Page callback for free-plan PDFs: faint diagonal mark + footer."""
+    w, h = doc.pagesize
+    canvas.saveState()
+    canvas.setFillColor(HexColor("#94a3b8"))
+    try:
+        canvas.setFillAlpha(0.18)
+    except Exception:
+        pass
+    canvas.setFont("Helvetica-Bold", 44)
+    canvas.translate(w / 2, h / 2)
+    canvas.rotate(35)
+    canvas.drawCentredString(0, 0, WATERMARK_TEXT)
+    canvas.restoreState()
+    canvas.saveState()
+    canvas.setFillColor(HexColor("#64748b"))
+    canvas.setFont("Helvetica", 8)
+    canvas.drawCentredString(w / 2, 10 * mm,
+                             f"{WATERMARK_TEXT} · upgrade to Pro to remove this mark")
+    canvas.restoreState()
+
+
+def _build(doc, story, watermark: bool) -> None:
+    if watermark:
+        doc.build(story, onFirstPage=_draw_watermark, onLaterPages=_draw_watermark)
+    else:
+        doc.build(story)
+
+
+def generate_ideas_pdf(ideas: List[Dict], topic: str, stats: Dict = None,
+                       watermark: bool = False) -> bytes:
     """
     Generate a professional PDF report of all research ideas.
     Returns PDF as bytes for st.download_button().
@@ -469,7 +516,7 @@ def generate_ideas_pdf(ideas: List[Dict], topic: str, stats: Dict = None) -> byt
 
         story.append(HRFlowable(width="100%", color=HexColor("#ecf0f1"), thickness=1, spaceAfter=4))
 
-    doc.build(story)
+    _build(doc, story, watermark)
     buf.seek(0)
     return buf.read()
 
@@ -601,7 +648,8 @@ def export_ideas_notion(ideas: List[Dict], topic: str, stats: Dict = None) -> st
     return "\n".join(lines)
 
 
-def generate_paper_pdf(paper: Dict[str, Any], topic: str) -> bytes:
+def generate_paper_pdf(paper: Dict[str, Any], topic: str,
+                       watermark: bool = False) -> bytes:
     """
     Generate a professional PDF of a research paper.
     Returns PDF as bytes for st.download_button().
@@ -652,7 +700,7 @@ def generate_paper_pdf(paper: Dict[str, Any], topic: str) -> bytes:
             safe = re.sub(r'\*(.+?)\*', r'<i>\1</i>', safe)
             story.append(Paragraph(safe, styles["PaperBody"]))
 
-    doc.build(story)
+    _build(doc, story, watermark)
     buf.seek(0)
     return buf.read()
 

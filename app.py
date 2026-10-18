@@ -11645,6 +11645,12 @@ if results_ready:
             export_paper_html, HAS_REPORTLAB,
         )
         _topic_name = results.get("topic", "research")
+        # Free-plan exports carry a "Made with IdeaGraph Free" mark.
+        try:
+            import billing as _wm_billing
+            _wm = _wm_billing.watermarked(st.session_state.get("user_id"))
+        except Exception:
+            _wm = False
 
         # Row 1: PDF exports (primary)
         if HAS_REPORTLAB and ideas:
@@ -11654,7 +11660,7 @@ if results_ready:
 
             with pdf1:
                 try:
-                    ideas_pdf = generate_ideas_pdf(ideas, _topic_name, stats)
+                    ideas_pdf = generate_ideas_pdf(ideas, _topic_name, stats, watermark=_wm)
                     st.download_button(
                         "Ideas Report (.pdf)",
                         data=ideas_pdf,
@@ -11669,7 +11675,7 @@ if results_ready:
                 final_paper_exp = results.get("final_paper")
                 if final_paper_exp and final_paper_exp.get("markdown"):
                     try:
-                        paper_pdf = generate_paper_pdf(final_paper_exp, _topic_name)
+                        paper_pdf = generate_paper_pdf(final_paper_exp, _topic_name, watermark=_wm)
                         st.download_button(
                             "Paper (.pdf)",
                             data=paper_pdf,
@@ -11687,7 +11693,7 @@ if results_ready:
         row2_c1, row2_c2, row2_c3, row2_c4 = st.columns(4)
 
         with row2_c1:
-            html_report = export_ideas_html(ideas, _topic_name, stats)
+            html_report = export_ideas_html(ideas, _topic_name, stats, watermark=_wm)
             st.download_button(
                 "Ideas (.html)",
                 data=html_report,
@@ -11697,7 +11703,7 @@ if results_ready:
             )
 
         with row2_c2:
-            md_report = export_ideas_markdown(ideas, _topic_name, stats)
+            md_report = export_ideas_markdown(ideas, _topic_name, stats, watermark=_wm)
             st.download_button(
                 "Ideas (.md)",
                 data=md_report,
@@ -11707,7 +11713,7 @@ if results_ready:
             )
 
         with row2_c3:
-            zip_data = export_full_zip(results, _topic_name)
+            zip_data = export_full_zip(results, _topic_name, watermark=_wm)
             st.download_button(
                 "Full Export (.zip)",
                 data=zip_data,
@@ -11719,7 +11725,7 @@ if results_ready:
         with row2_c4:
             final_paper_html = results.get("final_paper")
             if final_paper_html and final_paper_html.get("markdown"):
-                paper_html = export_paper_html(final_paper_html, _topic_name)
+                paper_html = export_paper_html(final_paper_html, _topic_name, watermark=_wm)
                 st.download_button(
                     "Paper (.html)",
                     data=paper_html,
