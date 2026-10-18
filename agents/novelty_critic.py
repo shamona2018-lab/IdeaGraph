@@ -47,6 +47,7 @@ class NoveltyCritique:
     raw_response: str = ""
     used_llm: bool = True
     error: Optional[str] = None
+    prior_work_papers: List[Dict[str, Any]] = field(default_factory=list)   # real papers it cited
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -58,6 +59,7 @@ class NoveltyCritique:
             "confidence": self.confidence,
             "used_llm": self.used_llm,
             "error": self.error,
+            "prior_work_papers": list(self.prior_work_papers),
         }
 
     def summary(self) -> str:
@@ -152,8 +154,14 @@ def critique_novelty(
     claude_client: Any = _AUTOLOAD,
     max_tokens: int = 600,
     temperature: float = 0.3,
+    papers: Optional[List[Dict[str, Any]]] = None,
 ) -> NoveltyCritique:
     """Run the adversarial novelty critic on an idea.
+
+    `papers` (from literature.LiteratureTool.search) are real papers a
+    search found for the idea; the critic is asked to cite them as [P#]
+    rather than name prior work from memory, and the ones it cites come
+    back in `prior_work_papers` with their links.
 
     Returns a `NoveltyCritique` with originality_score, specific critiques,
     similar prior work named, and suggested pivots. When the LLM is
@@ -174,9 +182,13 @@ def critique_novelty(
         )
 
     try:
+        user = _user_prompt(idea)
+        if papers is not None:
+            from literature import literature_block
+            user += literature_block(papers, allow_search=False)
         resp = claude_client.call(
             system=_CRITIC_SYSTEM,
-            user=_user_prompt(idea),
+            user=user,
             max_tokens=max_tokens,
             temperature=temperature,
             json_mode=True,
@@ -223,7 +235,18 @@ def critique_novelty(
         if not isinstance(lst, list):
             parsed[src] = [str(lst)]
 
+    cited: List[Dict[str, Any]] = []
+    if papers:
+        from literature import citation, expand_refs, resolve_citation
+        raw_similar = parsed["similar_prior_work"] if "similar_prior_work" in parsed else similar
+        for item in raw_similar or []:
+            c = citation(resolve_citation(item, papers))
+            if c and c not in cited:
+                cited.append(c)
+        parsed["similar_prior_work"] = [expand_refs(x, papers) for x in (raw_similar or [])]
+
     return NoveltyCritique(
+        prior_work_papers=cited,
         originality_score=_coerce_unit(parsed.get("originality_score"), 0.5),
         overall_verdict=verdict,
         critiques=[str(c)[:300] for c in (parsed["critiques"]
