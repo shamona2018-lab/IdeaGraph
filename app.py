@@ -2336,6 +2336,43 @@ with st.sidebar:
     except Exception as _e:
         st.warning(f"Couldn't start checkout: {_e}")
 
+    # ── 🔔 Scoop watch alerts ─────────────────────────────────────────────
+    try:
+        _sw_uid = st.session_state.get("user_id")
+        if _sw_uid:
+            _sw_watches = db.list_scoop_watches(int(_sw_uid))
+            _sw_alerts = db.list_scoop_alerts(int(_sw_uid))
+            if _sw_watches or _sw_alerts:
+                with st.expander(
+                    f"🔔 Scoop watch ({len(_sw_alerts)} new)"
+                    if _sw_alerts else "🔔 Scoop watch",
+                    expanded=bool(_sw_alerts),
+                ):
+                    for _a in _sw_alerts:
+                        _p = _a["paper"]
+                        _link = _p.get("url") or (
+                            f"https://doi.org/{_p['doi']}" if _p.get("doi") else ""
+                        )
+                        _t = _p.get("title") or "Untitled paper"
+                        st.markdown(
+                            f"**{_a['idea_title'][:60]}**  \n"
+                            + (f"[{_t}]({_link})" if _link else _t)
+                            + f" · similarity {_a['similarity']:.2f}"
+                        )
+                    if _sw_alerts and st.button("Mark all read", key="sw_mark_read"):
+                        db.mark_scoop_alerts_seen(int(_sw_uid))
+                        st.rerun()
+                    if _sw_watches:
+                        st.caption(f"Watching {len(_sw_watches)} idea(s):")
+                    for _w in _sw_watches:
+                        _wc1, _wc2 = st.columns([4, 1])
+                        _wc1.caption(_w["idea_title"][:70])
+                        if _wc2.button("Stop", key=f"sw_stop_{_w['id']}"):
+                            db.stop_scoop_watch(int(_sw_uid), int(_w["id"]))
+                            st.rerun()
+    except Exception:
+        pass
+
     # ── Subscription / Plan widget ────────────────────────────────────────
     # Compact summary in the sidebar (tier + usage bar); full feature
     # checklist, comparison view, and upgrade CTAs live in the "💳 Plan
@@ -4867,6 +4904,39 @@ if results_ready:
                                             "(250M works across all fields), 10 "
                                             "results and Markdown export."
                                         )
+                                    # ── 🔔 Scoop watch: re-search daily, alert on new close papers ──
+                                    _sw_uid = st.session_state.get("user_id")
+                                    if _sw_uid and _plan_allows("scoop_watch"):
+                                        if st.button(
+                                            "🔔 Watch for new papers like this",
+                                            key=f"{_pa_key}_watch",
+                                            use_container_width=True,
+                                            help=(
+                                                "Searches again every day and alerts you in the "
+                                                "sidebar when a new close paper appears."
+                                            ),
+                                        ):
+                                            try:
+                                                import scoop_watch as _sw
+                                                with st.spinner("Recording what's published now…"):
+                                                    _sw_res = _sw.watch_idea(
+                                                        int(_sw_uid), idea,
+                                                        topic=(
+                                                            results.get("topic", "")
+                                                            if isinstance(results, dict) else ""
+                                                        ),
+                                                    )
+                                                if _sw_res.get("error"):
+                                                    st.warning(_sw_res["error"])
+                                                else:
+                                                    st.success(
+                                                        f"Watching. {_sw_res['baseline']} existing "
+                                                        "papers recorded; you'll be alerted to new ones."
+                                                    )
+                                            except Exception as _sw_e:
+                                                _show_error(st, "Couldn't start the watch", _sw_e)
+                                    elif _sw_uid:
+                                        st.caption(_plan_locked_hint("scoop_watch"))
 
                         # ── Chat-to-optimize panel ──────────────────────────────
                         # Lets the user converse with the LLM about THIS idea,

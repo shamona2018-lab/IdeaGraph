@@ -91,6 +91,7 @@ FEATURE_IDS = {
     "custom_provider":      "🔌 Custom LLM provider endpoints",
     "sla_support":          "📞 SLA-backed support",
     "api_access":           "🔑 REST API access with personal API keys",
+    "scoop_watch":          "🔔 Scoop watch: alerts when new papers land near a saved idea",
     "prior_art_report":     "🔎 Prior-art report (nearest existing works, arXiv)",
     "prior_art_all_sources": "🔎 Prior-art report across arXiv + Semantic Scholar + OpenAlex",
 }
@@ -133,6 +134,7 @@ PLANS: Dict[str, Plan] = {
             "🔀 N-sample variants (pick the best of 8)",
             "Imagen 4 + Imagen 4 Ultra image generation",
             "Export ideas as Markdown paper drafts",
+            "🔔 Scoop watch: daily alerts for new papers near saved ideas",
             "🔎 Prior-art report across arXiv + Semantic Scholar + OpenAlex (top 10, Markdown export)",
             "Email support (48h SLA)",
         ],
@@ -140,7 +142,7 @@ PLANS: Dict[str, Plan] = {
         unlocks=[
             "visual_abstract", "all_novelty_modes", "chat_to_optimize",
             "multi_panel_figures", "n_sample_variants",
-            "all_image_styles", "export_paper",
+            "all_image_styles", "export_paper", "scoop_watch",
             "prior_art_report", "prior_art_all_sources",
         ],
         cta_label="Upgrade to Pro",
@@ -164,7 +166,7 @@ PLANS: Dict[str, Plan] = {
         unlocks=[
             "visual_abstract", "all_novelty_modes", "chat_to_optimize",
             "multi_panel_figures", "n_sample_variants",
-            "all_image_styles", "export_paper",
+            "all_image_styles", "export_paper", "scoop_watch",
             "video_generation", "multi_worker", "shared_archive",
             "custom_provider", "prior_art_report", "prior_art_all_sources",
             "api_access",
@@ -189,7 +191,7 @@ PLANS: Dict[str, Plan] = {
         unlocks=[
             "visual_abstract", "all_novelty_modes", "chat_to_optimize",
             "multi_panel_figures", "n_sample_variants",
-            "all_image_styles", "export_paper",
+            "all_image_styles", "export_paper", "scoop_watch",
             "video_generation", "multi_worker", "shared_archive",
             "custom_provider", "prior_art_report", "prior_art_all_sources",
             "api_access",
