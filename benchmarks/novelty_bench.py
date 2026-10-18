@@ -38,6 +38,12 @@ Arms (--arms): compare swarm configurations on the same topics.
             test on the top 10; failures pruned); fence weight halved
   balanced  whatever the Balanced preset is now
   deep      the Deep preset
+  agents    novelty_agents.py: nine named agents with skill files (Explorer,
+            Gap Miner, Analogist, Contrarian, Novelty / Feasibility judges,
+            UX Critic, Synthesizer, Method Designer), a 4-seat judge panel
+            that rewards surprise, a 7x3 MAP-Elites map, losers kept as seeds
+  agents2   the same with two rounds (round 2 revives round 1's losers and
+            aims the Explorer at empty map cells)
   baseline  one agent asked for the same number of ideas
 
 LLM judges (--pairwise A B, needs a real provider key). The 2026-10-17 run
@@ -270,7 +276,29 @@ def arm_config(arm: str) -> SwarmConfig:
     raise ValueError(f"unknown arm {arm!r}; choose from {', '.join(ARMS)}")
 
 
-ARMS = ("v1", "v2", "v3", "v4", "balanced", "deep", "baseline")
+AGENT_ARMS = ("agents", "agents2")
+ARMS = ("v1", "v2", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
+
+
+def agents_config(arm: str) -> Any:
+    """novelty_agents configuration for a named arm. About 12 ideas, like v2."""
+    from novelty_agents import AgentsConfig
+    if arm == "agents":
+        return AgentsConfig(rounds=1)
+    if arm == "agents2":
+        return AgentsConfig(rounds=2)
+    raise ValueError(f"unknown agents arm {arm!r}")
+
+
+def _agents_ok(skill_stats: Dict[str, Any]) -> int:
+    """Agents that ran without an error (swarm skills or named agents)."""
+    from novelty_agents import AGENT_ORDER
+    ok = 0
+    for k, v in (skill_stats or {}).items():
+        err = v.get("error") if isinstance(v, dict) else getattr(v, "error", None)
+        if not err and (k in SKILLS or k in AGENT_ORDER):
+            ok += 1
+    return ok
 
 
 def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
@@ -295,8 +323,7 @@ def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
                 sets[topic][arm] = ideas
                 st = saved.get("skill_stats") or {}
                 rows.append({"set": arm, "topic": topic, **score_idea_set(ideas, topic, prior_art),
-                             "agents_ok": sum(1 for k, v in st.items()
-                                              if isinstance(v, dict) and not v.get("error") and k in SKILLS),
+                             "agents_ok": _agents_ok(st),
                              "llm_calls": saved.get("llm_calls"), "cost_usd": saved.get("cost_usd"),
                              "elapsed_s": saved.get("elapsed_s", ""), "file": saved.get("_path", ""),
                              "reused": True})
@@ -308,17 +335,28 @@ def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
                     cfg = SwarmConfig(skills=("analogy",), n_per_skill=n_target, rounds=1, judge=False,
                                       critic=False, prior_art=False, crossover_pairs=0,
                                       dedupe_threshold=1.01)
+                elif arm in AGENT_ARMS:
+                    from novelty_agents import run_novelty_agents
+                    cfg = agents_config(arm)
                 else:
                     cfg = arm_config(arm)
-                res = run_swarm(topic, cfg, claude_client=client)
+                if arm in AGENT_ARMS:
+                    res = run_novelty_agents(topic, cfg, claude_client=client)
+                else:
+                    res = run_swarm(topic, cfg, claude_client=client)
             except Exception as e:  # noqa: BLE001
                 rows.append({"set": arm, "topic": topic, "error": str(e)[:120]})
                 continue
             ideas = [c.idea for c in res.candidates]
             sets[topic][arm] = ideas
             row = {"set": arm, "topic": topic, **score_idea_set(ideas, topic, prior_art),
-                   "agents_ok": sum(1 for s, v in res.skill_stats.items() if not v.error and s in SKILLS),
+                   "agents_ok": _agents_ok(res.skill_stats),
                    "llm_calls": res.llm_calls, "elapsed_s": round(time.time() - t0, 1)}
+            if arm in AGENT_ARMS:
+                labels = [str(i.get("novelty_label") or "Unchecked") for i in ideas]
+                row["map_coverage"] = float(getattr(res, "map", {}).get("coverage", 0.0))
+                row["verified_new"] = round(labels.count("New") / len(labels), 3) if labels else 0.0
+                row["with_routes"] = sum(1 for i in ideas if i.get("method_routes"))
             spent1 = _spend(client)
             if spent0 is not None and spent1 is not None:
                 row["cost_usd"] = round(spent1[0] - spent0[0], 3)
@@ -661,7 +699,8 @@ def compare(sets: Dict[str, List[Any]], topic: str = "", prior_art: bool = False
 # ── Output ───────────────────────────────────────────────────────────────────
 
 _COLS = ("rank", "set", "topic", "n", "distinct", "diversity", "completeness", "quality", "best",
-         "prior_art", "score", "falsifiable", "baseline", "agents_ok", "llm_calls", "tokens_k", "cost_usd",
+         "prior_art", "score", "falsifiable", "baseline", "map_coverage", "verified_new", "with_routes",
+         "agents_ok", "llm_calls", "tokens_k", "cost_usd",
          "elapsed_s", "error")
 
 
@@ -693,7 +732,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--compare", nargs="*", default=[], metavar="NAME=PATH",
                     help="score saved idea sets side by side")
     ap.add_argument("--arms", default="", help="comma list of arms to run on --topics: "
-                    "v1,v2,deep,baseline (replaces the default swarm-vs-baseline run)")
+                    "v1,v2,deep,agents,baseline (replaces the default swarm-vs-baseline run)")
     ap.add_argument("--pairwise", nargs=2, metavar=("ARM_A", "ARM_B"), default=None,
                     help="blind LLM pairwise judge between two arms (needs a real provider)")
     ap.add_argument("--judge-model", default="", help="model for the pairwise judge (default: the "
