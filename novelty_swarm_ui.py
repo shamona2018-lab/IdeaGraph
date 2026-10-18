@@ -95,15 +95,15 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "balanced": {
         "label": "⚖️ Balanced",
-        "blurb": "A strategist spreads all 12 agents across distinct angles and away from the "
-                 "obvious ideas, the top 3 get a novelty review and a revision, the top 4 play a "
-                 "head-to-head tournament, the winner gets one round of evolution, and the list is "
-                 "ordered for variety. The default.",
+        "blurb": "A strategist spreads all 12 agents across distinct angles, the top 3 get a "
+                 "novelty review and a revision, and the list is ordered for variety. Each idea "
+                 "shows its nearest known papers. The default: in a 7-topic test with a blind "
+                 "judge it matched the heavier settings at lower cost.",
         "skills": DEFAULT_SKILLS,
         "n_per_skill": 2, "rounds": 1, "judge": True, "critic": False,
         "prior_art": False, "crossover_pairs": 2,
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
-        "fence": True, "tournament_top_k": 4, "evolve_generations": 1, "evidence": True,
+        "evidence": True,
     },
     "deep": {
         "label": "🔬 Deep",

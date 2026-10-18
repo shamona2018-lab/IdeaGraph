@@ -152,10 +152,10 @@ def test_ui_vote_records_once_per_idea(monkeypatch, tmp_path):
 
 def test_presets_and_estimate_include_evolution():
     import novelty_swarm_ui as ui
-    assert ui.config_for("balanced").evolve_generations == 1
+    assert ui.config_for("balanced").evolve_generations == 0     # benchmark: no gain for the cost
     assert ui.config_for("deep").evolve_generations == 3
     assert ui.config_for("quick").evolve_generations == 0
-    bal = ui.config_for("balanced")
+    bal = ui.config_for("balanced", {"evolve_generations": 1})
     off = ui.config_for("balanced", {"evolve_generations": 0})
     assert ui.estimate_calls(bal) == ui.estimate_calls(off) + 6
 
