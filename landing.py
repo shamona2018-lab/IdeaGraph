@@ -62,9 +62,11 @@ def render_landing_page() -> None:
             color: white;
         }
         .hero h1 {
-            font-size: 42px;
+            /* !important: app.py's global heading rules force navy text
+               and a small size, unreadable on this blue background. */
+            font-size: 42px !important;
             margin: 0 0 16px 0;
-            color: white;
+            color: white !important;
             line-height: 1.2;
             font-weight: 800;
         }
@@ -127,6 +129,9 @@ def render_landing_page() -> None:
             color: #475569;
             font-size: 14px;
             line-height: 1.5;
+        }
+        @media (max-width: 640px) {
+            .hero h1 { font-size: 28px !important; }
         }
         </style>
         """,

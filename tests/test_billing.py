@@ -326,6 +326,32 @@ def test_render_plan_card_enterprise_shows_success():
     assert st.success.called
 
 
+def test_plan_card_twice_on_one_page_has_unique_keys():
+    """The sidebar and the account page both draw the plan card; their
+    widget keys must not collide (Streamlit raises on duplicate keys)."""
+    keys = []
+
+    def _col():
+        col = MagicMock()
+        col.button.side_effect = lambda *a, **kw: keys.append(kw["key"]) or False
+        return col
+
+    st = _make_st_stub()
+    st.columns.side_effect = lambda n, **kw: [_col() for _ in range(n)]
+    with patch.object(billing, "db") as mock_db, \
+         patch.object(billing, "_HAS_DB", True), \
+         patch.object(billing, "effective_run_limit", return_value=5), \
+         patch.object(billing, "credit_balance", return_value=0):
+        mock_db.get_user_subscription.return_value = {
+            "tier": "free", "runs_this_month": 1,
+        }
+        billing.render_plan_card(st, 7)
+        billing.render_plan_card(st, 7, key_prefix="acct_")
+    assert any(k.startswith("acct_buy_credits_") for k in keys)
+    assert any(k.startswith("acct_plan_upgrade_") for k in keys)
+    assert len(keys) == len(set(keys))
+
+
 def test_render_admin_plan_override_no_users():
     """Empty users table → info banner, no crash."""
     st = _make_st_stub()

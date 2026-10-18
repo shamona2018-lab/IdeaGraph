@@ -213,6 +213,11 @@ def _clear_session_recovery_token() -> None:
         pass
 
 
+def _single_user_mode() -> bool:
+    """True when this server is one person's own machine (local launcher)."""
+    return os.environ.get("IDEAGRAPH_SINGLE_USER", "0") == "1"
+
+
 def _init_auth_state() -> None:
     """Initialise auth-related session state keys."""
     defaults = {
@@ -228,7 +233,12 @@ def _init_auth_state() -> None:
     # Remember Me has a longer TTL (7d) and survives browser restarts.
     # Session-recovery (4h) is the safety net for WebSocket loss mid-LLM-
     # generation when Remember Me wasn't opted into.
-    if not st.session_state.get("logged_in"):
+    #
+    # Both token files live on the server and are shared by every browser
+    # that connects, so they are only honoured in single-user mode (the
+    # local launcher sets IDEAGRAPH_SINGLE_USER=1). On a shared server they
+    # would log any visitor in as the last user who signed in.
+    if not st.session_state.get("logged_in") and _single_user_mode():
         saved = _load_remember_token() or _load_session_recovery_token()
         if saved:
             st.session_state.logged_in = True
