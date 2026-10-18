@@ -11512,6 +11512,79 @@ if results_ready:
                             )
                     except Exception:
                         pass
+
+            # ── 🏛️ Funder-shaped grant proposal with a budget skeleton ──
+            st.divider()
+            st.markdown("### 🏛️ Grant proposal for a funder")
+            if _plan_allows("grant_proposal"):
+                try:
+                    import grant_proposal as _gp
+                    _g1, _g2, _g3 = st.columns([2, 1, 1])
+                    _gp_funder = _g1.selectbox(
+                        "Funder", list(_gp.FUNDERS),
+                        format_func=lambda k: _gp.FUNDERS[k]["label"], key="gp_funder",
+                    )
+                    _gp_years = _g2.number_input("Years", 1, 10, 3, key="gp_years")
+                    _gp_total = _g3.number_input(
+                        "Total budget ($, 0 = leave blank)", min_value=0, value=0,
+                        step=10000, key="gp_total",
+                    )
+                    _gp_rate = None
+                    if _gp.FUNDERS[_gp_funder]["overhead_rate"] is None:
+                        _gp_rate_pct = st.number_input(
+                            "Your institution's overhead rate (%, 0 = leave blank)",
+                            min_value=0.0, max_value=100.0, value=0.0, step=1.0, key="gp_rate",
+                        )
+                        _gp_rate = (_gp_rate_pct / 100.0) or None
+                    _gp_polish = st.checkbox(
+                        "Polish the wording with the AI model (1 call)", key="gp_polish",
+                    )
+                    if st.button("Draft grant proposal", type="primary", key="gp_btn"):
+                        _gp_client = None
+                        if _gp_polish:
+                            try:
+                                from claude_provider import get_claude_client
+                                _gp_client = get_claude_client()
+                            except Exception:
+                                _gp_client = None
+                        _gp_dag = results.get("dag_summary", {}) if isinstance(results, dict) else {}
+                        with st.spinner("Drafting…"):
+                            st.session_state["_gp_result"] = _gp.build_proposal(
+                                selected_idea, _gp_funder, years=int(_gp_years),
+                                total_budget=float(_gp_total) or None,
+                                overhead_rate=_gp_rate,
+                                topic=results.get("topic", "") if isinstance(results, dict) else "",
+                                references=_gp.references_from_papers(
+                                    _gp_dag.get("papers", []) if isinstance(_gp_dag, dict) else []
+                                ),
+                                client=_gp_client,
+                            )
+                    _gp_res = st.session_state.get("_gp_result")
+                    if _gp_res is not None:
+                        st.caption(
+                            f"{_gp_res.funder_label} · {_gp_res.placeholders} [BRACKETS] to fill"
+                            + (" · wording polished by the AI model" if _gp_res.used_llm else "")
+                            + (f" · ⚠️ {_gp_res.error}" if _gp_res.error else "")
+                        )
+                        _gp_md = _gp_res.to_markdown()
+                        with st.expander("Preview", expanded=True):
+                            st.markdown(_gp_md)
+                        _gd1, _gd2 = st.columns(2)
+                        _gd1.download_button(
+                            "📥 Markdown", _gp_md, file_name=f"grant_{_gp_res.funder}.md",
+                            mime="text/markdown", key="gp_dl_md", use_container_width=True,
+                        )
+                        _gp_docx = _gp.to_docx(_gp_res)
+                        if _gp_docx:
+                            _gd2.download_button(
+                                "📥 Word (.docx)", _gp_docx, file_name=f"grant_{_gp_res.funder}.docx",
+                                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                key="gp_dl_docx", use_container_width=True,
+                            )
+                except Exception as _gp_e:
+                    _show_error(st, "Grant proposal unavailable", _gp_e)
+            else:
+                st.caption(_plan_locked_hint("grant_proposal"))
         else:
             st.info("Run the pipeline first to generate ideas for a proposal.")
 
