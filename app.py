@@ -4898,6 +4898,27 @@ if results_ready:
                                             _pa_render(_pa_report),
                                             unsafe_allow_html=True,
                                         )
+                                    # ── 🤝 Collaborator finder: authors of the close papers ──
+                                    if _pa_report is not None and getattr(_pa_report, "hits", None):
+                                        with st.expander("🤝 Who's working next to this"):
+                                            if _plan_allows("collaborator_finder"):
+                                                try:
+                                                    import collaborator_finder as _cf
+                                                    st.markdown(
+                                                        _cf.render_collaborators_html(
+                                                            _cf.find_collaborators(_pa_report)
+                                                        ),
+                                                        unsafe_allow_html=True,
+                                                    )
+                                                    st.caption(
+                                                        "Ranked by how close and how recent their "
+                                                        "papers are. Names are matched by initial and "
+                                                        "surname, so check the profile before reaching out."
+                                                    )
+                                                except Exception as _cf_e:
+                                                    _show_error(st, "Couldn't rank authors", _cf_e)
+                                            else:
+                                                st.caption(_plan_locked_hint("collaborator_finder"))
                                     if not _pa_full:
                                         st.caption(
                                             "⭐ Pro adds Semantic Scholar + OpenAlex "
