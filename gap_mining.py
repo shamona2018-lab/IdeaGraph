@@ -1,0 +1,617 @@
+"""
+gap_mining.py — find research gaps in the papers the literature tool returned.
+
+Why: the swarm's operators invent ideas from the topic alone, and nothing in
+the app looks at what the fetched papers *say*. Two kinds of gap are worth
+handing to an agent because each one comes with its own evidence:
+
+  contradictions  two papers report opposite effects of the same method on
+                  the same outcome ("RAG reduces hallucination" vs "RAG does
+                  not reduce hallucination"). The gap is the condition that
+                  explains the disagreement.
+  empty cells     a domain × method matrix built from the claims. A method
+                  that works in two other domains but was never reported in
+                  this one is a candidate transfer.
+
+How it works:
+  1. Claims. For each paper, the claim sentences of its abstract, each with a
+     method, a domain, an outcome and an effect (increases | decreases |
+     no_effect). Two extractors share one output shape:
+       - heuristic: cue verbs + a small vocabulary; no calls, deterministic.
+         This is what demo mode and tests use.
+       - model:     one call through any provider client (`client.call`),
+         asking for claims as JSON. A claim is kept only when its quote
+         really appears in that paper's abstract and its paper number
+         exists, so the model can't invent a claim or a paper. When nothing
+         survives, the heuristic result is used instead.
+  2. Graph. Edges between claims of different papers that share an outcome
+     and a method: supports (same effect, same domain), extends (same effect,
+     another domain, earlier → later) and contradicts (different effect).
+  3. Gaps. Every contradiction and every qualifying empty cell becomes a Gap
+     with a plain statement, a score and its source papers. Sources are always
+     papers from the input list; a gap never cites anything else.
+
+An empty cell means "not reported in these papers", not "never done". Each
+cell gap says so in its `caveat`, and the prior-art check is still what
+labels an idea Known / Adjacent / New.
+
+Public API:
+    extract_claims(papers, client=None, topic="") → (List[Claim], extractor)
+    build_graph(claims) → List[Edge]
+    find_gaps(claims, edges, papers, topic="", max_gaps=8) → List[Gap]
+    mine_gaps(topic, papers=None, *, tool=None, client=None, queries=None,
+              limit=10, max_gaps=8) → GapReport
+    GapReport.to_dict(), GapReport.prompt_block(k) → text for a Gap Miner agent
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from dataclasses import asdict, dataclass, field
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+EFFECTS = ("increases", "decreases", "no_effect")
+
+# ── Vocabulary ───────────────────────────────────────────────────────────────
+# canonical name → regex fragments (matched on lower-cased text, word bounded).
+# Small on purpose: the model extractor covers anything outside it.
+METHODS: Dict[str, Tuple[str, ...]] = {
+    "retrieval augmentation": (r"retrieval[- ]augment\w*", r"\brag\b", r"retriev\w+"),
+    "fine-tuning": (r"fine[- ]?tun\w*", r"instruction[- ]tun\w*", r"\blora\b", r"adapter\w*"),
+    "prompting": (r"prompt\w*", r"chain[- ]of[- ]thought", r"in[- ]context learning", r"few[- ]shot"),
+    "reinforcement learning": (r"reinforcement learning", r"\brlhf\b", r"reward model\w*", r"policy gradient"),
+    "knowledge graphs": (r"knowledge graph\w*", r"ontolog\w+"),
+    "graph neural networks": (r"graph neural network\w*", r"\bgnns?\b", r"message passing"),
+    "contrastive learning": (r"contrastive", r"self[- ]supervis\w+"),
+    "distillation": (r"distill\w*",),
+    "data augmentation": (r"data augmentation", r"synthetic data"),
+    "ensembles": (r"ensembl\w+",),
+    "bayesian methods": (r"bayesian", r"gaussian process\w*"),
+    "uncertainty estimation": (r"uncertainty (?:estimation|quantification)", r"calibrat\w+",
+                               r"confidence estimat\w+"),
+    "decoding strategies": (r"decoding", r"beam search", r"sampling strateg\w+"),
+    "verification": (r"self[- ]?verif\w+", r"fact[- ]?check\w*", r"self[- ]consisten\w+"),
+    "transfer learning": (r"transfer learning", r"domain adaptation", r"pre[- ]?train\w*"),
+    "federated learning": (r"federated",),
+    "diffusion models": (r"diffusion model\w*",),
+    "transformers": (r"transformer\w*", r"attention mechanism\w*"),
+    "causal inference": (r"causal (?:inference|model\w*|discovery)", r"counterfactual\w*"),
+    "active learning": (r"active learning",),
+    "multi-agent systems": (r"multi[- ]agent",),
+    "simulation": (r"simulat\w+",),
+}
+
+DOMAINS: Dict[str, Tuple[str, ...]] = {
+    "medicine": (r"medic\w+", r"clinic\w+", r"patient\w*", r"health\w*", r"radiolog\w+", r"biomedic\w+"),
+    "law": (r"\blegal\b", r"\blaw\b", r"court\w*", r"contract\w*"),
+    "finance": (r"financ\w+", r"bank\w*", r"stock\w*", r"trading"),
+    "education": (r"educat\w+", r"student\w*", r"tutor\w*", r"classroom\w*"),
+    "software engineering": (r"\bcode\b", r"program(?:ming|s)\b", r"software"),
+    "scientific literature": (r"scientific", r"citation\w*", r"scholarly"),
+    "structured outputs": (r"structured output\w*", r"json", r"workflow\w*", r"sql\b", r"tabular"),
+    "question answering": (r"question[- ]answering", r"\bqa\b", r"open[- ]domain"),
+    "dialogue": (r"dialog\w*", r"conversation\w*", r"chatbot\w*"),
+    "summarization": (r"summari[sz]\w+",),
+    "translation": (r"translation", r"multilingual", r"low[- ]resource language\w*"),
+    "vision": (r"\bimage\w*", r"vision", r"visual", r"video\w*"),
+    "speech": (r"speech", r"\baudio\b", r"spoken"),
+    "robotics": (r"robot\w*", r"manipulat\w+", r"embodied"),
+    "chemistry": (r"chemi\w+", r"molecul\w+", r"drug\w*"),
+    "biology": (r"protein\w*", r"genom\w+", r"\bcell\w*\b", r"biolog\w+"),
+    "climate": (r"climate", r"weather", r"carbon"),
+    "agriculture": (r"agricult\w+", r"\bcrop\w*", r"farm\w*"),
+    "cybersecurity": (r"security", r"malware", r"intrusion"),
+    "e-commerce": (r"e-?commerce", r"recommend\w+", r"retail"),
+}
+
+GENERAL_DOMAIN = "general"
+
+_UP = r"(?:improv\w*|increas\w*|boost\w*|enhanc\w*|rais\w*|outperform\w*|strengthen\w*|amplif\w*|exacerbat\w*|worsen\w*)"
+_DOWN = r"(?:reduc\w*|decreas\w*|lower\w*|mitigat\w*|alleviat\w*|curb\w*|suppress\w*|minimi[sz]\w*|eliminat\w*|prevent\w*)"
+_NEG = r"(?:not|no|never|fail(?:s|ed)? to|did not|does not|do not|cannot|can not|without|neither|nor|little|barely)"
+
+_CUE_RE = re.compile(rf"\b({_UP}|{_DOWN})\b")
+_NEG_RE = re.compile(rf"\b{_NEG}\b[^.;:]{{0,30}}$")
+_NULL_RE = re.compile(r"\b(?:no (?:significant |measurable |consistent )?(?:effect|improvement|gain|difference|reduction|benefit)|"
+                      r"(?:does|did|do) not (?:help|matter)\b)")
+_FINDING_RE = re.compile(r"\b(?:we|our|results?|experiments?|show\w*|find\w*|found|demonstrat\w*|observ\w*|"
+                         r"achiev\w*|yield\w*|evaluat\w*)\b")
+
+_STOP = frozenset("""a an the of in on for to and or with by from as at into via over under than that this these those
+is are was were be been being it its their our we they which while both also more less most least much many
+significant significantly substantially consistently further rate rates level levels""".split())
+
+_COMPILED_METHODS = {k: [re.compile(rf"\b{p}") for p in v] for k, v in METHODS.items()}
+_COMPILED_DOMAINS = {k: [re.compile(rf"\b{p}") for p in v] for k, v in DOMAINS.items()}
+
+
+# ── Data model ───────────────────────────────────────────────────────────────
+
+@dataclass
+class Claim:
+    id: str                 # "C1", "C2" …
+    paper: int              # index into the report's papers (0-based)
+    text: str               # the claim sentence, copied from the abstract
+    method: str
+    domain: str
+    outcome: str
+    effect: str             # increases | decreases | no_effect
+    extractor: str = "heuristic"   # heuristic | model
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class Edge:
+    src: str                # claim id
+    dst: str
+    kind: str               # supports | extends | contradicts
+    reason: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class Gap:
+    kind: str               # contradiction | empty_cell
+    statement: str          # one plain sentence
+    question: str           # the research question the gap suggests
+    score: float            # 0..1, higher first
+    method: str
+    domain: str
+    outcome: str = ""
+    claims: List[str] = field(default_factory=list)
+    sources: List[Dict[str, Any]] = field(default_factory=list)   # citations, input papers only
+    paper_refs: List[int] = field(default_factory=list)           # indices into papers
+    caveat: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class GapReport:
+    topic: str
+    papers: List[Dict[str, Any]] = field(default_factory=list)
+    claims: List[Claim] = field(default_factory=list)
+    edges: List[Edge] = field(default_factory=list)
+    matrix: Dict[str, Dict[str, int]] = field(default_factory=dict)   # domain → method → claim count
+    gaps: List[Gap] = field(default_factory=list)
+    extractor: str = "heuristic"     # heuristic | model | model+heuristic
+    notes: List[str] = field(default_factory=list)
+    llm_calls: int = 0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "topic": self.topic,
+            "papers": [_citation(p) for p in self.papers],
+            "claims": [c.to_dict() for c in self.claims],
+            "edges": [e.to_dict() for e in self.edges],
+            "matrix": {d: dict(m) for d, m in self.matrix.items()},
+            "gaps": [g.to_dict() for g in self.gaps],
+            "extractor": self.extractor,
+            "notes": list(self.notes),
+            "llm_calls": self.llm_calls,
+        }
+
+    def prompt_block(self, k: int = 5) -> str:
+        """The top-k gaps as text for a Gap Miner agent, citing papers as
+        [P#] in the same order as `papers`, so literature.resolve_citation()
+        maps them back."""
+        if not self.gaps:
+            return ""
+        lines = ["Research gaps found in the papers below (each cites its evidence):"]
+        for i, g in enumerate(self.gaps[:k], 1):
+            refs = " ".join(f"[P{j + 1}]" for j in g.paper_refs)
+            lines.append(f"G{i}. {g.statement} {refs}\n    Question: {g.question}")
+        lines.append("\nPapers:")
+        for j, p in enumerate(self.papers):
+            yr = f" ({p['year']})" if p.get("year") else ""
+            lines.append(f"[P{j + 1}] {p.get('title', '')}{yr}")
+        return "\n".join(lines)
+
+
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+def _citation(p: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: p.get(k) for k in ("title", "year", "venue", "url", "doi", "source", "via") if p.get(k) not in (None, "")}
+
+
+def _sentences(text: str) -> List[str]:
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not text:
+        return []
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text)
+    return [s.strip() for s in parts if len(s.split()) >= 5]
+
+
+def _tokens(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9]+", str(text or "").lower())
+
+
+def _stem(w: str) -> str:
+    """Plural → singular, nothing more (outcomes are compared word by word)."""
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith("sses"):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "us", "is")):
+        return w[:-1]
+    return w
+
+
+def _match_vocab(text: str, vocab: Dict[str, List["re.Pattern[str]"]]) -> List[str]:
+    """Vocabulary entries found in `text`, ordered by first position."""
+    low = str(text or "").lower()
+    hits: List[Tuple[int, str]] = []
+    for name, pats in vocab.items():
+        pos = [m.start() for p in pats for m in [p.search(low)] if m]
+        if pos:
+            hits.append((min(pos), name))
+    return [n for _, n in sorted(hits)]
+
+
+def _canon(value: Any, vocab: Dict[str, List["re.Pattern[str]"]], context: str = "") -> str:
+    """Map a free-text method/domain onto the vocabulary when it (or, failing
+    that, the context sentence) matches; else keep a short lower-case phrase."""
+    s = re.sub(r"\s+", " ", str(value or "")).strip().lower()[:60]
+    if not s:
+        return ""
+    hit = _match_vocab(s, vocab) or _match_vocab(context, vocab)
+    return hit[0] if hit else s
+
+
+def _outcome_after(sentence: str, end: int) -> str:
+    """First content word after the effect verb (the measured quantity)."""
+    for w in _tokens(sentence[end:])[:6]:
+        if w not in _STOP and not w.isdigit() and len(w) > 2:
+            return _stem(w)
+    return ""
+
+
+def _outcome_before(sentence: str, start: int) -> str:
+    """Last content word before a 'remains/persists' style null verb."""
+    words = [w for w in _tokens(sentence[:start]) if w not in _STOP and len(w) > 2]
+    return _stem(words[-1]) if words else ""
+
+
+def _overlap(quote: str, abstract: str) -> float:
+    q = [w for w in _tokens(quote) if w not in _STOP]
+    if not q:
+        return 0.0
+    a = set(_tokens(abstract))
+    return sum(1 for w in q if w in a) / len(q)
+
+
+# ── 1. Claims ────────────────────────────────────────────────────────────────
+
+def _heuristic_claims(papers: Sequence[Dict[str, Any]]) -> List[Claim]:
+    out: List[Claim] = []
+    for pi, p in enumerate(papers):
+        abstract = str(p.get("abstract") or "")
+        title = str(p.get("title") or "")
+        paper_methods = _match_vocab(title + " " + abstract, _COMPILED_METHODS)
+        paper_domains = _match_vocab(title + " " + abstract, _COMPILED_DOMAINS)
+        seen: set = set()
+        for sent in _sentences(abstract) or ([title] if len(title.split()) >= 5 else []):
+            low = sent.lower()
+            effect, outcome = "", ""
+            m_null = _NULL_RE.search(low)
+            m = _CUE_RE.search(low)
+            if m:
+                verb = m.group(1)
+                effect = "increases" if re.fullmatch(_UP, verb) else "decreases"
+                outcome = _outcome_after(low, m.end())
+                if _NEG_RE.search(low[: m.start()]):
+                    effect = "no_effect"
+            if m_null and (not m or m_null.start() < m.start()):
+                effect = "no_effect"
+                outcome = outcome or _outcome_after(low, m_null.end()) or _outcome_before(low, m_null.start())
+            if not effect or not outcome:
+                continue
+            methods = _match_vocab(sent, _COMPILED_METHODS)
+            if not methods and _FINDING_RE.search(low):
+                methods = paper_methods[:1]     # "our approach reduces X": the paper's own method
+            domains = _match_vocab(sent, _COMPILED_DOMAINS) or paper_domains[:1] or [GENERAL_DOMAIN]
+            if not methods:
+                continue
+            key = (methods[0], outcome, effect)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(Claim(id="", paper=pi, text=sent[:400], method=methods[0], domain=domains[0],
+                             outcome=outcome, effect=effect, extractor="heuristic"))
+    return out
+
+
+_CLAIM_SYSTEM = (
+    "You extract empirical claims from research paper abstracts. Use only the abstracts given. "
+    "Every claim must quote one sentence copied exactly from its paper's abstract. Never add a paper, "
+    "a result or a citation that is not in the text. Reply with JSON only."
+)
+
+_CLAIM_USER = """Topic: {topic}
+
+Papers:
+{papers}
+
+For each paper list its main empirical claims (at most 3 per paper). Describe the method with a short
+noun phrase (for example: {methods}) and the application domain (for example: {domains}).
+The outcome is the measured quantity in one or two words (accuracy, hallucination, latency, cost …).
+
+Return JSON:
+{{"claims": [{{"paper": "<paper number, e.g. P1>", "quote": "<one sentence copied exactly from that abstract>", "method": "<method>", "domain": "<domain>", "outcome": "<measured quantity>", "effect": "<one of: increases, decreases, no_effect>"}}, ...]}}"""
+
+
+def _parse_json(raw: str) -> Optional[Dict[str, Any]]:
+    try:
+        from literature import _parse_json as lit_parse
+        return lit_parse(raw)
+    except Exception:  # noqa: BLE001
+        pass
+    m = re.search(r"\{.*\}", str(raw or ""), re.S)
+    if not m:
+        return None
+    try:
+        obj = json.loads(m.group(0))
+    except Exception:  # noqa: BLE001
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def _model_claims(papers: Sequence[Dict[str, Any]], client: Any, topic: str) -> Tuple[List[Claim], int]:
+    listing = "\n".join(
+        f"[P{i + 1}] {p.get('title', '')}" + (f" ({p['year']})" if p.get("year") else "")
+        + f"\nAbstract: {p.get('abstract', '')}"
+        for i, p in enumerate(papers) if p.get("abstract"))
+    if not listing:
+        return [], 0
+    user = _CLAIM_USER.format(topic=topic or "(not given)", papers=listing,
+                              methods=", ".join(list(METHODS)[:6]), domains=", ".join(list(DOMAINS)[:6]))
+    try:
+        resp = client.call(system=_CLAIM_SYSTEM, user=user, max_tokens=2000, temperature=0.0)
+    except TypeError:
+        resp = client.call(system=_CLAIM_SYSTEM, user=user)
+    except Exception:  # noqa: BLE001
+        return [], 1
+    if not getattr(resp, "success", True):
+        return [], 1
+    obj = _parse_json(getattr(resp, "text", "") or "")
+    raw = obj.get("claims") if isinstance(obj, dict) else None
+    out: List[Claim] = []
+    seen: set = set()
+    for c in raw if isinstance(raw, list) else []:
+        if not isinstance(c, dict):
+            continue
+        m = re.search(r"(\d{1,3})", str(c.get("paper") or ""))
+        if not m:
+            continue
+        pi = int(m.group(1)) - 1
+        if not 0 <= pi < len(papers):
+            continue                     # a paper the model made up
+        quote = re.sub(r"\s+", " ", str(c.get("quote") or "")).strip()
+        abstract = str(papers[pi].get("abstract") or "")
+        if len(_tokens(quote)) < 4 or _overlap(quote, abstract) < 0.8:
+            continue                     # not in that abstract: invented or paraphrased
+        effect = str(c.get("effect") or "").strip().lower().replace(" ", "_").replace("-", "_")
+        if effect not in EFFECTS:
+            continue
+        # Free-text labels snap to the vocabulary (from the label, else the
+        # quote) so claims from different papers land in the same cell.
+        method = _canon(c.get("method"), _COMPILED_METHODS, quote)
+        domain = _canon(c.get("domain"), _COMPILED_DOMAINS, quote) or GENERAL_DOMAIN
+        outcome = " ".join(_stem(w) for w in _tokens(c.get("outcome"))[:2] if w not in _STOP)
+        if not method or not outcome:
+            continue
+        key = (pi, method, outcome, effect)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(Claim(id="", paper=pi, text=quote[:400], method=method, domain=domain,
+                         outcome=outcome, effect=effect, extractor="model"))
+    return out, 1
+
+
+def extract_claims(papers: Sequence[Dict[str, Any]], client: Any = None,
+                   topic: str = "") -> Tuple[List[Claim], str, int]:
+    """Claims for `papers` → (claims with ids C1…, extractor used, LLM calls).
+
+    With a client the model extracts claims and the heuristic fills papers
+    the model returned nothing valid for; without one only the heuristic runs."""
+    papers = list(papers or [])
+    heur = _heuristic_claims(papers)
+    claims, extractor, calls = heur, "heuristic", 0
+    if client is not None and hasattr(client, "call"):
+        model, calls = _model_claims(papers, client, topic)
+        if model:
+            covered = {c.paper for c in model}
+            claims = model + [c for c in heur if c.paper not in covered]
+            extractor = "model" if len(claims) == len(model) else "model+heuristic"
+    claims.sort(key=lambda c: (c.paper, c.extractor != "model"))
+    for i, c in enumerate(claims, 1):
+        c.id = f"C{i}"
+    return claims, extractor, calls
+
+
+# ── 2. Graph ─────────────────────────────────────────────────────────────────
+
+def _same_outcome(a: Claim, b: Claim) -> bool:
+    ta, tb = set(a.outcome.split()), set(b.outcome.split())
+    return bool(ta & tb)
+
+
+def build_graph(claims: Sequence[Claim], papers: Optional[Sequence[Dict[str, Any]]] = None) -> List[Edge]:
+    """supports / extends / contradicts edges between claims of different papers."""
+    years = [p.get("year") for p in (papers or [])]
+    edges: List[Edge] = []
+    cl = list(claims)
+    for i in range(len(cl)):
+        for j in range(i + 1, len(cl)):
+            a, b = cl[i], cl[j]
+            if a.paper == b.paper or a.method != b.method or not _same_outcome(a, b):
+                continue
+            if a.effect != b.effect:
+                where = a.domain if a.domain == b.domain else f"{a.domain} vs {b.domain}"
+                edges.append(Edge(a.id, b.id, "contradicts",
+                                  f"{a.method} {a.effect} vs {b.effect} {a.outcome} ({where})"))
+            elif a.domain == b.domain:
+                edges.append(Edge(a.id, b.id, "supports", f"both: {a.method} {a.effect} {a.outcome}"))
+            else:
+                ya = years[a.paper] if a.paper < len(years) else None
+                yb = years[b.paper] if b.paper < len(years) else None
+                src, dst = (a, b) if (ya or 0) <= (yb or 0) else (b, a)
+                edges.append(Edge(src.id, dst.id, "extends",
+                                  f"{a.method} {a.effect} {a.outcome}: {src.domain} → {dst.domain}"))
+    return edges
+
+
+def build_matrix(claims: Sequence[Claim]) -> Dict[str, Dict[str, int]]:
+    m: Dict[str, Dict[str, int]] = {}
+    for c in claims:
+        m.setdefault(c.domain, {}).setdefault(c.method, 0)
+        m[c.domain][c.method] += 1
+    return m
+
+
+# ── 3. Gaps ──────────────────────────────────────────────────────────────────
+
+_EFFECT_WORD = {"increases": "increases", "decreases": "reduces", "no_effect": "does not change"}
+_EFFECT_BASE = {"increases": "increase", "decreases": "reduce", "no_effect": "change"}
+
+
+def _and(items: Sequence[str]) -> str:
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _relevance(papers: Sequence[Dict[str, Any]], idx: Iterable[int]) -> float:
+    sims = [float(papers[i].get("similarity") or 0.0) for i in idx if 0 <= i < len(papers)]
+    return sum(sims) / len(sims) if sims else 0.0
+
+
+def find_gaps(claims: Sequence[Claim], edges: Sequence[Edge], papers: Sequence[Dict[str, Any]],
+              topic: str = "", max_gaps: int = 8) -> List[Gap]:
+    by_id = {c.id: c for c in claims}
+    gaps: List[Gap] = []
+
+    # (a) contradictions, one gap per (method, outcome, paper pair)
+    seen_pairs: set = set()
+    for e in edges:
+        if e.kind != "contradicts":
+            continue
+        a, b = by_id[e.src], by_id[e.dst]
+        key = (a.method, a.outcome, frozenset((a.paper, b.paper)))
+        if key in seen_pairs:
+            continue
+        seen_pairs.add(key)
+        same_domain = a.domain == b.domain
+        where = f" in {a.domain}" if same_domain and a.domain != GENERAL_DOMAIN else ""
+        statement = (f"Papers disagree on whether {a.method} changes {a.outcome}{where}: "
+                     f"one reports it {_EFFECT_WORD[a.effect]} {a.outcome}, another that it "
+                     f"{_EFFECT_WORD[b.effect]} it.")
+        if same_domain:
+            pos = a if a.effect != "no_effect" else b
+            question = (f"Under which conditions (data, model size, task setup) does {a.method} "
+                        f"{_EFFECT_BASE[pos.effect]} {a.outcome}, and when does it not?")
+        else:
+            question = (f"Does the effect of {a.method} on {a.outcome} depend on the domain "
+                        f"({a.domain} vs {b.domain}), and what property of the domain drives it?")
+        score = 0.65 + 0.15 * (1.0 if same_domain else 0.5) + 0.2 * _relevance(papers, (a.paper, b.paper))
+        gaps.append(Gap(kind="contradiction", statement=statement, question=question,
+                        score=round(min(1.0, score), 3), method=a.method,
+                        domain=a.domain if same_domain else f"{a.domain} / {b.domain}",
+                        outcome=a.outcome, claims=[a.id, b.id],
+                        sources=[_citation(papers[a.paper]), _citation(papers[b.paper])],
+                        paper_refs=[a.paper, b.paper]))
+
+    # (b) empty cells: a method reported in other domains, never in this one
+    matrix = build_matrix(claims)
+    domains = [d for d in matrix if d != GENERAL_DOMAIN]
+    method_papers: Dict[str, set] = {}
+    method_domains: Dict[str, set] = {}
+    domain_papers: Dict[str, set] = {}
+    for c in claims:
+        method_papers.setdefault(c.method, set()).add(c.paper)
+        if c.domain != GENERAL_DOMAIN:
+            method_domains.setdefault(c.method, set()).add(c.domain)
+        domain_papers.setdefault(c.domain, set()).add(c.paper)
+    max_mp = max((len(v) for v in method_papers.values()), default=1)
+    max_dp = max((len(domain_papers[d]) for d in domains), default=1)
+    cells: List[Gap] = []
+    for d in domains:
+        for m, mdoms in method_domains.items():
+            if matrix[d].get(m) or not (mdoms - {d}):
+                continue
+            mp = method_papers[m] - domain_papers[d]
+            if not mp:
+                continue
+            breadth = len(mdoms - {d})
+            score = 0.25 + 0.25 * math.sqrt((len(mp) / max_mp) * (len(domain_papers[d]) / max_dp)) \
+                + 0.1 * min(1.0, (breadth - 1) / 2) + 0.1 * _relevance(papers, list(mp) + list(domain_papers[d]))
+            elsewhere = _and(sorted(mdoms - {d})[:3])
+            outcomes = sorted({c.outcome for c in claims if c.method == m})[:2]
+            refs = sorted(mp)[:2] + sorted(domain_papers[d] - mp)[:2]
+            cells.append(Gap(
+                kind="empty_cell",
+                statement=f"{m.capitalize()} is reported for {elsewhere} but not for {d} in these papers.",
+                question=f"Does {m} carry over to {d}" + (f" and change {' or '.join(outcomes)} there?" if outcomes else "?"),
+                score=round(min(0.8, score), 3), method=m, domain=d,
+                outcome=outcomes[0] if outcomes else "",
+                claims=[c.id for c in claims if (c.method == m and c.paper in mp) or c.domain == d][:6],
+                sources=[_citation(papers[i]) for i in refs], paper_refs=refs,
+                caveat="Not reported in the papers searched; check prior art before calling it new."))
+    gaps.extend(cells)
+    gaps.sort(key=lambda g: (-g.score, g.kind != "contradiction", g.statement))
+    return gaps[:max(0, int(max_gaps))]
+
+
+# ── Orchestration ────────────────────────────────────────────────────────────
+
+def _default_queries(topic: str) -> List[str]:
+    t = re.sub(r"\s+", " ", str(topic or "")).strip()
+    return [t] if t else []
+
+
+def mine_gaps(topic: str, papers: Optional[Sequence[Dict[str, Any]]] = None, *, tool: Any = None,
+              client: Any = None, queries: Optional[Sequence[str]] = None, limit: int = 10,
+              max_gaps: int = 8) -> GapReport:
+    """Mine gaps for `topic`.
+
+    papers   papers already in hand (the dicts LiteratureTool.search returns);
+             when None, `tool.search` is called for each query (default: the topic).
+    client   any provider client with .call(system=, user=); None = heuristic only.
+    Never raises; problems land in report.notes."""
+    report = GapReport(topic=str(topic or ""))
+    plist: List[Dict[str, Any]] = [dict(p) for p in (papers or []) if isinstance(p, dict)]
+    if papers is None and tool is not None:
+        for q in (queries or _default_queries(topic)):
+            try:
+                found = tool.search(q, limit=limit, agent="gap_miner", purpose="gap mining")
+            except Exception as e:  # noqa: BLE001
+                report.notes.append(f"search failed: {type(e).__name__}")
+                continue
+            try:
+                from literature import merge
+                plist = merge(plist, found, cap=limit)
+            except Exception:  # noqa: BLE001
+                plist = (plist + list(found))[:limit]
+    # Drop papers without a title; keep order so [P#] stays stable.
+    report.papers = [p for p in plist if str(p.get("title") or "").strip()][:max(1, int(limit))]
+    if not report.papers:
+        report.notes.append("no papers to mine")
+        return report
+    if not any(p.get("abstract") for p in report.papers):
+        report.notes.append("papers have no abstracts; claims come from titles only")
+    try:
+        report.claims, report.extractor, report.llm_calls = extract_claims(report.papers, client, topic)
+        report.edges = build_graph(report.claims, report.papers)
+        report.matrix = build_matrix(report.claims)
+        report.gaps = find_gaps(report.claims, report.edges, report.papers, topic, max_gaps)
+    except Exception as e:  # noqa: BLE001 — gap mining must never sink a run
+        report.notes.append(f"gap mining failed: {type(e).__name__}: {str(e)[:120]}")
+    if report.papers and not report.gaps:
+        report.notes.append("no contradictions or empty cells in these papers")
+    return report
