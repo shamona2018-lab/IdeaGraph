@@ -225,12 +225,14 @@ def test_app_first_run_demo_end_to_end(logged_in_app, monkeypatch):
     # The sidebar warns before a run that cannot work.
     assert any("No AI provider is connected" in str(c.value) for c in at.caption)
 
-    # One click on an example: the topic lands in the sidebar box and the
-    # swarm runs on it with the stand-in model.
+    # One click on an example: the topic lands in the swarm's box and the
+    # swarm runs on it with the stand-in model. Guided mode (the default)
+    # keeps one topic box on screen, so the sidebar shows none yet.
     at.button(key="_ob_ex_1").click().run()
     want = ui.EXAMPLE_TOPICS[1][1]
     assert not at.exception, [e.value for e in at.exception]
-    assert at.text_area[0].value == want
+    assert at.text_input(key="_swarm_topic").value == want
+    assert not [w for w in at.text_area if str(w.label) == "Research topic"]
     d = at.session_state["_swarm_result"]
     assert d["demo"] is True and d["candidates"] and d["topic"] == want
     assert any("Demo run" in str(w.value) for w in at.warning)

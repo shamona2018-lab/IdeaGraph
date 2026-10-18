@@ -1762,6 +1762,13 @@ with st.sidebar:
     )
     auth_ui.show_user_menu()
 
+    # ── Language and guided / power mode (novelty_swarm_ui, i18n.py) ─────
+    try:
+        import novelty_swarm_ui as _nsui_view
+        _ui_lang, _ui_mode = _nsui_view.render_view_settings(st)
+    except Exception:  # noqa: BLE001 — never block the sidebar on this
+        _ui_lang, _ui_mode = "en", "guided"
+
     # ── Runtime control (pause-on-budget / pause-on-network) ─────────────
     with st.expander("⏯️ Runtime control", expanded=False):
         st.session_state["_runtime_control_enabled"] = st.checkbox(
@@ -2085,12 +2092,24 @@ with st.sidebar:
     # Note: st.text_area doesn't accept `autocomplete` (only st.text_input
     # does). Browsers rarely flag textareas for autocomplete anyway, so we
     # leave it off here.
-    topic_input = st.text_area(
-        "Research topic",
-        value=_default_topic,
-        height=100,
-        help="Describe the research area you want to explore.",
-    )
+    # Guided mode keeps one topic box on screen until a pipeline run exists:
+    # the main page's box. The sidebar pipeline then runs on that topic.
+    _guided_one_box = (_ui_mode != "power" and st.session_state.results is None
+                       and not st.session_state.done and not st.session_state.running)
+    if _guided_one_box:
+        topic_input = (st.session_state.get("_onboard_example") or _default_topic)
+        try:
+            from i18n import t as _t
+            st.caption(_t("guided_note", _ui_lang))
+        except Exception:  # noqa: BLE001
+            pass
+    else:
+        topic_input = st.text_area(
+            "Research topic",
+            value=_default_topic,
+            height=100,
+            help="Describe the research area you want to explore.",
+        )
     budget_slider = st.slider(
         "API budget (USD)",
         min_value=0.5,
@@ -2526,7 +2545,7 @@ try:
                     autorun_demo=bool(st.session_state.pop("_home_swarm_autorun", False)),
                     allow_add=False,
                     autorun=bool(st.session_state.pop("_home_swarm_autorun_real", False)),
-                    simple=True,
+                    simple=not _nsui.is_power_mode(st),
                 )
             # Hand the swarm's ideas to the full results workspace (tabs,
             # chat, export). Demo ideas are not auto-saved to the history.
@@ -12555,7 +12574,7 @@ elif not st.session_state.running and not st.session_state.done:
 
         except Exception as e:
             _show_error(st, "Mentor error", e)
-            st.caption("The mentor requires a working LLM provider. Check your API key in settings.")
+            st.caption("The mentor needs a working AI provider. Check your API key in settings.")
 
     # ── Activity Feed Tab ─────────────────────────────────────────────────
     with hub_tabs[10]:

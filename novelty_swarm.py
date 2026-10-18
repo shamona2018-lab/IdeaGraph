@@ -134,7 +134,7 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
                "imagines the field in 2040 and back-propagates the missing step"),
     SwarmSkill("failure_mode", "Failure antibody", "🛡️", "failure_mode_ideation", "failure_mode_batch", "Y",
                "enumerates how current methods fail and designs immunity in"),
-    SwarmSkill("contradiction", "Contradiction (TRIZ)", "⚔️", "contradiction_ideation",
+    SwarmSkill("contradiction", "Trade-off breaker", "⚔️", "contradiction_ideation",
                "generate_from_contradictions_batch", "C",
                "names two forces the field trades off and resolves both at once"),
     SwarmSkill("counterfactual", "Counterfactual literature", "🔍", "counterfactual_literature",
@@ -148,7 +148,7 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
     SwarmSkill("composable_primitive", "Composable primitive", "🧩", "composable_primitive_ideation",
                "composable_primitive_batch", "D",
                "builds the reusable building block instead of the one-off paper"),
-    SwarmSkill("stakeholder_pareto", "Stakeholder Pareto", "🤹", "stakeholder_pareto_ideation",
+    SwarmSkill("stakeholder_pareto", "Everyone wins", "🤹", "stakeholder_pareto_ideation",
                "stakeholder_pareto_batch", "S",
                "finds a design where every stakeholder measurably wins"),
     # Opt-in operators (creative_ops.py): not in DEFAULT_SKILLS until a paid
@@ -1702,7 +1702,7 @@ def run_swarm(
     # ── Strategist (optional) ───────────────────────────────────────────
     skill_angle: Dict[str, Dict[str, str]] = {}
     if cfg.plan:
-        emit("plan", "Strategist mapping angles of attack")
+        emit("plan", "Planner mapping angles of attack")
         angles = plan_angles(topic, client, n=min(len(skills), 6))
         if angles:
             result.llm_calls += 1
