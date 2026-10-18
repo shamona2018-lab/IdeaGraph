@@ -223,7 +223,7 @@ class QuotaEnforcer:
         """
         try:
             import db
-            from stripe_integration import TIER_LIMITS
+            import billing
         except Exception as exc:
             return True, f"quota check skipped: {exc}"
 
@@ -231,10 +231,10 @@ class QuotaEnforcer:
             sub = db.get_user_subscription(user_id) or {}
             tier = sub.get("tier", "free")
             used = int(sub.get("runs_this_month", 0))
-            limit = TIER_LIMITS.get(tier, TIER_LIMITS["free"])["runs_per_month"]
+            limit = billing.effective_run_limit(user_id, tier)
             reserved = self._reserved.get(user_id, 0)
 
-            if used + reserved >= limit:
+            if limit >= 0 and used + reserved >= limit:
                 return False, (
                     f"Quota exceeded: {used}/{limit} runs used on the "
                     f"{tier.title()} plan this month. Upgrade to continue."
@@ -249,7 +249,8 @@ class QuotaEnforcer:
                 )
 
             self._reserved[user_id] = reserved + 1
-            return True, f"reserved ({used + reserved + 1}/{limit})"
+            shown = "unlimited" if limit < 0 else limit
+            return True, f"reserved ({used + reserved + 1}/{shown})"
 
     def release_run(self, user_id: int, success: bool) -> None:
         """Release the reservation. If success, commit to DB counter.
@@ -299,9 +300,12 @@ class QuotaEnforcer:
     def tier_feature_allowed(self, user_id: int, feature: str) -> bool:
         """Check whether user's tier includes a given feature flag."""
         try:
+            import billing
             import db
             from stripe_integration import TIER_LIMITS
         except Exception:
+            return True
+        if billing.is_exempt(user_id):
             return True
         sub = db.get_user_subscription(user_id) or {}
         tier = sub.get("tier", "free")
