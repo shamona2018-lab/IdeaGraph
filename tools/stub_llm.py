@@ -105,6 +105,12 @@ def _listed_options(prompt: str) -> List[str]:
 
 def _fill(skeleton: str, topic: str, prompt: str = "") -> str:
     s = skeleton
+    # A judge seat (novelty_agents: "Panel seat: …") gets numbers seeded by
+    # the seat and the idea title, so the panel ranks ideas differently per
+    # seat instead of answering every idea with the same score.
+    seat = re.search(r"Panel seat:\s*(.+)", prompt)
+    title = re.search(r"Title:\s*(.+)", prompt)
+    salt = f"{seat.group(1)}|{title.group(1) if title else ''}" if seat else ""
     # "<one of: a, b, c>" → enum marker (variants pick successive options)
     s = re.sub(r'"<one of:\s*([^>]+)>"',
                lambda m: json.dumps(_ENUM + "|".join(o.strip() for o in m.group(1).split(",") if o.strip())), s)
@@ -118,7 +124,7 @@ def _fill(skeleton: str, topic: str, prompt: str = "") -> str:
         return json.dumps(f"[{TAG}] {desc} — for {topic}")
     s = re.sub(r'"<([^"]*?)>"', _str, s, flags=re.S)
     # bare numeric placeholders (not inside quotes): : <number …> / : <0..1 …>
-    s = re.sub(r':\s*<[^>]*>', lambda m: f": {_seeded(m.group(0)):.2f}", s)
+    s = re.sub(r':\s*<[^>]*>', lambda m: f": {_seeded(m.group(0) + salt):.2f}", s)
     # list continuation markers "..." (own line or trailing element)
     s = re.sub(r",?\s*\.\.\.\s*(?=[\]\}])", "", s)
     s = re.sub(r"^\s*\.\.\.\s*,?\s*$", "", s, flags=re.M)
@@ -181,6 +187,21 @@ def _vary_fields(obj: Dict[str, Any], prompt_text: str) -> None:
         obj[k] = f"{v} ({' '.join(words)})"
 
 
+def _nested_ideas(obj: Any) -> List[Dict[str, Any]]:
+    """Idea objects nested inside a list answer (e.g. {"gaps": [{"idea": {...}}]})."""
+    out: List[Dict[str, Any]] = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, dict) and "title" in v and "method" in v:
+                out.append(v)
+            else:
+                out += _nested_ideas(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            out += _nested_ideas(v)
+    return out
+
+
 def fill_template(prompt_text: str) -> str:
     """Return the JSON string the stub would answer for this prompt."""
     topic = _topic_of(prompt_text)
@@ -212,6 +233,9 @@ def fill_template(prompt_text: str) -> str:
             obj = json.loads(_fill(skel, topic, prompt_text))
             obj = _expand_lists(obj)
             obj = _resolve_enums(obj)
+            for nested in _nested_ideas(obj):
+                _vary_fields(nested, prompt_text + nested.get("title", "") + str(id(nested)))
+                nested["title"] = f"{nested['title']} #{hashlib.md5((prompt_text + str(id(nested))).encode('utf-8','ignore'), usedforsecurity=False).hexdigest()[:4]}"
             if isinstance(obj, dict) and "title" in obj:
                 _vary_fields(obj, prompt_text)
                 # Make titles distinct per prompt so dedupe has work to do.
