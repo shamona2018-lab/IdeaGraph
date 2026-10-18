@@ -199,6 +199,13 @@ ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "") or os.getenv("ANTHRO
 KIMI_API_KEY: str = os.getenv("KIMI_API_KEY", "") or os.getenv("MOONSHOT_API_KEY", "")
 KIMI_BASE_URL: str = os.getenv("KIMI_BASE_URL", "https://api.moonshot.ai/v1")
 
+# Local models — any OpenAI-compatible server on your own machine, such as
+# Ollama (default URL below), LM Studio (http://localhost:1234/v1) or
+# llama.cpp's server. No API key or account is needed; most local servers
+# ignore the key, so a placeholder is sent.
+LOCAL_LLM_BASE_URL: str = os.getenv("LOCAL_LLM_BASE_URL", "http://localhost:11434/v1")
+LOCAL_LLM_API_KEY: str = os.getenv("LOCAL_LLM_API_KEY", "") or "local"
+
 # ── Speed optimizations ────────────────────────────────────────────────────
 # Route probes (high-volume, low-creativity) to a cheaper/faster model
 # automatically. Saves ~60% wall-clock time on long pipelines.
@@ -241,6 +248,9 @@ _DEFAULT_MODELS = {
     # standard xai- keys hit that lineup; Grok models require a
     # higher account tier.
     "xai": "deepseek-v4-pro",
+    # Local OpenAI-compatible server (Ollama by default). Use the name of
+    # a model you've pulled, e.g. `ollama pull llama3.1`.
+    "local": "llama3.1",
 }
 MODEL: str = os.getenv("IDEAGRAPH_MODEL", _DEFAULT_MODELS.get(PROVIDER, "deepseek-chat"))
 
@@ -323,6 +333,7 @@ COST_RATES = {
     "anthropic": {"input": 3.00, "output": 15.00},  # Sonnet default; opus higher, haiku lower
     "kimi":      {"input": 0.60, "output": 2.50},  # Moonshot kimi-k2 conservative upper bound
     "xai":       {"input": 2.00, "output": 10.00},  # xAI Grok grok-2 / grok-3 (similar to GPT-4o tier)
+    "local":     {"input": 0.00, "output": 0.00},  # runs on your own machine
 }
 
 # ── DAG construction parameters ───────────────────────────────────────────────

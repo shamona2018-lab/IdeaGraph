@@ -511,6 +511,10 @@ def _provider_credentials(provider: str) -> Tuple[str, str, str]:
         base = (cfg and getattr(cfg, "XAI_BASE_URL", "")) or "https://api.x.ai/v1"
         key = _ck("GROK_API_KEY") or _ck("XAI_API_KEY")
         return key, base, "grok-2-latest"
+    if provider == "local":
+        # Ollama / LM Studio / llama.cpp server on this machine.
+        base = _ck("LOCAL_LLM_BASE_URL") or "http://localhost:11434/v1"
+        return (_ck("LOCAL_LLM_API_KEY") or "local"), base, "llama3.1"
     if provider == "gemini":
         base = ((cfg and getattr(cfg, "GEMINI_BASE_URL", ""))
                 or "https://generativelanguage.googleapis.com/v1beta/openai/")

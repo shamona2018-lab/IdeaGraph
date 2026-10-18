@@ -92,7 +92,7 @@ class _ProviderClient:
 
             resp_fmt = {}
             if json_mode and self.provider in ("deepseek", "openai", "gemini",
-                                                 "azure", "kimi", "xai"):
+                                                 "azure", "kimi", "xai", "local"):
                 resp_fmt = {"response_format": {"type": "json_object"}}
 
             r = client.chat.completions.create(

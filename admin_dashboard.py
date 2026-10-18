@@ -608,6 +608,7 @@ _PROVIDER_META = {
     # xAI Grok — DIFFERENT from Groq above. "xai" provider name keeps
     # the two unambiguous in the dropdown ordering + key resolver.
     "xai":       ("xAI Grok (Elon's Grok)", "🚀"),
+    "local":     ("Local model (Ollama, LM Studio)", "💻"),
 }
 
 
@@ -623,6 +624,8 @@ def _api_key_for(cfg, provider: str) -> str:
         # xAI Grok shares the GROK_API_KEY env var with the image-gen
         # provider since both auth against the same xAI account.
         "xai":       getattr(cfg, "GROK_API_KEY", ""),
+        # Local servers need no key; config always holds a placeholder.
+        "local":     getattr(cfg, "LOCAL_LLM_API_KEY", ""),
     }.get(provider, "")
 
 
@@ -698,6 +701,7 @@ _PROVIDER_KEY_NAMES: Dict[str, Tuple[str, str]] = {
     # xAI Grok shares the GROK_API_KEY env var with the image-gen
     # provider (both use the same xAI account secret).
     "xai":       ("GROK_API_KEY",      "GROK_API_KEY"),
+    "local":     ("LOCAL_LLM_API_KEY", "LOCAL_LLM_API_KEY"),
 }
 
 

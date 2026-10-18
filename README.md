@@ -105,10 +105,14 @@ The dispatcher table at [`claude_provider.py:480`](claude_provider.py) maps each
 See [`.env.example`](.env.example) for the complete list. Minimum viable config:
 
 ```bash
-IDEAGRAPH_PROVIDER=deepseek          # or any of: openai groq gemini azure anthropic kimi xai
+IDEAGRAPH_PROVIDER=deepseek          # or any of: openai groq gemini azure anthropic kimi xai local
 IDEAGRAPH_MODEL=deepseek-chat
 DEEPSEEK_API_KEY=sk-...              # provider-specific key
 ```
+
+## Self-hosting
+
+Run your own copy with your own AI key, or a free local model, and no plan limits. See [`SELF_HOSTING.md`](SELF_HOSTING.md).
 
 ## Subscription tiers (optional)
 
