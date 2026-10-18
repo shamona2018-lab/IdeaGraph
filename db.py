@@ -384,6 +384,34 @@ def init_db() -> None:
     migrate_db()
 
 
+# Idea lineage (lineage.py): operator and parents per idea, and what people
+# did with it. user_id 0 in events = anonymous.
+LINEAGE_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS idea_lineage (
+        idea_key    TEXT    PRIMARY KEY,
+        user_id     INTEGER,
+        run_id      TEXT    NOT NULL DEFAULT '',
+        title       TEXT    NOT NULL,
+        operator    TEXT    NOT NULL,
+        parents     TEXT    NOT NULL DEFAULT '[]',
+        generation  INTEGER NOT NULL DEFAULT 0,
+        cell        TEXT    NOT NULL DEFAULT '',
+        created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_idea_lineage_user ON idea_lineage(user_id);
+    CREATE INDEX IF NOT EXISTS idx_idea_lineage_operator ON idea_lineage(operator);
+    CREATE TABLE IF NOT EXISTS idea_lineage_events (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        idea_key    TEXT    NOT NULL,
+        user_id     INTEGER NOT NULL DEFAULT 0,
+        action      TEXT    NOT NULL,
+        created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(idea_key, user_id, action)
+    );
+    CREATE INDEX IF NOT EXISTS idx_idea_lineage_events_user ON idea_lineage_events(user_id);
+"""
+
+
 def migrate_db() -> None:
     """
     Apply pending schema migrations (idempotent — safe to call every startup).
@@ -597,6 +625,10 @@ def migrate_db() -> None:
                 CREATE INDEX IF NOT EXISTS idx_feature_passes_user
                     ON feature_passes(user_id, feature, expires_at);
             """)
+
+            # Migration 14: Idea lineage (operator, parents, keep/save/export
+            # events) for per-operator calibration. See lineage.py.
+            _try_exec(conn, LINEAGE_SCHEMA)
 
         finally:
             conn.close()
@@ -823,6 +855,7 @@ def delete_user(user_id: int, password_confirm: str) -> Dict[str, Any]:
                 "results", "subscriptions", "user_stats",
                 "achievements", "saved_presets", "referrals",
                 "remember_tokens", "session_recovery_tokens",
+                "idea_lineage", "idea_lineage_events",
             ):
                 try:
                     conn.execute(f"DELETE FROM {tbl} WHERE user_id = ?", (user_id,))
