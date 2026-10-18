@@ -38,7 +38,7 @@ for d in top24_dicts:
         methodology_type=d.get("methodology_type"),
         novelty_level=d.get("novelty_level"),
         quality_score=d.get("quality_score", 0),
-        probe_scores=d.get("probe_scores", {}),
+        probe_scores=d.get("probe_scores") or {},
         probe_passed=d.get("probe_passed", True),
     )
     ideas.append(idea)

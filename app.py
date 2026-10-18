@@ -2347,6 +2347,15 @@ with st.sidebar:
     _stripe_err = st.session_state.pop("_stripe_error", None)
     if _stripe_err:
         st.warning(_stripe_err)
+    # A cancelled subscription ends the paid tier: re-check paid users
+    # with Stripe every few hours (no-op when Stripe isn't configured).
+    try:
+        import stripe_integration as _si_rc
+        _rc = _si_rc.maybe_reconcile(st.session_state.get("user_id"))
+        if _rc and _rc.get("ok") and _rc.get("tier") == "free" and _rc.get("status") in _si_rc.ENDED_STATUSES:
+            st.info("Your subscription has ended, so your account is back on the Free plan.")
+    except Exception:
+        pass
     try:
         from landing import resume_pending_upgrade
         resume_pending_upgrade(st, st.session_state.get("user_id"))
@@ -2447,7 +2456,8 @@ if st.session_state.get("_show_account_page") and st.session_state.get("user_id"
         import account_ui
         account_ui.render_account_page(st, st.session_state.get("user_id"))
     except Exception as _acct_err:
-        st.error(f"Account page failed to render: {_acct_err}")
+        from run_guard import show_error
+        show_error(st, "Account page failed to render", _acct_err)
     st.stop()
 
 # Skip-to-content target + ARIA main landmark for screen readers.
@@ -2485,6 +2495,11 @@ try:
         # Open the swarm at the top of the page (the card steps aside).
         st.session_state["_home_swarm_open"] = True
         st.session_state["_home_swarm_autorun"] = _ob_action == "demo"
+        if _ob_action == "swarm":
+            # The button promises ideas in about a minute: use the Quick
+            # preset and start straight away when a topic is set.
+            st.session_state["_swarm_preset"] = "quick"
+            st.session_state["_home_swarm_autorun_real"] = True
         st.rerun()
 
     # Home-screen Novelty Swarm (quick brainstorm / demo). Only while idle:
@@ -2504,6 +2519,7 @@ try:
                     st, {"topic": (topic_input or "").strip()}, _home_ideas,
                     autorun_demo=bool(st.session_state.pop("_home_swarm_autorun", False)),
                     allow_add=False,
+                    autorun=bool(st.session_state.pop("_home_swarm_autorun_real", False)),
                 )
             # Hand the swarm's ideas to the full results workspace (tabs,
             # chat, export). Demo ideas are not auto-saved to the history.
@@ -11986,8 +12002,10 @@ elif not st.session_state.running and not st.session_state.done:
     import html as _html_hub
 
     # ── Welcome banner ──────────────────────────────────────────────────────
-    # (Skipped while the Start-here card above says the same thing.)
-    if not _ob_flags["show_card"]:
+    # (Skipped while the Start-here card or the quick brainstorm panel above
+    # is showing, so a new user never sees two guides at once.)
+    _hub_guide_busy = _ob_flags["show_card"] or bool(st.session_state.get("_home_swarm_open"))
+    if not _hub_guide_busy:
         st.markdown(
             f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
             f'border:1px solid #bae6fd;border-radius:14px;padding:24px 22px;margin-bottom:16px">'
@@ -12001,7 +12019,7 @@ elif not st.session_state.running and not st.session_state.done:
         )
 
     # ── Onboarding tutorial (new users) ───────────────────────────────────
-    if _uid_hub and not _ob_flags["show_card"]:
+    if _uid_hub and not _hub_guide_busy:
         onboard = engagement.get_onboarding_state(_uid_hub)
         if not onboard.get("tutorial_dismissed") and not onboard.get("completed"):
             step_idx = min(onboard.get("step", 0), len(engagement.ONBOARDING_STEPS) - 1)
@@ -12401,13 +12419,15 @@ elif not st.session_state.running and not st.session_state.done:
                 from creative_lab import find_collaborators, compute_personality
                 _my_ideas = db_cache.get_all_user_ideas(_uid_hub)
                 _my_pers = compute_personality(_my_ideas)
+                if _my_pers.get("dominant") == "Unknown":
+                    raise LookupError("no ideas yet")
                 st.caption(f"Your style: **{_my_pers['dominant']}** | Looking for: **{_my_pers['blind_spot']}**")
 
                 # For now show placeholder (real implementation needs multi-user data)
                 st.info(
                     "As more researchers join IdeaGraph, we'll match you with "
                     "complementary collaborators based on your research personality. "
-                    f"You're a **{_my_pers['dominant']}** — we'll find you a **{_my_pers['blind_spot']}**."
+                    f"Your style is **{_my_pers['dominant']}**, so we'll look for a partner strong in **{_my_pers['blind_spot']}**."
                 )
             except Exception:
                 st.info("Generate ideas to unlock collaborator matching.")
@@ -12563,222 +12583,11 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to see the activity feed.")
 
     # ── Agent Lab Tab ──────────────────────────────────────────────────────
-    with hub_tabs[11]:  # How it Works (moved)
-        st.markdown("#### 🤖 Smart Agent Simulator")
-        st.caption(
-            "Spawn synthetic users (PhD students, researchers, professors) that autonomously "
-            "use the app, provide feedback, and generate optimization suggestions. All data "
-            "is saved for offline analysis."
-        )
-
-        try:
-            import simulated_users as su
-
-            # Config row
-            al_col1, al_col2, al_col3, al_col4 = st.columns(4)
-            with al_col1:
-                n_agents = st.slider("Agents", 1, 20, 5, 1, key="al_n_agents")
-            with al_col2:
-                topics_per = st.slider("Topics/agent", 1, 5, 2, 1, key="al_topics")
-            with al_col3:
-                use_real = st.checkbox("Real pipeline", value=False, key="al_real",
-                                        help="If unchecked, uses fast mock data (no API calls)")
-            with al_col4:
-                st.metric("Total runs", n_agents * topics_per)
-
-            # Persona selector
-            persona_keys = list(su.PERSONAS.keys())
-            persona_labels = [su.PERSONAS[k]["name"] for k in persona_keys]
-            selected_personas = st.multiselect(
-                "Personas to simulate",
-                options=persona_keys,
-                default=persona_keys,
-                format_func=lambda k: su.PERSONAS[k]["name"],
-                key="al_personas",
-            )
-
-            # Run button
-            if st.button("🚀 Run Agent Simulation", type="primary", use_container_width=True, key="al_run"):
-                if not selected_personas:
-                    st.error("Select at least one persona.")
-                else:
-                    sim = su.AgentSimulator()
-                    progress_bar = st.progress(0.0, text="Starting agents...")
-                    log_area = st.empty()
-                    log_messages = []
-
-                    def on_prog(msg):
-                        log_messages.append(msg)
-
-                    # Run synchronously (mock is fast; real is slow but we inform user)
-                    if use_real:
-                        st.warning("Using real pipeline — this may take several minutes per agent.")
-
-                    total = n_agents * topics_per
-                    done_count = [0]
-
-                    def step_progress(msg):
-                        log_messages.append(msg)
-                        done_count[0] += 1
-                        progress_bar.progress(
-                            done_count[0] / total,
-                            text=f"[{done_count[0]}/{total}] Running agents..."
-                        )
-                        log_area.code("\n".join(log_messages[-8:]))
-
-                    with st.spinner("Agents running..."):
-                        sim.run_batch(
-                            n_agents=n_agents,
-                            topics_per_agent=topics_per,
-                            personas=selected_personas,
-                            use_real_pipeline=use_real,
-                            on_progress=step_progress,
-                        )
-
-                    progress_bar.progress(1.0, text="Complete!")
-
-                    # Store in session for display
-                    st.session_state["_agent_sim_data"] = {
-                        "stats": sim.aggregate_stats(),
-                        "pains": sim.pain_point_analysis(),
-                        "likes": sim.liked_features_analysis(),
-                        "suggestions": sim.generate_optimization_suggestions(),
-                        "runs": sim.all_runs,
-                    }
-
-                    # Auto-export
-                    paths = sim.export_all()
-                    st.session_state["_agent_export_paths"] = paths
-                    st.success(f"✅ Completed {len(sim.all_runs)} runs! Data saved.")
-
-            # Display results if available
-            sim_data = st.session_state.get("_agent_sim_data")
-            if sim_data:
-                st.divider()
-
-                # Aggregate stats
-                stats = sim_data["stats"]
-                st.markdown("### 📊 Simulation Results")
-                r1, r2, r3, r4, r5 = st.columns(5)
-                r1.metric("Total Runs", stats.get("total_runs", 0))
-                r2.metric("Success Rate", f"{(stats.get('successful_runs', 0) / max(stats.get('total_runs', 1), 1)):.0%}")
-                r3.metric("Avg Quality", f"{stats.get('avg_quality_mean', 0):.3f}")
-                r4.metric("Avg Satisfaction", f"{stats.get('avg_satisfaction', 0):.0%}")
-                r5.metric("Recommend", f"{stats.get('recommend_rate', 0):.0%}")
-
-                # Pain points & liked features side by side
-                pain_col, like_col = st.columns(2)
-                with pain_col:
-                    st.markdown("##### 😤 Top Pain Points")
-                    pains = sim_data["pains"]
-                    if pains:
-                        for pain, count in list(pains.items())[:5]:
-                            st.markdown(f"- **{count}x** — {pain}")
-                    else:
-                        st.caption("No pain points reported!")
-
-                with like_col:
-                    st.markdown("##### ❤️ Top Liked Features")
-                    likes = sim_data["likes"]
-                    if likes:
-                        for like, count in list(likes.items())[:5]:
-                            st.markdown(f"- **{count}x** — {like}")
-                    else:
-                        st.caption("No features highlighted yet.")
-
-                # Optimization suggestions
-                suggestions = sim_data["suggestions"]
-                if suggestions:
-                    st.markdown("##### 🔧 Auto-Optimization Suggestions")
-                    for s in suggestions:
-                        with st.container(border=True):
-                            opt_c1, opt_c2 = st.columns([3, 1])
-                            with opt_c1:
-                                st.markdown(f"**{s.parameter}**: `{s.old_value}` → `{s.new_value}`")
-                                st.caption(s.reason)
-                            with opt_c2:
-                                st.metric("Expected", f"+{s.expected_improvement:.0%}")
-
-                # Per-persona chart
-                runs = sim_data["runs"]
-                if runs:
-                    st.markdown("##### 📈 Per-Persona Performance")
-                    try:
-                        import plotly.graph_objects as go
-                        from collections import defaultdict
-
-                        by_persona = defaultdict(list)
-                        for r in runs:
-                            if not r.error:
-                                by_persona[r.persona].append(r)
-
-                        persona_names = []
-                        avg_qualities = []
-                        avg_satisfactions = []
-                        for p, runs_list in by_persona.items():
-                            persona_names.append(su.PERSONAS.get(p, {}).get("name", p)[:20])
-                            avg_qualities.append(sum(r.quality_mean for r in runs_list) / len(runs_list))
-                            avg_satisfactions.append(sum(r.satisfaction for r in runs_list) / len(runs_list))
-
-                        fig = go.Figure()
-                        fig.add_trace(go.Bar(name="Quality", x=persona_names, y=avg_qualities, marker_color="#3498db"))
-                        fig.add_trace(go.Bar(name="Satisfaction", x=persona_names, y=avg_satisfactions, marker_color="#2ecc71"))
-                        fig.update_layout(
-                            barmode="group", height=350,
-                            template="plotly_dark",
-                            title="Quality vs Satisfaction per Persona",
-                            xaxis=dict(tickangle=-30),
-                            margin=dict(l=40, r=20, t=50, b=80),
-                        )
-                        st.plotly_chart(fig, use_container_width=True)
-                    except ImportError:
-                        pass
-
-                # Download buttons
-                paths = st.session_state.get("_agent_export_paths", {})
-                if paths:
-                    st.markdown("##### 📥 Download Simulation Data")
-                    dl_col1, dl_col2, dl_col3 = st.columns(3)
-                    with dl_col1:
-                        try:
-                            with open(paths["csv"], "r", encoding="utf-8") as f:
-                                st.download_button(
-                                    "📊 CSV (Excel)", data=f.read(),
-                                    file_name=os.path.basename(paths["csv"]),
-                                    mime="text/csv", use_container_width=True,
-                                )
-                        except Exception:
-                            pass
-                    with dl_col2:
-                        try:
-                            with open(paths["json"], "r", encoding="utf-8") as f:
-                                st.download_button(
-                                    "🧾 JSON", data=f.read(),
-                                    file_name=os.path.basename(paths["json"]),
-                                    mime="application/json", use_container_width=True,
-                                )
-                        except Exception:
-                            pass
-                    with dl_col3:
-                        try:
-                            with open(paths["markdown"], "r", encoding="utf-8") as f:
-                                st.download_button(
-                                    "📝 Markdown Report", data=f.read(),
-                                    file_name=os.path.basename(paths["markdown"]),
-                                    mime="text/markdown", use_container_width=True,
-                                )
-                        except Exception:
-                            pass
-
-        except Exception as e:
-            _show_error(st, "Agent Lab error", e)
-
-    # ── How it Works Tab ──────────────────────────────────────────────────
-    if False:  # How it Works content folded into tab 11 above
+    with hub_tabs[11]:  # How it Works (everyone); the agent simulator is admin-only
         st.markdown("#### How IdeaGraph Works")
         st.info(
             "Enter a research topic in the sidebar → click **Run Automated Scientist** → "
-            "get 10-50 novel research ideas in minutes."
+            "get 10-50 novel research ideas in minutes, or press **Quick brainstorm** for a ranked list in about a minute."
         )
         how_col_a, how_col_b, how_col_c = st.columns(3)
         with how_col_a:
@@ -12805,3 +12614,222 @@ elif not st.session_state.running and not st.session_state.done:
         for idx, (label, xp) in enumerate(xp_items):
             with xp_cols[idx % 3]:
                 st.markdown(f"{label} — **{xp}**")
+
+        # The simulator can start real pipeline runs on the operator's key,
+        # so only admins see it.
+        try:
+            from admin_dashboard import is_admin as _hub_is_admin
+            _show_sim = bool(_uid_hub) and _hub_is_admin(_uid_hub)
+        except Exception:
+            _show_sim = False
+        if _show_sim:
+            st.markdown("---")
+            st.markdown("#### 🤖 Smart Agent Simulator")
+            st.caption(
+                "Spawn synthetic users (PhD students, researchers, professors) that autonomously "
+                "use the app, provide feedback, and generate optimization suggestions. All data "
+                "is saved for offline analysis."
+            )
+
+            try:
+                import simulated_users as su
+
+                # Config row
+                al_col1, al_col2, al_col3, al_col4 = st.columns(4)
+                with al_col1:
+                    n_agents = st.slider("Agents", 1, 20, 5, 1, key="al_n_agents")
+                with al_col2:
+                    topics_per = st.slider("Topics/agent", 1, 5, 2, 1, key="al_topics")
+                with al_col3:
+                    use_real = st.checkbox("Real pipeline", value=False, key="al_real",
+                                            help="If unchecked, uses fast mock data (no API calls)")
+                with al_col4:
+                    st.metric("Total runs", n_agents * topics_per)
+
+                # Persona selector
+                persona_keys = list(su.PERSONAS.keys())
+                persona_labels = [su.PERSONAS[k]["name"] for k in persona_keys]
+                selected_personas = st.multiselect(
+                    "Personas to simulate",
+                    options=persona_keys,
+                    default=persona_keys,
+                    format_func=lambda k: su.PERSONAS[k]["name"],
+                    key="al_personas",
+                )
+
+                # Run button
+                if st.button("🚀 Run Agent Simulation", type="primary", use_container_width=True, key="al_run"):
+                    if not selected_personas:
+                        st.error("Select at least one persona.")
+                    else:
+                        sim = su.AgentSimulator()
+                        progress_bar = st.progress(0.0, text="Starting agents...")
+                        log_area = st.empty()
+                        log_messages = []
+
+                        def on_prog(msg):
+                            log_messages.append(msg)
+
+                        # Run synchronously (mock is fast; real is slow but we inform user)
+                        if use_real:
+                            st.warning("Using real pipeline — this may take several minutes per agent.")
+
+                        total = n_agents * topics_per
+                        done_count = [0]
+
+                        def step_progress(msg):
+                            log_messages.append(msg)
+                            done_count[0] += 1
+                            progress_bar.progress(
+                                done_count[0] / total,
+                                text=f"[{done_count[0]}/{total}] Running agents..."
+                            )
+                            log_area.code("\n".join(log_messages[-8:]))
+
+                        with st.spinner("Agents running..."):
+                            sim.run_batch(
+                                n_agents=n_agents,
+                                topics_per_agent=topics_per,
+                                personas=selected_personas,
+                                use_real_pipeline=use_real,
+                                on_progress=step_progress,
+                            )
+
+                        progress_bar.progress(1.0, text="Complete!")
+
+                        # Store in session for display
+                        st.session_state["_agent_sim_data"] = {
+                            "stats": sim.aggregate_stats(),
+                            "pains": sim.pain_point_analysis(),
+                            "likes": sim.liked_features_analysis(),
+                            "suggestions": sim.generate_optimization_suggestions(),
+                            "runs": sim.all_runs,
+                        }
+
+                        # Auto-export
+                        paths = sim.export_all()
+                        st.session_state["_agent_export_paths"] = paths
+                        st.success(f"✅ Completed {len(sim.all_runs)} runs! Data saved.")
+
+                # Display results if available
+                sim_data = st.session_state.get("_agent_sim_data")
+                if sim_data:
+                    st.divider()
+
+                    # Aggregate stats
+                    stats = sim_data["stats"]
+                    st.markdown("### 📊 Simulation Results")
+                    r1, r2, r3, r4, r5 = st.columns(5)
+                    r1.metric("Total Runs", stats.get("total_runs", 0))
+                    r2.metric("Success Rate", f"{(stats.get('successful_runs', 0) / max(stats.get('total_runs', 1), 1)):.0%}")
+                    r3.metric("Avg Quality", f"{stats.get('avg_quality_mean', 0):.3f}")
+                    r4.metric("Avg Satisfaction", f"{stats.get('avg_satisfaction', 0):.0%}")
+                    r5.metric("Recommend", f"{stats.get('recommend_rate', 0):.0%}")
+
+                    # Pain points & liked features side by side
+                    pain_col, like_col = st.columns(2)
+                    with pain_col:
+                        st.markdown("##### 😤 Top Pain Points")
+                        pains = sim_data["pains"]
+                        if pains:
+                            for pain, count in list(pains.items())[:5]:
+                                st.markdown(f"- **{count}x** — {pain}")
+                        else:
+                            st.caption("No pain points reported!")
+
+                    with like_col:
+                        st.markdown("##### ❤️ Top Liked Features")
+                        likes = sim_data["likes"]
+                        if likes:
+                            for like, count in list(likes.items())[:5]:
+                                st.markdown(f"- **{count}x** — {like}")
+                        else:
+                            st.caption("No features highlighted yet.")
+
+                    # Optimization suggestions
+                    suggestions = sim_data["suggestions"]
+                    if suggestions:
+                        st.markdown("##### 🔧 Auto-Optimization Suggestions")
+                        for s in suggestions:
+                            with st.container(border=True):
+                                opt_c1, opt_c2 = st.columns([3, 1])
+                                with opt_c1:
+                                    st.markdown(f"**{s.parameter}**: `{s.old_value}` → `{s.new_value}`")
+                                    st.caption(s.reason)
+                                with opt_c2:
+                                    st.metric("Expected", f"+{s.expected_improvement:.0%}")
+
+                    # Per-persona chart
+                    runs = sim_data["runs"]
+                    if runs:
+                        st.markdown("##### 📈 Per-Persona Performance")
+                        try:
+                            import plotly.graph_objects as go
+                            from collections import defaultdict
+
+                            by_persona = defaultdict(list)
+                            for r in runs:
+                                if not r.error:
+                                    by_persona[r.persona].append(r)
+
+                            persona_names = []
+                            avg_qualities = []
+                            avg_satisfactions = []
+                            for p, runs_list in by_persona.items():
+                                persona_names.append(su.PERSONAS.get(p, {}).get("name", p)[:20])
+                                avg_qualities.append(sum(r.quality_mean for r in runs_list) / len(runs_list))
+                                avg_satisfactions.append(sum(r.satisfaction for r in runs_list) / len(runs_list))
+
+                            fig = go.Figure()
+                            fig.add_trace(go.Bar(name="Quality", x=persona_names, y=avg_qualities, marker_color="#3498db"))
+                            fig.add_trace(go.Bar(name="Satisfaction", x=persona_names, y=avg_satisfactions, marker_color="#2ecc71"))
+                            fig.update_layout(
+                                barmode="group", height=350,
+                                template="plotly_dark",
+                                title="Quality vs Satisfaction per Persona",
+                                xaxis=dict(tickangle=-30),
+                                margin=dict(l=40, r=20, t=50, b=80),
+                            )
+                            st.plotly_chart(fig, use_container_width=True)
+                        except ImportError:
+                            pass
+
+                    # Download buttons
+                    paths = st.session_state.get("_agent_export_paths", {})
+                    if paths:
+                        st.markdown("##### 📥 Download Simulation Data")
+                        dl_col1, dl_col2, dl_col3 = st.columns(3)
+                        with dl_col1:
+                            try:
+                                with open(paths["csv"], "r", encoding="utf-8") as f:
+                                    st.download_button(
+                                        "📊 CSV (Excel)", data=f.read(),
+                                        file_name=os.path.basename(paths["csv"]),
+                                        mime="text/csv", use_container_width=True,
+                                    )
+                            except Exception:
+                                pass
+                        with dl_col2:
+                            try:
+                                with open(paths["json"], "r", encoding="utf-8") as f:
+                                    st.download_button(
+                                        "🧾 JSON", data=f.read(),
+                                        file_name=os.path.basename(paths["json"]),
+                                        mime="application/json", use_container_width=True,
+                                    )
+                            except Exception:
+                                pass
+                        with dl_col3:
+                            try:
+                                with open(paths["markdown"], "r", encoding="utf-8") as f:
+                                    st.download_button(
+                                        "📝 Markdown Report", data=f.read(),
+                                        file_name=os.path.basename(paths["markdown"]),
+                                        mime="text/markdown", use_container_width=True,
+                                    )
+                            except Exception:
+                                pass
+
+            except Exception as e:
+                _show_error(st, "Agent Lab error", e)
+

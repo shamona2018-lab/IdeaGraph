@@ -18,14 +18,18 @@ except ImportError:
     db = None  # type: ignore
 
 
-ADMIN_USER_IDS = {1}  # Override via ADMIN_USER_IDS env var (comma-separated)
-_admin_env = os.getenv("ADMIN_USER_IDS", "")
-if _admin_env:
-    ADMIN_USER_IDS = {int(x.strip()) for x in _admin_env.split(",") if x.strip().isdigit()}
+from billing import _admin_ids
+
+# Snapshot for display; is_admin() re-reads the environment so the rule
+# (ADMIN_USER_IDS, or user 1 on single-user local installs) has one source.
+ADMIN_USER_IDS = _admin_ids()
 
 
 def is_admin(user_id: int) -> bool:
-    return user_id in ADMIN_USER_IDS
+    try:
+        return int(user_id) in _admin_ids()
+    except (TypeError, ValueError):
+        return False
 
 
 def get_admin_stats() -> Dict[str, Any]:

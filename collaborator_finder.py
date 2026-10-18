@@ -138,6 +138,12 @@ def find_collaborators(
     return ranked[:max(0, top_n)]
 
 
+def safe_url(url: Any) -> str:
+    """Only http(s) links reach an href (paper URLs are third-party data)."""
+    u = str(url or "").strip()
+    return u if re.match(r"(?i)^https?://", u) else ""
+
+
 def render_collaborators_html(collabs: List[Collaborator]) -> str:
     if not collabs:
         return ("<div style='color:#64748b;font-size:13px'>No authors close enough "
@@ -146,11 +152,12 @@ def render_collaborators_html(collabs: List[Collaborator]) -> str:
     for c in collabs:
         top = c.papers[0]
         paper = html.escape(top["title"] or "")
-        if top.get("url"):
-            paper = f"<a href='{html.escape(top['url'])}' target='_blank'>{paper}</a>"
+        url = safe_url(top.get("url"))
+        if url:
+            paper = f"<a href='{html.escape(url)}' target='_blank' rel='noopener'>{paper}</a>"
         rows.append(
             "<div style='padding:6px 0;border-bottom:1px solid #e2e8f0'>"
-            f"<a href='{html.escape(c.search_url)}' target='_blank'><b>{html.escape(c.name)}</b></a>"
+            f"<a href='{html.escape(safe_url(c.search_url))}' target='_blank' rel='noopener'><b>{html.escape(c.name)}</b></a>"
             f" <span style='color:#64748b;font-size:12px'>{html.escape(c.why)}</span>"
             f"<div style='font-size:12px'>Closest: {paper}</div></div>"
         )

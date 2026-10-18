@@ -453,7 +453,7 @@ class CrossRunMemory:
         # Find commonly failing probes
         probe_fails: Dict[str, int] = defaultdict(int)
         for idea in ideas:
-            scores = idea.get("probe_scores", {})
+            scores = idea.get("probe_scores") or {}
             for probe, score in scores.items():
                 if isinstance(score, (int, float)) and score < 0.4:
                     probe_fails[probe] += 1
@@ -589,7 +589,7 @@ class ActiveMentorTools:
         """
         Analyze an idea and suggest concrete next steps for the researcher.
         """
-        scores = idea_dict.get("probe_scores", {})
+        scores = idea_dict.get("probe_scores") or {}
         steps = []
 
         if not scores:

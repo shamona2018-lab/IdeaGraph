@@ -22,10 +22,36 @@ from typing import Any, Dict, List, Optional
 import os
 import requests
 
+from tools import circuit_breaker as _cb
+
 
 _BASE = "https://api.semanticscholar.org/graph/v1"
 _FIELDS = "paperId,title,abstract,year,citationCount"
-_TIMEOUT = 15  # seconds per request
+# (connect, read): fail fast when the host is unreachable.
+_CONNECT_TIMEOUT = float(os.getenv("S2_CONNECT_TIMEOUT", "5"))
+_READ_TIMEOUT = float(os.getenv("S2_HTTP_TIMEOUT", "15"))
+_TIMEOUT = (_CONNECT_TIMEOUT, _READ_TIMEOUT)
+
+# Why the calling thread's last request returned nothing (thread-local so
+# concurrent prior-art threads never read each other's reason).
+_LAST_ERROR_TLS = threading.local()
+_BREAKER = _cb.get("semantic_scholar", label="Semantic Scholar")
+
+
+def last_error() -> Optional[Dict[str, Any]]:
+    """{kind, status_code, message} for the calling thread's most recent
+    failed request, or None. kind: rate_limited | network | timeout |
+    http | parse | circuit_open."""
+    le = getattr(_LAST_ERROR_TLS, "value", None)
+    return dict(le) if le else None
+
+
+def _set_last_error(kind: str, status_code: Optional[int], message: str) -> None:
+    _LAST_ERROR_TLS.value = {"kind": kind, "status_code": status_code, "message": message}
+
+
+def _clear_last_error() -> None:
+    _LAST_ERROR_TLS.value = None
 
 # Persistent HTTP session — reuses TCP connections (keep-alive) and
 # pools connections to semanticscholar.org, avoiding per-request DNS
@@ -64,14 +90,17 @@ def clear_cache() -> None:
 
 def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
     """
-    GET helper with cache + rate-limit throttle.
+    GET helper with cache + rate-limit throttle + circuit breaker.
     - Returns cached result instantly (no network).
     - Enforces 1.2 s between requests to stay under public rate limit.
     - On 429: waits 5 s and retries ONCE, then gives up.
-    - On network error: retries ONCE after 3 s.
-    - Never blocks for more than ~25 s total per call.
+    - On network error: retries ONCE after 3 s (skipped when the previous
+      call already failed — the source is probably down).
+    - While the breaker is open, returns None immediately.
+    Every None return records why via `last_error()` (same thread).
     """
     global _LAST_REQUEST_TIME
+    _clear_last_error()
 
     ck = _cache_key(url, params)
     with _CACHE_LOCK:
@@ -79,10 +108,15 @@ def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
             _CACHE.move_to_end(ck)  # mark as recently used (LRU)
             return _CACHE[ck]
 
+    if not _BREAKER.allow():
+        _set_last_error("circuit_open", None, _BREAKER.skip_message())
+        return None
+
     headers = {}
     if api_key:
         headers["x-api-key"] = api_key
 
+    attempts = 1 if _BREAKER.has_recent_failure() else 2
     with _API_SEMAPHORE:
         # Enforce minimum inter-request gap
         with _RATE_LOCK:
@@ -92,28 +126,55 @@ def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
                 time.sleep(gap)
             _LAST_REQUEST_TIME = time.time()
 
-        for attempt in range(2):  # max 2 attempts
+        for attempt in range(attempts):
+            last = attempt == attempts - 1
             try:
                 resp = _SESSION.get(url, params=params, headers=headers, timeout=_TIMEOUT)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    with _CACHE_LOCK:
-                        if len(_CACHE) >= _CACHE_MAX:
-                            _CACHE.popitem(last=False)  # evict LRU (oldest access)
-                        _CACHE[ck] = data
-                    return data
-                if resp.status_code == 429:
-                    if attempt == 0:
-                        time.sleep(5)  # wait 5 s then try once more
-                        continue
-                    return None  # give up on second 429
-                return None  # other error (404, 500, etc.)
-            except requests.RequestException:
-                if attempt == 0:
+            except requests.Timeout:
+                if not last:
                     time.sleep(3)
                     continue
+                _set_last_error("timeout", None,
+                                f"Semantic Scholar took longer than {_READ_TIMEOUT:g}s to respond.")
+                _BREAKER.record_failure("timeout")
                 return None
+            except requests.RequestException as e:
+                if not last:
+                    time.sleep(3)
+                    continue
+                _set_last_error("network", None,
+                                f"network error: {type(e).__name__}: {str(e)[:200]}")
+                _BREAKER.record_failure(f"network error: {type(e).__name__}")
+                return None
+            status = resp.status_code
+            if status >= 500:
+                _BREAKER.record_failure(f"HTTP {status}")
+            else:
+                _BREAKER.record_success()  # host reachable
+            if status == 200:
+                try:
+                    data = resp.json()
+                except Exception as e:
+                    _set_last_error("parse", 200,
+                                    f"Semantic Scholar returned non-JSON: {type(e).__name__}")
+                    return None
+                with _CACHE_LOCK:
+                    if len(_CACHE) >= _CACHE_MAX:
+                        _CACHE.popitem(last=False)  # evict LRU (oldest access)
+                    _CACHE[ck] = data
+                return data
+            if status == 429:
+                if not last:
+                    time.sleep(5)  # wait 5 s then try once more
+                    continue
+                _set_last_error("rate_limited", 429,
+                                "Semantic Scholar rate-limit hit. Set "
+                                "SEMANTIC_SCHOLAR_API_KEY in .env or wait a minute.")
+                return None
+            _set_last_error("http", status, f"Semantic Scholar returned HTTP {status}")
+            return None
 
+    _set_last_error("network", None, "Semantic Scholar unreachable")
     return None
 
 

@@ -23,7 +23,7 @@ Enforcement:
     production_optimization all read run counts and prices from here.
   - has_feature() is checked by the app before paid controls (image
     styles, N-sample variants, multi-panel figures, Veo, paper drafts).
-  - Admins (ADMIN_USER_IDS, default user 1) are exempt. Set
+  - Admins (ADMIN_USER_IDS; user 1 by default on single-user local installs) are exempt. Set
     IDEAGRAPH_ENFORCE_PLANS=0 to turn off all limits and gates, e.g.
     for a personal local install.
 
@@ -328,7 +328,15 @@ def _admin_ids(env: Optional[Dict[str, str]] = None) -> set:
     env = os.environ if env is None else env
     raw = env.get("ADMIN_USER_IDS", "")
     ids = {int(x.strip()) for x in raw.split(",") if x.strip().isdigit()}
-    return ids or {1}
+    if ids:
+        return ids
+    # Unset: on a one-person local install (the launchers set
+    # IDEAGRAPH_SINGLE_USER=1) the first account is the owner. On a shared
+    # server nobody is admin until ADMIN_USER_IDS names them, otherwise the
+    # first stranger to register after a deploy would get the dashboard.
+    if str(env.get("IDEAGRAPH_SINGLE_USER", "0")).strip() == "1":
+        return {1}
+    return set()
 
 
 def is_exempt(user_id: Optional[int]) -> bool:
@@ -433,7 +441,7 @@ def render_pass_offer(st_module, user_id: Optional[int], feature: str, key: str)
     else:
         st_module.caption(
             f"Or unlock it for {PASS_HOURS} hours with {PASS_COST_RUNS} extra runs "
-            "(run packs are in Manage account)."
+            "(run packs are under Manage account → Plan & billing)."
         )
 
 
@@ -574,7 +582,7 @@ def locked_message(feature: str) -> str:
     name = FEATURE_IDS.get(feature, feature)
     return (
         f"{name} is included from the {plan.label} plan "
-        f"(${plan.price_usd_monthly:g}/mo). Upgrade from Manage account."
+        f"(${plan.price_usd_monthly:g}/mo). Upgrade under Manage account → Plan & billing."
     )
 
 

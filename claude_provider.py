@@ -6,7 +6,7 @@ Patterns ported from ChatApp's ClaudeArchitectService:
   * Native /v1/messages endpoint (NOT OpenAI-compatible proxy)
   * Bearer auth + anthropic-version header
   * Prompt caching via cache_control:ephemeral (~90% input-token discount)
-  * Retry policy: 3 attempts, exponential backoff (1s/2s) on transient errors
+  * Retry policy: 3 attempts, jittered backoff (1s/2s, or Retry-After ≤30s) on transient errors
   * Atomic budget reservation with refund on failure
   * 180s timeout (Opus can take >60s)
   * Token usage tracking (input, output, cache_read, cache_write)
@@ -25,6 +25,7 @@ Why native instead of OpenAI proxy:
 from __future__ import annotations
 
 import json
+import random
 import threading
 import time
 from dataclasses import dataclass, field
@@ -50,6 +51,29 @@ CLAUDE_PRICING = {
 }
 
 AVAILABLE_MODELS = list(CLAUDE_PRICING.keys())
+
+# The process-wide client (get_claude_client) lives as long as the server, so
+# a small lifetime cap would brick every later run once it is spent. Callers
+# that want a cap meter per run (novelty_swarm reads _calls_made before/after).
+SHARED_CALL_BUDGET = 10 ** 9
+
+# Longest wait we accept from a server's Retry-After header (seconds).
+RETRY_AFTER_CAP_S = 30.0
+
+
+def _retry_delay(attempt: int, resp: Any = None) -> float:
+    """Backoff before the next attempt: the server's Retry-After on 429/503
+    (capped at RETRY_AFTER_CAP_S), else 1s/2s exponential; plus small jitter
+    so parallel workers don't retry in lockstep."""
+    delay = float(2 ** (attempt - 1))
+    if resp is not None and getattr(resp, "status_code", None) in (429, 503):
+        try:
+            raw = (getattr(resp, "headers", None) or {}).get("Retry-After")
+            if isinstance(raw, (str, int, float)) and str(raw).strip():
+                delay = max(0.0, min(RETRY_AFTER_CAP_S, float(raw)))
+        except (TypeError, ValueError, AttributeError):
+            pass  # HTTP-date or junk: keep the exponential delay
+    return delay + random.uniform(0.0, 0.25)
 
 
 @dataclass
@@ -192,6 +216,7 @@ class ClaudeClient:
         last_status = 0
 
         for attempt in range(1, max_attempts + 1):
+            resp = None
             try:
                 resp = self._session.post(
                     url, headers=headers, json=body, timeout=self.timeout_s,
@@ -247,8 +272,7 @@ class ClaudeClient:
 
             # Backoff before next attempt (skip after last)
             if attempt < max_attempts:
-                delay = 2 ** (attempt - 1)  # 1s, 2s
-                time.sleep(delay)
+                time.sleep(_retry_delay(attempt, resp))  # ~1s, ~2s or Retry-After
 
         # All attempts exhausted on transient errors
         self._refund_slot()
@@ -405,6 +429,7 @@ class OpenAICompatClient:
         last_status = 0
 
         for attempt in range(1, max_attempts + 1):
+            resp = None
             try:
                 resp = self._session.post(
                     url, headers=headers, json=body, timeout=self.timeout_s,
@@ -449,7 +474,7 @@ class OpenAICompatClient:
                 last_status = 0
 
             if attempt < max_attempts:
-                time.sleep(2 ** (attempt - 1))
+                time.sleep(_retry_delay(attempt, resp))
 
         self._refund_slot()
         return ClaudeResponse(
@@ -578,6 +603,7 @@ def get_claude_client(reload: bool = False) -> Optional[Any]:
                     model = "claude-sonnet-4-6"
                 _GLOBAL_CLIENT = ClaudeClient(
                     api_key=api_key, model=model, base_url=base_url,
+                    call_budget=SHARED_CALL_BUDGET,
                 )
                 return _GLOBAL_CLIENT
 
@@ -592,7 +618,7 @@ def get_claude_client(reload: bool = False) -> Optional[Any]:
             model = (getattr(cfg, "MODEL", "") or default_model) if cfg else default_model
             _GLOBAL_CLIENT = OpenAICompatClient(
                 api_key=api_key, model=model, base_url=base_url,
-                provider_name=provider,
+                provider_name=provider, call_budget=SHARED_CALL_BUDGET,
             )
             return _GLOBAL_CLIENT
         except Exception:

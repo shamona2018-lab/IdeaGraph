@@ -96,7 +96,7 @@ import random
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, wait as _fut_wait
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait as _fut_wait
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -176,6 +176,7 @@ class SwarmConfig:
     crossover_pairs: int = 2
     max_workers: int = 12               # one thread per skill by default
     skill_timeout_s: float = 180.0      # wall-clock budget for one scouting round
+    stage_timeout_s: float = 300.0      # wall-clock budget for each later parallel stage
     dedupe_threshold: float = 0.80
     seed: Optional[int] = None
     weights: Dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
@@ -375,16 +376,32 @@ def humanize_llm_error(raw: str) -> str:
     return raw[:160]
 
 
+def _failed_response(error: str) -> Any:
+    try:
+        from claude_provider import ClaudeResponse
+        return ClaudeResponse(success=False, text="", error=error)
+    except Exception:  # noqa: BLE001
+        from types import SimpleNamespace
+        return SimpleNamespace(success=False, text="", error=error, input_tokens=0,
+                               output_tokens=0, cost_usd=0.0, model="")
+
+
 class _ErrorRecorder:
     """Wraps the LLM client so a skill that swallows a failed call still
     leaves the reason behind (unreachable host, bad key, budget) for the
     scoreboard instead of a bare 'returned 0 ideas'."""
 
-    def __init__(self, inner: Any) -> None:
+    def __init__(self, inner: Any, cancel: Optional[threading.Event] = None) -> None:
         self._inner = inner
         self.last_error: Optional[str] = None
+        # Set once the round timed out: an abandoned skill thread must not
+        # keep making paid calls nobody will read.
+        self.cancel = cancel or threading.Event()
 
     def call(self, *args: Any, **kwargs: Any) -> Any:
+        if self.cancel.is_set():
+            self.last_error = "cancelled after the round timed out"
+            return _failed_response(self.last_error)
         resp = self._inner.call(*args, **kwargs)
         if not getattr(resp, "success", True):
             self.last_error = humanize_llm_error(str(getattr(resp, "error", "") or "request failed"))
@@ -395,9 +412,10 @@ class _ErrorRecorder:
 
 
 def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
-               rnd: int, angle: str = "", base_topic: str = "") -> Tuple[List[SwarmCandidate], Optional[str], float]:
+               rnd: int, angle: str = "", base_topic: str = "",
+               cancel: Optional[threading.Event] = None) -> Tuple[List[SwarmCandidate], Optional[str], float]:
     t0 = time.time()
-    rec = _ErrorRecorder(client)
+    rec = _ErrorRecorder(client, cancel)
     try:
         fn = _resolve_skill_fn(skill)
         kwargs: Dict[str, Any] = {"claude_client": rec, "n": int(n)}
@@ -426,9 +444,13 @@ def _run_skill(skill: SwarmSkill, topic: str, n: int, client: Any,
 
 
 def _pmap(fn: Callable[[Any], Any], items: List[Any], workers: int,
-          on_progress: Optional[Callable[[int, int], None]] = None) -> List[Any]:
+          on_progress: Optional[Callable[[int, int], None]] = None,
+          timeout_s: Optional[float] = None) -> List[Any]:
     """Apply fn to items in a thread pool, preserving order. An exception
-    becomes the item's result so one failure never hides the others."""
+    becomes the item's result so one failure never hides the others. With
+    timeout_s, items still unfinished at the wall-clock deadline get a
+    TimeoutError result and their threads are abandoned (a hung provider
+    must not block the caller forever)."""
     if not items:
         return []
     out: List[Any] = [None] * len(items)
@@ -439,13 +461,27 @@ def _pmap(fn: Callable[[Any], Any], items: List[Any], workers: int,
         except Exception as e:  # noqa: BLE001
             return e
 
+    # No `with`: the context manager would wait for a hung thread.
+    pool = ThreadPoolExecutor(max_workers=max(1, min(workers, len(items))))
+    futs = {pool.submit(_one, ix): ix for ix in range(len(items))}
+    deadline = None if timeout_s is None else time.time() + max(0.0, float(timeout_s))
     done = 0
-    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(items)))) as pool:
-        for ix, res in zip(range(len(items)), pool.map(_one, range(len(items)))):
-            out[ix] = res
-            done += 1
-            if on_progress:
-                on_progress(done, len(items))
+    pending = set(futs)
+    try:
+        while pending:
+            left = None if deadline is None else max(0.0, deadline - time.time())
+            finished, pending = _fut_wait(pending, timeout=left, return_when=FIRST_COMPLETED)
+            if not finished:
+                break                                   # deadline passed
+            for fut in finished:
+                out[futs[fut]] = fut.result()
+                done += 1
+                if on_progress:
+                    on_progress(done, len(items))
+        for fut in pending:
+            out[futs[fut]] = TimeoutError(f"no answer within {float(timeout_s or 0):.0f}s")
+    finally:
+        pool.shutdown(wait=not pending, cancel_futures=True)
     return out
 
 
@@ -963,11 +999,12 @@ def _elo(ra: float, rb: float, score_a: float) -> Tuple[float, float]:
 
 
 def run_tournament(players: List[SwarmCandidate], topic: str, client: Any,
-                   workers: int = 4) -> List[Dict[str, Any]]:
+                   workers: int = 4, timeout_s: Optional[float] = None) -> List[Dict[str, Any]]:
     """Round robin with swapped replays. Fills each player's .tournament
     ({elo, wins, losses, draws, games, win_rate, best_win}) and returns the
-    match log. A pair whose two calls disagree, or that failed, is a draw
-    (or not counted when both calls failed)."""
+    match log (each entry's "votes" counts the judge calls that answered).
+    A pair whose two calls disagree, or where one failed, is a draw (not
+    counted when both calls failed)."""
     pairs = [(i, j) for i in range(len(players)) for j in range(i + 1, len(players))]
     jobs = [(i, j, False) for i, j in pairs] + [(i, j, True) for i, j in pairs]
 
@@ -976,7 +1013,7 @@ def run_tournament(players: List[SwarmCandidate], topic: str, client: Any,
         a, b = (players[j], players[i]) if swapped else (players[i], players[j])
         return judge_match(a, b, topic, client)
 
-    outs = _pmap(_play, jobs, workers)
+    outs = _pmap(_play, jobs, workers, timeout_s=timeout_s)
     by_pair: Dict[Tuple[int, int], List[Tuple[Optional[int], str]]] = {p: [] for p in pairs}
     for (i, j, swapped), res in zip(jobs, outs):
         if isinstance(res, Exception) or not res:
@@ -996,10 +1033,8 @@ def run_tournament(players: List[SwarmCandidate], topic: str, client: Any,
         reasons = [r for v, r in by_pair[(i, j)] if v is not None and r]
         if len(votes) == 2 and votes[0] == votes[1]:
             winner = votes[0]
-        elif len(votes) == 1:
-            winner = votes[0]
         else:
-            winner = None                      # the judge flipped with the order: a draw
+            winner = None                      # flipped with the order, or one call failed: a draw
         score_i = 1.0 if winner == i else 0.0 if winner == j else 0.5
         rec[i]["elo"], rec[j]["elo"] = _elo(rec[i]["elo"], rec[j]["elo"], score_i)
         for k in (i, j):
@@ -1015,7 +1050,8 @@ def run_tournament(players: List[SwarmCandidate], topic: str, client: Any,
                 rec[winner]["best_win"] = f"beat “{players[loser].title}”: {reasons[0]}"
         log.append({"a": players[i].title, "b": players[j].title,
                     "winner": players[winner].title if winner is not None else None,
-                    "split": winner is None, "reason": reasons[0] if reasons else ""})
+                    "split": winner is None, "reason": reasons[0] if reasons else "",
+                    "votes": len(votes)})
     for k, p in enumerate(players):
         r = rec[k]
         r["elo"] = round(r["elo"], 1)
@@ -1178,6 +1214,36 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
 
 # ── Main entry point ─────────────────────────────────────────────────────────
 
+def _estimate_calls(cfg: SwarmConfig) -> int:
+    try:
+        from novelty_swarm_ui import estimate_calls
+        return int(estimate_calls(cfg))
+    except Exception:  # noqa: BLE001
+        return len(cfg.skills) * max(1, int(cfg.n_per_skill)) * max(1, int(cfg.rounds)) * 4 + 20
+
+
+def _ensure_headroom(client: Any, cfg: SwarmConfig) -> None:
+    """A client with a lifetime call budget (claude_provider) bricks a
+    long-lived server once spent. Give this run room for about twice the
+    estimated calls (the estimate is rough); run_swarm still meters the
+    run itself via _calls_made before/after."""
+    budget = getattr(client, "call_budget", None)
+    made = getattr(client, "_calls_made", None)
+    if not isinstance(budget, int) or not isinstance(made, int):
+        return
+    need = 2 * _estimate_calls(cfg) + 20
+    lk = getattr(client, "_lock", None)
+    try:
+        if lk is not None:
+            with lk:
+                if client.call_budget - client._calls_made < need:
+                    client.call_budget = client._calls_made + need
+        elif budget - made < need:
+            client.call_budget = made + need
+    except Exception:  # noqa: BLE001 — headroom is best effort
+        pass
+
+
 def run_swarm(
     topic: str,
     config: Optional[SwarmConfig] = None,
@@ -1214,7 +1280,9 @@ def run_swarm(
             "No LLM provider is configured. Set IDEAGRAPH_PROVIDER and the "
             "matching API key in .env (or Admin → LLM Provider), then rerun."
         )
+    _ensure_headroom(client, cfg)
     calls_before = getattr(client, "_calls_made", None)
+    stage_timeout = cfg.stage_timeout_s
     rng = random.Random(cfg.seed)
     n_per_skill = max(1, int(cfg.n_per_skill))
     workers = max(1, int(cfg.max_workers))
@@ -1283,7 +1351,7 @@ def run_swarm(
             if done == total or done % 8 == 0:
                 emit("judge", f"{label}: judged {done}/{total}", done=done, total=total)
 
-        outs = _pmap(_judge_one, cands, workers, _progress)
+        outs = _pmap(_judge_one, cands, workers, _progress, timeout_s=stage_timeout)
         for c, res in zip(cands, outs):
             if isinstance(res, Exception):
                 c.notes.append(f"judge failed: {type(res).__name__}")
@@ -1314,6 +1382,7 @@ def run_swarm(
         # No `with`: the context manager would wait for a hung thread. We
         # bound the whole round by wall clock, then abandon stragglers.
         pool = ThreadPoolExecutor(max_workers=workers)
+        cancel = threading.Event()
         futs = {}
         for s in skills:
             n = alloc.get(s, 0)
@@ -1325,7 +1394,7 @@ def run_swarm(
             ang = skill_angle.get(s)
             futs[pool.submit(_run_skill, SKILLS[s], fenced_topic(angled_topic(topic, ang), result.obvious),
                              n, client, rnd,
-                             ang["angle"] if ang else "", topic)] = s
+                             ang["angle"] if ang else "", topic, cancel)] = s
         done_set, pending = _fut_wait(list(futs), timeout=cfg.skill_timeout_s)
         for fut in done_set:
             s = futs[fut]
@@ -1349,6 +1418,8 @@ def run_swarm(
             st.error = f"timed out after {cfg.skill_timeout_s:.0f}s"
             st.elapsed_s += cfg.skill_timeout_s
             emit("skill", f"{SKILLS[s].display} {st.error}", skill=s, ok=False)
+        if pending:
+            cancel.set()               # stragglers' next LLM call fails fast instead of billing
         pool.shutdown(wait=False, cancel_futures=True)
         _score_batch(round_cands, f"Round {rnd}")
         all_cands.extend(round_cands)
@@ -1386,7 +1457,8 @@ def run_swarm(
             if done == total or done % 8 == 0:
                 emit("critic", f"critic reviewed {done}/{total}", done=done, total=total)
 
-        outs = _pmap(lambda c: critique_novelty(c.idea, claude_client=client), cands, workers, _progress)
+        outs = _pmap(lambda c: critique_novelty(c.idea, claude_client=client), cands, workers, _progress,
+                     timeout_s=stage_timeout)
         for k, (c, cr) in enumerate(zip(cands, outs)):
             if isinstance(cr, Exception):
                 c.notes.append(f"critic failed: {type(cr).__name__}")
@@ -1421,7 +1493,7 @@ def run_swarm(
         # The three source adapters each rate-limit themselves, so running
         # candidates concurrently only overlaps their waits.
         outs = _pmap(lambda c: generate_prior_art_report(c.idea, topic=topic, top_k=3, stamp=True).to_dict(),
-                     cands, min(workers, 4), _progress)
+                     cands, min(workers, 4), _progress, timeout_s=stage_timeout)
         for k, (c, d) in enumerate(zip(cands, outs)):
             if isinstance(d, Exception):
                 c.notes.append(f"prior art failed: {type(d).__name__}")
@@ -1519,7 +1591,8 @@ def run_swarm(
     if cfg.review_top_k > 0 and kept:
         top = sorted(kept, key=lambda c: c.composite, reverse=True)[:int(cfg.review_top_k)]
         emit("review", f"Novelty reviewer examining the top {len(top)} idea(s)")
-        reviews = _pmap(lambda c: review_candidate(c, topic, client), top, workers)
+        reviews = _pmap(lambda c: review_candidate(c, topic, client), top, workers,
+                        timeout_s=stage_timeout)
         to_revise: List[Tuple[SwarmCandidate, Dict[str, Any]]] = []
         for c, rv in zip(top, reviews):
             if isinstance(rv, Exception) or not rv:
@@ -1540,7 +1613,8 @@ def run_swarm(
         revisions: List[Any] = []
         if to_revise:
             emit("revise", f"Reviser answering the threats in {len(to_revise)} idea(s)")
-            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic, client), to_revise, workers)
+            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic, client), to_revise, workers,
+                              timeout_s=stage_timeout)
         accepted = 0
         for (c, rv), new in zip(to_revise, revisions):
             if isinstance(new, Exception) or not new:
@@ -1612,10 +1686,11 @@ def run_swarm(
         players = kept[:k_t]
         n_pairs = k_t * (k_t - 1) // 2
         emit("tournament", f"Top {k_t} ideas play {n_pairs} head-to-head match(es), each twice with the order swapped")
-        result.matches = run_tournament(players, topic, client, workers=min(workers, 8))
+        result.matches = run_tournament(players, topic, client, workers=min(workers, 8),
+                                        timeout_s=stage_timeout)
         played = sum(1 for _ in result.matches)
         with lock:
-            result.llm_calls += 2 * n_pairs
+            result.llm_calls += sum(int(m.get("votes", 0)) for m in result.matches)
         # The tournament decides the order inside the top-k block: players
         # swap score slots, so nothing outside the block moves and a later
         # diversity pass still sees the tournament's order.
@@ -1648,7 +1723,7 @@ def run_swarm(
             picks = rng.sample(ops, k=min(2, len(ops)))
             neighbours = [c.title for c in kept[1:5]]
             outs = _pmap(lambda op: mutate_candidate(champ, op, topic, client, neighbours, result.obvious),
-                         picks, workers)
+                         picks, workers, timeout_s=stage_timeout)
             kids: List[SwarmCandidate] = []
             for op, child in zip(picks, outs):
                 if isinstance(child, Exception) or not child:
@@ -1679,6 +1754,8 @@ def run_swarm(
                 for k2, v in best.scores.items():
                     if k2 not in ("coverage_bonus", "tournament", "pre_tournament"):
                         champ.scores[k2] = v
+                champ.composite = round(min(1.0, composite_score(champ.scores, cfg.weights)
+                                            + float(champ.scores.get("coverage_bonus", 0.0) or 0.0)), 4)
                 champ.nearest_obvious = best.nearest_obvious or champ.nearest_obvious
                 champ.notes.append(f"evolved (gen {g}, {best.idea.get('mutation_operator','')})")
             emit("evolve", f"Generation {g}: {best.idea.get('mutation_operator','')} child "

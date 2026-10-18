@@ -126,7 +126,8 @@ def render_account_page(st_module, user_id: Optional[int]) -> None:
             import lab_portfolio
             lab_portfolio.render_lab_tab(st_module, user_id)
         except Exception as e:
-            st_module.error(f"Lab unavailable: {e}")
+            from run_guard import show_error
+            show_error(st_module, "Lab unavailable", e)
     with tab_data:
         _render_data_export(st_module, user_id)
     with tab_danger:

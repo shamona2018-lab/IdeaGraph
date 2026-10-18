@@ -21,3 +21,4 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
+primaryColor = "#0284c7"        # the brand blue; Streamlit's default red made primary buttons look like errors

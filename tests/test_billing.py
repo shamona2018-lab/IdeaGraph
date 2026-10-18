@@ -373,8 +373,9 @@ def _free_user_db(mock_db, runs=0):
 
 
 def test_admin_user_is_exempt_from_gates_and_limits(monkeypatch):
-    """User 1 is the default admin and gets every feature, unlimited runs."""
+    """On a single-user install user 1 is the default admin: every feature, unlimited runs."""
     monkeypatch.delenv("ADMIN_USER_IDS", raising=False)
+    monkeypatch.setenv("IDEAGRAPH_SINGLE_USER", "1")
     monkeypatch.delenv("IDEAGRAPH_ENFORCE_PLANS", raising=False)
     with patch.object(billing, "db") as mock_db, \
          patch.object(billing, "_HAS_DB", True):
@@ -382,6 +383,17 @@ def test_admin_user_is_exempt_from_gates_and_limits(monkeypatch):
         assert billing.has_feature(1, "video_generation") is True
         assert billing.runs_remaining(1) == -1
         assert billing.has_feature(42, "video_generation") is False
+
+
+def test_no_default_admin_on_a_shared_server(monkeypatch):
+    """Without ADMIN_USER_IDS a public deploy has no admin, so the first
+    stranger to register does not get the dashboard."""
+    monkeypatch.delenv("ADMIN_USER_IDS", raising=False)
+    monkeypatch.delenv("IDEAGRAPH_SINGLE_USER", raising=False)
+    monkeypatch.delenv("IDEAGRAPH_ENFORCE_PLANS", raising=False)
+    assert billing.is_exempt(1) is False
+    import admin_dashboard
+    assert admin_dashboard.is_admin(1) is False
 
 
 def test_admin_ids_follow_env(monkeypatch):

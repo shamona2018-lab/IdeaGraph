@@ -121,7 +121,8 @@ def test_credits_untouched_while_plan_runs_remain(tmp_db):
     assert tmp_db.get_run_credits(42) == 5
 
 
-def test_admin_runs_never_spend_credits(tmp_db):
+def test_admin_runs_never_spend_credits(tmp_db, monkeypatch):
+    monkeypatch.setenv("ADMIN_USER_IDS", "1")
     from production_optimization import QuotaEnforcer
     tmp_db.add_run_credits(1, 3, source="grant")
     q = QuotaEnforcer()
@@ -248,3 +249,23 @@ def test_pending_upgrade_resumes_after_sign_in():
         landing.resume_pending_upgrade(fake, 42)
     up.assert_called_once_with(42, "team")
     assert "_pending_upgrade_tier" not in fake.session_state
+
+
+def test_credit_is_held_at_reservation_so_it_cannot_be_spent_twice(tmp_db):
+    """A run that needs a credit takes it when it starts: spending the same
+    credit on a day pass mid-run is refused, and a failed run refunds it."""
+    from production_optimization import QuotaEnforcer
+    q = QuotaEnforcer()
+    for _ in range(billing.PLANS["free"].monthly_run_limit):
+        assert _run_once(q, 42)[0] is True
+    tmp_db.add_run_credits(42, 2, source="grant-race")
+    ok, _ = q.try_acquire_run(42)
+    assert ok is True
+    assert tmp_db.get_run_credits(42) == 1
+    assert tmp_db.buy_feature_pass(42, "mock_review", 2, 24) is None
+    q.release_run(42, success=True)
+    assert tmp_db.get_run_credits(42) == 1
+    ok, _ = q.try_acquire_run(42)
+    assert ok is True and tmp_db.get_run_credits(42) == 0
+    q.release_run(42, success=False)
+    assert tmp_db.get_run_credits(42) == 1

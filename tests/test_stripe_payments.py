@@ -396,3 +396,72 @@ def test_start_upgrade_flow_stripe_returns_no_url():
         out = billing.start_upgrade_flow(7, "pro")
     assert out["checkout_url"] is None
     assert "rejected" in out["message"].lower()
+
+
+# ── cancellations end the paid tier ─────────────────────────────────────────
+
+def test_success_url_replay_after_cancel_does_not_regrant():
+    """Revisiting an old ?checkout=success URL after cancelling must not
+    put the user back on the paid plan."""
+    import stripe_integration as si
+    sub = MagicMock()
+    sub.id = "sub_old"
+    sub.get = lambda k, d=None: {"status": "canceled"}.get(k, d)
+    mock_session = _mock_session(metadata={"user_id": "42", "tier": "pro"}, subscription=sub)
+    with patch.object(si, "HAS_STRIPE", True), \
+         patch.object(si, "STRIPE_SECRET_KEY", "sk_test_123"), \
+         patch.object(si, "stripe") as mock_stripe, \
+         patch.object(si, "db") as mock_db:
+        mock_stripe.checkout.Session.retrieve.return_value = mock_session
+        result = si.verify_and_apply_checkout("cs_test_abc")
+    assert result["ok"] is False and "canceled" in result["error"]
+    mock_db.update_subscription.assert_not_called()
+
+
+def test_webhook_subscription_deleted_downgrades_to_free():
+    import stripe_integration as si
+    event = {"type": "customer.subscription.deleted",
+             "data": {"object": {"id": "sub_1", "customer": "cus_1", "status": "canceled"}}}
+    with patch.object(si, "HAS_STRIPE", True), \
+         patch.object(si, "STRIPE_SECRET_KEY", "sk_test_123"), \
+         patch.object(si, "STRIPE_WEBHOOK_SECRET", "whsec_x"), \
+         patch.object(si, "stripe") as mock_stripe, \
+         patch.object(si, "db") as mock_db:
+        mock_stripe.Webhook.construct_event.return_value = event
+        mock_db.user_id_for_stripe_customer.return_value = 42
+        mock_db.get_user_subscription.return_value = {"tier": "pro", "stripe_subscription_id": "sub_1"}
+        assert si.handle_webhook(b"{}", "sig") is True
+    mock_db.update_subscription.assert_called_once_with(user_id=42, tier="free", status="canceled")
+
+
+def test_webhook_for_credit_pack_adds_credits_not_a_plan():
+    import stripe_integration as si
+    event = {"type": "checkout.session.completed", "data": {"object": {"id": "cs_test_pack"}}}
+    with patch.object(si, "HAS_STRIPE", True), \
+         patch.object(si, "STRIPE_SECRET_KEY", "sk_test_123"), \
+         patch.object(si, "STRIPE_WEBHOOK_SECRET", "whsec_x"), \
+         patch.object(si, "stripe") as mock_stripe, \
+         patch.object(si, "db") as mock_db:
+        mock_stripe.Webhook.construct_event.return_value = event
+        mock_stripe.checkout.Session.retrieve.return_value = _mock_session(
+            metadata={"user_id": "42", "kind": "credits", "pack_id": "runs_20"})
+        mock_db.add_run_credits.return_value = True
+        assert si.handle_webhook(b"{}", "sig") is True
+    mock_db.update_subscription.assert_not_called()
+    mock_db.add_run_credits.assert_called_once()
+
+
+def test_maybe_reconcile_is_throttled_and_skips_free_users():
+    import stripe_integration as si
+    si._RECONCILED.clear()
+    with patch.object(si, "HAS_STRIPE", True), \
+         patch.object(si, "STRIPE_SECRET_KEY", "sk_test_123"), \
+         patch.object(si, "reconcile_stripe_subscriptions", return_value={"ok": True}) as rec, \
+         patch.object(si, "db") as mock_db:
+        mock_db.get_user_subscription.return_value = {"tier": "free"}
+        assert si.maybe_reconcile(7, now=1000.0) is None
+        mock_db.get_user_subscription.return_value = {"tier": "pro", "stripe_subscription_id": "sub_1"}
+        si._RECONCILED.clear()
+        assert si.maybe_reconcile(7, now=1000.0) == {"ok": True}
+        assert si.maybe_reconcile(7, now=1000.0 + 60) is None
+        assert rec.call_count == 1

@@ -152,3 +152,89 @@ def test_stopped_watch_is_not_checked(tmp_db):
 
 def test_scoop_watch_is_a_pro_feature():
     assert billing.required_tier("scoop_watch") == "pro"
+
+
+# ── False-alert fixes: stable keys, full baseline, late-answering sources ────
+
+class FullSearch:
+    """Report shaped like prior_art's: hits + candidate_index + sources_answered."""
+    def __init__(self, hits, answered=("arxiv", "semantic_scholar", "openalex"),
+                 index=None, error=None):
+        self.hits, self.answered, self.index, self.error = hits, answered, index, error
+
+    def __call__(self, idea, topic=""):
+        index = dict(self.index or {})
+        for h in self.hits:
+            from prior_art import hit_keys
+            for k in hit_keys(h):
+                index.setdefault(k, []).append(h.source)
+        return SimpleNamespace(hits=list(self.hits), error=self.error,
+                               sources_answered=list(self.answered),
+                               candidate_index=index,
+                               candidates_seen=len(self.hits))
+
+
+def test_key_flip_between_arxiv_id_and_doi_does_not_alert(tmp_db):
+    # Baseline: arXiv answered alone, no DOI on the record.
+    scoop_watch.watch_idea(42, IDEA, search=FullSearch([_hit(1, 0.9)]))
+    # Next day S2 answers too and dedupe merges its DOI into the arXiv record.
+    merged = _hit(1, 0.9, doi="10.1/merged")
+    w = tmp_db.list_scoop_watches(42)[0]
+    assert scoop_watch.check_watch(w, search=FullSearch([merged])) == []
+    # ...and the day after, OpenAlex returns it under its own id + DOI only.
+    oa_rec = PriorArtHit(source="openalex", id="W9", title="Other title", similarity=0.9,
+                         doi="10.1/MERGED")
+    w = tmp_db.list_scoop_watches(42)[0]
+    assert scoop_watch.check_watch(w, search=FullSearch([oa_rec])) == []
+    assert tmp_db.list_scoop_alerts(42) == []
+
+
+def test_lower_ranked_baseline_papers_never_alert(tmp_db):
+    # Only Paper 1 was in the shown hits, but Paper 2 was a candidate too.
+    p2 = _hit(2, 0.8)
+    from prior_art import hit_keys
+    idx = {k: ["arxiv"] for k in hit_keys(p2)}
+    scoop_watch.watch_idea(42, IDEA, search=FullSearch([_hit(1, 0.9)], index=idx))
+    w = tmp_db.list_scoop_watches(42)[0]
+    assert scoop_watch.check_watch(w, search=FullSearch([_hit(1, 0.9), p2])) == []
+
+
+def test_source_down_at_baseline_adds_back_catalogue_silently(tmp_db):
+    scoop_watch.watch_idea(42, IDEA, search=FullSearch([_hit(1, 0.9)], answered=["arxiv"]))
+    old_oa = PriorArtHit(source="openalex", id="W1", title="Old OA paper", similarity=0.9)
+    w = tmp_db.list_scoop_watches(42)[0]
+    assert scoop_watch.check_watch(
+        w, search=FullSearch([_hit(1, 0.9), old_oa], answered=["arxiv", "openalex"])) == []
+    w = tmp_db.list_scoop_watches(42)[0]
+    assert set(w["baseline"]["sources"]) == {"arxiv", "openalex"}
+    # Now OpenAlex is a known source, so a genuinely new paper from it alerts.
+    new_oa = PriorArtHit(source="openalex", id="W2", title="New OA paper", similarity=0.9)
+    alerts = scoop_watch.check_watch(
+        w, search=FullSearch([_hit(1, 0.9), old_oa, new_oa], answered=["arxiv", "openalex"]))
+    assert [a["paper"]["title"] for a in alerts] == ["New OA paper"]
+
+
+def test_new_paper_from_known_source_still_alerts_when_another_source_returns(tmp_db):
+    scoop_watch.watch_idea(42, IDEA, search=FullSearch([_hit(1, 0.9)], answered=["arxiv"]))
+    w = tmp_db.list_scoop_watches(42)[0]
+    alerts = scoop_watch.check_watch(
+        w, search=FullSearch([_hit(1, 0.9), _hit(7, 0.8)], answered=["arxiv", "openalex"]))
+    assert [a["paper"]["title"] for a in alerts] == ["Paper 7"]
+
+
+def test_legacy_list_baseline_still_works(tmp_db):
+    # A watch stored by the old code: a plain list of single keys.
+    legacy_keys = [scoop_watch._hit_key(_hit(1, 0.9))]
+    wid = tmp_db.add_scoop_watch(42, IDEA["title"], scoop_watch.json.dumps(IDEA), "", legacy_keys)
+    w = tmp_db.list_scoop_watches(42)[0]
+    assert w["id"] == wid and isinstance(w["baseline"], list)
+    alerts = scoop_watch.check_watch(w, search=FullSearch([_hit(1, 0.9), _hit(8, 0.8)]))
+    assert [a["paper"]["title"] for a in alerts] == ["Paper 8"]
+    w = tmp_db.list_scoop_watches(42)[0]
+    assert isinstance(w["baseline"], dict) and w["baseline"]["v"] == 2
+    assert scoop_watch.check_watch(w, search=FullSearch([_hit(1, 0.9), _hit(8, 0.8)])) == []
+
+
+def test_watch_baseline_counts_all_candidates(tmp_db):
+    s = FullSearch([_hit(1, 0.9), _hit(2, 0.3)])
+    assert scoop_watch.watch_idea(42, IDEA, search=s)["baseline"] == 2

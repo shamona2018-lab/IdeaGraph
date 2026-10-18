@@ -158,19 +158,20 @@ def render_landing_page() -> None:
                 st.session_state["_show_auth"] = True
                 st.rerun()
         with c2:
-            if st.button("📺 Watch Demo", type="secondary", use_container_width=True):
+            if st.button("👀 See how it works", type="secondary", use_container_width=True):
                 st.session_state["_show_demo"] = True
 
     if st.session_state.get("_show_demo"):
-        st.markdown("### 📺 Demo Video")
+        st.markdown("### 👀 How it works")
         st.info(
-            "**Demo video coming soon!** Meanwhile, here's what IdeaGraph does:\n\n"
+            "**What IdeaGraph does with your topic:**\n\n"
             "1. Enter a research topic (e.g., 'transformer attention mechanisms')\n"
             "2. AI builds a knowledge graph from 20+ papers in ~30 seconds\n"
             "3. Generates 20-50 novel research ideas using 3 strategies\n"
             "4. Filters through 4 quality probes (code/dataset/compute/novelty)\n"
             "5. Returns ranked ideas with full details + exports\n\n"
-            "Each run costs less than $0.10 in API fees."
+            "Each run costs less than $0.10 in API fees. After signing up you can "
+            "try it in **demo mode** with placeholder ideas, no API key needed."
         )
 
     st.divider()
@@ -193,8 +194,8 @@ def render_landing_page() -> None:
             '<div class="feature-card">'
             '<div class="feature-icon">📚</div>'
             '<h3>Literature-Grounded</h3>'
-            '<p>Every idea is built on real papers from Semantic Scholar. '
-            'No hallucinations — only grounded research.</p></div>',
+            '<p>Ideas start from real papers (OpenAlex, arXiv, Semantic Scholar), and a '
+            'prior-art check shows the closest existing work for each one.</p></div>',
             unsafe_allow_html=True,
         )
     with f3:

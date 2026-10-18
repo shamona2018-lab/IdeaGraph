@@ -172,7 +172,7 @@ def build_probe_failure_chart(all_ideas: List[Dict]) -> "go.Figure":
     fail_counts = {p: 0 for p in probes}
 
     for idea in all_ideas:
-        scores = idea.get("probe_scores", {})
+        scores = idea.get("probe_scores") or {}
         for p in probes:
             score = scores.get(p, 0.5)
             if isinstance(score, (int, float)):
@@ -256,7 +256,7 @@ def build_idea_radar(idea: Dict, title: str = "") -> "go.Figure":
     if not HAS_PLOTLY:
         return None
 
-    scores = idea.get("probe_scores", {})
+    scores = idea.get("probe_scores") or {}
     # Full 10-dimension radar (matches execution_critic's 10 probes)
     dim_map = [
         ("Code", "code"), ("Dataset", "dataset"), ("Compute", "constraint"),
@@ -296,7 +296,7 @@ def build_ideas_comparison_radar(ideas: List[Dict]) -> "go.Figure":
 
     fig = go.Figure()
     for i, idea in enumerate(ideas[:5]):
-        scores = idea.get("probe_scores", {})
+        scores = idea.get("probe_scores") or {}
         values = [
             scores.get("code", 0.5), scores.get("dataset", 0.5),
             scores.get("constraint", 0.5), scores.get("novelty", 0.5),

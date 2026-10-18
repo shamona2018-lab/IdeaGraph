@@ -80,7 +80,7 @@ def generate_visual_abstract(idea: Dict[str, Any], topic: str = "") -> str:
         badge_color = "#e74c3c"
 
     # Probe scores bar
-    scores = idea.get("probe_scores", {})
+    scores = idea.get("probe_scores") or {}
     probe_bars = ""
     for pk in ["code", "dataset", "constraint", "novelty"]:
         pv = scores.get(pk, 0)

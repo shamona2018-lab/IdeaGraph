@@ -69,11 +69,21 @@ _ALLOWED_ORIGINS = [
 _API_BEARER_TOKEN = os.getenv("API_BEARER_TOKEN", "").strip()
 
 
-def _allow_anonymous() -> bool:
-    """Tokenless calls are a local-development convenience."""
+_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
+
+
+def _allow_anonymous(client_host: Optional[str] = None, forwarded: bool = False) -> bool:
+    """Tokenless calls are a local-development convenience: only while no
+    operator token is set, and only from this machine. A request that came
+    through a proxy (X-Forwarded-For) is never anonymous, so a server behind
+    a reverse proxy on localhost isn't opened to the internet."""
     if _API_BEARER_TOKEN:
         return False
-    return os.getenv("API_ALLOW_ANONYMOUS", "1").strip().lower() not in ("0", "false", "no", "off")
+    if os.getenv("API_ALLOW_ANONYMOUS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    if client_host is None:
+        return True
+    return (not forwarded) and client_host in _LOOPBACK_HOSTS
 
 # Run-retention: drop completed runs older than N seconds to bound memory.
 _RUN_RETENTION_S = int(os.getenv("API_RUN_RETENTION_S", "3600"))
@@ -156,7 +166,7 @@ if HAS_FASTAPI:
             return fwd.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
-    def _require_auth(authorization: Optional[str]) -> Dict[str, Any]:
+    def _require_auth(authorization: Optional[str], request: Request) -> Dict[str, Any]:
         """Identify the caller: {"kind": "operator" | "user" | "anonymous",
         "user_id": int | None}. Raises 401 when no valid credential is
         given and tokenless access isn't allowed."""
@@ -164,7 +174,8 @@ if HAS_FASTAPI:
         if authorization and authorization.lower().startswith("bearer "):
             token = authorization.split(" ", 1)[1].strip()
         if not token:
-            if _allow_anonymous():
+            host = request.client.host if request.client else ""
+            if _allow_anonymous(host, bool(request.headers.get("x-forwarded-for"))):
                 return {"kind": "anonymous", "user_id": None}
             raise HTTPException(401, "Missing bearer token")
         # Constant-time comparison to thwart timing attacks.
@@ -181,8 +192,11 @@ if HAS_FASTAPI:
         raise HTTPException(401, "Invalid bearer token")
 
     def _visible(run: Dict[str, Any], caller: Dict[str, Any]) -> bool:
-        """Personal keys only see their own runs."""
-        return caller["kind"] != "user" or run.get("owner_id") == caller["user_id"]
+        """The operator sees every run; a personal key only its own; a
+        tokenless local caller only tokenless runs."""
+        if caller["kind"] == "operator":
+            return True
+        return run.get("owner_id") == caller["user_id"]
 
     def _get_run(run_id: str, caller: Dict[str, Any]) -> Dict[str, Any]:
         with _RUNS_LOCK:
@@ -247,12 +261,18 @@ if HAS_FASTAPI:
     def health():
         active = sum(1 for r in _RUNS.values() if r.get("status") == "running")
         snap = health_snapshot()
+        try:
+            import prior_art
+            papers = prior_art.source_status()   # which paper sources are skipped as offline
+        except Exception:
+            papers = {}
         return {
             "status": "ok",
             "version": "2.0.0",
             "active_runs": active,
             "total_runs": len(_RUNS),
             "diagnostics": snap,
+            "paper_search": papers,
         }
 
     @app.post("/api/run", response_model=RunResponse)
@@ -261,7 +281,7 @@ if HAS_FASTAPI:
         request: Request,
         authorization: Optional[str] = Header(None),
     ):
-        caller = _require_auth(authorization)
+        caller = _require_auth(authorization, request)
         owner_id = caller["user_id"]
 
         # 0. Personal keys: plan must include the API, the shared
@@ -271,10 +291,15 @@ if HAS_FASTAPI:
             import billing
             if not billing.has_feature(owner_id, "api_access"):
                 raise HTTPException(403, billing.locked_message("api_access"))
-            if (req.provider or "").strip() or (req.model or "").strip():
-                raise HTTPException(
-                    400, "provider and model overrides need the operator token",
-                )
+
+        # The provider/model switch is process-wide, so only the operator
+        # may change it.
+        if caller["kind"] != "operator" and (
+            (req.provider or "").strip() or (req.model or "").strip()
+        ):
+            raise HTTPException(
+                400, "provider and model overrides need the operator token",
+            )
 
         # 1. Rate limit.
         ip = _client_ip(request)
@@ -320,7 +345,7 @@ if HAS_FASTAPI:
         _gc_runs()
 
         run_id = uuid.uuid4().hex[:12]
-        params = req.dict()
+        params = req.model_dump() if hasattr(req, "model_dump") else req.dict()
         params["topic"] = clean_topic
         params["budget_usd"] = clean_budget
         params["max_iterations"] = clean_iters
@@ -350,7 +375,7 @@ if HAS_FASTAPI:
         run_id: str, request: Request,
         authorization: Optional[str] = Header(None),
     ):
-        caller = _require_auth(authorization)
+        caller = _require_auth(authorization, request)
         ok, reason = get_rate_limiter().check(ip=_client_ip(request))
         if not ok:
             raise HTTPException(429, reason)
@@ -365,23 +390,41 @@ if HAS_FASTAPI:
         )
 
     @app.get("/api/results/{run_id}")
-    def get_results(run_id: str, authorization: Optional[str] = Header(None)):
-        run = _get_run(run_id, _require_auth(authorization))
+    def get_results(run_id: str, request: Request,
+                    authorization: Optional[str] = Header(None)):
+        run = _get_run(run_id, _require_auth(authorization, request))
         if run["status"] != "completed":
             raise HTTPException(400, f"Run not complete yet (status: {run['status']})")
         return {"run_id": run_id, "topic": run["topic"], "results": run["results"]}
 
     @app.get("/api/ideas/{run_id}")
-    def get_ideas(run_id: str, authorization: Optional[str] = Header(None)):
-        run = _get_run(run_id, _require_auth(authorization))
+    def get_ideas(run_id: str, request: Request,
+                  authorization: Optional[str] = Header(None)):
+        run = _get_run(run_id, _require_auth(authorization, request))
         if run["status"] != "completed":
             raise HTTPException(400, f"Run not complete (status: {run['status']})")
         ideas = (run.get("results") or {}).get("ideas", [])
         return {"run_id": run_id, "topic": run["topic"], "ideas_count": len(ideas), "ideas": ideas}
 
+    @app.post("/stripe/webhook")
+    async def stripe_webhook(request: Request):
+        """Stripe events: completed checkouts and subscription changes
+        (a cancellation drops the user to Free). Point the Stripe dashboard
+        webhook at https://<api-host>/stripe/webhook and set
+        STRIPE_WEBHOOK_SECRET."""
+        import stripe_integration as _si
+        if not _si.STRIPE_WEBHOOK_SECRET:
+            raise HTTPException(503, "STRIPE_WEBHOOK_SECRET is not set")
+        payload = await request.body()
+        sig = request.headers.get("stripe-signature", "")
+        if not sig:
+            raise HTTPException(400, "Missing Stripe-Signature header")
+        handled = _si.handle_webhook(payload, sig)
+        return {"received": True, "handled": bool(handled)}
+
     @app.get("/api/runs")
-    def list_runs(authorization: Optional[str] = Header(None)):
-        caller = _require_auth(authorization)
+    def list_runs(request: Request, authorization: Optional[str] = Header(None)):
+        caller = _require_auth(authorization, request)
         with _RUNS_LOCK:
             return [
                 {"run_id": rid, "topic": r["topic"], "status": r["status"], "created_at": r.get("created_at", 0)}

@@ -61,8 +61,11 @@ class TestLatexExport:
 
 
 class TestAdminDashboard:
-    def test_is_admin_recognizes_configured_ids(self):
-        from admin_dashboard import is_admin, ADMIN_USER_IDS
+    def test_is_admin_recognizes_configured_ids(self, monkeypatch):
+        monkeypatch.setenv("ADMIN_USER_IDS", "1")
+        from admin_dashboard import is_admin
+        from billing import _admin_ids
+        ADMIN_USER_IDS = _admin_ids()
         # At least one admin must be configured
         assert len(ADMIN_USER_IDS) >= 1
         for uid in ADMIN_USER_IDS:

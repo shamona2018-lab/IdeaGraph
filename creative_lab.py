@@ -504,7 +504,7 @@ def compute_personality(ideas: List[Dict[str, Any]]) -> Dict[str, Any]:
     avg_quality = sum(i.get("quality_score", 0) for i in ideas) / n
     avg_specificity = 0.0
     for i in ideas:
-        scores = i.get("probe_scores", {})
+        scores = i.get("probe_scores") or {}
         if isinstance(scores, dict):
             avg_specificity += scores.get("specificity", 0.5)
     avg_specificity /= max(n, 1)
@@ -621,7 +621,7 @@ OLYMPIC_DIMENSIONS = [
 def _avg_probe_variance(ideas: List[Dict]) -> float:
     variances = []
     for i in ideas:
-        scores = i.get("probe_scores", {})
+        scores = i.get("probe_scores") or {}
         vals = [v for v in scores.values() if isinstance(v, (int, float))]
         if len(vals) >= 2:
             mean = sum(vals) / len(vals)

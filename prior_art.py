@@ -108,6 +108,18 @@ class PriorArtReport:
     verdict_note: str = ""
     sources_queried: List[str] = field(default_factory=list)
     sources_failed: Dict[str, str] = field(default_factory=dict)
+    # Sources that answered (possibly with zero results) vs. ones that were
+    # unreachable: skipped by the circuit breaker, network error, timeout
+    # or 5xx. `offline` is True when no queried source answered because
+    # they were all down, so the UI can say "paper search is offline"
+    # instead of "no prior art found".
+    sources_answered: List[str] = field(default_factory=list)
+    sources_down: Dict[str, str] = field(default_factory=dict)
+    offline: bool = False
+    # Every identifying key (doi:/source:id/arxiv:/title:) of every
+    # candidate seen, mapped to the sources that returned it. Used by
+    # scoop_watch for its baseline; not stamped onto the idea.
+    candidate_index: Dict[str, List[str]] = field(default_factory=dict)
     candidates_seen: int = 0
     embedding_mode: str = "lexical"     # "dense" | "lexical"
     model: str = ""
@@ -179,13 +191,29 @@ def _idea_text(idea: Dict[str, Any]) -> str:
 
 # ── Source adapters ──────────────────────────────────────────────────────────
 
+class SourceDown(RuntimeError):
+    """The source could not be reached (breaker open, network error,
+    timeout, 5xx) — as opposed to answering with no results."""
+
+
+_DOWN_KINDS = {"circuit_open", "network", "timeout"}
+
+
+def _raise_for(le: Optional[Dict[str, Any]]) -> None:
+    """Turn a wrapper's last_error() into an exception, or do nothing."""
+    if not le or not le.get("message"):
+        return
+    status = le.get("status_code") or 0
+    if le.get("kind") in _DOWN_KINDS or (isinstance(status, int) and status >= 500):
+        raise SourceDown(le["message"])
+    raise RuntimeError(le["message"])
+
+
 def _from_arxiv(query: str, limit: int) -> List[PriorArtHit]:
     from tools import arxiv as _arxiv
     papers = _arxiv.search(query, max_results=limit)
     if not papers:
-        le = _arxiv.last_error()
-        if le and le.get("message"):
-            raise RuntimeError(le["message"])
+        _raise_for(_arxiv.last_error())
     out: List[PriorArtHit] = []
     for p in papers:
         aid = getattr(p, "arxiv_id", "") or ""
@@ -206,6 +234,8 @@ def _from_semantic_scholar(query: str, limit: int) -> List[PriorArtHit]:
     from tools import semantic_scholar as _s2
     key = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "")
     papers = _s2.search_papers_rich(query, limit=limit, api_key=key)
+    if not papers:
+        _raise_for(_s2.last_error())
     out: List[PriorArtHit] = []
     for p in papers:
         out.append(PriorArtHit(
@@ -224,9 +254,7 @@ def _from_openalex(query: str, limit: int) -> List[PriorArtHit]:
     from tools import openalex as _oa
     works = _oa.search_works(query, limit=limit)
     if not works:
-        le = _oa.last_error()
-        if le and le.get("message"):
-            raise RuntimeError(le["message"])
+        _raise_for(_oa.last_error())
     out: List[PriorArtHit] = []
     for w in works:
         out.append(PriorArtHit(
@@ -252,6 +280,31 @@ _ADAPTERS = {
 
 def _norm_title(t: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
+
+
+def hit_keys(h: Any) -> List[str]:
+    """Every identifier one paper can be recognised by across searches and
+    sources: DOI, source:id, arXiv id (from the id or an arxiv.org link)
+    and normalised title. Two hits sharing any key are the same paper."""
+    keys: List[str] = []
+    doi = str(getattr(h, "doi", "") or "").lower().strip()
+    if doi:
+        keys.append("doi:" + doi)
+    src = str(getattr(h, "source", "") or "")
+    hid = str(getattr(h, "id", "") or "").strip()
+    if hid:
+        keys.append(f"{src}:{hid}")
+        if src == "arxiv":
+            keys.append("arxiv:" + hid.lower())
+    url = str(getattr(h, "url", "") or "")
+    if "arxiv.org/abs/" in url:
+        aid = re.sub(r"v\d+$", "", url.split("/abs/")[-1].strip().lower())
+        if aid:
+            keys.append("arxiv:" + aid)
+    nt = _norm_title(str(getattr(h, "title", "") or ""))
+    if nt:
+        keys.append("title:" + nt)
+    return list(dict.fromkeys(keys))
 
 
 def dedupe_hits(hits: Iterable[PriorArtHit]) -> List[PriorArtHit]:
@@ -424,19 +477,40 @@ def generate_prior_art_report(
         return report
 
     raw: List[PriorArtHit] = []
+    runnable: List[Tuple[str, Any]] = []
     for src in sources:
         fn = _ADAPTERS.get(src)
         if fn is None:
             report.sources_failed[src] = "unknown source"
             continue
         report.sources_queried.append(src)
-        try:
-            got = fn(query, max_per_source)
+        runnable.append((src, fn))
+
+    # Sources run concurrently (each wrapper has its own rate gate), so a
+    # slow or dead source costs max(source) instead of sum(sources).
+    # Results are merged in source order, so dedupe stays deterministic.
+    for src, outcome in _run_sources(runnable, query, max_per_source):
+        if isinstance(outcome, SourceDown):
+            report.sources_down[src] = str(outcome)[:200]
+            report.sources_failed[src] = f"offline: {str(outcome)[:160]}"
+        elif isinstance(outcome, BaseException):
+            report.sources_failed[src] = f"{type(outcome).__name__}: {str(outcome)[:160]}"
+        else:
+            got = list(outcome or [])
+            report.sources_answered.append(src)
             raw.extend(got)
             if not got:
                 report.sources_failed.setdefault(src, "no results")
-        except Exception as e:  # adapters already swallow most errors
-            report.sources_failed[src] = f"{type(e).__name__}: {str(e)[:160]}"
+    report.offline = bool(report.sources_queried) and not report.sources_answered \
+        and len(report.sources_down) == len(report.sources_queried)
+
+    for h in raw:
+        if not h.title:
+            continue
+        for k in hit_keys(h):
+            srcs = report.candidate_index.setdefault(k, [])
+            if h.source not in srcs:
+                srcs.append(h.source)
 
     # Drop the idea's own prior exports if the user already published it.
     hits = dedupe_hits(raw)
@@ -448,7 +522,15 @@ def generate_prior_art_report(
             pass
     report.candidates_seen = len(hits)
     if not hits:
-        report.error = "no candidates returned by any source"
+        if report.offline:
+            names = ", ".join(_SOURCE_LABEL.get(s, s) for s in report.sources_down)
+            report.error = (f"paper search is offline ({names} unreachable); "
+                            "try again in a few minutes")
+        elif report.sources_down:
+            names = ", ".join(_SOURCE_LABEL.get(s, s) for s in report.sources_down)
+            report.error = f"no candidates returned ({names} offline)"
+        else:
+            report.error = "no candidates returned by any source"
         _mark_unchecked(report)
         if stamp and isinstance(idea, dict):
             _stamp(idea, report)
@@ -477,6 +559,39 @@ def generate_prior_art_report(
     return report
 
 
+def _run_sources(runnable, query: str, limit: int):
+    """[(src, hits | exception)] in input order. Never raises."""
+    if not runnable:
+        return []
+    if len(runnable) == 1:
+        src, fn = runnable[0]
+        try:
+            return [(src, fn(query, limit))]
+        except Exception as e:
+            return [(src, e)]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=len(runnable),
+                            thread_name_prefix="prior-art") as pool:
+        futs = [(src, pool.submit(fn, query, limit)) for src, fn in runnable]
+        out = []
+        for src, fut in futs:
+            try:
+                out.append((src, fut.result()))
+            except Exception as e:  # adapters already swallow most errors
+                out.append((src, e))
+        return out
+
+
+def source_status() -> Dict[str, Dict[str, Any]]:
+    """Circuit-breaker state per paper-search source, for a status badge."""
+    try:
+        from tools import circuit_breaker
+        st = circuit_breaker.status_all()
+    except Exception:
+        st = {}
+    return {s: st.get(s, {"name": s, "state": "closed"}) for s in ALL_SOURCES}
+
+
 UNCHECKED_VERDICT = ("unchecked", "Prior art not checked", "#64748b",
                      "No sources answered, so nothing can be said about novelty yet.")
 
@@ -493,7 +608,9 @@ def _stamp(idea: Dict[str, Any], report: PriorArtReport) -> None:
     meta = idea.get("execution_meta")
     if not isinstance(meta, dict):
         meta = {}
-    meta["prior_art"] = report.to_dict()
+    d = report.to_dict()
+    d.pop("candidate_index", None)   # scoop-watch bookkeeping, not display data
+    meta["prior_art"] = d
     idea["execution_meta"] = meta
 
 
@@ -535,6 +652,13 @@ def _sim_color(s: float) -> str:
     return verdict_for(s)[2]
 
 
+def safe_url(url: Any) -> str:
+    """Only http(s) links reach an href; paper URLs are third-party data
+    and the report is shown on public share pages."""
+    u = str(url or "").strip()
+    return u if re.match(r"(?i)^https?://", u) else ""
+
+
 def render_prior_art_html(report: PriorArtReport) -> str:
     """Self-contained HTML fragment for st.markdown(unsafe_allow_html=True)."""
     e = html.escape
@@ -556,6 +680,11 @@ def render_prior_art_html(report: PriorArtReport) -> str:
         f'{"dense embeddings" if report.embedding_mode == "dense" else "lexical overlap (embedding model unavailable)"}'
         f'</div></div>'
     )
+    if report.offline and not report.error:
+        parts.append(
+            '<div style="color:#991b1b;font-size:12px;margin-bottom:6px">'
+            '⚠️ Paper search is offline right now; try again in a few minutes.</div>'
+        )
     if report.error:
         parts.append(
             f'<div style="color:#991b1b;font-size:12px;margin-bottom:6px">'
@@ -574,8 +703,8 @@ def render_prior_art_html(report: PriorArtReport) -> str:
         if h.citation_count:
             meta_bits.append(f"{h.citation_count} citations")
         meta_bits.append(e(_SOURCE_LABEL.get(h.source, h.source)))
-        link_open = f'<a href="{e(h.url)}" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none">' if h.url else "<span>"
-        link_close = "</a>" if h.url else "</span>"
+        link_open = f'<a href="{e(safe_url(h.url))}" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none">' if safe_url(h.url) else "<span>"
+        link_close = "</a>" if safe_url(h.url) else "</span>"
         snippet = e(h.abstract[:260] + ("…" if len(h.abstract) > 260 else "")) if h.abstract else ""
         parts.append(
             f'<div style="display:flex;gap:10px;padding:8px 10px;margin:4px 0;'
