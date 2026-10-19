@@ -81,3 +81,52 @@ def test_arabic_switch_translates_the_first_card(user):
     text = " ".join(str(m.value) for m in at.markdown)
     assert "عن أي موضوع تريد أفكارًا جديدة" in text and "direction: rtl" in text
     assert at.button(key="_ob_go_btn").label.startswith("✨ ولّد أفكارًا")
+
+
+def test_language_note():
+    import novelty_swarm as ns
+    assert ns.language_note("") == "" and ns.language_note("English") == ""
+    assert "in Arabic" in ns.language_note("Arabic")
+
+
+def test_swarm_asks_agents_to_write_in_the_chosen_language():
+    import novelty_swarm as ns
+    demo = ui.demo_client()
+    prompts = []
+
+    class Rec:
+        def __getattr__(self, name):
+            return getattr(demo, name)
+
+        def call(self, system, user, **kw):
+            prompts.append(user)
+            return demo.call(system=system, user=user, **kw)
+
+    cfg = ui.config_for("quick")
+    cfg.output_language = "Arabic"
+    cfg.lit_tool = False
+    res = ns.run_swarm("battery recycling", cfg, claude_client=Rec())
+    assert res.candidates
+    assert sum("in Arabic" in p for p in prompts) >= len(cfg.skills)
+    assert all(c.idea.get("topic") == "battery recycling" for c in res.candidates if c.idea.get("topic"))
+
+
+def test_results_page_in_arabic():
+    import novelty_swarm
+    from streamlit.testing.v1 import AppTest
+    app = str(Path(__file__).resolve().parent / "_swarm_app.py")
+    orig = novelty_swarm._resolve_client
+    novelty_swarm._resolve_client = lambda c: None if c is novelty_swarm._AUTOLOAD else c
+    try:
+        at = AppTest.from_file(app, default_timeout=300)
+        at.session_state[i18n.LANG_KEY] = "ar"
+        at.run()
+        at.radio(key="_swarm_preset").set_value("quick")
+        at.button(key="_swarm_run").click()
+        at.run()
+    finally:
+        novelty_swarm._resolve_client = orig
+    assert not at.exception, [e.value for e in at.exception]
+    text = " ".join(str(m.value) for m in at.markdown)
+    assert "فكرة مرتبة" in text and "لماذا هي جديدة" in text and "اختبرها بتجربة" in text
+    assert any(str(m.label) == "أفكار مرتبة" for m in at.metric)

@@ -218,6 +218,9 @@ class SwarmConfig:
     # ±lineage_strength on the 0..1 composite, and 0 when there is no history.
     operator_weights: Optional[Dict[str, float]] = None
     lineage_strength: float = 0.1
+    # Language the ideas and cards are written in ("" = whatever the model
+    # picks, usually the topic's language). The UI sets "Arabic" for Arabic.
+    output_language: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -747,6 +750,15 @@ def plan_angles(topic: str, client: Any, n: int) -> List[Dict[str, str]]:
         if len(out) >= n:
             break
     return out
+
+
+def language_note(language: str) -> str:
+    """Suffix that asks agents to write in `language` ("" = no suffix)."""
+    lang = str(language or "").strip()
+    if not lang or lang.lower() == "english":
+        return ""
+    return (f" (write every field of your answer in {lang}; keep JSON keys and the allowed option "
+            f"values in English; keep a technical term in English when {lang} has no common word for it)")
 
 
 def angled_topic(topic: str, angle: Optional[Dict[str, str]]) -> str:
@@ -1863,7 +1875,8 @@ def run_swarm(
             if skill_papers.get(s):
                 brief_papers = [{"title": p["title"]} for p in skill_papers[s]] + list(result.literature)
             futs[pool.submit(_run_skill, SKILLS[s],
-                             fenced_topic(angled_topic(topic, ang), result.obvious, brief_papers),
+                             fenced_topic(angled_topic(topic, ang), result.obvious, brief_papers)
+                             + language_note(cfg.output_language),
                              n, client, rnd,
                              ang["angle"] if ang else "", topic, cancel)] = s
         def _scout_done(fut: Any) -> None:
@@ -2138,7 +2151,7 @@ def run_swarm(
         revisions: List[Any] = []
         if to_revise:
             emit("revise", f"Reviser answering the threats in {len(to_revise)} idea(s)")
-            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic, client), to_revise, workers,
+            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic + language_note(cfg.output_language), client), to_revise, workers,
                               timeout_s=stage_timeout)
         accepted = 0
         for (c, rv), new in zip(to_revise, revisions):
@@ -2212,7 +2225,7 @@ def run_swarm(
             import literature
             return literature.merge(c.prior_work, result.literature, cap=6)
 
-        outs = _pmap(lambda c: ground_candidate(c, topic, client, _ground_papers(c)), need, workers,
+        outs = _pmap(lambda c: ground_candidate(c, topic + language_note(cfg.output_language), client, _ground_papers(c)), need, workers,
                      timeout_s=stage_timeout)
         for c, g in zip(need, outs):
             if isinstance(g, Exception) or not g:
@@ -2314,7 +2327,7 @@ def run_swarm(
             ops = [o for o in MUTATIONS if o != "combine" or len(kept) > 1]
             picks = rng.sample(ops, k=min(2, len(ops)))
             neighbours = [c.title for c in kept[1:5]]
-            outs = _pmap(lambda op: mutate_candidate(champ, op, topic, client, neighbours, result.obvious),
+            outs = _pmap(lambda op: mutate_candidate(champ, op, topic + language_note(cfg.output_language), client, neighbours, result.obvious),
                          picks, workers, timeout_s=stage_timeout)
             kids: List[SwarmCandidate] = []
             for op, child in zip(picks, outs):
@@ -2404,7 +2417,8 @@ def run_swarm(
 
             def _label(c: SwarmCandidate) -> Dict[str, Any]:
                 papers, status = pw_raw.get(id(c), ([], {}))
-                return idea_cards.check_novelty(c.idea, papers, status, client, topic, **card_kw)
+                return idea_cards.check_novelty(c.idea, papers, status, client,
+                                                topic + language_note(cfg.output_language), **card_kw)
             labels = _pmap(_label, to_label, min(workers, 6), timeout_s=stage_timeout)
             for c, lab in zip(to_label, labels):
                 if isinstance(lab, dict):
@@ -2422,7 +2436,8 @@ def run_swarm(
         if k_rt:
             to_route = kept[:k_rt]
             emit("routes", f"Method designer writing {idea_cards.N_ROUTES} routes for the top {k_rt} idea(s)")
-            outs = _pmap(lambda c: idea_cards.design_routes(c.idea, topic, client, **card_kw), to_route,
+            outs = _pmap(lambda c: idea_cards.design_routes(c.idea, topic + language_note(cfg.output_language),
+                                                            client, **card_kw), to_route,
                          min(workers, 6), timeout_s=stage_timeout)
             n_ok = 0
             for c, o in zip(to_route, outs):
