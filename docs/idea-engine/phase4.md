@@ -16,13 +16,13 @@ Plan item 11 plus the UX Critic checks from `docs/idea-engine/plan.md`. Numbers 
   columns, gaps, method-route labels, add/save/download/copy/share, demo notice, options and effort.
 - With Arabic chosen, the agents are asked to write every field in Arabic (`SwarmConfig.output_language`,
   `novelty_swarm.language_note`): scouts, reviser, grounding, evolution, novelty labels and method
-  routes. JSON keys and allowed values stay English so parsing is unchanged. Demo runs skip this
-  because the stand-in model can't write Arabic.
+  routes, and the experimental agent panel (`AgentsConfig.output_language`). JSON keys and allowed
+  values stay English so parsing is unchanged. Demo runs skip this because the stand-in model can't
+  write Arabic.
 
 ## Limits
 
 - Deeper pages (full pipeline tabs, admin, account, the Advanced settings help text) are still English.
-- The agent-panel engine (experimental switch) does not take the language setting yet.
 - Arabic output has not been run on a real model yet.
 - `sources_on_card` still fails for the two researcher personas here only because the sandbox
   can't reach the paper APIs, so every label reads Unchecked. On a connected PC the same check passes

@@ -937,9 +937,13 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             try:
                 client = demo_client() if demo else _AUTOLOAD
                 uid_run = st.session_state.get("user_id")
+                from i18n import lang as _lang_run
                 if engine_agents:
                     import novelty_agents as _na
-                    result = _na.run_novelty_agents(topic.strip(), agents_config_for(preset),
+                    acfg_run = agents_config_for(preset)
+                    if _lang_run(st) == "ar" and not demo:
+                        acfg_run.output_language = "Arabic"
+                    result = _na.run_novelty_agents(topic.strip(), acfg_run,
                                                     claude_client=client, on_event=on_event)
                     d_out = normalize_agents_result(result.to_dict())
                 else:
@@ -948,7 +952,6 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                         cfg.ledger_path = swarm_ledger.default_path(demo=bool(demo))
                     if cfg.learn and not demo:
                         cfg.operator_weights = lineage_weights_for(uid_run)
-                    from i18n import lang as _lang_run
                     if _lang_run(st) == "ar" and not demo:
                         # The stand-in model can't write Arabic; it would only echo the request.
                         cfg.output_language = "Arabic"

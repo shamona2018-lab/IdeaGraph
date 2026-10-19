@@ -130,3 +130,24 @@ def test_results_page_in_arabic():
     text = " ".join(str(m.value) for m in at.markdown)
     assert "فكرة مرتبة" in text and "لماذا هي جديدة" in text and "اختبرها بتجربة" in text
     assert any(str(m.label) == "أفكار مرتبة" for m in at.metric)
+
+
+def test_agent_panel_voices_carry_the_language():
+    import novelty_agents as na
+    demo = ui.demo_client()
+    seen = []
+
+    class Rec:
+        def __getattr__(self, name):
+            return getattr(demo, name)
+
+        def call(self, system, user, **kw):
+            seen.append(system)
+            return demo.call(system=system, user=user, **kw)
+
+    cfg = na.AgentsConfig(lit_tool=False, output_language="Arabic")
+    res = na.run_novelty_agents("battery recycling", cfg, Rec())
+    assert res.candidates
+    assert seen and all("in Arabic" in s for s in seen)
+    plain = na.run_novelty_agents("battery recycling", na.AgentsConfig(lit_tool=False), Rec())
+    assert plain.candidates and "in Arabic" not in seen[-1]
