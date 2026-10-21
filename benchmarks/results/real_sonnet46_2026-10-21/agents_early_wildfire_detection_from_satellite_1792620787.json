@@ -1,0 +1,2234 @@
+{
+  "topic": "early wildfire detection from satellite images",
+  "arm": "agents",
+  "ideas": [
+    {
+      "title": "SAR Coherence Loss as Pre-Fire Fuel Dryness Sensor",
+      "motivation": "By the time optical or thermal sensors flag smoke or heat, a wildfire is already burning; detecting the invisible moisture loss and fine-fuel accumulation in the weeks before ignition could enable true pre-fire intervention. SAR interferometric coherence drops measurably when vegetation water content falls, analogous to how bridge engineers catch micro-strain changes before a crack is visible.",
+      "hypothesis": "Sentinel-1 repeat-pass InSAR coherence over shrubland will decrease by ≥0.15 coherence units in the 30-day window preceding ignition compared to the same pixels in non-fire years, detectable at least 14 days before fire onset with <20% false-positive rate at landscape scale (≥1 km² patches).",
+      "method": "Compile a retrospective dataset of 200+ California and Mediterranean wildfires (2017–2024) with confirmed ignition dates, then extract 12-day-repeat Sentinel-1 C-band coherence maps (VV and VH) for a 60-day pre-fire window over each ignition zone and matched control pixels. Train a spatiotemporal anomaly detector (LSTM on coherence time-series) to flag coherence-drop events, calibrated against in-situ fuel moisture records from USFS Remote Automated Weather Stations (RAWS). Evaluate lead time, spatial precision, and false-positive rate against the optical/thermal baseline used in [P6].",
+      "resources": "Sentinel-1 SLC archive (ESA Copernicus Hub, free); RAWS fuel moisture database (USFS, public); SNAP or ISCE InSAR processing on a university HPC cluster (~50k CPU-hours); team of one radar remote-sensing specialist, one ML engineer, one fire ecologist.",
+      "expected_outcome": "A coherence-anomaly index that predicts extreme fire-weather windows 14–21 days ahead with AUC >0.80, publishable as an operational pre-fire risk layer that complements thermal anomaly products.",
+      "risk_assessment": "Atmospheric phase delay (tropospheric water vapor) can mimic vegetation-moisture coherence loss and inflate false positives; control by applying ERA5 tropospheric correction and limiting analysis to coherence magnitude rather than phase, which is less sensitive to atmospheric artifacts.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "early wildfire detection from satellite images",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Use radio-frequency shadow changes (SAR interferometry) to catch sub-canopy drying and fuel accumulation before fire starts",
+      "method_routes": [
+        {
+          "name": "Retrospective Archive Fast Check",
+          "approach": "Download existing Sentinel-1 coherence products already processed by the Copernicus Ground Segment for 20 well-documented California fires from 2020-2022 and compute the mean coherence in the 30 days before each ignition versus the same calendar window in a non-fire year at the same location. Use a simple threshold rule rather than a trained model to see whether the 0.15-unit drop hypothesis holds",
+          "data_needed": "Sentinel-1 Single Look Complex (SLC) scenes or pre-computed coherence tiles from the Alaska Satellite Facility (ASF) DAAC, which archives Sentinel-1 data back to 2014 and is publicly free; USFS RAWS fuel moisture records available from the USDA RAWS public portal; CAL FIRE historical ignition perimeters from the FRAP database, which is public.",
+          "main_risk": "Twenty fires may not be enough to separate a real coherence signal from site-to-site variability in vegetation type and topography, making the threshold look arbitrary rather than generalizable.",
+          "first_experiment": "Select 5 fires with clear ignition dates and 5 matched non-fire control sites in the same vegetation type; compute 12-day coherence for the 60-day pre-fire window using ASF HyP3 on-demand processing; if at least 4 of the 5 fire sites show a coherence drop larger than 0.10 units in the final 30 days while controls do not, that is a positive signal worth scaling.",
+          "trade_off": "This route is fast and cheap, runnable in weeks with no new data collection, but the small sample and simple threshold will not produce a publication-ready model and may miss subtle spatiotemporal patterns that only an LSTM trained on hundreds of events would catch."
+        },
+        {
+          "name": "Full LSTM Spatiotemporal Model",
+          "approach": "Build the complete pipeline described in the hypothesis: process Sentinel-1 SLC pairs for 200+ fires across California and Mediterranean Europe into coherence time-series, then train an LSTM to detect anomalous coherence-drop sequences calibrated against RAWS fuel moisture readings, and evaluate against an optical-thermal baseline. This is the full research contribution aimed at an operational pro",
+          "data_needed": "Sentinel-1 SLC archives from ASF DAAC and Copernicus Open Access Hub for 2017-2024 (free but large, roughly 5-10 TB of downloads); ignition perimeters from CAL FIRE FRAP, the European Forest Fire Information System (EFFIS) for Mediterranean fires, both public; RAWS fuel moisture records from the USDA public portal; ERA5 atmospheric reanalysis from the Copernicus Climate Data Store for tropospheric",
+          "main_risk": "Atmospheric moisture artifacts in SAR coherence, especially in coastal California and Mediterranean climates where marine layer humidity varies rapidly, may swamp the vegetation-dryness signal even after ERA5 correction, collapsing model skill toward random chance.",
+          "first_experiment": "In the first two weeks, process a single Sentinel-1 coherence stack for the 2021 Dixie Fire site using ASF HyP3 (12-day pairs, 60-day pre-fire window) and compute Pearson correlation between the pixel-mean coherence time-series and the nearest RAWS 100-hour fuel moisture reading; a correlation magnitude above 0.4 would indicate the signal is real enough to justify building the full dataset.",
+          "trade_off": "This route produces the most rigorous and publishable result with operational potential, but it requires months of compute time, significant storage, and expertise in SAR processing; it is the highest-reward and highest-effort path compared to the other two routes."
+        },
+        {
+          "name": "Simulation-Based Sensitivity Study",
+          "approach": "Rather than processing real SAR data first, use a radiative transfer model for SAR backscatter and coherence (such as the Michigan Microwave Canopy Scattering model or a simpler water-cloud model) to simulate how C-band coherence changes as vegetation water content decreases across realistic shrubland canopy parameters. This tests whether the physics supports the 0.15-unit hypothesis before any da",
+          "data_needed": "Published canopy structure measurements for California chaparral and Mediterranean maquis shrublands, available in peer-reviewed literature and the TRY plant trait database; Sentinel-1 system parameters (wavelength, incidence angle, temporal baseline) are publicly documented; no new field data collection needed; a water-cloud model can be implemented in Python in days.",
+          "main_risk": "Simple canopy scattering models are known to be poorly calibrated for dense shrubland at C-band, so the simulated coherence values may not match real Sentinel-1 observations, making the sensitivity study misleading about what threshold is actually detectable.",
+          "first_experiment": "Implement a water-cloud model in Python and run it for a grid of canopy water content values spanning the dry-to-wet range reported for California chaparral (roughly 60% to 150% gravimetric moisture); if the model predicts coherence changes larger than 0.10 units across that moisture range at 12-day repeat, the physics supports the hypothesis and the number justifies moving to real data; if predic",
+          "trade_off": "This route is the cheapest and fastest, requires no large data downloads or GPU compute, and can falsify the hypothesis early before wasting months on data processing; but it produces no empirical validation and a simulation result alone is not publishable as a standalone contribution without real-data corroboration."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses radar satellite signals to detect when vegetation dries out weeks before a wildfire starts, giving earlier warning than smoke or heat sensors.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No given paper uses pre-fire InSAR coherence loss as a leading indicator of fuel dryness weeks before ignition; existing work detects active fire or post-fire damage, not the invisible moisture-depletion signal in the pre-ignition window.",
+          "plain_one_liner": "Uses radar satellite signals to detect when vegetation dries out weeks before a wildfire starts, giving earlier warning than smoke or heat sensors.",
+          "jargon": [
+            "SAR",
+            "InSAR",
+            "coherence",
+            "interferometric",
+            "Sentinel-1",
+            "C-band",
+            "VV",
+            "VH"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Disentangling tropospheric water vapor artifacts from genuine vegetation-moisture coherence loss is a known hard problem that ERA5 correction only partially solves, and residual atmospheric contamination could invalidate the pre-fire signal entirely.",
+          "objection": "The core physical assumption is fragile: C-band SAR coherence over shrubland is dominated by wind-induced temporal decorrelation, volumetric scattering changes from phenology, and soil moisture fluctuations—not canopy water content specifically. A 0.15-unit coherence drop is well within the noise envelope of normal seasonal decorrelation in chaparral and Mediterranean scrub, meaning the signal-to-",
+          "kill_test": "Extract Sentinel-1 coherence time-series over 20 well-documented California fire sites and plot coherence against co-located RAWS fuel moisture readings across all seasons. If the Pearson correlation between coherence and fuel moisture is |r| < 0.3, or if coherence *rises* during drought conditions ",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.7012,
+            "consensus": 0.6444,
+            "disagreement": 0.2241,
+            "surprise_bonus": 0.0568,
+            "seats": {
+              "novelty_judge": 0.8392,
+              "feasibility_judge": 0.5808,
+              "ux_critic": 0.6675,
+              "contrarian": 0.36
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [
+            {
+              "name": "Retrospective Archive Fast Check",
+              "approach": "Download existing Sentinel-1 coherence products already processed by the Copernicus Ground Segment for 20 well-documented California fires from 2020-2022 and compute the mean coherence in the 30 days before each ignition versus the same calendar window in a non-fire year at the same location. Use a simple threshold rule rather than a trained model to see whether the 0.15-unit drop hypothesis holds",
+              "data_needed": "Sentinel-1 Single Look Complex (SLC) scenes or pre-computed coherence tiles from the Alaska Satellite Facility (ASF) DAAC, which archives Sentinel-1 data back to 2014 and is publicly free; USFS RAWS fuel moisture records available from the USDA RAWS public portal; CAL FIRE historical ignition perimeters from the FRAP database, which is public.",
+              "main_risk": "Twenty fires may not be enough to separate a real coherence signal from site-to-site variability in vegetation type and topography, making the threshold look arbitrary rather than generalizable.",
+              "first_experiment": "Select 5 fires with clear ignition dates and 5 matched non-fire control sites in the same vegetation type; compute 12-day coherence for the 60-day pre-fire window using ASF HyP3 on-demand processing; if at least 4 of the 5 fire sites show a coherence drop larger than 0.10 units in the final 30 days while controls do not, that is a positive signal worth scaling.",
+              "trade_off": "This route is fast and cheap, runnable in weeks with no new data collection, but the small sample and simple threshold will not produce a publication-ready model and may miss subtle spatiotemporal patterns that only an LSTM trained on hundreds of events would catch."
+            },
+            {
+              "name": "Full LSTM Spatiotemporal Model",
+              "approach": "Build the complete pipeline described in the hypothesis: process Sentinel-1 SLC pairs for 200+ fires across California and Mediterranean Europe into coherence time-series, then train an LSTM to detect anomalous coherence-drop sequences calibrated against RAWS fuel moisture readings, and evaluate against an optical-thermal baseline. This is the full research contribution aimed at an operational pro",
+              "data_needed": "Sentinel-1 SLC archives from ASF DAAC and Copernicus Open Access Hub for 2017-2024 (free but large, roughly 5-10 TB of downloads); ignition perimeters from CAL FIRE FRAP, the European Forest Fire Information System (EFFIS) for Mediterranean fires, both public; RAWS fuel moisture records from the USDA public portal; ERA5 atmospheric reanalysis from the Copernicus Climate Data Store for tropospheric",
+              "main_risk": "Atmospheric moisture artifacts in SAR coherence, especially in coastal California and Mediterranean climates where marine layer humidity varies rapidly, may swamp the vegetation-dryness signal even after ERA5 correction, collapsing model skill toward random chance.",
+              "first_experiment": "In the first two weeks, process a single Sentinel-1 coherence stack for the 2021 Dixie Fire site using ASF HyP3 (12-day pairs, 60-day pre-fire window) and compute Pearson correlation between the pixel-mean coherence time-series and the nearest RAWS 100-hour fuel moisture reading; a correlation magnitude above 0.4 would indicate the signal is real enough to justify building the full dataset.",
+              "trade_off": "This route produces the most rigorous and publishable result with operational potential, but it requires months of compute time, significant storage, and expertise in SAR processing; it is the highest-reward and highest-effort path compared to the other two routes."
+            },
+            {
+              "name": "Simulation-Based Sensitivity Study",
+              "approach": "Rather than processing real SAR data first, use a radiative transfer model for SAR backscatter and coherence (such as the Michigan Microwave Canopy Scattering model or a simpler water-cloud model) to simulate how C-band coherence changes as vegetation water content decreases across realistic shrubland canopy parameters. This tests whether the physics supports the 0.15-unit hypothesis before any da",
+              "data_needed": "Published canopy structure measurements for California chaparral and Mediterranean maquis shrublands, available in peer-reviewed literature and the TRY plant trait database; Sentinel-1 system parameters (wavelength, incidence angle, temporal baseline) are publicly documented; no new field data collection needed; a water-cloud model can be implemented in Python in days.",
+              "main_risk": "Simple canopy scattering models are known to be poorly calibrated for dense shrubland at C-band, so the simulated coherence values may not match real Sentinel-1 observations, making the sensitivity study misleading about what threshold is actually detectable.",
+              "first_experiment": "Implement a water-cloud model in Python and run it for a grid of canopy water content values spanning the dry-to-wet range reported for California chaparral (roughly 60% to 150% gravimetric moisture); if the model predicts coherence changes larger than 0.10 units across that moisture range at 12-day repeat, the physics supports the hypothesis and the number justifies moving to real data; if predic",
+              "trade_off": "This route is the cheapest and fastest, requires no large data downloads or GPU compute, and can falsify the hypothesis early before wasting months on data processing; but it produces no empirical validation and a simulation result alone is not publishable as a standalone contribution without real-data corroboration."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "scores": {
+            "panel": 0.7012,
+            "consensus": 0.6444,
+            "disagreement": 0.2241,
+            "surprise_bonus": 0.0568,
+            "seat_novelty_judge": 0.8392,
+            "seat_feasibility_judge": 0.5808,
+            "seat_ux_critic": 0.6675,
+            "seat_contrarian": 0.36,
+            "novelty": 0.87,
+            "surprise": 0.82,
+            "feasibility": 0.62,
+            "clarity": 0.45,
+            "would_click": 0.72,
+            "robustness": 0.22,
+            "originality": 0.87,
+            "quality": 0.43
+          },
+          "composite": 0.7012,
+          "why_novel": "Uses radar satellite signals to detect when vegetation dries out weeks before a wildfire starts, giving earlier warning than smoke or heat sensors. Unchecked: no paper search answered, so the label is the judge's own view. No given paper uses pre-fire InSAR coherence loss as a leading indicator of fuel dryness weeks before ignition; existing work detects active fire or post-fire damage, not the invisible moisture-depletion signal in the pre-ignition window. Proposed by the Explorer. It partly survived the Contrarian's attack (The core physical assumption is fragile: C-band SAR coherence over shrubland is dominated by wind-induced temporal decorrelation, volumetric). The panel split on it; the Contrarian disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "Use radio-frequency shadow changes (SAR interferometry) to catch sub-canopy drying and fuel accumulation before fire starts",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2405.01607",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.7012
+    },
+    {
+      "title": "Hard-Negative Mining from Industrial Heat Sources to Sharpen Wildfire Classifiers",
+      "motivation": "Wildfire detectors trained mostly on confirmed fire examples learn to flag any intense heat signature, causing costly false alarms near steel mills, refineries, and volcanic vents that share thermal profiles with early fires. Borrowing from financial fraud detection—where classifiers are deliberately stress-tested on adversarial synthetic transactions—we can force the model to learn the precise spectral and temporal fingerprint that separates wildfires from persistent industrial hotspots.",
+      "hypothesis": "A detector fine-tuned on a curated hard-negative corpus of ≥5,000 labeled industrial and volcanic thermal events (sourced from VIIRS and Sentinel-3 SLSTR global hotspot archives) will reduce false-positive rate by at least 40% on the PYRONEAR-2025 benchmark [P3] while keeping recall above 90%, compared to a baseline trained without hard negatives.",
+      "method": "First, harvest all VIIRS 375 m active-fire detections flagged as 'industrial' or 'volcanic' confidence class over 2018-2024 from NASA FIRMS, cross-reference with OpenStreetMap industrial facility polygons and the Smithsonian Global Volcanism Program vent locations, and assemble a 5,000+ scene hard-negative set with matched daytime/nighttime splits. Second, train a Vision Transformer baseline [P5] on standard wildfire positives plus random negatives, then retrain an identical architecture using curriculum hard-negative mining—progressively injecting the industrial/volcanic scenes as the loss on easy negatives plateaus, mirroring adversarial synthetic-transaction schedules used in fraud detection. Third, evaluate both models on the held-out PYRONEAR-2025 test split [P3] using precision-recall AUC, false-positive rate per thousand scenes, and median time-to-detection on true early-fire events to confirm recall is not sacrificed.",
+      "resources": "Data: NASA FIRMS VIIRS archive (free), Sentinel-3 SLSTR Level-2 LST tiles (Copernicus Open Access), OpenStreetMap industrial polygons, PYRONEAR-2025 benchmark [P3]. Compute: 4× A100 GPUs for ~72 h of ViT-B/16 fine-tuning. People: one remote-sensing analyst to curate and geo-validate the hard-negative corpus, one ML engineer for curriculum training pipeline, one domain expert (volcanology or industrial safety) to audit label quality.",
+      "expected_outcome": "A publicly released hard-negative wildfire dataset of ≥5,000 industrial/volcanic thermal events and a fine-tuned checkpoint that achieves ≥40% false-positive reduction with ≤5% recall drop versus the baseline on PYRONEAR-2025, demonstrating that adversarial hard-negative curricula transfer from financial fraud detection to satellite fire detection.",
+      "risk_assessment": "Main risk: the hard-negative corpus may inadvertently include actual fires co-located with industrial sites (e.g., refinery fires), polluting labels and degrading recall. Control: apply a three-step audit—automated temporal persistence filter (industrial hotspots persist >6 consecutive 12-h slots; wildfires typically do not in early stages), cross-check against the MODIS burned-area product MCD64A1, and manual review of the 500 highest-confidence borderline cases by the domain expert before training.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "early wildfire detection from satellite images",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Train detection on deliberate false-alarm-rich data from industrial heat sources and volcanic vents to sharpen the boundary between fire and non-fire",
+      "method_routes": [
+        {
+          "name": "Mine and Fine-Tune Existing Archives",
+          "approach": "Pull all VIIRS detections labeled 'industrial' or 'volcanic' from NASA FIRMS for 2018-2024, cross-reference with OpenStreetMap facility polygons and the Smithsonian Global Volcanism Program to build a 5,000-scene hard-negative set, then fine-tune a pretrained Vision Transformer wildfire classifier using curriculum hard-negative injection. No new satellite tasking is needed because the archival dat",
+          "data_needed": "NASA FIRMS VIIRS 375 m active-fire archive (public, exists), OpenStreetMap industrial polygons (public, exists), Smithsonian Global Volcanism Program vent locations (public, exists), MODIS MCD64A1 burned-area product (public, exists), PYRONEAR-2025 benchmark test split (check availability with Pyronear project).",
+          "main_risk": "Industrial-site VIIRS detections frequently co-occur with actual facility fires, so automated labeling will contaminate the hard-negative set and silently hurt recall rather than helping it.",
+          "first_experiment": "In week 1, download one year of FIRMS VIIRS data for five known steel-mill regions and apply the temporal-persistence filter (hotspot present in >6 consecutive 12-h slots). Count how many candidate scenes survive; a yield of at least 800 clean industrial negatives from that single year would confirm the archive is rich enough to scale to 5,000.",
+          "trade_off": "Fast and cheap because all data already exists; gives up the ability to control scene diversity and geographic balance, and the label-noise risk is higher than in the other routes."
+        },
+        {
+          "name": "Simulation-Based Synthetic Negatives",
+          "approach": "Use a physics-based thermal radiance model (e.g., the MODTRAN atmospheric transfer code paired with published emissivity spectra for steel slag, flare stacks, and lava) to synthesize realistic industrial and volcanic hotspot scenes at VIIRS and Sentinel-3 SLSTR spectral bands, then train the classifier on these clean, perfectly labeled synthetic negatives alongside real wildfire positives. This si",
+          "data_needed": "MODTRAN or a similar radiative-transfer tool (publicly available academic license), published spectral emissivity tables for industrial materials (available in literature), real wildfire positive scenes from FIRMS or Pyronear (public), PYRONEAR-2025 test split for evaluation.",
+          "main_risk": "Synthetic scenes may not capture the full spectral and spatial variability of real industrial sites, causing the model to learn a domain gap rather than the true decision boundary, and performance on real data could be worse than the baseline.",
+          "first_experiment": "In week 1, generate 200 synthetic flare-stack scenes and 200 synthetic wildfire scenes, then measure how well a simple logistic regression separates them using mid-infrared band ratios. If separation accuracy exceeds 95%, the synthetic data is physically plausible enough to proceed; if it is trivially easy (>99%), the scenes are too clean and need added noise.",
+          "trade_off": "Eliminates label-noise and gives full control over scene diversity and difficulty; gives up realism and requires significant radiative-transfer modeling expertise that the archival-mining route does not need."
+        },
+        {
+          "name": "Targeted New Data Collection Campaign",
+          "approach": "Coordinate with Sentinel Hub or Planet Labs to task high-revisit thermal imagery over 20-30 pre-selected industrial facilities and active volcanic vents across multiple continents over a 3-month window, collecting multi-temporal stacks with known ground truth confirmed by facility operators or volcanological observatories. This produces a small but extremely clean and geographically diverse hard-n",
+          "data_needed": "Sentinel-2 or Sentinel-3 SLSTR tasking access (available via ESA Copernicus program, some cost or proposal required), ground-truth confirmation from facility operators or volcano observatories (requires outreach), PYRONEAR-2025 test split for final evaluation.",
+          "main_risk": "Securing facility operator cooperation and observatory data-sharing agreements within a research timeline is slow and may yield fewer than 1,000 confirmed scenes in the project window, making the corpus too small to cover the diversity of industrial heat sources.",
+          "first_experiment": "In week 1, contact three industrial partners (e.g., a steel mill, a refinery, and a cement plant) and request historical thermal records or permission to use satellite overpass data for their sites. If at least two partners respond positively within two weeks, the partnership route is viable; if not, fall back to the archival-mining route.",
+          "trade_off": "Produces the highest-quality, lowest-noise labels and the most defensible benchmark; gives up speed and scale, and is the most expensive route in time and coordination effort."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Trains a satellite fire detector to stop confusing steel mills and volcanoes with wildfires by deliberately teaching it on tricky non-fire heat examples.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "While hard-negative mining is standard in metric learning and fraud detection, deliberately curating a large labeled corpus of industrial/volcanic thermal events from VIIRS/FIRMS archives specifically to reduce satellite wildfire false positives via curriculum mining has not been done in the given p",
+          "plain_one_liner": "Trains a satellite fire detector to stop confusing steel mills and volcanoes with wildfires by deliberately teaching it on tricky non-fire heat examples.",
+          "jargon": [
+            "Hard-Negative Mining",
+            "VIIRS",
+            "Sentinel-3 SLSTR",
+            "PYRONEAR-2025",
+            "Vision Transformer",
+            "curriculum hard-negative mining",
+            "precision-recall AUC",
+            "NASA FIRMS"
+          ],
+          "risk": "low",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "Verifying that VIIRS 'industrial' confidence flags are clean enough to avoid co-located refinery or facility fires contaminating the hard-negative labels without extensive manual audit.",
+          "objection": "The core assumption that industrial hotspots are the dominant source of false positives in wildfire detectors is empirically unverified. VIIRS already ships a confidence-class flag ('industrial', 'volcanic') that downstream users and many published detectors already filter on, meaning the baseline may already implicitly exclude these cases. If the benchmark (PYRONEAR-2025 “Constructing a Real-Worl",
+          "kill_test": "Train the Vision Transformer baseline [P5 referenced but not in panel] on standard data, then evaluate it on PYRONEAR-2025 “Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset” (2024) twice: once raw and once with the FIRMS 'industrial'/'volcanic' conf",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.6888,
+            "consensus": 0.6547,
+            "disagreement": 0.1941,
+            "surprise_bonus": 0.0341,
+            "seats": {
+              "novelty_judge": 0.4592,
+              "feasibility_judge": 0.91,
+              "ux_critic": 0.7758,
+              "contrarian": 0.5567
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [
+            {
+              "name": "Mine and Fine-Tune Existing Archives",
+              "approach": "Pull all VIIRS detections labeled 'industrial' or 'volcanic' from NASA FIRMS for 2018-2024, cross-reference with OpenStreetMap facility polygons and the Smithsonian Global Volcanism Program to build a 5,000-scene hard-negative set, then fine-tune a pretrained Vision Transformer wildfire classifier using curriculum hard-negative injection. No new satellite tasking is needed because the archival dat",
+              "data_needed": "NASA FIRMS VIIRS 375 m active-fire archive (public, exists), OpenStreetMap industrial polygons (public, exists), Smithsonian Global Volcanism Program vent locations (public, exists), MODIS MCD64A1 burned-area product (public, exists), PYRONEAR-2025 benchmark test split (check availability with Pyronear project).",
+              "main_risk": "Industrial-site VIIRS detections frequently co-occur with actual facility fires, so automated labeling will contaminate the hard-negative set and silently hurt recall rather than helping it.",
+              "first_experiment": "In week 1, download one year of FIRMS VIIRS data for five known steel-mill regions and apply the temporal-persistence filter (hotspot present in >6 consecutive 12-h slots). Count how many candidate scenes survive; a yield of at least 800 clean industrial negatives from that single year would confirm the archive is rich enough to scale to 5,000.",
+              "trade_off": "Fast and cheap because all data already exists; gives up the ability to control scene diversity and geographic balance, and the label-noise risk is higher than in the other routes."
+            },
+            {
+              "name": "Simulation-Based Synthetic Negatives",
+              "approach": "Use a physics-based thermal radiance model (e.g., the MODTRAN atmospheric transfer code paired with published emissivity spectra for steel slag, flare stacks, and lava) to synthesize realistic industrial and volcanic hotspot scenes at VIIRS and Sentinel-3 SLSTR spectral bands, then train the classifier on these clean, perfectly labeled synthetic negatives alongside real wildfire positives. This si",
+              "data_needed": "MODTRAN or a similar radiative-transfer tool (publicly available academic license), published spectral emissivity tables for industrial materials (available in literature), real wildfire positive scenes from FIRMS or Pyronear (public), PYRONEAR-2025 test split for evaluation.",
+              "main_risk": "Synthetic scenes may not capture the full spectral and spatial variability of real industrial sites, causing the model to learn a domain gap rather than the true decision boundary, and performance on real data could be worse than the baseline.",
+              "first_experiment": "In week 1, generate 200 synthetic flare-stack scenes and 200 synthetic wildfire scenes, then measure how well a simple logistic regression separates them using mid-infrared band ratios. If separation accuracy exceeds 95%, the synthetic data is physically plausible enough to proceed; if it is trivially easy (>99%), the scenes are too clean and need added noise.",
+              "trade_off": "Eliminates label-noise and gives full control over scene diversity and difficulty; gives up realism and requires significant radiative-transfer modeling expertise that the archival-mining route does not need."
+            },
+            {
+              "name": "Targeted New Data Collection Campaign",
+              "approach": "Coordinate with Sentinel Hub or Planet Labs to task high-revisit thermal imagery over 20-30 pre-selected industrial facilities and active volcanic vents across multiple continents over a 3-month window, collecting multi-temporal stacks with known ground truth confirmed by facility operators or volcanological observatories. This produces a small but extremely clean and geographically diverse hard-n",
+              "data_needed": "Sentinel-2 or Sentinel-3 SLSTR tasking access (available via ESA Copernicus program, some cost or proposal required), ground-truth confirmation from facility operators or volcano observatories (requires outreach), PYRONEAR-2025 test split for final evaluation.",
+              "main_risk": "Securing facility operator cooperation and observatory data-sharing agreements within a research timeline is slow and may yield fewer than 1,000 confirmed scenes in the project window, making the corpus too small to cover the diversity of industrial heat sources.",
+              "first_experiment": "In week 1, contact three industrial partners (e.g., a steel mill, a refinery, and a cement plant) and request historical thermal records or permission to use satellite overpass data for their sites. If at least two partners respond positively within two weeks, the partnership route is viable; if not, fall back to the archival-mining route.",
+              "trade_off": "Produces the highest-quality, lowest-noise labels and the most defensible benchmark; gives up speed and scale, and is the most expensive route in time and coordination effort."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "scores": {
+            "panel": 0.6888,
+            "consensus": 0.6547,
+            "disagreement": 0.1941,
+            "surprise_bonus": 0.0341,
+            "seat_novelty_judge": 0.4592,
+            "seat_feasibility_judge": 0.91,
+            "seat_ux_critic": 0.7758,
+            "seat_contrarian": 0.5567,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.82,
+            "clarity": 0.55,
+            "would_click": 0.72,
+            "robustness": 0.28,
+            "originality": 0.62,
+            "quality": 0.55
+          },
+          "composite": 0.6888,
+          "why_novel": "Trains a satellite fire detector to stop confusing steel mills and volcanoes with wildfires by deliberately teaching it on tricky non-fire heat examples. Unchecked: no paper search answered, so the label is the judge's own view. While hard-negative mining is standard in metric learning and fraud detection, deliberately curating a large labeled corpus of industrial/volcanic thermal events from VIIRS/FIRMS archives specifically to reduce satellite wildfire false positives via curriculum mining has not been done in the given p Proposed by the Explorer. It partly survived the Contrarian's attack (The core assumption that industrial hotspots are the dominant source of false positives in wildfire detectors is empirically unverified. VII). The panel split on it; the Contrarian disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "Train detection on deliberate false-alarm-rich data from industrial heat sources and volcanic vents to sharpen the boundary between fire and non-fire",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.6888
+    },
+    {
+      "title": "Occupancy-Model Gap-Filling Between Satellite Passes for Fire Detection",
+      "motivation": "Current satellite wildfire detectors treat each image independently, wasting the predictive power hidden in the hours-long gaps between passes. Borrowing occupancy modeling from wildlife ecology—where animal presence is inferred during unobserved periods from weather and habitat covariates—lets us turn revisit gaps into probabilistic fire-state estimates rather than dead time.",
+      "hypothesis": "A dynamic occupancy model that propagates ignition probability forward through each revisit gap using wind speed, relative humidity, fuel moisture, and prior thermal anomaly history will reduce mean detection latency by at least 30% compared to a per-image classifier baseline, measured on held-out fire events in the PYRONEAR-2025 dataset [P3] where ground-truth ignition timestamps are known.",
+      "method": "First, build a state-space model (hidden Markov structure) where the latent fire state at any minute is a function of the previous satellite observation, ERA5 hourly wind and humidity, and a fuel-moisture prior from VIIRS vegetation indices; transition probabilities are learned via maximum likelihood on historical fire events with known start times. Second, at each satellite pass the model ingests the new image detection (or non-detection) as a Bayesian update, correcting the propagated probability and re-estimating the most likely ignition time retrospectively. Third, evaluate on 80/20 train-test splits of PYRONEAR-2025 [P3] using F1 at 30-minute resolution, comparing against a per-image ViT baseline [P5] and the DNBRT thermal-vegetation index [P6] as ablation controls.",
+      "resources": "Data: PYRONEAR-2025 [P3] for labeled events, ERA5 reanalysis at 0.25-degree hourly resolution, VIIRS fuel-moisture products. Compute: a single GPU node (A100 class) for the deep-image front-end; the occupancy model itself is low-parameter and CPU-feasible. People: one remote-sensing engineer for data pipeline, one ecologist or statistical ecologist familiar with occupancy models (PRESENCE or unmarked R package), one ML engineer for integration.",
+      "expected_outcome": "A hybrid detector that outputs a continuous per-minute fire-probability map between satellite passes, cutting median detection latency from ~60 minutes (half a typical revisit gap) to under 40 minutes, with false-alarm rate held below 5% on the PYRONEAR-2025 test set.",
+      "risk_assessment": "The main risk is that ERA5 weather resolution (25 km) is too coarse to capture the micro-meteorological conditions that govern rapid ignition spread, making transition probabilities poorly calibrated. Mitigation: downscale ERA5 with a statistical bias-correction against local RAWS station observations, and include a heteroscedastic uncertainty term in the occupancy model so wide uncertainty intervals flag low-confidence gap periods rather than producing false confidence.",
+      "methodology_type": "interdisciplinary_bridge",
+      "novelty_level": "substantial",
+      "topic": "early wildfire detection from satellite images",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Exploit the temporal rhythm of satellite revisit gaps as a feature: model how fire probability evolves between passes using wind, humidity, and ignition-risk priors to fill the temporal blind spot",
+      "method_routes": [
+        {
+          "name": "Lightweight Hidden Markov Baseline",
+          "approach": "Build a simple discrete-state hidden Markov model with three states (no fire, smoldering, active fire) whose transition probabilities depend on ERA5 wind speed and relative humidity binned into coarse categories. Train it on historical MODIS and VIIRS fire detections with known ignition timestamps using standard expectation-maximization, requiring no deep learning infrastructure.",
+          "data_needed": "MODIS Collection 6 active fire product and VIIRS VNP14 fire detections (both publicly available via NASA FIRMS); ERA5 hourly reanalysis at 0.25-degree resolution (available via Copernicus CDS); PYRONEAR-2025 ground-truth ignition timestamps for evaluation (assumed available per the hypothesis).",
+          "main_risk": "Binning continuous weather variables into coarse categories loses the fine-grained signal that distinguishes rapid ignition from slow smoldering, leaving transition probabilities too flat to meaningfully sharpen detection timing.",
+          "first_experiment": "Fit the HMM on 50 historical California fire events from 2018-2022 using FIRMS detections and ERA5, then compute mean detection latency on 10 held-out events; a latency reduction of at least 10 minutes versus a naive per-image threshold would confirm the gap-filling concept has signal before investing in heavier machinery.",
+          "trade_off": "This route is fast to implement (one to two weeks of coding) and interpretable, but the coarse state space and binned covariates will likely underperform the full continuous-state model; it earns a credible lower bound on benefit and a working evaluation pipeline that the other routes can inherit."
+        },
+        {
+          "name": "Continuous State-Space Neural Propagator",
+          "approach": "Replace the discrete HMM with a neural ordinary differential equation that evolves a continuous latent fire-state vector forward in time, conditioned at each minute on ERA5 wind, humidity, and VIIRS fuel-moisture indices fed through a small recurrent encoder. At each satellite pass, a ViT image encoder produces a likelihood update that is fused with the propagated state via a learned Kalman-style ",
+          "data_needed": "ERA5 hourly reanalysis (exists, Copernicus CDS); VIIRS VNP13 vegetation indices for fuel moisture proxy (exists, NASA LAADS); Sentinel-2 or GOES-16 ABI imagery for training the image encoder (exists, USGS EarthExplorer and NOAA); PYRONEAR-2025 labeled ignition events for end-to-end training and evaluation.",
+          "main_risk": "The neural ODE and image encoder together require large amounts of labeled ignition data to avoid overfitting; if PYRONEAR-2025 contains fewer than a few hundred events with precise timestamps, the model will memorize training fires and fail to generalize to new fuel types or geographies.",
+          "first_experiment": "Train only the neural ODE propagator (no image encoder) on ERA5 and VIIRS covariates for 100 historical fire events, measuring calibration of the predicted fire-probability curve against actual ignition times; a Brier score below 0.15 at 30-minute lead time would indicate the weather-driven dynamics are learnable before adding the expensive image component.",
+          "trade_off": "This route has the highest ceiling on accuracy and can naturally represent uncertainty, but it demands the most data, compute, and debugging time; it gives up interpretability and fast iteration compared to the HMM route, and unlike the simulation route it cannot generate synthetic training cases to compensate for sparse labeled data."
+        },
+        {
+          "name": "Physics Simulation Augmented Training",
+          "approach": "Use the FARSITE or similar open-source fire-spread simulator to generate thousands of synthetic fire scenarios with known per-minute ignition states, driven by real ERA5 weather and digital elevation model inputs, then train the occupancy model on this synthetic library rather than relying solely on sparse observed events. Real satellite detections from FIRMS are used only for final fine-tuning an",
+          "data_needed": "FARSITE or similar fire-spread model (open source, publicly available); LANDFIRE fuel and canopy data for the western US (exists, USGS LANDFIRE); ERA5 reanalysis for driving simulations (exists); 30-meter digital elevation model such as SRTM (exists, USGS); FIRMS historical detections and PYRONEAR-2025 for fine-tuning and evaluation.",
+          "main_risk": "FARSITE simulations assume homogeneous fuel beds and steady-state wind, so synthetic fire spread patterns may differ systematically from real ignitions, causing the model trained on synthetic data to be miscalibrated when applied to actual satellite observations where fuel patchiness and gusty winds dominate.",
+          "first_experiment": "Run FARSITE for 200 synthetic fire scenarios over a single California county using real 2020 weather inputs, then check whether the simulated detection-time distribution (time from ignition to first pixel exceeding a thermal threshold) matches the empirical distribution from FIRMS detections in the same county; a Kolmogorov-Smirnov p-value above 0.05 would suggest the simulator is realistic enough",
+          "trade_off": "This route sidesteps the labeled-data bottleneck and can stress-test rare weather conditions that never appear in the historical record, but it introduces a simulation-to-reality gap that the other routes avoid entirely; it is more expensive to set up than the HMM route and less end-to-end trainable than the neural route, yet it is the only route that can cheaply produce thousands of precisely tim"
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses weather data to guess if a fire started between satellite passes, catching fires faster instead of waiting for the next image.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No given paper—nor standard wildfire remote sensing practice—applies dynamic occupancy modeling borrowed from wildlife ecology to probabilistically fill the temporal gaps between satellite passes, treating revisit gaps as inference opportunities rather than dead time.",
+          "plain_one_liner": "Uses weather data to guess if a fire started between satellite passes, catching fires faster instead of waiting for the next image.",
+          "jargon": [
+            "occupancy modeling",
+            "state-space model",
+            "hidden Markov structure",
+            "ERA5",
+            "VIIRS",
+            "heteroscedastic",
+            "DNBRT",
+            "ViT baseline"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "PYRONEAR-2025 may not contain enough fire events with precise ground-truth ignition timestamps to reliably train and validate the occupancy model's transition probabilities.",
+          "objection": "The core claim—that gap-filling with coarse weather covariates reduces detection latency by 30%—collapses if the occupancy model's transition probabilities are dominated by the satellite observation likelihood rather than the inter-pass weather signal. At ERA5's 25 km resolution, the meteorological covariates carry almost no discriminative power at the sub-pixel ignition scale, meaning the model w",
+          "kill_test": "Run the occupancy model in 'covariate-only' mode: mask out all satellite image observations and predict fire presence solely from ERA5 wind, humidity, and fuel-moisture covariates. If the AUC of this covariate-only model is not substantially above 0.6 on held-out PYRONEAR-2025 events, the weather si",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.6783,
+            "consensus": 0.6236,
+            "disagreement": 0.216,
+            "surprise_bonus": 0.0547,
+            "seats": {
+              "novelty_judge": 0.8392,
+              "feasibility_judge": 0.5808,
+              "ux_critic": 0.3667,
+              "contrarian": 0.5567
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [
+            {
+              "name": "Lightweight Hidden Markov Baseline",
+              "approach": "Build a simple discrete-state hidden Markov model with three states (no fire, smoldering, active fire) whose transition probabilities depend on ERA5 wind speed and relative humidity binned into coarse categories. Train it on historical MODIS and VIIRS fire detections with known ignition timestamps using standard expectation-maximization, requiring no deep learning infrastructure.",
+              "data_needed": "MODIS Collection 6 active fire product and VIIRS VNP14 fire detections (both publicly available via NASA FIRMS); ERA5 hourly reanalysis at 0.25-degree resolution (available via Copernicus CDS); PYRONEAR-2025 ground-truth ignition timestamps for evaluation (assumed available per the hypothesis).",
+              "main_risk": "Binning continuous weather variables into coarse categories loses the fine-grained signal that distinguishes rapid ignition from slow smoldering, leaving transition probabilities too flat to meaningfully sharpen detection timing.",
+              "first_experiment": "Fit the HMM on 50 historical California fire events from 2018-2022 using FIRMS detections and ERA5, then compute mean detection latency on 10 held-out events; a latency reduction of at least 10 minutes versus a naive per-image threshold would confirm the gap-filling concept has signal before investing in heavier machinery.",
+              "trade_off": "This route is fast to implement (one to two weeks of coding) and interpretable, but the coarse state space and binned covariates will likely underperform the full continuous-state model; it earns a credible lower bound on benefit and a working evaluation pipeline that the other routes can inherit."
+            },
+            {
+              "name": "Continuous State-Space Neural Propagator",
+              "approach": "Replace the discrete HMM with a neural ordinary differential equation that evolves a continuous latent fire-state vector forward in time, conditioned at each minute on ERA5 wind, humidity, and VIIRS fuel-moisture indices fed through a small recurrent encoder. At each satellite pass, a ViT image encoder produces a likelihood update that is fused with the propagated state via a learned Kalman-style ",
+              "data_needed": "ERA5 hourly reanalysis (exists, Copernicus CDS); VIIRS VNP13 vegetation indices for fuel moisture proxy (exists, NASA LAADS); Sentinel-2 or GOES-16 ABI imagery for training the image encoder (exists, USGS EarthExplorer and NOAA); PYRONEAR-2025 labeled ignition events for end-to-end training and evaluation.",
+              "main_risk": "The neural ODE and image encoder together require large amounts of labeled ignition data to avoid overfitting; if PYRONEAR-2025 contains fewer than a few hundred events with precise timestamps, the model will memorize training fires and fail to generalize to new fuel types or geographies.",
+              "first_experiment": "Train only the neural ODE propagator (no image encoder) on ERA5 and VIIRS covariates for 100 historical fire events, measuring calibration of the predicted fire-probability curve against actual ignition times; a Brier score below 0.15 at 30-minute lead time would indicate the weather-driven dynamics are learnable before adding the expensive image component.",
+              "trade_off": "This route has the highest ceiling on accuracy and can naturally represent uncertainty, but it demands the most data, compute, and debugging time; it gives up interpretability and fast iteration compared to the HMM route, and unlike the simulation route it cannot generate synthetic training cases to compensate for sparse labeled data."
+            },
+            {
+              "name": "Physics Simulation Augmented Training",
+              "approach": "Use the FARSITE or similar open-source fire-spread simulator to generate thousands of synthetic fire scenarios with known per-minute ignition states, driven by real ERA5 weather and digital elevation model inputs, then train the occupancy model on this synthetic library rather than relying solely on sparse observed events. Real satellite detections from FIRMS are used only for final fine-tuning an",
+              "data_needed": "FARSITE or similar fire-spread model (open source, publicly available); LANDFIRE fuel and canopy data for the western US (exists, USGS LANDFIRE); ERA5 reanalysis for driving simulations (exists); 30-meter digital elevation model such as SRTM (exists, USGS); FIRMS historical detections and PYRONEAR-2025 for fine-tuning and evaluation.",
+              "main_risk": "FARSITE simulations assume homogeneous fuel beds and steady-state wind, so synthetic fire spread patterns may differ systematically from real ignitions, causing the model trained on synthetic data to be miscalibrated when applied to actual satellite observations where fuel patchiness and gusty winds dominate.",
+              "first_experiment": "Run FARSITE for 200 synthetic fire scenarios over a single California county using real 2020 weather inputs, then check whether the simulated detection-time distribution (time from ignition to first pixel exceeding a thermal threshold) matches the empirical distribution from FIRMS detections in the same county; a Kolmogorov-Smirnov p-value above 0.05 would suggest the simulator is realistic enough",
+              "trade_off": "This route sidesteps the labeled-data bottleneck and can stress-test rare weather conditions that never appear in the historical record, but it introduces a simulation-to-reality gap that the other routes avoid entirely; it is more expensive to set up than the HMM route and less end-to-end trainable than the neural route, yet it is the only route that can cheaply produce thousands of precisely tim"
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "scores": {
+            "panel": 0.6783,
+            "consensus": 0.6236,
+            "disagreement": 0.216,
+            "surprise_bonus": 0.0547,
+            "seat_novelty_judge": 0.8392,
+            "seat_feasibility_judge": 0.5808,
+            "seat_ux_critic": 0.3667,
+            "seat_contrarian": 0.5567,
+            "novelty": 0.87,
+            "surprise": 0.82,
+            "feasibility": 0.62,
+            "clarity": 0.35,
+            "would_click": 0.45,
+            "robustness": 0.28,
+            "originality": 0.87,
+            "quality": 0.4167
+          },
+          "composite": 0.6783,
+          "why_novel": "Uses weather data to guess if a fire started between satellite passes, catching fires faster instead of waiting for the next image. Unchecked: no paper search answered, so the label is the judge's own view. No given paper—nor standard wildfire remote sensing practice—applies dynamic occupancy modeling borrowed from wildlife ecology to probabilistically fill the temporal gaps between satellite passes, treating revisit gaps as inference opportunities rather than dead time. Proposed by the Explorer. It partly survived the Contrarian's attack (The core claim—that gap-filling with coarse weather covariates reduces detection latency by 30%—collapses if the occupancy model's transitio). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "Exploit the temporal rhythm of satellite revisit gaps as a feature: model how fire probability evolves between passes using wind, humidity, and ignition-risk priors to fill the temporal blind spot",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Sensor-Based Satellite IoT for Early Wildfire Detection",
+              "year": 2021,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2109.10505",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "WildfireVLM: AI-powered Analysis for Early Wildfire Detection and Risk Assessment Using Satellite Imagery",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/2602.13305",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2402.05349",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fighting Fires from Space: Leveraging Vision Transformers for Enhanced Wildfire Detection and Characterization",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2504.13776",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Research Progress on Satellite Remote Sensing Monitoring and Early Warning of Forest Fires in China",
+              "year": 2024,
+              "venue": "Preprints",
+              "url": "https://www.preprints.org/manuscript/202510.1796",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "A Bidirectional Spatiotemporal Deep Learning Model with Integrated Vegetation–Thermal Features for Wildfire Detection",
+              "year": 2024,
+              "venue": "Remote Sensing",
+              "url": "https://doi.org/10.3390/rs18091376",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.6783
+    },
+    {
+      "title": "Influence-Line Scheduling for Satellite Sensor Fusion: Porting Structural Redundancy Analysis to Wildfire Detection",
+      "motivation": "Wildfire detection systems fail silently when key channels (thermal IR, SWIR) are occluded by clouds or smoke — exactly the moment detection matters most. Structural engineers solved an analogous problem: they compute influence lines to know, before any member fails, how much load each remaining member must absorb and whether the structure stays safe. Porting this pre-computed redistribution logic to sensor fusion would let the detection system degrade gracefully and predictably rather than catastrophically.",
+      "method": "The imported mechanism is the influence-line analysis used in indeterminate structures. In that method, engineers pre-compute, for every possible single-member loss, the exact load redistribution across surviving members and the resulting change in global stiffness — before any failure occurs. The transplant works as follows: (1) Offline, treat each satellite channel (thermal IR, near-IR, visible, SWIR, SAR) as a 'member' and compute a channel influence matrix C where entry C[i,j] is the marginal increase in fire-detection posterior contributed by channel j when channel i is unavailable — analogous to how an influence line gives the force in member j due to unit load when member i is removed. This matrix is estimated by systematically masking channels in a large labelled dataset and measuring detection-probability shifts. (2) At inference time, when a channel reports low confidence or is flagged as occluded, the fusion graph reads the pre-computed row of C for that channel and instantly re-weights the Bayesian combination of remaining channels, rather than re-training or falling back to a fixed default. (3) A 'reserve capacity' threshold (directly from structural design: the ratio of redistributed load to member yield strength) is defined for each channel combination; if the redistributed evidence cannot sustain detection probability above a set threshold, the system raises a 'structural insufficiency' alert requesting ground or aerial supplementation — analogous to a structure requiring temporary shoring.",
+      "hypothesis": "A sensor fusion system whose channel weights are governed by a pre-computed influence matrix will maintain wildfire detection probability above 0.85 under any single-channel dropout, and above 0.70 under simultaneous dropout of all optical channels (cloud+smoke occlusion), outperforming both fixed-weight ensembles and online-retraining baselines on a held-out occlusion test set.",
+      "resources": "3–5 years of multi-sensor satellite imagery (MODIS, VIIRS, Sentinel-2, Sentinel-1 SAR) with co-registered fire labels; cloud/smoke occlusion masks; compute for systematic channel-masking experiments (~50 GPU-hours); structural engineering consultation to validate the influence-line formalism transfer; a Bayesian fusion codebase.",
+      "expected_outcome": "A published influence matrix for a five-channel wildfire sensor ensemble, a fusion architecture that uses it for real-time weight redistribution, and empirical evidence that detection sensitivity under worst-case occlusion scenarios is bounded rather than unbounded — i.e., the system has a certified 'load capacity' analogous to a structural safety factor.",
+      "risk_assessment": "Primary analogy failure point: in a truss, loads are statistically independent across members; here, cloud cover and smoke simultaneously occlude all optical channels, creating correlated dropout that the influence matrix cannot redistribute around — there is no surviving optical 'member' to absorb the evidence load. …",
+      "source_strategy": "M",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.608,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "architecture and load-bearing structure",
+          "source_structure": "Redundant load path in statically indeterminate structures (e.g., a multi-span continuous beam or a triangulated truss where no single member is critical)",
+          "target_counterpart": "Ensemble of heterogeneous satellite sensor channels (thermal IR, near-IR, visible, SWIR) fused with spatially overlapping ground and aerial sensors for smoke/heat anomaly detection",
+          "morphism": "Each structural member carrying a share of the load maps to each sensor channel carrying a partial, independent evidence signal for fire presence; the redistribution of load after one member yields maps to Bayesian or weighted-fusion reallocation of confidence when one channel is occluded (cloud cover, sensor dropout); the global stiffness matrix that routes load around failures maps to the fusion graph that re-weights remaining channels to maintain detection sensitivity",
+          "invariant": "Structural integrity under single-point failure — in the truss, no single member loss collapses the span; in the sensor ensemble, no single channel blackout collapses detection probability below an acceptable threshold. The preserved constraint is: system-level performance guarantee despite component dropout, achieved by designed redundancy and internal rerouting rather than by making any single c",
+          "risk_of_break": "In a truss, load redistribution is governed by linear elasticity and is analytically predictable; in a sensor fusion graph, the 'load' (evidence) is probabilistic and the channels are not statistically independent — correlated noise (e.g., all optical channels simultaneously blocked by smoke) can defeat the redundancy in a way that has no structural analogue, because in a truss, loads cannot simul",
+          "confidence": 0.71
+        },
+        "transplanted_mechanism": "Pre-computed structural influence lines — which tell engineers exactly how load redistributes across surviving members after any single member is removed — are ported as a channel influence matrix that pre-computes, offline, how detection-posterior weight should shift across surviving satellite sensor channels for every possible channel-dropout pattern, enabling instant, certified evidence redistr",
+        "regen_mode": "analogy",
+        "topic": "early wildfire detection from satellite images",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No existing wildfire detection or sensor fusion paper pre-computes a channel influence matrix borrowed from structural indeterminate-load redistribution theory to certify graceful degradation bounds under correlated channel dropout.",
+          "plain_one_liner": "Borrows a bridge-engineering trick to keep wildfire satellite detection working reliably when clouds block some sensors, instead of failing silently.",
+          "jargon": [
+            "influence lines",
+            "SWIR",
+            "thermal IR",
+            "sensor fusion",
+            "channel dropout",
+            "Bayesian combination",
+            "influence matrix",
+            "SAR"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "Computing a meaningful channel influence matrix requires a large labelled dataset with ground-truth fire labels across all channel combinations under realistic occlusion conditions, which existing public archives (e.g., VIIRS, Sentinel) provide only partially and inconsistently for simultaneous mult",
+          "objection": "The core mechanism — a pre-computed influence matrix C[i,j] — assumes that the marginal contribution of channel j when channel i is missing is stationary across scenes, seasons, geography, and fire types. In reality, the 'load redistribution' is deeply context-dependent: SAR's compensatory value when optical channels are occluded varies enormously depending on fire size, terrain, vegetation moistu",
+          "kill_test": "Compute the influence matrix C on a training distribution, then evaluate whether the matrix entries C[i,j] remain stable (within ±10% of their training values) across held-out scene types (night fires, coastal fog, dense smoke, different biomes). If variance in C[i,j] across scene types exceeds the ",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.608,
+            "consensus": 0.5383,
+            "disagreement": 0.2611,
+            "surprise_bonus": 0.0697,
+            "seats": {
+              "novelty_judge": 0.945,
+              "feasibility_judge": 0.4417,
+              "ux_critic": 0.3125,
+              "contrarian": 0.1733
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "scores": {
+            "panel": 0.608,
+            "consensus": 0.5383,
+            "disagreement": 0.2611,
+            "surprise_bonus": 0.0697,
+            "seat_novelty_judge": 0.945,
+            "seat_feasibility_judge": 0.4417,
+            "seat_ux_critic": 0.3125,
+            "seat_contrarian": 0.1733,
+            "novelty": 0.91,
+            "surprise": 0.87,
+            "feasibility": 0.55,
+            "clarity": 0.3,
+            "would_click": 0.45,
+            "robustness": 0.18,
+            "originality": 0.91,
+            "quality": 0.3433
+          },
+          "composite": 0.608,
+          "why_novel": "Borrows a bridge-engineering trick to keep wildfire satellite detection working reliably when clouds block some sensors, instead of failing silently. Unchecked: no paper search answered, so the label is the judge's own view. No existing wildfire detection or sensor fusion paper pre-computes a channel influence matrix borrowed from structural indeterminate-load redistribution theory to certify graceful degradation bounds under correlated channel dropout. Proposed by the Analogist. It partly survived the Contrarian's attack (The core mechanism — a pre-computed influence matrix C[i,j] — assumes that the marginal contribution of channel j when channel i is missing ). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "WildfireVLM: AI-powered Analysis for Early Wildfire Detection and Risk Assessment Using Satellite Imagery",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/2602.13305",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Sensor-Based Satellite IoT for Early Wildfire Detection",
+              "year": 2021,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2109.10505",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2402.05349",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fighting Fires from Space: Leveraging Vision Transformers for Enhanced Wildfire Detection and Characterization",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2504.13776",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Image-based Early Detection System for Wildfires",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2211.01629",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Research Progress on Satellite Remote Sensing Monitoring and Early Warning of Forest Fires in China",
+              "year": 2024,
+              "venue": "Preprints",
+              "url": "https://www.preprints.org/manuscript/202510.1796",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Borrows a bridge-engineering trick to keep wildfire satellite detection working reliably when clouds block some sensors, instead of failing silently."
+    },
+    {
+      "title": "Context-Gated Dual-Alarm Architecture: Separating Detection and Verification Thresholds via Environmental Risk Conditioning",
+      "motivation": "Wildfire detection systems are operationally paralyzed by the sensitivity-specificity tradeoff: conservative thresholds miss nascent ignitions while aggressive thresholds flood dispatchers with false alarms, eroding trust until operators mentally discount the system entirely. The core problem is that a single global threshold treats a thermal anomaly in a wet coastal forest identically to one in drought-stressed chaparral at 2% fuel moisture — a category error that no amount of ROC optimization can fix. Resolving this contradiction would allow the same satellite sensor to serve both zero-miss and zero-nuisance goals simultaneously, unlocking operational deployment at scale.",
+      "method": "Resolution mechanism: SEPARATION IN DECISION SPACE via asymmetric, context-conditioned threshold routing — the system maintains two independent alarm channels (Sentinel and Verifier) whose activation thresholds are dynamically set by a pre-computed Environmental Risk Index (ERI), so that high-ERI contexts collapse the Sentinel threshold toward maximum sensitivity while simultaneously raising the Verifier bar, and low-ERI contexts do the inverse, ensuring neither force degrades the other globally. Concretely: (1) Build an ERI layer fusing VIIRS fuel moisture retrievals, ERA5 wind speed/direction, LANDFIRE fuel type maps, historical ignition density (NIFC records), and diurnal solar loading — output a per-pixel, per-hour scalar in [0,1] updated every 6 hours. (2) Train a thermal anomaly detector (e.g., fine-tuned GOES-16 Band 7 CNN) that outputs a raw detection score S. (3) Route S through a context-gated threshold function: Sentinel alarm fires if S > T_low(ERI), where T_low decreases monotonically with ERI — in extreme-risk pixels T_low approaches 0.15 (near-maximum sensitivity). (4) Every Sentinel alarm immediately spawns a Verifier process: cross-check against Sentinel-2 smoke plume detection, MODIS active fire confirmation, and a 15-minute temporal persistence check on the thermal anomaly. Verifier suppresses the alarm (preventing dispatcher notification) unless at least one corroborating signal confirms. (5) In low-ERI contexts, T_low is raised to 0.65, so Sentinel rarely fires and Verifier is rarely invoked — false positives are structurally suppressed without touching sensitivity in high-risk zones. (6) The ERI-threshold mapping is learned via a Bayesian calibration loop on historical confirmed-fire and false-alarm events, with separate likelihood terms for high-ERI and low-ERI regimes to prevent majority-class (non-fire) data from dominating calibration.",
+      "hypothesis": "A context-gated dual-alarm system calibrated on 5 years of GOES-16 + NIFC ground truth will achieve simultaneously ≥0.92 sensitivity AND ≤0.05 false-positive rate in high-ERI grid cells (ERI > 0.7), whereas a single-threshold baseline optimized on the same data cannot exceed 0.85 sensitivity at ≤0.05 FPR for the same subset — demonstrating that the resolution mechanism, not just threshold tuning, is responsible for the improvement.",
+      "resources": "GOES-16/17 full-disk Band 7 archive (NOAA CLASS, free); Sentinel-2 L2A imagery (ESA Copernicus, free); VIIRS VNP13A1 fuel moisture product; ERA5 reanalysis winds (ECMWF, free tier); LANDFIRE 2022 fuel type rasters (USFS, free); NIFC historical fire perimeters and ignition point records; 4× A100 GPU cluster for CNN training; 2 FTE (1 ML engineer, 1 fire ecologist for ERI design); approximately 18 months.",
+      "expected_outcome": "Peer-reviewed system achieving simultaneously ≥0.92 sensitivity and ≤0.05 FPR in high-ERI zones on a held-out 2022-2023 western US test set; open-source ERI pipeline and threshold-routing code; operational prototype integrated with CAL FIRE dispatch API for a 6-month shadow-mode trial measuring real dispatcher alert load vs. confirmed fire catches.",
+      "risk_assessment": "Primary risk: ERI miscalibration in novel climate conditions (e.g., post-drought vegetation recovery) could misclassify risk zones, defeating the routing logic — mitigated by online Bayesian recalibration and mandatory human review of all Sentinel-only (unconfirmed) alarms. Secondary risk: 15-minute Verifier latency may be too slow for fast-moving fires in extreme wind events — mitigated by a wind-speed override that bypasses Verifier when ERA5 gusts exceed 60 km/h. …",
+      "source_strategy": "C",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.4832,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "contradiction_resolved": {
+          "statement": "We want extremely low false-positive rates to avoid costly emergency responses AND extremely high sensitivity to catch every real ignition, but maximizing one statistically degrades the other under the same model threshold.",
+          "forces_a": "Low false-positive rates require conservative detection thresholds and strong prior evidence before alarming, because false alarms drain firefighting resources, erode operator trust, and cause alert f",
+          "forces_b": "High sensitivity (low false-negative rate) requires aggressive, low-threshold detection because missing even one early ignition in a high-risk area can result in catastrophic uncontrolled fire; the as",
+          "why_it_matters": "This is not a simple ROC tradeoff — it is a structural contradiction because the ground truth label 'fire' versus 'not fire' is itself ambiguous at ignition scale (smoldering, prescribed burns, industrial heat), so no single threshold can be correct, and the field is stuck optimizing a curve rather ",
+          "resolution_hint": "Break the contradiction by replacing a single global threshold with a context-conditioned confidence architecture: the system outputs a dynamic risk score that integrates fuel moisture, wind, historical ignition maps, and time-of-day, so the same thermal signal triggers high-confidence alarm in a fi",
+          "severity": 0.88
+        },
+        "resolution_mechanism": "The contradiction is resolved by separating sensitivity and specificity into two independent, sequentially gated channels — a context-conditioned Sentinel that maximizes sensitivity only where environmental risk justifies it, and a multi-source Verifier that suppresses false positives before dispatcher notification — so both forces hold simultaneously in their respective decision stages rather tha",
+        "regen_mode": "contradiction_driven",
+        "topic": "early wildfire detection from satellite images",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+            "year": 2024,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/pdf/2405.01607",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "The specific architectural pattern of two decoupled alarm channels (Sentinel + Verifier) with asymmetric, ERI-conditioned threshold routing that structurally prevents sensitivity and specificity from trading off globally is not present in the given papers, though context-aware risk fusion and multi-",
+          "plain_one_liner": "A two-stage wildfire alert system that adjusts its sensitivity based on local fire risk, reducing false alarms without missing real fires.",
+          "jargon": [
+            "Context-Gated",
+            "Dual-Alarm Architecture",
+            "sensitivity-specificity tradeoff",
+            "ROC optimization",
+            "ERI",
+            "GOES-16",
+            "NIFC",
+            "FPR"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Integrating and temporally aligning five heterogeneous data sources (VIIRS, ERA5, LANDFIRE, NIFC, GOES-16) into a coherent per-pixel per-hour ERI pipeline is a substantial engineering effort that alone could consume most of a small team's year before any model training begins.",
+          "objection": "The core claim — that a dual-threshold architecture conditioned on ERI outperforms a single threshold optimized on the same data — is almost certainly achievable by a trivially cheap baseline: train a single classifier that takes (thermal anomaly score, ERI features) as joint input and learns the optimal decision boundary directly. This is just a conditional classifier, and any competent ML practi",
+          "kill_test": "Train an XGBoost or logistic regression model on (S, ERI, ERI^2, S*ERI interaction) with the same 5-year GOES-16+NIFC dataset and evaluate on the same high-ERI held-out subset. If this single ERI-conditioned model matches or exceeds the 0.92 sensitivity / 0.05 FPR targets, the dual-alarm architectur",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.4832,
+            "consensus": 0.4633,
+            "disagreement": 0.1137,
+            "surprise_bonus": 0.02,
+            "seats": {
+              "novelty_judge": 0.4592,
+              "feasibility_judge": 0.385,
+              "ux_critic": 0.475,
+              "contrarian": 0.5567
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "scores": {
+            "panel": 0.4832,
+            "consensus": 0.4633,
+            "disagreement": 0.1137,
+            "surprise_bonus": 0.02,
+            "seat_novelty_judge": 0.4592,
+            "seat_feasibility_judge": 0.385,
+            "seat_ux_critic": 0.475,
+            "seat_contrarian": 0.5567,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.52,
+            "clarity": 0.35,
+            "would_click": 0.55,
+            "robustness": 0.28,
+            "originality": 0.62,
+            "quality": 0.3833
+          },
+          "composite": 0.4832,
+          "why_novel": "A two-stage wildfire alert system that adjusts its sensitivity based on local fire risk, reducing false alarms without missing real fires. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data”). The specific architectural pattern of two decoupled alarm channels (Sentinel + Verifier) with asymmetric, ERI-conditioned threshold routing that structurally prevents sensitivity and specificity from trading off globally is not present in the given papers, though context-aware risk fusion and multi- Proposed by the Analogist. It partly survived the Contrarian's attack (The core claim — that a dual-threshold architecture conditioned on ERI outperforms a single threshold optimized on the same data — is almost).",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "WildfireVLM: AI-powered Analysis for Early Wildfire Detection and Risk Assessment Using Satellite Imagery",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/2602.13305",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2405.01607",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "contradiction",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A two-stage wildfire alert system that adjusts its sensitivity based on local fire risk, reducing false alarms without missing real fires."
+    },
+    {
+      "title": "Catching Wildfires Before They Start Using Pre-Ignition Soil and Vegetation Drift",
+      "motivation": "Every current satellite detection system waits for combustion or smoke, losing the critical hours or days when a landscape transitions from healthy to ignition-ready. Like sepsis prediction models that catch subtle vital-sign drift before a patient crashes, a pre-ignition model could flag dangerous landscape states 48–72 hours before a fire starts.",
+      "hypothesis": "A spatiotemporal anomaly model fusing daily MODIS/VIIRS soil moisture deficit, Sentinel-2 vegetation stress indices (NDWI, NDVI decline rate), and land surface temperature drift will identify pre-ignition signatures at least 48 hours before confirmed fire ignition in ≥70% of California wildfire events from 2017–2023, with a false-positive rate below 15% per 10 km² grid cell per week.",
+      "method": "First, build a labeled dataset of 500+ confirmed California fire ignition events (2017–2023) from CAL FIRE records, extracting 14-day multi-band time series windows from Sentinel-2 (10 m, vegetation stress), MODIS Terra LST (1 km, thermal drift), and NASA SMAP soil moisture (9 km) ending at ignition time, plus matched non-ignition control windows. Second, train a temporal convolutional network (TCN) with attention over the multi-source time series to predict ignition probability at T+48h, borrowing the 'prodromal drift score' concept from sepsis early-warning literature—specifically a rolling z-score of multi-variable deviation from seasonal baseline. Third, evaluate on a held-out 2022–2023 test set using precision-recall at the 48-hour horizon, comparing against [P6]'s DNBRT thermal-vegetation index as a baseline.",
+      "resources": "Data: CAL FIRE ignition records, Google Earth Engine access for Sentinel-2 and MODIS/VIIRS, NASA SMAP L3 soil moisture; Compute: ~200 GPU-hours on a university cluster for training and hyperparameter search; People: one remote sensing postdoc, one ML engineer with time-series expertise, one wildfire ecologist for feature validation.",
+      "expected_outcome": "A trained model achieving ≥70% recall at 48-hour lead time with <15% false-positive rate per grid cell per week, plus a public dataset of pre-ignition multi-sensor time series windows enabling community benchmarking of pre-ignition detection methods.",
+      "risk_assessment": "Main risk: ignition ground-truth timestamps in CAL FIRE records may be imprecise (±hours to ±days), corrupting the 48-hour label. Control: use only events with confirmed dispatch-time records cross-validated against VIIRS active-fire first-detection timestamps, and run sensitivity analysis on label-time uncertainty of ±6, ±12, and ±24 hours.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "early wildfire detection from satellite images",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Detect fires from heat anomaly patterns in soil moisture and vegetation stress days before visible smoke or flame appears",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Detects wildfire-prone land up to 48 hours before ignition using satellite soil and plant stress data, not smoke or flames.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 6,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "Existing satellite fire detection systems all trigger on active combustion or smoke signals, whereas this idea explicitly targets the pre-ignition landscape state drift window (48–72 hours before ignition) using a multi-sensor anomaly model borrowed from clinical sepsis early-warning methodology—a f",
+          "plain_one_liner": "Detects wildfire-prone land up to 48 hours before ignition using satellite soil and plant stress data, not smoke or flames.",
+          "jargon": [
+            "MODIS",
+            "VIIRS",
+            "Sentinel-2",
+            "NDWI",
+            "NDVI",
+            "SMAP",
+            "TCN",
+            "spatiotemporal"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "CAL FIRE ignition timestamps are often imprecise by hours to days, making it very difficult to reliably label 48-hour pre-ignition windows and validate the core hypothesis without significant ground-truth noise corrupting model training and evaluation.",
+          "objection": "The core claim—that pre-ignition spectral/thermal drift is a reliable, discriminative signal rather than a ubiquitous background condition—is almost certainly false at the required specificity. California's fire-prone landscapes spend enormous fractions of summer in exactly the 'stressed, dry, hot' state the model would flag, meaning the landscape is perpetually in a 'pre-ignition' condition durin",
+          "kill_test": "Take the trained model and apply it retrospectively to a matched set of 500 non-ignition grid cells that reached identical NDVI, NDWI, LST, and SMAP values as the ignition-positive cells in the same season. If the model's predicted ignition probability distributions are statistically indistinguishab",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.6558,
+            "consensus": 0.6013,
+            "disagreement": 0.2301,
+            "surprise_bonus": 0.0545,
+            "seats": {
+              "novelty_judge": 0.7283,
+              "feasibility_judge": 0.5808,
+              "ux_critic": 0.8325,
+              "contrarian": 0.1733
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 6,
+          "parents": [],
+          "scores": {
+            "panel": 0.6558,
+            "consensus": 0.6013,
+            "disagreement": 0.2301,
+            "surprise_bonus": 0.0545,
+            "seat_novelty_judge": 0.7283,
+            "seat_feasibility_judge": 0.5808,
+            "seat_ux_critic": 0.8325,
+            "seat_contrarian": 0.1733,
+            "novelty": 0.82,
+            "surprise": 0.76,
+            "feasibility": 0.62,
+            "clarity": 0.55,
+            "would_click": 0.78,
+            "robustness": 0.18,
+            "originality": 0.82,
+            "quality": 0.45
+          },
+          "composite": 0.6558,
+          "why_novel": "Detects wildfire-prone land up to 48 hours before ignition using satellite soil and plant stress data, not smoke or flames. Unchecked: no paper search answered, so the label is the judge's own view. Existing satellite fire detection systems all trigger on active combustion or smoke signals, whereas this idea explicitly targets the pre-ignition landscape state drift window (48–72 hours before ignition) using a multi-sensor anomaly model borrowed from clinical sepsis early-warning methodology—a f Proposed by the Explorer. It partly survived the Contrarian's attack (The core claim—that pre-ignition spectral/thermal drift is a reliable, discriminative signal rather than a ubiquitous background condition—i). The panel split on it; the Contrarian disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "Detect fires from heat anomaly patterns in soil moisture and vegetation stress days before visible smoke or flame appears",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.6558
+    },
+    {
+      "title": "SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark",
+      "motivation": "Conflicting evidence exists about whether SAR or optical sensors better capture pre-ignition conditions, yet operational early-warning systems must commit to one data pipeline. Resolving this directly determines which satellite assets should be prioritized for real-time fire risk monitoring.",
+      "hypothesis": "L-band SAR-derived fuel load estimates will achieve at least 10 percentage points higher F1 score than optical LST+moisture indices for predicting ignition-prone zones 24-72 hours before confirmed fire events.",
+      "method": "Collect co-registered Sentinel-1 SAR and Sentinel-2/MODIS optical imagery for 200+ historical fire events with known ignition times and locations. Train identical CNN regression models on each sensor modality using 48-hour pre-ignition windows, then evaluate on a held-out test set using F1, AUC, and mean lead time. Perform ablation by fusing both modalities to assess complementarity.",
+      "resources": "Sentinel-1 and Sentinel-2 archives (free), MODIS LST products, FIRMS historical fire records, 4x A100 GPUs for training, 2 remote sensing scientists and 1 ML engineer.",
+      "expected_outcome": "A clear ranking of sensor modalities for pre-fire stress detection, plus a fused model that outperforms either alone, providing actionable guidance for satellite mission planning.",
+      "risk_assessment": "Temporal misalignment between SAR acquisitions and fire ignition times could confound results; mitigate by restricting analysis to regions with high SAR revisit frequency (e.g., Europe) and using only events with sub-6-hour ignition time precision.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "moderate",
+      "topic": "early wildfire detection from satellite images",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "contradiction",
+        "gap": "Two papers disagree on whether optical or SAR-based sensor data is more effective for pre-fire vegetation stress detection: one uses optical Land Surface Temperature and moisture indices while another finds SAR outperforms optical for canopy fuel estimation.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Pre-fire Land Surface Temperature anomalies and moisture indices derived from optical/thermal remote sensing predict wildfire characteristics.",
+            "paper": {
+              "title": "Combining multi-spectral and thermal remote sensing to predict forest fire characteristics",
+              "year": 2021,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0924271621002549",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "L-band SAR outperformed optical sensors for estimating canopy fuel load relevant to wildfire risk.",
+            "paper": {
+              "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2405.01607",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Run a head-to-head benchmark on the same geographic regions and time windows, training identical deep learning models on (a) optical+thermal inputs and (b) L-band SAR inputs for pre-ignition vegetation stress, then compare F1 scores and lead times on confirmed historical fire events.",
+        "idea_title": "SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests whether radar or regular satellite images better predict wildfires 1-3 days early, then combines both to see if that works best.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+            "year": 2024,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/pdf/2405.01607",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "While P2 integrates remote sensing for wildfire risk, no given paper conducts a controlled head-to-head benchmark specifically comparing L-band SAR versus optical indices for pre-ignition stress detection in a 24-72 hour prediction window, though the general idea of sensor comparison benchmarks is s",
+          "plain_one_liner": "Tests whether radar or regular satellite images better predict wildfires 1-3 days early, then combines both to see if that works best.",
+          "jargon": [
+            "SAR",
+            "L-band",
+            "F1 score",
+            "AUC",
+            "LST",
+            "co-registered",
+            "CNN regression",
+            "ablation"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "Precise ignition time and location records for 200+ historical fire events are sparse and inconsistently documented, making it hard to define clean 24-72 hour pre-ignition windows at scale.",
+          "objection": "The core hypothesis is almost certainly wrong before the study begins: L-band SAR penetrates canopy to measure soil moisture and fuel moisture in woody biomass, but 24-72 hour pre-ignition windows are dominated by atmospheric drying and fine-fuel moisture dynamics that SAR cannot sense at all—fine dead fuels equilibrate with atmospheric humidity in hours, and their dielectric response is invisible",
+          "kill_test": "Run a naive baseline: predict ignition-prone zones using only 48-hour MODIS LST anomaly + NDWI on the same 200 fire events with no deep learning. If this matches or beats the SAR CNN on F1, the entire modality-comparison framing collapses because the optical signal is trivially dominant and no expen",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5974,
+            "consensus": 0.5716,
+            "disagreement": 0.1608,
+            "surprise_bonus": 0.0258,
+            "seats": {
+              "novelty_judge": 0.3508,
+              "feasibility_judge": 0.7767,
+              "ux_critic": 0.7167,
+              "contrarian": 0.5567
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "contradiction",
+            "gap": "Two papers disagree on whether optical or SAR-based sensor data is more effective for pre-fire vegetation stress detection: one uses optical Land Surface Temperature and moisture indices while another finds SAR outperforms optical for canopy fuel estimation.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Pre-fire Land Surface Temperature anomalies and moisture indices derived from optical/thermal remote sensing predict wildfire characteristics.",
+                "paper": {
+                  "title": "Combining multi-spectral and thermal remote sensing to predict forest fire characteristics",
+                  "year": 2021,
+                  "venue": "ScienceDirect",
+                  "url": "https://www.sciencedirect.com/science/article/pii/S0924271621002549",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "L-band SAR outperformed optical sensors for estimating canopy fuel load relevant to wildfire risk.",
+                "paper": {
+                  "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/pdf/2405.01607",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Run a head-to-head benchmark on the same geographic regions and time windows, training identical deep learning models on (a) optical+thermal inputs and (b) L-band SAR inputs for pre-ignition vegetation stress, then compare F1 scores and lead times on confirmed historical fire events.",
+            "idea_title": "SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "scores": {
+            "panel": 0.5974,
+            "consensus": 0.5716,
+            "disagreement": 0.1608,
+            "surprise_bonus": 0.0258,
+            "seat_novelty_judge": 0.3508,
+            "seat_feasibility_judge": 0.7767,
+            "seat_ux_critic": 0.7167,
+            "seat_contrarian": 0.5567,
+            "novelty": 0.62,
+            "surprise": 0.45,
+            "feasibility": 0.72,
+            "clarity": 0.55,
+            "would_click": 0.65,
+            "robustness": 0.28,
+            "originality": 0.62,
+            "quality": 0.5167
+          },
+          "composite": 0.5974,
+          "why_novel": "Tests whether radar or regular satellite images better predict wildfires 1-3 days early, then combines both to see if that works best. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data”). While P2 integrates remote sensing for wildfire risk, no given paper conducts a controlled head-to-head benchmark specifically comparing L-band SAR versus optical indices for pre-ignition stress detection in a 24-72 hour prediction window, though the general idea of sensor comparison benchmarks is s Proposed by the Gap Miner from the gap: Two papers disagree on whether optical or SAR-based sensor data is more effective for pre-fire vegetation stress detection: one uses optical Land Surface Temperature and moisture indices while another finds SAR outperforms optical for canopy fuel estimation.. It partly survived the Contrarian's attack (The core hypothesis is almost certainly wrong before the study begins: L-band SAR penetrates canopy to measure soil moisture and fuel moistu). The panel split on it; the Contrarian disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2402.05349",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2405.01607",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5974
+    },
+    {
+      "title": "Conformal-Distortion Bookkeeping for Multi-Scale Wildfire Detection: Explicit Scale-Dependent Bias Correction via Learned Distortion Maps",
+      "motivation": "Cartographers discovered that if you precisely characterize where and how a projection distorts (the Tissot indicatrix), you can apply exact corrections downstream. Current multi-scale CNN pipelines for wildfire detection treat coarse-scale over-smoothing as irreducible noise rather than as a structured, correctable distortion. Borrowing the cartographer's practice of maintaining an explicit, spatially-varying distortion certificate alongside the projected map — and using it to modulate downstream inference — could recover early-stage fire detections that are currently swamped by coarse-tile averaging.",
+      "method": "The imported mechanism is the Tissot indicatrix: in cartography, at every point on the map one draws a small circle on the sphere and records how it deforms (scale factors along principal axes, area inflation, angular shear). We transplant this as follows. (1) Train a lightweight auxiliary network — the 'distortion estimator' — that, for every spatial location and every resolution tile, predicts a 2×2 local Jacobian matrix describing how the down-sampling pipeline has deformed gradient orientation and magnitude at that point. Inputs are multi-spectral radiance differences between resolution levels, sensor geometry metadata, and estimated atmospheric optical depth from a co-located aerosol product. (2) Store these per-pixel Jacobian maps as a 'distortion certificate' tensor alongside the standard feature pyramid. (3) In the detection head, use the certificate to re-weight gradient-based fire features: locations where the Jacobian signals high area inflation (analogous to high-latitude Mercator distortion) have their coarse-scale features up-weighted and their detection threshold locally lowered, compensating for the known suppression of small fire pixels. (4) Where the Jacobian cannot be reliably estimated (high aerosol scenes), the certificate flags uncertainty and the system falls back to fine-scale bands only, rather than silently propagating a corrupted feature. The critical departure from pure cartography: the Jacobian is not analytically derived but learned from paired high-resolution (e.g., Landsat-9 30 m) and coarse-resolution (e.g., MODIS 500 m / VIIRS 375 m) fire event archives, so the 'indicatrix' is empirical and scene-conditioned.",
+      "hypothesis": "A detection model augmented with a learned per-pixel distortion certificate will achieve statistically significantly higher recall for fires smaller than 50 ha at coarse-resolution tiles (MODIS/VIIRS) compared to an identical backbone without the certificate, with no more than a 5% increase in false-alarm rate, when evaluated on a held-out set of early-stage fire events verified by near-simultaneous Landsat-9 imagery.",
+      "resources": "Paired Landsat-9 (30 m, ground-truth proxy) and MODIS/VIIRS archives covering at least 500 confirmed early-stage fire events across diverse biomes; MERRA-2 or MAIAC aerosol optical depth co-located data; GPU cluster for training the distortion estimator and detection head jointly; fire perimeter validation data (NIFC, EFFIS, or Global Fire Atlas) for evaluation.",
+      "expected_outcome": "A detection pipeline that produces an explicit, inspectable distortion-certificate tensor at inference time, with measurable improvement in recall for sub-50-ha fires at coarse resolution (target: +8–15 percentage points vs. baseline FPN detector), and a calibrated uncertainty flag that correctly identifies high-distortion scenes at >80% precision.",
+      "risk_assessment": "Primary analogy failure: the Tissot indicatrix works because the sphere-to-plane mapping is a known, smooth mathematical function; here the 'distortion' includes stochastic atmospheric effects and sensor noise that may not be predictable from the available inputs, causing the distortion estimator to be poorly calibrated in novel scenes (e.g., dense pyroconvective smoke). …",
+      "source_strategy": "M",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.4822,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "cartography and map projections",
+          "source_structure": "Conformal projection (e.g., Mercator): a local angle-preserving map that deliberately distorts area in order to keep shape invariant at every point",
+          "target_counterpart": "Multi-scale feature extraction in satellite wildfire detection: a representation that preserves local spatial gradients (smoke plume edges, thermal anomaly boundaries) at the cost of absolute radiometric fidelity at coarser scales",
+          "morphism": "The projection's trade-off rule maps as follows — (1) the sphere-to-plane distortion function maps to the down-sampling / re-projection pipeline that converts raw sensor radiance to a normalized feature space; (2) the 'preserved invariant at each point' (local angles) maps to preserved edge-direction and gradient-orientation features at each spatial scale; (3) the systematic area inflation at high latitudes maps to systematic over-smoothing of small, early-stage fire pixels at coarser resolution tiles",
+          "invariant": "Local differential structure (gradient orientation / edge geometry) is preserved under the transformation even as global absolute values (area / radiance magnitude) are distorted — in both cases the system sacrifices global fidelity to guarantee a locally consistent representation that supports reliable local decision-making",
+          "risk_of_break": "In cartography the distortion pattern is mathematically exact and known a priori, so corrections can be applied analytically. In satellite detection the 'distortion' introduced by atmospheric scattering, sensor point-spread functions, and BRDF variation is scene-dependent and not analytically invertible — so the analogy breaks when you try to borrow the cartographer's closed-form correction strate",
+          "confidence": 0.62
+        },
+        "transplanted_mechanism": "The Tissot indicatrix — a spatially-varying certificate of local deformation maintained alongside a map projection — is ported as a learned per-pixel Jacobian tensor that quantifies how each resolution-level down-sampling distorts gradient orientation and magnitude, and is used to modulate detection thresholds in the wildfire detection head.",
+        "regen_mode": "analogy",
+        "topic": "early wildfire detection from satellite images",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 8,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No given paper—nor standard practice in satellite wildfire detection—uses an explicit learned per-pixel Jacobian 'distortion certificate' inspired by the Tissot indicatrix to model and correct scale-dependent feature suppression in multi-resolution fire detection pipelines.",
+          "plain_one_liner": "Teaches a satellite fire-detector to correct for blurry low-resolution pixels by mapping exactly how detail gets lost, catching tiny early fires sooner.",
+          "jargon": [
+            "Conformal-Distortion",
+            "Tissot indicatrix",
+            "CNN pipelines",
+            "MODIS",
+            "VIIRS",
+            "Landsat-9",
+            "FPN detector",
+            "Jacobian"
+          ],
+          "risk": "high",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "The learned Jacobian distortion estimator requires dense paired Landsat-9/MODIS co-registered fire events with reliable ground-truth small-fire labels, and demonstrating that the learned 'distortion certificate' captures anything beyond what a standard super-resolution or feature-alignment module al",
+          "objection": "The core mechanism is a learned Jacobian that is supposed to characterize how downsampling distorts fire signals, but this conflates two fundamentally different things: (1) the deterministic, analytically-known geometric distortion from resampling/projection (which needs no learning), and (2) the stochastic, scene-dependent radiometric blurring from atmospheric effects, PSF convolution, and mixed ",
+          "kill_test": "Train a standard FPN detector augmented with a learned spatial attention module (conditioned on the same inputs: multi-spectral radiance differences across scales, sensor geometry, aerosol optical depth) but with no Jacobian framing, and compare recall for sub-50-ha fires on the held-out Landsat-9-v",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.4822,
+            "consensus": 0.4165,
+            "disagreement": 0.2591,
+            "surprise_bonus": 0.0657,
+            "seats": {
+              "novelty_judge": 0.8392,
+              "feasibility_judge": 0.2525,
+              "ux_critic": 0.125,
+              "contrarian": 0.1733
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 8,
+          "parents": [],
+          "scores": {
+            "panel": 0.4822,
+            "consensus": 0.4165,
+            "disagreement": 0.2591,
+            "surprise_bonus": 0.0657,
+            "seat_novelty_judge": 0.8392,
+            "seat_feasibility_judge": 0.2525,
+            "seat_ux_critic": 0.125,
+            "seat_contrarian": 0.1733,
+            "novelty": 0.87,
+            "surprise": 0.82,
+            "feasibility": 0.38,
+            "clarity": 0.2,
+            "would_click": 0.3,
+            "robustness": 0.18,
+            "originality": 0.87,
+            "quality": 0.2533
+          },
+          "composite": 0.4822,
+          "why_novel": "Teaches a satellite fire-detector to correct for blurry low-resolution pixels by mapping exactly how detail gets lost, catching tiny early fires sooner. Unchecked: no paper search answered, so the label is the judge's own view. No given paper—nor standard practice in satellite wildfire detection—uses an explicit learned per-pixel Jacobian 'distortion certificate' inspired by the Tissot indicatrix to model and correct scale-dependent feature suppression in multi-resolution fire detection pipelines. Proposed by the Analogist. It partly survived the Contrarian's attack (The core mechanism is a learned Jacobian that is supposed to characterize how downsampling distorts fire signals, but this conflates two fun). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Sensor-Based Satellite IoT for Early Wildfire Detection",
+              "year": 2021,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2109.10505",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2402.05349",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fighting Fires from Space: Leveraging Vision Transformers for Enhanced Wildfire Detection and Characterization",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2504.13776",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "WildfireVLM: AI-powered Analysis for Early Wildfire Detection and Risk Assessment Using Satellite Imagery",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/2602.13305",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "A Bidirectional Spatiotemporal Deep Learning Model with Integrated Vegetation–Thermal Features for Wildfire Detection",
+              "year": 2024,
+              "venue": "Remote Sensing",
+              "url": "https://doi.org/10.3390/rs18091376",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Image-based Early Detection System for Wildfires",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2211.01629",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Teaches a satellite fire-detector to correct for blurry low-resolution pixels by mapping exactly how detail gets lost, catching tiny early fires sooner."
+    },
+    {
+      "title": "Distortion-Aware SAR Coherence Anomaly Detection for Pre-Fire Fuel Dryness Mapping",
+      "motivation": "Cartographers long recognized that every map projection introduces structured, correctable distortion rather than irreducible noise — the Tissot indicatrix makes that distortion explicit and correctable at every point. Current pipelines that fuse multi-resolution SAR coherence data for pre-fire fuel monitoring suffer from an analogous problem: downsampling and reprojection warp coherence gradients in spatially structured ways that are treated as noise rather than as characterizable bias. If we explicitly model and correct the per-pixel distortion introduced when Sentinel-1 12-day coherence maps are aggregated or reprojected across scales, the subtle coherence-drop signature of vegetation moisture loss — invisible to optical sensors weeks before ignition — becomes far more reliably detectable at landscape scale.",
+      "method": "Compile a retrospective dataset of 200+ California and Mediterranean wildfires (2017–2024) with confirmed ignition dates. Extract 12-day-repeat Sentinel-1 C-band coherence maps (VV and VH polarizations) for a 60-day pre-fire window over each ignition zone and matched control pixels. Before feeding these time-series into the anomaly detector, train a lightweight auxiliary 'distortion estimator' network that predicts, for every spatial location and resolution tile, a 2×2 local Jacobian matrix characterizing how downsampling and reprojection have deformed coherence gradient orientation and magnitude — analogous to the Tissot indicatrix in cartography. Apply the learned inverse Jacobian as a per-pixel correction to the coherence maps, then train an LSTM spatiotemporal anomaly detector on the corrected coherence time-series. Calibrate against in-situ fuel moisture records from USFS Remote Automated Weather Stations (RAWS). Evaluate lead time, spatial precision, and false-positive rate against an identical LSTM baseline trained on uncorrected coherence maps.",
+      "hypothesis": "Sentinel-1 repeat-pass InSAR coherence over shrubland, after distortion correction, will show a decrease of ≥0.15 coherence units in the 30-day window preceding ignition compared to the same pixels in non-fire years, detectable at least 14 days before fire onset with <20% false-positive rate at landscape scale (≥1 km² patches) — and the distortion-corrected model will achieve this threshold with statistically significantly fewer false positives than the uncorrected baseline.",
+      "resources": "Sentinel-1 SAR archive (Copernicus Open Access Hub), USFS RAWS fuel moisture records, California FRAP and European fire perimeter databases for 2017–2024, GPU cluster for LSTM and auxiliary network training, ground-truth fire ignition date records.",
+      "expected_outcome": "A pre-fire detection system that flags fuel-dryness anomalies ≥14 days before ignition at <20% false-positive rate over ≥1 km² patches, with the distortion-corrected pipeline demonstrating measurably lower false-positive rates than the uncorrected SAR coherence baseline across the 200+ fire retrospective dataset.",
+      "risk_assessment": "The distortion estimator may overfit to specific sensor geometries or terrain types, limiting generalizability. SAR coherence is also sensitive to wind, rain, and phenological change independent of fuel moisture, which could inflate false positives even after distortion correction. RAWS stations may be too sparse for dense calibration in some regions.",
+      "source_strategy": "G",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.4727,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 1,
+      "parent_title": "SAR Coherence Loss as Pre-Fire Fuel Dryness Sensor",
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "lineage_note": "Motivation and the Tissot-indicatrix-as-structured-distortion framing come from Parent B; the empirical dataset construction, LSTM anomaly detection on Sentinel-1 coherence time-series, RAWS calibration, and the specific quantitative hypothesis (≥0.15 coherence units, ≥14-day lead, <20% FPR) come from Parent A, reconciled by positioning the distortion corrector as a preprocessing stage that makes ",
+        "regen_mode": "genetic_crossover",
+        "parent_a_title": "SAR Coherence Loss as Pre-Fire Fuel Dryness Sensor",
+        "parent_b_title": "Conformal-Distortion Bookkeeping for Multi-Scale Wildfire Detection: Explicit Scale-Dependent Bias Correction via Learned Distortion Maps",
+        "agents": {
+          "agent": "synthesizer",
+          "round": 1,
+          "rank": 9,
+          "parents": [
+            "SAR Coherence Loss as Pre-Fire Fuel Dryness Sensor",
+            "Conformal-Distortion Bookkeeping for Multi-Scale Wildfire Detection: Explicit Scale-Dependent Bias Correction via Learned Distortion Maps"
+          ],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "SAR-enhanced mapping of live fuel moisture content",
+            "year": 2020,
+            "venue": "Science Direct",
+            "url": "https://www.sciencedirect.com/science/article/pii/S003442572030167X",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "While “SAR-enhanced mapping of live fuel moisture content” (2020) uses SAR for fuel moisture mapping, no existing work explicitly models reprojection/downsampling distortion as a structured, correctable bias (via a learned per-pixel Jacobian analogous to the Tissot indicatrix) to improve pre-fire co",
+          "plain_one_liner": "Fixes hidden distortion errors in satellite radar images to spot dangerously dry vegetation weeks before wildfires start.",
+          "jargon": [
+            "SAR",
+            "InSAR",
+            "coherence",
+            "Tissot indicatrix",
+            "Jacobian",
+            "LSTM",
+            "VV and VH polarizations",
+            "reprojection"
+          ],
+          "risk": "high",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "The 'distortion estimator' network that learns per-pixel Jacobian corrections is theoretically underspecified — it is unclear what training signal supervises the 2x2 Jacobian prediction, making this core component likely to collapse or overfit without a principled ground truth.",
+          "objection": "The core novelty claim — that reprojection/downsampling distortion of SAR coherence gradients is a meaningful, learnable bias rather than negligible noise — is almost certainly false at the scales involved. Sentinel-1 coherence products are already geocoded and terrain-corrected by ESA's standard processing chain (Range-Doppler terrain correction), and any residual geometric distortion at 1 km² la",
+          "kill_test": "Run the full pipeline on 20 held-out fires: compare (1) uncorrected LSTM baseline, (2) distortion-corrected LSTM, and (3) a simple LSTM trained on ESA-standard terrain-corrected coherence with no additional correction but with identical architecture and hyperparameters. If (1) and (3) perform within",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.4727,
+            "consensus": 0.4408,
+            "disagreement": 0.1551,
+            "surprise_bonus": 0.0319,
+            "seats": {
+              "novelty_judge": 0.6133,
+              "feasibility_judge": 0.2525,
+              "ux_critic": 0.2583,
+              "contrarian": 0.5567
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "synthesizer",
+          "round": 1,
+          "rank": 9,
+          "parents": [
+            "SAR Coherence Loss as Pre-Fire Fuel Dryness Sensor",
+            "Conformal-Distortion Bookkeeping for Multi-Scale Wildfire Detection: Explicit Scale-Dependent Bias Correction via Learned Distortion Maps"
+          ],
+          "scores": {
+            "panel": 0.4727,
+            "consensus": 0.4408,
+            "disagreement": 0.1551,
+            "surprise_bonus": 0.0319,
+            "seat_novelty_judge": 0.6133,
+            "seat_feasibility_judge": 0.2525,
+            "seat_ux_critic": 0.2583,
+            "seat_contrarian": 0.5567,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.38,
+            "clarity": 0.25,
+            "would_click": 0.45,
+            "robustness": 0.28,
+            "originality": 0.72,
+            "quality": 0.3033
+          },
+          "composite": 0.4727,
+          "why_novel": "Fixes hidden distortion errors in satellite radar images to spot dangerously dry vegetation weeks before wildfires start. Unchecked: no paper search answered, so the label is the judge's own view (closest: “SAR-enhanced mapping of live fuel moisture content”). While “SAR-enhanced mapping of live fuel moisture content” (2020) uses SAR for fuel moisture mapping, no existing work explicitly models reprojection/downsampling distortion as a structured, correctable bias (via a learned per-pixel Jacobian analogous to the Tissot indicatrix) to improve pre-fire co Proposed by the Synthesizer by crossing “SAR Coherence Loss as Pre-Fire Fuel Dryness Sensor” with “Conformal-Distortion Bookkeeping for Multi-Scale Wildfire Detection: Explicit Scale-Dependent Bias Correction via Learned Distortion Maps”. It partly survived the Contrarian's attack (The core novelty claim — that reprojection/downsampling distortion of SAR coherence gradients is a meaningful, learnable bias rather than ne). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "SAR-enhanced mapping of live fuel moisture content",
+              "year": 2020,
+              "venue": "Science Direct",
+              "url": "https://www.sciencedirect.com/science/article/pii/S003442572030167X",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2405.01607",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "topic": "early wildfire detection from satellite images",
+      "swarm_agent": "synthesizer",
+      "synthesized_from": [
+        "SAR Coherence Loss as Pre-Fire Fuel Dryness Sensor",
+        "Conformal-Distortion Bookkeeping for Multi-Scale Wildfire Detection: Explicit Scale-Dependent Bias Correction via Learned Distortion Maps"
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Fixes hidden distortion errors in satellite radar images to spot dangerously dry vegetation weeks before wildfires start."
+    },
+    {
+      "title": "SAR vs Optical Hard-Negative Benchmarking for Pre-Fire Ignition Risk: Resolving Sensor Choice Under Industrial Interference",
+      "motivation": "Operational early-warning systems must commit to a single satellite data pipeline, yet conflicting evidence exists about whether SAR or optical sensors better capture pre-ignition fuel stress conditions. A critical but underexplored complication is that both sensor modalities can be confounded by industrial heat sources—steel mills, refineries, and volcanic vents—that mimic genuine fire-precursor signatures. Resolving which sensor pipeline is more robust to these industrial false positives directly determines which satellite assets should be prioritized for real-time fire risk monitoring, and motivates building a benchmark that explicitly stress-tests both modalities against hard-negative industrial scenes.",
+      "method": "Collect co-registered Sentinel-1 SAR and Sentinel-2/MODIS optical imagery for 200+ historical fire events with known ignition times and locations, drawn from a 2018-2024 window. For each event, extract 48-hour pre-ignition windows as the positive training signal. Crucially, also harvest VIIRS 375 m detections flagged as 'industrial' or 'volcanic' confidence class over the same period, cross-referenced with OpenStreetMap industrial facility polygons and Smithsonian Global Volcanism Program vent locations, to assemble a hard-negative set of ≥5,000 scenes with matched daytime/nighttime splits. Train identical CNN regression models separately on SAR and optical modalities, each exposed to both the standard pre-ignition positives and the curated hard-negative industrial/volcanic scenes via curriculum hard-negative mining. Evaluate on a held-out test set using F1, AUC, and mean lead time, and perform an ablation fusing both modalities to assess complementarity and robustness to industrial confounders.",
+      "hypothesis": "A SAR-based pre-ignition risk model fine-tuned on a curated hard-negative corpus of ≥5,000 labeled industrial and volcanic thermal events will reduce false-positive rate by at least 40% compared to a model trained without hard negatives, while maintaining recall above 90% and achieving at least 10 percentage points higher F1 than an equivalently trained optical model on a held-out benchmark of 200+ fire events with 24-72 hour lead times.",
+      "resources": "Sentinel-1 SAR archive, Sentinel-2 and MODIS optical archive, VIIRS 375 m active-fire data from NASA FIRMS (2018-2024), OpenStreetMap industrial facility polygons, Smithsonian Global Volcanism Program vent database, GPU compute cluster for CNN training, cloud storage for co-registered multi-sensor imagery (~10 TB estimated).",
+      "expected_outcome": "A rigorous head-to-head benchmark demonstrating which sensor modality (SAR vs optical) is more robust to industrial false positives in pre-fire ignition risk detection, with quantified F1, AUC, false-positive rate, and lead-time metrics, plus a publicly released hard-negative dataset of 5,000+ industrial/volcanic scenes usable by the broader wildfire detection community.",
+      "risk_assessment": "Co-registration errors between SAR and optical imagery may introduce noise; industrial facility polygons in OpenStreetMap may be incomplete in certain regions, reducing hard-negative coverage; the PYRONEAR-2025 benchmark may not be publicly available at time of study, requiring fallback to an internally constructed held-out set; curriculum mining hyperparameters require careful tuning to avoid training instability.",
+      "source_strategy": "G",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.4468,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 1,
+      "parent_title": "Hard-Negative Mining from Industrial Heat Sources to Sharpen Wildfire Classifiers",
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "lineage_note": "Motivation and method structure (sensor head-to-head benchmark, 200+ fire events, 48-hour pre-ignition windows, CNN training, F1/AUC/lead-time evaluation) came from Parent B; the hypothesis quantitative targets (≥40% false-positive reduction, ≥90% recall, ≥5,000 hard-negative scenes from VIIRS/industrial/volcanic sources) and the hard-negative mining curriculum came from Parent A, reconciled by em",
+        "regen_mode": "genetic_crossover",
+        "parent_a_title": "Hard-Negative Mining from Industrial Heat Sources to Sharpen Wildfire Classifiers",
+        "parent_b_title": "SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark",
+        "agents": {
+          "agent": "synthesizer",
+          "round": 1,
+          "rank": 10,
+          "parents": [
+            "Hard-Negative Mining from Industrial Heat Sources to Sharpen Wildfire Classifiers",
+            "SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark"
+          ],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+            "year": 2024,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/pdf/2405.01607",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "The explicit construction of a hard-negative benchmark from industrial and volcanic thermal confounders to stress-test SAR vs optical sensor choice for pre-ignition risk is not present in the given literature, though the general idea of SAR/optical comparison for wildfire risk is adjacent to “Deep L",
+          "plain_one_liner": "Tests which satellite type best spots wildfire risk early without being fooled by factories or volcanoes that look like fires.",
+          "jargon": [
+            "SAR",
+            "optical",
+            "hard-negative",
+            "pre-ignition",
+            "VIIRS",
+            "MODIS",
+            "Sentinel-1",
+            "Sentinel-2"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Assembling and accurately labeling 5,000+ co-registered industrial/volcanic hard-negative scenes with matched SAR and optical imagery requires substantial manual curation effort that could easily consume most of the team's bandwidth and timeline.",
+          "objection": "The core hypothesis conflates two distinct problems: (1) pre-ignition fuel stress detection from SAR vs optical, and (2) industrial false-positive suppression via hard-negative mining. These are separable questions, and the hypothesis as stated cannot cleanly attribute performance differences to sensor modality robustness versus the hard-negative training regime. More fatally, SAR backscatter capt",
+          "kill_test": "Train both the SAR and optical models on identical hard-negative corpora but evaluate only on pre-ignition fuel stress windows (no active fire pixels, no thermal anomalies) with a naive NDVI/NDWI threshold as a cheap baseline. If the optical baseline matches or exceeds the SAR CNN on F1 at 24-72 hou",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.4468,
+            "consensus": 0.4162,
+            "disagreement": 0.174,
+            "surprise_bonus": 0.0305,
+            "seats": {
+              "novelty_judge": 0.4592,
+              "feasibility_judge": 0.5808,
+              "ux_critic": 0.1917,
+              "contrarian": 0.36
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "synthesizer",
+          "round": 1,
+          "rank": 10,
+          "parents": [
+            "Hard-Negative Mining from Industrial Heat Sources to Sharpen Wildfire Classifiers",
+            "SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark"
+          ],
+          "scores": {
+            "panel": 0.4468,
+            "consensus": 0.4162,
+            "disagreement": 0.174,
+            "surprise_bonus": 0.0305,
+            "seat_novelty_judge": 0.4592,
+            "seat_feasibility_judge": 0.5808,
+            "seat_ux_critic": 0.1917,
+            "seat_contrarian": 0.36,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.62,
+            "clarity": 0.25,
+            "would_click": 0.35,
+            "robustness": 0.22,
+            "originality": 0.62,
+            "quality": 0.3633
+          },
+          "composite": 0.4468,
+          "why_novel": "Tests which satellite type best spots wildfire risk early without being fooled by factories or volcanoes that look like fires. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data”). The explicit construction of a hard-negative benchmark from industrial and volcanic thermal confounders to stress-test SAR vs optical sensor choice for pre-ignition risk is not present in the given literature, though the general idea of SAR/optical comparison for wildfire risk is adjacent to “Deep L Proposed by the Synthesizer by crossing “Hard-Negative Mining from Industrial Heat Sources to Sharpen Wildfire Classifiers” with “SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark”. It partly survived the Contrarian's attack (The core hypothesis conflates two distinct problems: (1) pre-ignition fuel stress detection from SAR vs optical, and (2) industrial false-po). The panel split on it; the Contrarian disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Deep Learning for Wildfire Risk Prediction: Integrating Remote Sensing and Environmental Data",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2405.01607",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "topic": "early wildfire detection from satellite images",
+      "swarm_agent": "synthesizer",
+      "synthesized_from": [
+        "Hard-Negative Mining from Industrial Heat Sources to Sharpen Wildfire Classifiers",
+        "SAR vs Optical Pre-Fire Stress Detection: A Head-to-Head Benchmark"
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests which satellite type best spots wildfire risk early without being fooled by factories or volcanoes that look like fires."
+    },
+    {
+      "title": "Two-Stage Triggered Detection: Wide-Swath Thermal Tripwires Enable On-Demand High-Resolution Tasking for Sub-Hectare Ignition Confirmation",
+      "motivation": "Wildfires that are detected within the first 30–60 minutes of ignition are suppressible with minimal resources; fires detected hours later require orders-of-magnitude more suppression effort and cause vastly greater damage. Current satellite architectures force a choice between knowing something is happening (low-resolution, high-revisit) and knowing exactly what is happening (high-resolution, low-revisit), leaving the ignition window structurally unobservable. Resolving this contradiction would close the detection gap responsible for the majority of large, catastrophic wildfires.",
+      "method": "The resolution mechanism is separation in time with asymmetric routing: detection and characterization are decoupled into two sequential, purpose-built stages rather than demanded simultaneously from a single sensor. Stage 1 deploys a constellation of 50–80 small satellites (~50 kg each) carrying uncooled longwave-infrared (LWIR) focal plane arrays with 375 m ground sampling distance and 2,000 km swath widths, achieving sub-15-minute global revisit. These satellites run an onboard radiometric anomaly detector — a spatially-adaptive background-subtraction algorithm calibrated per-pixel using a rolling 30-day thermal baseline — that flags candidate hotspots exceeding a 2-sigma brightness temperature deviation in real time. A flagged anomaly triggers an automated tasking command, routed via inter-satellite optical crosslinks to the nearest high-resolution asset within line-of-sight. Stage 2 consists of 12–16 existing or purpose-built high-resolution satellites (e.g., 5 m GSD multispectral + SWIR, similar to Planet SkySat or a dedicated fire variant) whose pointing and scheduling systems accept interrupt-priority tasking requests. Upon receiving a trigger, the high-resolution satellite re-orients to image the flagged 10×10 km region within 8–20 minutes of the original anomaly detection. Ground processing fuses the Stage 1 thermal centroid with Stage 2 high-resolution imagery to confirm ignition, estimate fire perimeter, classify fuel type, and assess suppression accessibility — all before the fire exceeds 1 hectare in most low-wind scenarios. The key architectural novelty is the interrupt-driven scheduling protocol: Stage 2 satellites maintain a pre-allocated 15% of orbital capacity as interruptible slots reserved exclusively for Stage 1 triggers, enforced via a priority queue managed by a central tasking arbiter. …",
+      "hypothesis": "A two-stage triggered architecture combining a 64-satellite LWIR constellation (≤15-minute revisit, 375 m GSD) with interrupt-priority tasking of high-resolution assets will achieve confirmed sub-hectare ignition detection within 25 minutes of fire start for ≥85% of ignitions occurring in high-risk fuel zones, compared to ≤20% detection probability within 60 minutes for current best-available single-architecture systems (VIIRS + commercial high-resolution), measurable via controlled burn experiments and retrospective analysis of known ignition events with ground-truth timestamps.",
+      "resources": "Constellation manufacturing and launch (~$180M for 64 small satellites at ~$2.5M each plus launch share); onboard LWIR focal plane arrays (uncooled microbolometer, commercially available); inter-satellite optical crosslink hardware (maturing COTS technology); partnership or commercial SLA with an existing high-resolution satellite operator (Planet, Satellogic, or Airbus) for interrupt-slot reservation; ground segment with low-latency command uplink (<5 min contact latency); …",
+      "expected_outcome": "Mean time from ignition to confirmed high-resolution imagery below 25 minutes in high-risk zones; false trigger rate below 2 per satellite per day (manageable tasking load); demonstrated sub-hectare fire perimeter mapping at confirmation time; a published interrupt-tasking protocol and latency model usable by the broader Earth observation community; cost-per-detection at least 10× lower than equivalent coverage by a uniform high-resolution constellation.",
+      "risk_assessment": "Primary technical risk: onboard anomaly detection generates excessive false positives (cloud edges, industrial heat, sun glint), overwhelming Stage 2 tasking capacity — mitigated by per-pixel adaptive baselines and a two-of-three orbital-pass confirmation filter before triggering. Secondary risk: inter-satellite crosslink latency or orbital geometry means the nearest high-resolution asset cannot image the target within the suppression window — mitigated by constellation orbit design optimizing …",
+      "source_strategy": "C",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.4292,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "contradiction_resolved": {
+          "statement": "We want high spatial resolution to detect small ignitions AND high temporal revisit frequency to catch fires early, but they conflict because finer resolution satellites cover less area per pass and orbit less frequently.",
+          "forces_a": "High spatial resolution requires large optics, narrow swath widths, and slower area coverage, meaning any given point on Earth is revisited infrequently — missing the critical minutes-to-hours window ",
+          "forces_b": "High temporal revisit frequency requires wide-swath, coarse-resolution sensors (like MODIS or VIIRS) that can scan the full Earth multiple times per day but cannot resolve sub-hectare fire starts or d",
+          "why_it_matters": "The ignition window — the period when a fire is still suppressible — is precisely when current systems are blind: high-revisit satellites miss small fires and high-resolution satellites miss the timing, so early detection remains structurally unsolved.",
+          "resolution_hint": "Break the contradiction by decoupling detection from imaging: use a large constellation of cheap, wide-swath thermal anomaly detectors (low resolution, high revisit) to trigger on-demand tasking of high-resolution assets within minutes, so both properties are achieved in sequence rather than traded ",
+          "severity": 0.92
+        },
+        "resolution_mechanism": "Spatial resolution and temporal revisit are made to hold simultaneously by separating them in time across two purpose-built stages: a low-resolution, high-revisit constellation acts as a global interrupt trigger, and a high-resolution asset is autonomously tasked to the flagged location within minutes, so the high-resolution image is acquired at the moment it is needed rather than wasted on contin",
+        "regen_mode": "contradiction_driven",
+        "topic": "early wildfire detection from satellite images",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "While two-stage detection concepts exist in principle, the specific interrupt-priority scheduling protocol with pre-allocated orbital capacity slots and inter-satellite optical crosslink triggering between a dedicated LWIR tripwire constellation and high-resolution assets is not present in any of th",
+          "plain_one_liner": "A two-satellite-type system where cheap sensors spot heat anomalies and instantly redirect sharper cameras to confirm tiny wildfires within 25 minutes.",
+          "jargon": [
+            "LWIR",
+            "GSD",
+            "VIIRS",
+            "SWIR",
+            "focal plane arrays",
+            "radiometric",
+            "brightness temperature deviation",
+            "inter-satellite optical crosslinks"
+          ],
+          "risk": "high",
+          "data_needs": "new",
+          "cost": "high",
+          "blocker": "Building or contracting a 50-80 satellite LWIR constellation plus 12-16 high-resolution assets with interrupt-priority crosslink tasking is a multi-hundred-million-dollar, multi-year infrastructure program far beyond a small team's reach.",
+          "objection": "The architecture's central value proposition collapses on orbital geometry: a 12–16 satellite high-resolution constellation cannot reliably have an asset within imaging range of an arbitrary flagged location within 8–20 minutes. Low-Earth-orbit high-resolution satellites have narrow swaths (~20–50 km) and ground tracks separated by hundreds of kilometers at mid-latitudes; the probability that one ",
+          "kill_test": "Run a Monte Carlo orbital simulation with realistic TLEs for 12–16 high-resolution satellites (e.g., SkySat constellation geometry) and 10,000 randomly sampled trigger events in high-risk fire zones (California, Mediterranean, Australia). Measure the fraction of triggers for which any high-resolutio",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.4292,
+            "consensus": 0.3785,
+            "disagreement": 0.2467,
+            "surprise_bonus": 0.0507,
+            "seats": {
+              "novelty_judge": 0.6133,
+              "feasibility_judge": 0.04,
+              "ux_critic": 0.5958,
+              "contrarian": 0.1733
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "scores": {
+            "panel": 0.4292,
+            "consensus": 0.3785,
+            "disagreement": 0.2467,
+            "surprise_bonus": 0.0507,
+            "seat_novelty_judge": 0.6133,
+            "seat_feasibility_judge": 0.04,
+            "seat_ux_critic": 0.5958,
+            "seat_contrarian": 0.1733,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.08,
+            "clarity": 0.45,
+            "would_click": 0.6,
+            "robustness": 0.18,
+            "originality": 0.72,
+            "quality": 0.2367
+          },
+          "composite": 0.4292,
+          "why_novel": "A two-satellite-type system where cheap sensors spot heat anomalies and instantly redirect sharper cameras to confirm tiny wildfires within 25 minutes. Unchecked: no paper search answered, so the label is the judge's own view. While two-stage detection concepts exist in principle, the specific interrupt-priority scheduling protocol with pre-allocated orbital capacity slots and inter-satellite optical crosslink triggering between a dedicated LWIR tripwire constellation and high-resolution assets is not present in any of th Proposed by the Analogist. It partly survived the Contrarian's attack (The architecture's central value proposition collapses on orbital geometry: a 12–16 satellite high-resolution constellation cannot reliably ). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "A Bidirectional Spatiotemporal Deep Learning Model with Integrated Vegetation–Thermal Features for Wildfire Detection",
+              "year": 2024,
+              "venue": "Remote Sensing",
+              "url": "https://doi.org/10.3390/rs18091376",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fighting Fires from Space: Leveraging Vision Transformers for Enhanced Wildfire Detection and Characterization",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2504.13776",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Research Progress on Satellite Remote Sensing Monitoring and Early Warning of Forest Fires in China",
+              "year": 2024,
+              "venue": "Preprints",
+              "url": "https://www.preprints.org/manuscript/202510.1796",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "contradiction",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A two-satellite-type system where cheap sensors spot heat anomalies and instantly redirect sharper cameras to confirm tiny wildfires within 25 minutes."
+    },
+    {
+      "title": "Revisiting Satellite IoT Wildfire Detection on Modern Benchmarks",
+      "motivation": "The satellite IoT detection system proposed in 2021 was evaluated without standardized real-world benchmarks and predates transformer-based vision models, so its comparative advantage is unknown under today's conditions. With PYRONEAR-2025 now available and compute costs dramatically lower, a fair retrospective evaluation could either validate the IoT approach or reveal that simpler deep learning pipelines have surpassed it.",
+      "hypothesis": "The 2021 IoT sensor fusion system will show at least 15% higher false alarm rate compared to a ViT-based detector when both are evaluated on PYRONEAR-2025, indicating the need for architectural updates.",
+      "method": "Re-implement the sensor fusion and thresholding logic described in [P1] using publicly available satellite sensor streams compatible with PYRONEAR-2025 data. Train a ViT and a CNN baseline on the same dataset splits for fair comparison. Report detection latency, precision, recall, F1, and false alarm rate for all systems under identical evaluation conditions.",
+      "resources": "PYRONEAR-2025 dataset, satellite IoT sensor data streams (e.g., EUMETSAT), 2x A100 GPUs, 1 systems engineer familiar with IoT pipelines, 1 ML researcher, approximately 3 months.",
+      "expected_outcome": "A quantified performance gap (or parity) between the IoT approach and modern deep learning detectors, plus a hybrid architecture recommendation that preserves IoT low-latency strengths while incorporating learned features.",
+      "risk_assessment": "The original [P1] system may rely on proprietary sensor hardware not reproducible from the paper alone; mitigate by approximating its logic with publicly available MODIS/VIIRS thermal sensor feeds and documenting all approximations explicitly.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "incremental",
+      "topic": "early wildfire detection from satellite images",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "stale_thread",
+        "gap": "The sensor-based satellite IoT approach for early wildfire detection was proposed in 2021 without access to modern large-scale real-world benchmarks or transformer-based models that now exist, making its claimed detection advantages unverified under current conditions.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "A sensor-based satellite IoT system with carbon emission modeling provides early wildfire detection capability.",
+            "paper": {
+              "title": "Sensor-Based Satellite IoT for Early Wildfire Detection",
+              "year": 2021,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2109.10505",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "A real-world benchmark (PYRONEAR-2025) now exists for standardized evaluation of early wildfire detection methods.",
+            "paper": {
+              "title": "Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2402.05349",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Re-implement the IoT sensor fusion pipeline from “Sensor-Based Satellite IoT for Early Wildfire Detection” (2021) and evaluate it on PYRONEAR-2025 alongside modern deep learning baselines, measuring detection latency, false alarm rate, and F1 to determine whether the IoT approach remains competitive.",
+        "idea_title": "Revisiting Satellite IoT Wildfire Detection on Modern Benchmarks"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests whether a 2021 satellite wildfire sensor system still beats newer AI detectors, using a fresh standardized dataset to find out which is better.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Sensor-Based Satellite IoT for Early Wildfire Detection",
+            "year": 2021,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/pdf/2109.10505",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "This is essentially a benchmarking/retrospective study that re-evaluates “Sensor-Based Satellite IoT for Early Wildfire Detection” (2021) on “Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset” (2024), which is a legitimate contribution but not a conc",
+          "plain_one_liner": "Tests whether a 2021 satellite wildfire sensor system still beats newer AI detectors, using a fresh standardized dataset to find out which is better.",
+          "jargon": [
+            "IoT",
+            "transformer-based",
+            "ViT",
+            "PYRONEAR-2025",
+            "MODIS",
+            "VIIRS",
+            "sensor fusion",
+            "CNN"
+          ],
+          "risk": "low",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "The original 2021 IoT system likely relies on proprietary sensor fusion hardware and undocumented thresholding logic that cannot be faithfully re-implemented from the paper alone, making the comparison potentially invalid without significant reverse-engineering effort.",
+          "objection": "The core contribution is a benchmark comparison, not a scientific discovery—this is engineering housekeeping dressed as research. The hypothesis is trivially confirmable or deniable with no novel insight either way: if the IoT system loses, we already expected that; if it wins, the result is an artifact of the approximation gap (MODIS/VIIRS substituted for proprietary hardware), not a genuine find",
+          "kill_test": "Attempt to reproduce “Sensor-Based Satellite IoT for Early Wildfire Detection” (2021)'s reported metrics on any held-out subset of PYRONEAR-2025 using only MODIS/VIIRS feeds. If the reproduced system's recall deviates by more than 10 percentage points from “Sensor-Based Satellite IoT for Early Wildf",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.4253,
+            "consensus": 0.4114,
+            "disagreement": 0.2065,
+            "surprise_bonus": 0.0139,
+            "seats": {
+              "novelty_judge": 0.1125,
+              "feasibility_judge": 0.7767,
+              "ux_critic": 0.5292,
+              "contrarian": 0.36
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "feasibility_judge"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "stale_thread",
+            "gap": "The sensor-based satellite IoT approach for early wildfire detection was proposed in 2021 without access to modern large-scale real-world benchmarks or transformer-based models that now exist, making its claimed detection advantages unverified under current conditions.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "A sensor-based satellite IoT system with carbon emission modeling provides early wildfire detection capability.",
+                "paper": {
+                  "title": "Sensor-Based Satellite IoT for Early Wildfire Detection",
+                  "year": 2021,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/pdf/2109.10505",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "A real-world benchmark (PYRONEAR-2025) now exists for standardized evaluation of early wildfire detection methods.",
+                "paper": {
+                  "title": "Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/pdf/2402.05349",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Re-implement the IoT sensor fusion pipeline from “Sensor-Based Satellite IoT for Early Wildfire Detection” (2021) and evaluate it on PYRONEAR-2025 alongside modern deep learning baselines, measuring detection latency, false alarm rate, and F1 to determine whether the IoT approach remains competitive.",
+            "idea_title": "Revisiting Satellite IoT Wildfire Detection on Modern Benchmarks"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "scores": {
+            "panel": 0.4253,
+            "consensus": 0.4114,
+            "disagreement": 0.2065,
+            "surprise_bonus": 0.0139,
+            "seat_novelty_judge": 0.1125,
+            "seat_feasibility_judge": 0.7767,
+            "seat_ux_critic": 0.5292,
+            "seat_contrarian": 0.36,
+            "novelty": 0.3,
+            "surprise": 0.15,
+            "feasibility": 0.72,
+            "clarity": 0.45,
+            "would_click": 0.5,
+            "robustness": 0.22,
+            "originality": 0.3,
+            "quality": 0.4633
+          },
+          "composite": 0.4253,
+          "why_novel": "Tests whether a 2021 satellite wildfire sensor system still beats newer AI detectors, using a fresh standardized dataset to find out which is better. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Sensor-Based Satellite IoT for Early Wildfire Detection”). This is essentially a benchmarking/retrospective study that re-evaluates “Sensor-Based Satellite IoT for Early Wildfire Detection” (2021) on “Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset” (2024), which is a legitimate contribution but not a conc Proposed by the Gap Miner from the gap: The sensor-based satellite IoT approach for early wildfire detection was proposed in 2021 without access to modern large-scale real-world benchmarks or transformer-based models that now exist, making its claimed detection advantages unverified under current conditions.. It partly survived the Contrarian's attack (The core contribution is a benchmark comparison, not a scientific discovery—this is engineering housekeeping dressed as research. The hypoth). The panel split on it; the Feasibility Judge disagreed most.",
+          "topic": "early wildfire detection from satellite images",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Sensor-Based Satellite IoT for Early Wildfire Detection",
+              "year": 2021,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2109.10505",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "WildfireVLM: AI-powered Analysis for Early Wildfire Detection and Risk Assessment Using Satellite Imagery",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/2602.13305",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Constructing a Real-World Benchmark for Early Wildfire Detection with the New PYRONEAR-2025 Dataset",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2402.05349",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fighting Fires from Space: Leveraging Vision Transformers for Enhanced Wildfire Detection and Characterization",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2504.13776",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Image-based Early Detection System for Wildfires",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2211.01629",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Research Progress on Satellite Remote Sensing Monitoring and Early Warning of Forest Fires in China",
+              "year": 2024,
+              "venue": "Preprints",
+              "url": "https://www.preprints.org/manuscript/202510.1796",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.4253
+    }
+  ],
+  "config": {
+    "n_angles": 4,
+    "n_gaps": 3,
+    "n_analogy": 2,
+    "n_triz": 2,
+    "rounds": 1,
+    "keep": 12,
+    "method_top_k": 3,
+    "synth_pairs": 2,
+    "seeds_kept": 6,
+    "lit_tool": true,
+    "lit_live": null,
+    "lit_web_budget": 3,
+    "papers_max": 10,
+    "seat_weights": null,
+    "surprise_weight": 0.15,
+    "kill_severity": 0.85,
+    "dedupe_threshold": 0.8,
+    "max_workers": 8,
+    "stage_timeout_s": 300.0,
+    "seed": null,
+    "skill_dir": null,
+    "output_language": ""
+  },
+  "llm_calls": 74,
+  "cost_usd": 0.72,
+  "elapsed_s": 224.1,
+  "pruned": [],
+  "literature": [],
+  "skill_stats": {
+    "explorer": {
+      "skill": "explorer",
+      "requested": 5,
+      "produced": 4,
+      "kept": 4,
+      "mean_composite": 0.681,
+      "best_composite": 0.7012,
+      "elapsed_s": 12.99,
+      "error": null
+    },
+    "gap_miner": {
+      "skill": "gap_miner",
+      "requested": 3,
+      "produced": 3,
+      "kept": 2,
+      "mean_composite": 0.4718,
+      "best_composite": 0.5974,
+      "elapsed_s": 42.73,
+      "error": null
+    },
+    "analogist": {
+      "skill": "analogist",
+      "requested": 4,
+      "produced": 4,
+      "kept": 4,
+      "mean_composite": 0.5007,
+      "best_composite": 0.608,
+      "elapsed_s": 174.89,
+      "error": null
+    },
+    "contrarian": {
+      "skill": "contrarian",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.68,
+      "error": null
+    },
+    "novelty_judge": {
+      "skill": "novelty_judge",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.68,
+      "error": null
+    },
+    "feasibility_judge": {
+      "skill": "feasibility_judge",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.68,
+      "error": null
+    },
+    "ux_critic": {
+      "skill": "ux_critic",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.68,
+      "error": null
+    },
+    "method_designer": {
+      "skill": "method_designer",
+      "requested": 3,
+      "produced": 3,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 32.9,
+      "error": null
+    },
+    "synthesizer": {
+      "skill": "synthesizer",
+      "requested": 2,
+      "produced": 2,
+      "kept": 2,
+      "mean_composite": 0.4597,
+      "best_composite": 0.4727,
+      "elapsed_s": 19.84,
+      "error": null
+    }
+  },
+  "events": [
+    {
+      "t": 0.0,
+      "phase": "start",
+      "msg": "9 novelty agents on “early wildfire detection from satellite images”",
+      "agents": [
+        "explorer",
+        "gap_miner",
+        "analogist",
+        "contrarian",
+        "novelty_judge",
+        "feasibility_judge",
+        "ux_critic",
+        "method_designer",
+        "synthesizer"
+      ],
+      "rounds": 1
+    },
+    {
+      "t": 0.0,
+      "phase": "explore",
+      "msg": "Round 1: Explorer mapping angles"
+    },
+    {
+      "t": 32.84,
+      "phase": "literature",
+      "msg": "Found 10 paper(s) for the scouts to read",
+      "n": 10
+    },
+    {
+      "t": 32.84,
+      "phase": "scout",
+      "msg": "Round 1: 7 scout task(s) running"
+    },
+    {
+      "t": 124.6,
+      "phase": "gaps",
+      "msg": "Gap Miner found 3 gap(s), 3 backed by papers"
+    },
+    {
+      "t": 124.6,
+      "phase": "scout",
+      "msg": "Round 1: 11 new idea(s)",
+      "n": 11
+    },
+    {
+      "t": 124.61,
+      "phase": "panel",
+      "msg": "Round 1: panel of 4 seats judging 11 idea(s)"
+    },
+    {
+      "t": 191.17,
+      "phase": "synthesize",
+      "msg": "Synthesizer crossed 2 winner(s) with losing ideas"
+    },
+    {
+      "t": 191.17,
+      "phase": "map",
+      "msg": "Round 1: map covers 24% of 21 cells; 5 losing idea(s) kept as seeds"
+    },
+    {
+      "t": 191.17,
+      "phase": "methods",
+      "msg": "Method Designer writing routes for the top 3"
+    },
+    {
+      "t": 224.07,
+      "phase": "done",
+      "msg": "12 ranked idea(s) from 9 agents in 224s",
+      "kept": 12,
+      "llm_calls": 74
+    }
+  ]
+}
