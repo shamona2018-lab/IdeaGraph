@@ -13,7 +13,13 @@ constraint inversion ("inversion", "heretic"), revive-an-abandoned-thread
                   nobody tries. Each idea states its combination, so ideas
                   differ by construction instead of by luck.
 
-Both are swarm skills ("scamper", "option_matrix") but are not in the
+  Revive         Pick a published idea that stalled or failed, say what has
+                  changed since, and design the new attempt. The old work must
+                  be one of the papers listed in the prompt (the swarm lists
+                  the papers its literature tool found); with no papers listed
+                  the operator returns nothing rather than invent a source.
+
+All three are swarm skills ("scamper", "option_matrix", "revive") but are not in the
 default line-up: Balanced stays the benchmarked v2 config until a paid
 benchmark shows the new operators help. Turn them on under
 Advanced settings → Skill agents.
@@ -26,6 +32,8 @@ Public API
     SCAMPER_MOVES                                     → {letter: (name, instruction)}
     scamper_batch(topic, claude_client, n=3, seed=None, moves=None) → List[dict]
     option_matrix_batch(topic, claude_client, n=3)    → List[dict]
+    listed_papers(topic_text) → List[str]             (titles the swarm put in the brief)
+    revive_batch(topic, claude_client, n=3)           → List[dict]
 """
 from __future__ import annotations
 
@@ -218,6 +226,88 @@ def option_matrix_batch(topic: str, claude_client: Any = _AUTOLOAD, n: int = 3,
         idea = _build(raw, topic.strip(), "O", {
             "regen_mode": "option_matrix", "combination": combo, "dimensions": dims,
             "why_unusual": str(raw.get("why_unusual") or "")[:300],
+        })
+        if idea:
+            out.append(idea)
+        if len(out) >= n:
+            break
+    return out
+
+
+# ── Revive a failed or stalled idea ──────────────────────────────────────────
+
+_REVIVE_SYSTEM = (
+    "You are a research historian and designer. You take a published idea that stalled, failed or "
+    "was abandoned, explain honestly why it did not work then, name what has changed since "
+    "(new data, hardware, methods, costs, regulation, user habits), and design the new attempt. "
+    "You may only cite papers from the list you are given, by their exact title. If none of the "
+    "listed papers describes work that stalled or failed, answer with an empty ideas list. "
+    "Never invent a paper, author or result. Answer with JSON only."
+)
+
+_PAPERS_MARK = "already published, go beyond: "
+
+
+def listed_papers(topic_text: str) -> List[str]:
+    """Paper titles the swarm appended to the topic (novelty_swarm.fenced_topic)."""
+    text = str(topic_text or "")
+    i = text.find(_PAPERS_MARK)
+    if i < 0:
+        return []
+    tail = text[i + len(_PAPERS_MARK):]
+    tail = tail[:-1] if tail.endswith(")") else tail
+    return [t.strip() for t in tail.split("; ") if t.strip()]
+
+
+def _matches_listed(claim: str, titles: Sequence[str]) -> Optional[str]:
+    c = re.sub(r"\W+", " ", str(claim or "")).strip().lower()
+    if not c:
+        return None
+    for t in titles:
+        tt = re.sub(r"\W+", " ", t).strip().lower()
+        if tt and (tt in c or c in tt or tt[:60] == c[:60]):
+            return t
+    return None
+
+
+def revive_batch(topic: str, claude_client: Any = _AUTOLOAD, n: int = 3,
+                 papers: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
+    """`n` ideas that revive stalled work from the listed papers (one call).
+    `papers` overrides the titles parsed from the topic text. An idea whose
+    source is not one of the listed titles is dropped."""
+    if not topic or not str(topic).strip():
+        raise ValueError("topic must be non-empty")
+    if n <= 0:
+        return []
+    titles = [str(t) for t in (papers if papers is not None else listed_papers(topic)) if str(t).strip()]
+    if not titles:
+        # No real source to revive: say so rather than invent one.
+        raise ValueError("no papers in the brief; turn on the paper search so there is work to revive")
+    client = _client(claude_client)
+    if client is None:
+        return []
+    plain_topic = str(topic).split(" (", 1)[0].strip() or str(topic).strip()
+    user = (f"Topic: {plain_topic}\n\nPapers you may cite (exact titles):\n"
+            + "\n".join(f"- {t}" for t in titles[:12])
+            + f"\n\nPick up to {n} of them that describe an idea which stalled, failed or was dropped, "
+            "and revive each one.\n"
+            'Return JSON: {"ideas": [{"source_title": "<exact title from the list>", '
+            '"why_it_failed": "<one sentence>", "what_changed": "<one sentence>", '
+            + _IDEA_FIELDS + "}]}")
+    parsed = _call(client, _REVIVE_SYSTEM, user, max_tokens=2400)
+    if not parsed:
+        return []
+    out: List[Dict[str, Any]] = []
+    for raw in parsed.get("ideas") or []:
+        if not isinstance(raw, dict):
+            continue
+        src = _matches_listed(raw.get("source_title"), titles)
+        if not src:
+            continue                                 # cites something we never showed it
+        idea = _build(raw, plain_topic, "V", {
+            "regen_mode": "revive", "revived_from": src,
+            "why_it_failed": str(raw.get("why_it_failed") or "")[:300],
+            "what_changed": str(raw.get("what_changed") or "")[:300],
         })
         if idea:
             out.append(idea)

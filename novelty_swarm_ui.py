@@ -187,6 +187,14 @@ def summarize(d: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _skill_plain(skill_id: str) -> str:
+    """Emoji, name and the move in one line, for the Power-mode picker."""
+    if skill_id in SKILLS:
+        sk = SKILLS[skill_id]
+        return f"{sk.display}: {sk.operator}"
+    return _skill_display(skill_id)
+
+
 def _skill_display(skill_id: str) -> str:
     if skill_id in SKILLS:
         return SKILLS[skill_id].display
@@ -764,8 +772,11 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
     with st.expander("Advanced settings", expanded=False):
         base = PRESETS[preset]
         chosen = st.multiselect(
-            "Skill agents", options=list(SKILLS.keys()),
-            default=list(base["skills"]), format_func=_skill_display, key=k("_swarm_skills"),
+            "Creative moves (one agent each)", options=list(SKILLS.keys()),
+            default=list(base["skills"]), format_func=_skill_plain, key=k("_swarm_skills"),
+            help="Each agent makes one kind of creative move. The first twelve are the tested "
+                 "line-up; SCAMPER, Option matrix and Revive are newer and optional. Revive needs "
+                 "the paper search on, because it only revives work it can cite.",
         )
         c1, c2, c3 = st.columns(3)
         n_per = c1.slider("Ideas per agent", 1, 4, int(base["n_per_skill"]), key=k("_swarm_n"))

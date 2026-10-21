@@ -157,9 +157,11 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
                "applies one SCAMPER move (substitute, combine, adapt, modify, other use, eliminate, reverse)"),
     SwarmSkill("option_matrix", "Option matrix", "🔢", "creative_ops", "option_matrix_batch", "O",
                "splits the problem into design dimensions and builds from combinations nobody tries"),
+    SwarmSkill("revive", "Revive a failed idea", "🌱", "creative_ops", "revive_batch", "V",
+               "takes a published idea that stalled, says what has changed since, and designs the new attempt"),
 ]}
 
-OPT_IN_SKILLS: Tuple[str, ...] = ("scamper", "option_matrix")
+OPT_IN_SKILLS: Tuple[str, ...] = ("scamper", "option_matrix", "revive")
 # The benchmarked line-up (v2, PRs #19/#20). New skills join it only after a benchmark.
 DEFAULT_SKILLS: Tuple[str, ...] = tuple(k for k in SKILLS if k not in OPT_IN_SKILLS)
 CROSSOVER_SKILL_ID = "crossover"

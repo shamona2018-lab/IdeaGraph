@@ -230,5 +230,5 @@ def test_panel_agent_engine_switch(monkeypatch):
 def test_v2ops_arm_adds_only_the_new_operators():
     from benchmarks import novelty_bench as nb
     v2, ops = nb.arm_config("v2"), nb.arm_config("v2ops")
-    assert set(ops.skills) - set(v2.skills) == {"scamper", "option_matrix"}
+    assert set(ops.skills) - set(v2.skills) == set(ns.OPT_IN_SKILLS)
     assert (ops.plan, ops.review_top_k, ops.diversity_lambda) == (v2.plan, v2.review_top_k, v2.diversity_lambda)
