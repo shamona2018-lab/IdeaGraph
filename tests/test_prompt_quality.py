@@ -57,3 +57,16 @@ def test_v2p_arm_is_v2_plus_the_bar():
     v2p.quality_bar = False
     assert v2p == v2
     assert "v2p" in nb.ARMS
+
+
+def test_ui_toggle_sets_the_bar():
+    from streamlit.testing.v1 import AppTest
+    from pathlib import Path
+    app = Path(__file__).resolve().parent / "_swarm_app.py"
+    at = AppTest.from_file(str(app), default_timeout=120).run()
+    key = f"_swarm_qbar__{at.session_state['_swarm_preset']}"
+    assert at.toggle(key=key).value is False
+    at.toggle(key=key).set_value(True)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert ui.config_for(at.session_state["_swarm_preset"], {"quality_bar": True}).quality_bar

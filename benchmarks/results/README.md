@@ -2,3 +2,4 @@
 # real_sonnet46_2026-10-17.md: first real-model run (v2 vs v3, Claude Sonnet 4.6, blind Opus 4.7 judge); idea sets in real_sonnet46_2026-10-17/.
 # real_sonnet46_2026-10-18.md: round two (v2 vs v4 = paper scout + grounding gate, 7 topics, position-balanced judge); v4 sets and the two new v2 sets in real_sonnet46_2026-10-18/, the other five v2 sets reused from real_sonnet46_2026-10-17/.
 # real_sonnet46_2026-10-21.md: round four (v2 vs v2ops = v2 + SCAMPER/option matrix/revive, and v2 vs the named-agent panel; 4 topics, Sonnet 4.6 as judge, capped run); v2ops and agents sets in real_sonnet46_2026-10-21/, the four v2 sets reused from the two earlier folders.
+# real_sonnet46_2026-10-22.md: round five (v2 vs v2p = v2 + the quality bar in the scout, planner and reviser prompts; 4 topics, Opus 4.7 judge); v2p sets in real_sonnet46_2026-10-22/, v2 sets reused. live_labels_2026-10-22/: the top 4 v2 ideas per topic labelled against real papers through a search connector.

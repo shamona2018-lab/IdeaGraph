@@ -840,6 +840,13 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             help="Each top idea must name a concrete baseline to beat, say why it matters and how, and "
                  "state what result would prove it wrong. Missing parts are filled in; ideas that still "
                  "fail, or that a cheap baseline would match, are moved out of the list.")
+        overrides["quality_bar"] = st.toggle(
+            "Bolder brief (quality bar)", value=bool(base.get("quality_bar", False)), key=k("_swarm_qbar"),
+            help="Every agent, the planner and the reviser get the bar three blind judges rewarded: "
+                 "name the mechanism, who changes what they do, the metric and smallest effect that "
+                 "matters, what would refute it, one-year scope, no repeated theme. In a 4-topic test "
+                 "it raised judged novelty (+0.4 of 10) and won 2 of 4 topics side by side, but "
+                 "testability and impact per idea dipped, so it is off by default.")
         overrides["evolve_generations"] = st.slider(
             "Evolve the winner (generations)", 0, 5, int(base.get("evolve_generations", 0)),
             key=k("_swarm_evolve"),
