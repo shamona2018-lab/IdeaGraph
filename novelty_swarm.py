@@ -223,6 +223,10 @@ class SwarmConfig:
     # Language the ideas and cards are written in ("" = whatever the model
     # picks, usually the topic's language). The UI sets "Arabic" for Arabic.
     output_language: str = ""
+    # Quality bar (round five): every scout, the strategist and the reviser
+    # get the bar the blind judges rewarded over three paid rounds. Off by
+    # default until the v2p benchmark arm shows it beats v2.
+    quality_bar: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -722,13 +726,14 @@ def _strategist_prompt(topic: str, n: int) -> str:
     )
 
 
-def plan_angles(topic: str, client: Any, n: int) -> List[Dict[str, str]]:
+def plan_angles(topic: str, client: Any, n: int, quality: bool = False) -> List[Dict[str, str]]:
     """One strategist call → up to n angles. Empty list on any failure, so
     the swarm simply scouts the bare topic."""
     if n <= 0 or not _client_ready(client):
         return []
+    system = _STRATEGIST_SYSTEM + (_STRATEGIST_QUALITY if quality else "")
     try:
-        resp = client.call(system=_STRATEGIST_SYSTEM, user=_strategist_prompt(topic, n),
+        resp = client.call(system=system, user=_strategist_prompt(topic, n),
                            max_tokens=700, temperature=0.8, json_mode=True)
     except Exception:  # noqa: BLE001
         return []
@@ -761,6 +766,34 @@ def language_note(language: str) -> str:
         return ""
     return (f" (write every field of your answer in {lang}; keep JSON keys and the allowed option "
             f"values in English; keep a technical term in English when {lang} has no common word for it)")
+
+
+QUALITY_BAR = (
+    "Quality bar for every idea: (1) the core mechanism in one sentence a reviewer can check, "
+    "not a new name for two well-known techniques glued together; (2) who does what differently "
+    "if the result holds, a named group, not 'the field'; (3) the primary metric, the strongest "
+    "cheap baseline, and the smallest effect that would matter; (4) the result that would refute "
+    "it; (5) a scope one small team can finish in a year; (6) a different mechanism from the "
+    "other ideas you write, no repeated theme with a new coat of paint"
+)
+
+
+def quality_note(on: bool) -> str:
+    """Suffix that holds scouts to the quality bar ("" when off)."""
+    return f" ({QUALITY_BAR})" if on else ""
+
+
+_STRATEGIST_QUALITY = (
+    " Each angle must name a different class of mechanism; two angles that share a theme "
+    "count as one. Prefer angles whose result would make a named group change what it does."
+)
+
+_REVISE_QUALITY = (
+    " Sharpen impact: name the group whose practice changes if the hypothesis holds and what "
+    "they do differently. State the primary metric and the smallest effect size that would "
+    "matter, and cut scope until one small team can run the study in a year. Add no machinery "
+    "that the hypothesis does not need."
+)
 
 
 def angled_topic(topic: str, angle: Optional[Dict[str, str]]) -> str:
@@ -931,13 +964,14 @@ _REVISION_FIELDS = ("title", "motivation", "hypothesis", "method", "expected_out
 
 
 def revise_candidate(cand: SwarmCandidate, review: Dict[str, Any], topic: str,
-                     client: Any) -> Optional[Dict[str, Any]]:
+                     client: Any, quality: bool = False) -> Optional[Dict[str, Any]]:
     """One reviser call → a new idea dict (original fields kept where the
     reviser returned nothing), or None."""
     if not _client_ready(client):
         return None
     try:
-        resp = client.call(system=_REVISE_SYSTEM, user=_revise_prompt(cand.idea, review, topic),
+        resp = client.call(system=_REVISE_SYSTEM + (_REVISE_QUALITY if quality else ""),
+                           user=_revise_prompt(cand.idea, review, topic),
                            max_tokens=1200, temperature=0.5, json_mode=True)
     except Exception as e:  # noqa: BLE001
         cand.notes.append(f"revision failed: {type(e).__name__}")
@@ -1717,7 +1751,7 @@ def run_swarm(
     skill_angle: Dict[str, Dict[str, str]] = {}
     if cfg.plan:
         emit("plan", "Planner mapping angles of attack")
-        angles = plan_angles(topic, client, n=min(len(skills), 6))
+        angles = plan_angles(topic, client, n=min(len(skills), 6), quality=cfg.quality_bar)
         if angles:
             result.llm_calls += 1
             result.angles = angles
@@ -1878,7 +1912,7 @@ def run_swarm(
                 brief_papers = [{"title": p["title"]} for p in skill_papers[s]] + list(result.literature)
             futs[pool.submit(_run_skill, SKILLS[s],
                              fenced_topic(angled_topic(topic, ang), result.obvious, brief_papers)
-                             + language_note(cfg.output_language),
+                             + quality_note(cfg.quality_bar) + language_note(cfg.output_language),
                              n, client, rnd,
                              ang["angle"] if ang else "", topic, cancel)] = s
         def _scout_done(fut: Any) -> None:
@@ -2153,7 +2187,8 @@ def run_swarm(
         revisions: List[Any] = []
         if to_revise:
             emit("revise", f"Reviser answering the threats in {len(to_revise)} idea(s)")
-            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic + language_note(cfg.output_language), client), to_revise, workers,
+            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic + language_note(cfg.output_language), client,
+                                                          quality=cfg.quality_bar), to_revise, workers,
                               timeout_s=stage_timeout)
         accepted = 0
         for (c, rv), new in zip(to_revise, revisions):

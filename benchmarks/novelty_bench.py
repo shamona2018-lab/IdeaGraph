@@ -258,6 +258,12 @@ def arm_config(arm: str) -> SwarmConfig:
         from novelty_swarm import DEFAULT_SKILLS, OPT_IN_SKILLS
         cfg.skills = tuple(DEFAULT_SKILLS) + tuple(OPT_IN_SKILLS)
         return cfg
+    if arm == "v2p":
+        # Round five: v2 with the quality bar in the scout, strategist and
+        # reviser prompts (SwarmConfig.quality_bar). Same agents, same stages.
+        cfg = arm_config("v2")
+        cfg.quality_bar = True
+        return cfg
     if arm.startswith("v2+"):
         # v2 plus one named operator, so each creative move can be scored on its own.
         from novelty_swarm import DEFAULT_SKILLS
@@ -293,7 +299,7 @@ def arm_config(arm: str) -> SwarmConfig:
 
 
 AGENT_ARMS = ("agents", "agents2")
-ARMS = ("v1", "v2", "v2ops", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
+ARMS = ("v1", "v2", "v2ops", "v2p", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
 
 
 def agents_config(arm: str) -> Any:
