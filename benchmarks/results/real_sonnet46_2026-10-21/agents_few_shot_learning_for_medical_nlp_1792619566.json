@@ -1,0 +1,2442 @@
+{
+  "topic": "few-shot learning for medical NLP",
+  "arm": "agents",
+  "ideas": [
+    {
+      "title": "ICD Hierarchy as a Free Episode Factory for Few-Shot Clinical Text",
+      "motivation": "Designing episodic training tasks for medical NLP requires scarce expert time and produces narrow task distributions that may not reflect real clinical diversity. ICD-10's 70,000+ codes already encode a richly structured label hierarchy maintained by billing experts, offering a free, comprehensive, and clinically validated task distribution.",
+      "hypothesis": "A meta-learning system whose episodes are automatically sampled from the ICD-10 three-level hierarchy (chapter → block → code) will match or exceed the macro-F1 of a researcher-designed episode baseline by at least 5 percentage points on held-out rare-disease discharge note classification, using only 5 labeled examples per class.",
+      "method": "First, extract MIMIC-IV discharge notes with ICD-10 codes, group notes by code, and build a sampling scheme that draws N-way K-shot episodes by traversing the hierarchy: same-chapter codes form hard negatives, cross-chapter codes form easy negatives, mirroring SIC-code bootstrapping in financial text classification. Second, train a Prototypical Network using this hierarchy-driven episode sampler and compare against (a) flat random episode sampling and (b) researcher-curated episodes from an existing benchmark, measuring macro-F1 on a 200-class rare-disease held-out split. Third, ablate hierarchy depth (2-level vs 3-level) and negative-sampling ratio to quantify which structural feature drives gains.",
+      "resources": "MIMIC-IV clinical notes (PhysioNet access), ICD-10-CM hierarchy file (public CMS download), 4×A100 GPUs for meta-training (~72 hours), one clinical informaticist to validate held-out split clinical coherence, one NLP engineer.",
+      "expected_outcome": "Hierarchy-sampled episodes yield ≥5 pp macro-F1 improvement over flat sampling on rare classes, with training requiring no manual task design beyond the hierarchy file, and a reusable open-source episode-sampler library.",
+      "risk_assessment": "ICD codes in MIMIC-IV are assigned for billing, not clinical precision, creating noisy labels; control by filtering to primary diagnosis codes only and requiring ≥20 notes per leaf code before including it in the episode pool.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "few-shot learning for medical NLP",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Treat ICD billing codes as a naturally occurring label hierarchy and use that hierarchy to construct few-shot tasks rather than hand-crafting episodes",
+      "method_routes": [
+        {
+          "name": "MIMIC-IV Prototypical Network Fast Track",
+          "approach": "Extract discharge notes from the publicly available MIMIC-IV dataset, assign each note to its primary ICD-10 code, and immediately train a Prototypical Network using the hierarchy-driven episode sampler described in the proposal. Compare macro-F1 against flat random sampling on the 200-class rare-disease held-out split using a pretrained clinical language model (Bio_ClinicalBERT) as the encoder, f",
+          "data_needed": "MIMIC-IV discharge notes with ICD-10 primary diagnosis codes (publicly available via PhysioNet with credentialed access); ICD-10 hierarchy file (freely available from CMS.gov). Both exist.",
+          "main_risk": "Many rare ICD-10 leaf codes have fewer than 20 notes in MIMIC-IV, so the usable episode pool may be too small to train a stable meta-learner, causing high variance in evaluation results.",
+          "first_experiment": "In week one, count how many ICD-10 leaf codes in MIMIC-IV meet the 20-note minimum; a signal is that at least 300 qualifying codes exist across at least 5 distinct chapters. In week two, run 100 hierarchy-sampled episodes versus 100 flat-sampled episodes and check whether mean episode class overlap differs by more than 30%, confirming the sampler is actually creating harder negatives.",
+          "trade_off": "This route is the fastest and cheapest path to a working prototype using real clinical data, but it is bottlenecked by MIMIC-IV's limited rare-code coverage and requires credentialed data access, which slows onboarding for collaborators."
+        },
+        {
+          "name": "Synthetic Note Augmentation Route",
+          "approach": "Use a general-purpose large language model (such as an openly available instruction-tuned model) to generate synthetic discharge note snippets for rare ICD-10 codes that have fewer than 20 real notes in MIMIC-IV, conditioning generation on the official ICD-10 code description and a small set of real examples. Train the Prototypical Network on a mix of real and synthetic notes, then evaluate only o",
+          "data_needed": "MIMIC-IV real notes for common codes (exists); ICD-10 code descriptions from CMS.gov (exists); a capable open-weight language model for generation such as Llama-3 (publicly available). No new data collection required beyond generation.",
+          "main_risk": "Synthetic notes may not capture realistic clinical language patterns, abbreviations, and documentation style, causing the model to learn features that do not transfer to real discharge notes at evaluation time.",
+          "first_experiment": "In week one, generate 20 synthetic notes each for 10 rare codes and have one clinician or a simple automated check (BLEU against real notes from nearby codes) score plausibility; a signal is average BLEU above 0.15 or clinician rating above 3 out of 5. In week two, train a small classifier on synthetic-only data for 5 common codes and check whether it reaches at least 60% accuracy on real held-out",
+          "trade_off": "This route can populate rare-code classes that MIMIC-IV cannot support, enabling a much larger episode pool, but it introduces synthetic noise and requires careful evaluation to ensure results are not inflated by train-test distribution mismatch."
+        },
+        {
+          "name": "Hierarchy Simulation Study Route",
+          "approach": "Bypass real clinical text entirely and run a controlled simulation using a publicly available general-domain few-shot text classification dataset (such as the 20 Newsgroups or Reuters-21578 corpus) whose topic taxonomy is manually mapped to a three-level pseudo-hierarchy mimicking ICD chapter-block-code structure. This lets the team isolate whether the hierarchical episode-sampling algorithm itsel",
+          "data_needed": "20 Newsgroups dataset or Reuters-21578 (both freely available via scikit-learn and UCI); a hand-crafted three-level topic hierarchy mapping (one researcher-day of work, does not yet exist but is quick to build). No credentialed access needed.",
+          "main_risk": "The simulated hierarchy may be too shallow or too clean compared with ICD-10, making positive results fail to replicate when the method is later applied to real clinical data with noisier label structure.",
+          "first_experiment": "In week one, build the three-level pseudo-hierarchy and implement the episode sampler; verify that same-level negatives are semantically closer than cross-level negatives by checking that within-level cosine similarity (using sentence-transformers on topic descriptions) is at least 0.1 higher than cross-level similarity. In week two, run 5-shot Prototypical Network with hierarchy sampling versus f",
+          "trade_off": "This route requires no data access approvals and can be completed with minimal compute, making it ideal for rapid algorithm validation, but it sacrifices clinical realism and cannot directly demonstrate the value on discharge notes, so a positive result still requires a follow-up clinical experiment."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses a medical billing code tree to automatically create training examples, so AI can classify rare diseases from just 5 patient notes.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Meta Learning for Few-Shot Medical Text Classification",
+            "year": 2022,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/html/2212.01552.pdf",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "While “Meta Learning for Few-Shot Medical Text Classification” (2022) applies meta-learning to medical text classification, no given paper uses the ICD-10 hierarchy itself as an automatic, structure-driven episode factory with hard/easy negatives derived from chapter-block-code traversal, replacing ",
+          "plain_one_liner": "Uses a medical billing code tree to automatically create training examples, so AI can classify rare diseases from just 5 patient notes.",
+          "jargon": [
+            "episodic training tasks",
+            "ICD-10",
+            "macro-F1",
+            "N-way K-shot",
+            "Prototypical Network",
+            "meta-learning",
+            "hard negatives",
+            "SIC-code bootstrapping"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "MIMIC-IV access requires credentialing and a data use agreement, which can delay project start by weeks to months, and the rare-disease held-out split may have too few notes per code to yield statistically reliable macro-F1 estimates at 200 classes.",
+          "objection": "The core claim rests on the assumption that ICD billing codes provide a clinically meaningful episode structure that transfers to rare-disease classification, but ICD-10 codes in MIMIC-IV are notoriously assigned for reimbursement, not clinical similarity—two notes sharing a chapter (e.g., Chapter XIII: Musculoskeletal) may be clinically more dissimilar than notes across chapters, meaning the hier",
+          "kill_test": "Train the Prototypical Network with a randomly shuffled hierarchy—same architecture, same episode sizes, but with chapter/block/code labels permuted so the hard/easy negative split is random—and compare macro-F1 against the true hierarchy sampler on the rare-disease held-out split. If permuted-hiera",
+          "survives": "maybe",
+          "severity": 0.75,
+          "panel": {
+            "panel": 0.6767,
+            "consensus": 0.6355,
+            "disagreement": 0.2005,
+            "surprise_bonus": 0.0412,
+            "seats": {
+              "novelty_judge": 0.6342,
+              "feasibility_judge": 0.8067,
+              "ux_critic": 0.7258,
+              "contrarian": 0.3333
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [
+            {
+              "name": "MIMIC-IV Prototypical Network Fast Track",
+              "approach": "Extract discharge notes from the publicly available MIMIC-IV dataset, assign each note to its primary ICD-10 code, and immediately train a Prototypical Network using the hierarchy-driven episode sampler described in the proposal. Compare macro-F1 against flat random sampling on the 200-class rare-disease held-out split using a pretrained clinical language model (Bio_ClinicalBERT) as the encoder, f",
+              "data_needed": "MIMIC-IV discharge notes with ICD-10 primary diagnosis codes (publicly available via PhysioNet with credentialed access); ICD-10 hierarchy file (freely available from CMS.gov). Both exist.",
+              "main_risk": "Many rare ICD-10 leaf codes have fewer than 20 notes in MIMIC-IV, so the usable episode pool may be too small to train a stable meta-learner, causing high variance in evaluation results.",
+              "first_experiment": "In week one, count how many ICD-10 leaf codes in MIMIC-IV meet the 20-note minimum; a signal is that at least 300 qualifying codes exist across at least 5 distinct chapters. In week two, run 100 hierarchy-sampled episodes versus 100 flat-sampled episodes and check whether mean episode class overlap differs by more than 30%, confirming the sampler is actually creating harder negatives.",
+              "trade_off": "This route is the fastest and cheapest path to a working prototype using real clinical data, but it is bottlenecked by MIMIC-IV's limited rare-code coverage and requires credentialed data access, which slows onboarding for collaborators."
+            },
+            {
+              "name": "Synthetic Note Augmentation Route",
+              "approach": "Use a general-purpose large language model (such as an openly available instruction-tuned model) to generate synthetic discharge note snippets for rare ICD-10 codes that have fewer than 20 real notes in MIMIC-IV, conditioning generation on the official ICD-10 code description and a small set of real examples. Train the Prototypical Network on a mix of real and synthetic notes, then evaluate only o",
+              "data_needed": "MIMIC-IV real notes for common codes (exists); ICD-10 code descriptions from CMS.gov (exists); a capable open-weight language model for generation such as Llama-3 (publicly available). No new data collection required beyond generation.",
+              "main_risk": "Synthetic notes may not capture realistic clinical language patterns, abbreviations, and documentation style, causing the model to learn features that do not transfer to real discharge notes at evaluation time.",
+              "first_experiment": "In week one, generate 20 synthetic notes each for 10 rare codes and have one clinician or a simple automated check (BLEU against real notes from nearby codes) score plausibility; a signal is average BLEU above 0.15 or clinician rating above 3 out of 5. In week two, train a small classifier on synthetic-only data for 5 common codes and check whether it reaches at least 60% accuracy on real held-out",
+              "trade_off": "This route can populate rare-code classes that MIMIC-IV cannot support, enabling a much larger episode pool, but it introduces synthetic noise and requires careful evaluation to ensure results are not inflated by train-test distribution mismatch."
+            },
+            {
+              "name": "Hierarchy Simulation Study Route",
+              "approach": "Bypass real clinical text entirely and run a controlled simulation using a publicly available general-domain few-shot text classification dataset (such as the 20 Newsgroups or Reuters-21578 corpus) whose topic taxonomy is manually mapped to a three-level pseudo-hierarchy mimicking ICD chapter-block-code structure. This lets the team isolate whether the hierarchical episode-sampling algorithm itsel",
+              "data_needed": "20 Newsgroups dataset or Reuters-21578 (both freely available via scikit-learn and UCI); a hand-crafted three-level topic hierarchy mapping (one researcher-day of work, does not yet exist but is quick to build). No credentialed access needed.",
+              "main_risk": "The simulated hierarchy may be too shallow or too clean compared with ICD-10, making positive results fail to replicate when the method is later applied to real clinical data with noisier label structure.",
+              "first_experiment": "In week one, build the three-level pseudo-hierarchy and implement the episode sampler; verify that same-level negatives are semantically closer than cross-level negatives by checking that within-level cosine similarity (using sentence-transformers on topic descriptions) is at least 0.1 higher than cross-level similarity. In week two, run 5-shot Prototypical Network with hierarchy sampling versus f",
+              "trade_off": "This route requires no data access approvals and can be completed with minimal compute, making it ideal for rapid algorithm validation, but it sacrifices clinical realism and cannot directly demonstrate the value on discharge notes, so a positive result still requires a follow-up clinical experiment."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "scores": {
+            "panel": 0.6767,
+            "consensus": 0.6355,
+            "disagreement": 0.2005,
+            "surprise_bonus": 0.0412,
+            "seat_novelty_judge": 0.6342,
+            "seat_feasibility_judge": 0.8067,
+            "seat_ux_critic": 0.7258,
+            "seat_contrarian": 0.3333,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.78,
+            "clarity": 0.45,
+            "would_click": 0.62,
+            "robustness": 0.25,
+            "originality": 0.72,
+            "quality": 0.4933
+          },
+          "composite": 0.6767,
+          "why_novel": "Uses a medical billing code tree to automatically create training examples, so AI can classify rare diseases from just 5 patient notes. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Meta Learning for Few-Shot Medical Text Classification”). While “Meta Learning for Few-Shot Medical Text Classification” (2022) applies meta-learning to medical text classification, no given paper uses the ICD-10 hierarchy itself as an automatic, structure-driven episode factory with hard/easy negatives derived from chapter-block-code traversal, replacing  Proposed by the Explorer. It partly survived the Contrarian's attack (The core claim rests on the assumption that ICD billing codes provide a clinically meaningful episode structure that transfers to rare-disea). The panel split on it; the Contrarian disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "Treat ICD billing codes as a naturally occurring label hierarchy and use that hierarchy to construct few-shot tasks rather than hand-crafting episodes",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-shot learning for medical text: A systematic review",
+              "year": 2022,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/360261240_Few-shot_learning_for_medical_text_A_systematic_review",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+              "year": 2018,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/1811.05468",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Classifying Unstructured Clinical Notes via Automatic Weak Supervision",
+              "year": 2022,
+              "venue": "MLSP",
+              "url": "https://arxiv.org/pdf/2206.12088",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.6767
+    },
+    {
+      "title": "Figured-Bass Voice-Leading Constraints as Few-Shot Prompt Scaffolds for Clinical NLP",
+      "motivation": "In figured bass, a musician does not just pick any chord that fits the numerals — they apply voice-leading rules (no parallel fifths, resolve the leading tone, double the root) that sharply prune the solution space and make the realization stable across performers. Few-shot medical NLP lacks an analogous pruning layer: a model given 4 clinical examples can activate wildly different regions of its prior depending on surface wording. If we can transplant the voice-leading constraint mechanism — a small, explicit rule set that forbids illegal completions and forces resolution of ambiguous cases — we can make few-shot clinical inference more deterministic and auditable without adding more labeled data.",
+      "method": "We transplant the mechanism of 'voice-leading rules as hard constraints on completion' as follows. (1) Anchor example selection (bass note): for each target clinical task (e.g., medication extraction, diagnosis coding), identify the single most prototypical positive and negative example via centroid distance in embedding space — this is the bass note. (2) Relational label set (interval numerals): select 2–4 boundary-defining examples that span the decision surface, analogous to the numerals that specify harmonic intervals above the bass. (3) Voice-leading constraint layer (the transplanted mechanism): compile a small, task-specific constraint grammar — roughly 8–15 explicit rules — derived from clinical ontologies (SNOMED-CT, RxNorm) and annotation guidelines. Rules encode things like: 'a drug mention must co-occur with a dosage or route modifier to count as a full medication event' (parallel to 'a seventh must resolve downward'). These constraints are implemented as a constrained decoding mask or a post-hoc filter over the model's output distribution, applied after the few-shot prompt is processed. (4) Realization check: outputs that violate any constraint are flagged and re-sampled (up to k=3 attempts), mirroring how a musician corrects a voice-leading error by re-voicing the chord. The full pipeline is: embed task → select anchor + relational examples → attach constraint grammar → run LLM with constrained decoding → validate output against grammar. We evaluate on 3 clinical NLP benchmarks (n2c2 medication, MedMentions NER, MIMIC-III ICD coding) comparing: zero-shot baseline, standard 4-shot, 4-shot + constraint layer.",
+      "hypothesis": "Adding a compact ontology-derived constraint grammar (≤15 rules) to a 4-shot clinical prompt will reduce output-space variance (measured as entropy of label distributions across 5 prompt orderings) by at least 30% and improve F1 by at least 4 points absolute on n2c2 medication extraction relative to 4-shot prompting without constraints, without increasing labeled data requirements.",
+      "resources": "Access to a mid-size LLM with constrained decoding support (e.g., Llama-3 70B or GPT-4 via API with logit bias); n2c2 2018 medication dataset, MedMentions, MIMIC-III (credentialed access); 1–2 clinical NLP annotators to author the constraint grammars (estimated 20–40 person-hours per task); standard GPU cluster for embedding and inference runs; existing Python libraries for constrained decoding (Outlines or LMQL).",
+      "expected_outcome": "A reusable constraint-grammar authoring framework for clinical few-shot tasks; empirical evidence on whether voice-leading-style hard constraints reduce prompt-order sensitivity; a public benchmark comparing constrained vs. unconstrained few-shot clinical NLP across 3 tasks; expected F1 gains of 3–6 points with substantially lower variance across prompt orderings.",
+      "risk_assessment": "Primary analogy risk: tonal harmony is a closed grammar with known violation categories; clinical language is open-ended, so constraint grammars will be incomplete and may over-constrain rare but valid clinical expressions (e.g., abbreviated or colloquial medication references). This could hurt recall on atypical cases. Technical risk: constrained decoding with logit masks is model-architecture-dependent and may not be available or stable across all LLM APIs. …",
+      "source_strategy": "M",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.6147,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "music theory and composition",
+          "source_structure": "Figured bass (thoroughbass) realization: a sparse symbolic shorthand (bass note + interval numerals) that a trained musician expands into full harmonic voicings by applying internalized tonal grammar rules",
+          "target_counterpart": "Few-shot prompt + pretrained language model inference: a sparse set of labeled clinical examples that a pretrained model expands into full classification or extraction behavior by applying internalized distributional grammar",
+          "morphism": "Bass note → anchor example (the single most prototypical labeled instance); interval numerals → relational labels (the few additional examples that specify the decision boundary offsets); tonal grammar internalized by the musician → parametric knowledge internalized during LM pretraining; realized voicing → model output (full predicted annotation or label distribution). The musician reads the shorthand and fills in unstated notes; the LM reads the few-shot context and fills in unstated decision rules.",
+          "invariant": "Underspecification resolution via prior structural knowledge: in both systems, a severely underspecified local signal (2–6 symbols) is completed into a fully specified output because the agent possesses a rich prior over allowable completions built from massive prior exposure. The completion is not arbitrary — it is constrained to a small manifold of grammatically/distributionally coherent solutio",
+          "risk_of_break": "Figured bass realization has a finite, well-defined solution space (Western tonal harmony is a closed grammar with ~24 keys and ~7 diatonic functions); the LM's prior is open-ended and its 'grammar' is implicit and unverifiable. This means the steering mechanism in few-shot medical NLP is far less reliable: a clinical few-shot prompt may activate a region of the LM's prior that is dominated by non",
+          "confidence": 0.72
+        },
+        "transplanted_mechanism": "Voice-leading rules from figured bass — a compact set of explicit constraints that prune illegal chord completions and force resolution of ambiguous intervals — are ported as a task-specific ontology-derived constraint grammar applied during LLM decoding to prune illegal or ambiguous clinical label completions in few-shot inference.",
+        "regen_mode": "analogy",
+        "topic": "few-shot learning for medical NLP",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No given paper or standard practice applies a music-theory constraint mechanism (voice-leading rules as hard output-space pruning) to few-shot clinical NLP; the cross-domain transplant of figured-bass grammar as a constrained decoding layer is genuinely unprecedented.",
+          "plain_one_liner": "Adds a small rulebook to AI medical text prompts to make outputs more consistent and accurate, inspired by music harmony rules.",
+          "jargon": [
+            "figured-bass",
+            "voice-leading",
+            "few-shot",
+            "NLP",
+            "ontology-derived constraint grammar",
+            "SNOMED-CT",
+            "RxNorm",
+            "constrained decoding"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Implementing constrained decoding logit masks requires white-box model access that is unavailable for most capable LLM APIs, forcing the team to either use weaker open-source models or fall back to post-hoc filtering that weakens the core mechanism.",
+          "objection": "The core mechanism — constrained decoding or post-hoc filtering using an ontology-derived rule grammar — is not novel and the claimed gains are likely already captured by simpler baselines. Specifically, rule-based post-processing filters on top of NER/extraction models (e.g., requiring dosage+route co-occurrence for medication events) are standard practice in clinical NLP pipelines predating LLMs",
+          "kill_test": "Run a flat ablation: take the identical 8–15 ontology rules and apply them as a deterministic post-hoc string-match filter on top of vanilla 4-shot GPT-4 output, with zero constrained decoding, zero re-sampling, zero anchor selection. If this trivial baseline matches or exceeds the full pipeline's F",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.6147,
+            "consensus": 0.5484,
+            "disagreement": 0.2614,
+            "surprise_bonus": 0.0663,
+            "seats": {
+              "novelty_judge": 0.9225,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.2708,
+              "contrarian": 0.235
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [
+            {
+              "name": "Post-hoc Filter on Existing Benchmarks",
+              "approach": "Run a standard 4-shot prompt through an off-the-shelf LLM, then apply the constraint grammar as a post-generation filter that rejects and re-samples outputs violating any rule, up to three times. This avoids touching model internals and works with any API-accessible model.",
+              "data_needed": "n2c2 2018 medication extraction dataset (publicly available after signing a data use agreement), MedMentions NER corpus (public on GitHub), and MIMIC-III ICD coding data (public via PhysioNet credentialing). All three exist and have established train/test splits.",
+              "main_risk": "Re-sampling up to three times may still fail to produce a constraint-satisfying output for ambiguous cases, forcing a fallback that systematically hurts recall on atypical medication mentions and negates the F1 gain.",
+              "first_experiment": "Write 10 constraint rules for medication extraction using RxNorm definitions, apply the filter to 200 n2c2 test sentences using GPT-4 in 4-shot mode, and measure label-distribution entropy across 5 prompt orderings. A signal is entropy dropping by at least 20% compared to unfiltered 4-shot on those 200 sentences.",
+              "trade_off": "Fast to implement and model-agnostic, but gives up tight integration with the decoding process, so the filter can only reject outputs it cannot steer them, leaving the variance reduction weaker than a constrained-decoding approach."
+            },
+            {
+              "name": "Logit-Mask Constrained Decoding",
+              "approach": "Implement the constraint grammar as token-level logit masks inside an open-weight model such as Llama-3 or Mistral, so illegal completions are zeroed out at each decoding step rather than filtered after the fact. This is the closest transplant of the voice-leading mechanism because it prunes the solution space during generation, not afterward.",
+              "data_needed": "Same three clinical benchmarks as above. Additionally requires local GPU access to run open-weight models with custom decoding hooks; Hugging Face Transformers provides the necessary logit-processor API. No new labeled data is needed.",
+              "main_risk": "Translating clinical ontology rules into precise token-level masks is brittle: subword tokenization splits medical terms unpredictably, so a rule like 'drug mention requires route modifier' is hard to enforce token-by-token without look-ahead, and the mask logic may introduce decoding errors or infinite loops.",
+              "first_experiment": "Implement two rules as logit processors in Hugging Face for a single task (medication extraction), run on 100 n2c2 sentences with Llama-3-8B, and verify that zero constraint-violating outputs are produced while generation speed stays within 3x of unconstrained decoding. A speed blowup beyond 3x is a stop signal.",
+              "trade_off": "Offers the strongest theoretical variance reduction and full auditability of every rejected token, but requires open-weight model access and significant engineering effort, making it the slowest to set up and hardest to replicate across different model families."
+            },
+            {
+              "name": "Constraint Rules as Natural-Language Prompt Prefix",
+              "approach": "Instead of modifying decoding, encode the constraint grammar as a short natural-language preamble prepended to every few-shot prompt, instructing the model to self-check its output against the rules before finalizing. This is the cheapest route and works with any closed API.",
+              "data_needed": "Same n2c2, MedMentions, and MIMIC-III datasets. Also needs a small held-out development set of roughly 50 annotated examples per task to tune the phrasing of the constraint preamble; these can be drawn from existing training splits without new annotation.",
+              "main_risk": "Large language models do not reliably follow self-check instructions, especially for subtle clinical rules; the model may acknowledge the constraints in its reasoning text but still produce violating labels, making the constraint layer cosmetic rather than functional.",
+              "first_experiment": "Write a 12-rule constraint preamble for medication extraction, prepend it to a 4-shot prompt, and run GPT-4 on 200 n2c2 sentences across 5 prompt orderings. Compare label-distribution entropy and F1 against plain 4-shot. A signal is at least 15% entropy reduction, which would justify the approach even if weaker than hard decoding constraints.",
+              "trade_off": "Requires no engineering beyond prompt writing and runs on any API model in days, but gives up the hard guarantee that constraints are enforced, so variance reduction is likely smaller and less auditable than either of the other two routes."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "scores": {
+            "panel": 0.6147,
+            "consensus": 0.5484,
+            "disagreement": 0.2614,
+            "surprise_bonus": 0.0663,
+            "seat_novelty_judge": 0.9225,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.2708,
+            "seat_contrarian": 0.235,
+            "novelty": 0.87,
+            "surprise": 0.82,
+            "feasibility": 0.62,
+            "clarity": 0.2,
+            "would_click": 0.3,
+            "robustness": 0.22,
+            "originality": 0.87,
+            "quality": 0.3467
+          },
+          "composite": 0.6147,
+          "why_novel": "Adds a small rulebook to AI medical text prompts to make outputs more consistent and accurate, inspired by music harmony rules. Unchecked: no paper search answered, so the label is the judge's own view. No given paper or standard practice applies a music-theory constraint mechanism (voice-leading rules as hard output-space pruning) to few-shot clinical NLP; the cross-domain transplant of figured-bass grammar as a constrained decoding layer is genuinely unprecedented. Proposed by the Analogist. It partly survived the Contrarian's attack (The core mechanism — constrained decoding or post-hoc filtering using an ontology-derived rule grammar — is not novel and the claimed gains ). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+              "year": 2024,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Learning to explain is a good biomedical few-shot learner",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/40/10/btae589/7808853",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "method_routes": [
+        {
+          "name": "Post-hoc Filter on Existing Benchmarks",
+          "approach": "Run a standard 4-shot prompt through an off-the-shelf LLM, then apply the constraint grammar as a post-generation filter that rejects and re-samples outputs violating any rule, up to three times. This avoids touching model internals and works with any API-accessible model.",
+          "data_needed": "n2c2 2018 medication extraction dataset (publicly available after signing a data use agreement), MedMentions NER corpus (public on GitHub), and MIMIC-III ICD coding data (public via PhysioNet credentialing). All three exist and have established train/test splits.",
+          "main_risk": "Re-sampling up to three times may still fail to produce a constraint-satisfying output for ambiguous cases, forcing a fallback that systematically hurts recall on atypical medication mentions and negates the F1 gain.",
+          "first_experiment": "Write 10 constraint rules for medication extraction using RxNorm definitions, apply the filter to 200 n2c2 test sentences using GPT-4 in 4-shot mode, and measure label-distribution entropy across 5 prompt orderings. A signal is entropy dropping by at least 20% compared to unfiltered 4-shot on those 200 sentences.",
+          "trade_off": "Fast to implement and model-agnostic, but gives up tight integration with the decoding process, so the filter can only reject outputs it cannot steer them, leaving the variance reduction weaker than a constrained-decoding approach."
+        },
+        {
+          "name": "Logit-Mask Constrained Decoding",
+          "approach": "Implement the constraint grammar as token-level logit masks inside an open-weight model such as Llama-3 or Mistral, so illegal completions are zeroed out at each decoding step rather than filtered after the fact. This is the closest transplant of the voice-leading mechanism because it prunes the solution space during generation, not afterward.",
+          "data_needed": "Same three clinical benchmarks as above. Additionally requires local GPU access to run open-weight models with custom decoding hooks; Hugging Face Transformers provides the necessary logit-processor API. No new labeled data is needed.",
+          "main_risk": "Translating clinical ontology rules into precise token-level masks is brittle: subword tokenization splits medical terms unpredictably, so a rule like 'drug mention requires route modifier' is hard to enforce token-by-token without look-ahead, and the mask logic may introduce decoding errors or infinite loops.",
+          "first_experiment": "Implement two rules as logit processors in Hugging Face for a single task (medication extraction), run on 100 n2c2 sentences with Llama-3-8B, and verify that zero constraint-violating outputs are produced while generation speed stays within 3x of unconstrained decoding. A speed blowup beyond 3x is a stop signal.",
+          "trade_off": "Offers the strongest theoretical variance reduction and full auditability of every rejected token, but requires open-weight model access and significant engineering effort, making it the slowest to set up and hardest to replicate across different model families."
+        },
+        {
+          "name": "Constraint Rules as Natural-Language Prompt Prefix",
+          "approach": "Instead of modifying decoding, encode the constraint grammar as a short natural-language preamble prepended to every few-shot prompt, instructing the model to self-check its output against the rules before finalizing. This is the cheapest route and works with any closed API.",
+          "data_needed": "Same n2c2, MedMentions, and MIMIC-III datasets. Also needs a small held-out development set of roughly 50 annotated examples per task to tune the phrasing of the constraint preamble; these can be drawn from existing training splits without new annotation.",
+          "main_risk": "Large language models do not reliably follow self-check instructions, especially for subtle clinical rules; the model may acknowledge the constraints in its reasoning text but still produce violating labels, making the constraint layer cosmetic rather than functional.",
+          "first_experiment": "Write a 12-rule constraint preamble for medication extraction, prepend it to a 4-shot prompt, and run GPT-4 on 200 n2c2 sentences across 5 prompt orderings. Compare label-distribution entropy and F1 against plain 4-shot. A signal is at least 15% entropy reduction, which would justify the approach even if weaker than hard decoding constraints.",
+          "trade_off": "Requires no engineering beyond prompt writing and runs on any API model in days, but gives up the hard guarantee that constraints are enforced, so variance reduction is likely smaller and less auditable than either of the other two routes."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Adds a small rulebook to AI medical text prompts to make outputs more consistent and accurate, inspired by music harmony rules."
+    },
+    {
+      "title": "Ontology-LLM Hybrid Weak Supervision for Clinical NER",
+      "motivation": "Ontology rules are precise but brittle for rare entities, while LLM-generated labels are flexible but noisy; combining them could yield complementary coverage and higher-quality weak supervision for clinical NER. This hybrid approach could dramatically reduce the need for expensive expert annotation in low-resource clinical settings.",
+      "hypothesis": "A hybrid pipeline combining ontology-driven labeling functions with LLM few-shot weak labels will improve token-level F1 on clinical NER by at least 4 points over either source alone when only 10 gold-standard annotated sentences are available.",
+      "method": "Implement Trove-style ontology labeling functions using UMLS for a clinical NER task and separately generate weak labels using few-shot prompting of an open-source LLM (e.g., Llama2-13B) on the same unlabeled corpus. Combine both label sources in a Snorkel-style data programming framework to train a BERT-based sequence labeler. Evaluate on the 2010 i2b2 clinical NER benchmark using 10, 50, and 100 gold-standard sentences as the few-shot supervision budget.",
+      "resources": "2010 i2b2 NER dataset (requires DUA), UMLS license, one GPU with 40 GB VRAM for LLM inference, Snorkel or equivalent data programming library, one NLP researcher and one clinical informaticist, approximately 3 weeks.",
+      "expected_outcome": "The hybrid system achieves higher F1 than either ontology-only or LLM-only weak supervision, demonstrating that the two sources are complementary and that the combined approach is viable for low-resource clinical NER.",
+      "risk_assessment": "Label conflict between ontology rules and LLM outputs may degrade performance if not resolved; mitigate by tuning conflict resolution weights in the data programming model using a small held-out validation set.",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "topic": "few-shot learning for medical NLP",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "empty_cell",
+        "gap": "No study has combined ontology-driven weak supervision with few-shot LLM prompting for clinical named entity recognition, even though both techniques exist separately for clinical text.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Trove uses medical ontologies and expert rules to generate weak supervision for clinical entity classification without manual annotation.",
+            "paper": {
+              "title": "Ontology-driven weak supervision for clinical entity classification in electronic health records",
+              "year": 2021,
+              "venue": "Nature Communications",
+              "url": "https://www.nature.com/articles/s41467-021-22328-4",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Few-shot prompting with fine-tuned Llama2-13B generates weak labels for training BERT models on clinical information extraction.",
+            "paper": {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Few-shot learning approaches were applied to named entity recognition in medical texts.",
+            "paper": {
+              "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+              "year": 2018,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/1811.05468",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Build a pipeline that uses ontology-derived labeling functions (Trove-style) and LLM-generated weak labels (Llama2-style) as complementary supervision sources in a data programming framework, then train a BERT-based NER model and compare against each source used alone on a clinical NER benchmark such as the 2010 i2b2 dataset.",
+        "idea_title": "Ontology-LLM Hybrid Weak Supervision for Clinical NER"
+      },
+      "method_routes": [
+        {
+          "name": "Snorkel Label Model Combination",
+          "approach": "Implement UMLS-based labeling functions in Snorkel alongside few-shot LLM labels treated as additional labeling functions, then train Snorkel's generative label model to resolve conflicts and produce probabilistic labels. Use these probabilistic labels to fine-tune a BERT-based token classifier on the i2b2 2010 dataset.",
+          "data_needed": "i2b2 2010 clinical NER dataset (publicly available via i2b2 portal after data use agreement), UMLS metathesaurus (free with UMLS license), unlabeled clinical notes from i2b2 training split, and 10 gold-standard annotated sentences held out for few-shot prompting.",
+          "main_risk": "Snorkel's label model assumes labeling functions are conditionally independent, which is violated when LLM outputs and ontology rules share the same underlying text signals, causing the conflict resolution to be poorly calibrated.",
+          "first_experiment": "In week one, run UMLS-only labeling functions and LLM-only labeling on 500 unlabeled sentences separately and measure their coverage and token-level precision against 50 held-out gold sentences; a signal is if LLM precision and ontology precision differ by more than 10 points on rare entity types, confirming complementarity before combining.",
+          "trade_off": "This route uses a principled probabilistic framework that handles label conflicts explicitly and is the most directly comparable to prior weak supervision literature, but it requires careful Snorkel setup and the conditional independence assumption may hurt performance compared to simpler combination methods."
+        },
+        {
+          "name": "Confidence-Weighted Ensemble Voting",
+          "approach": "Generate token-level labels from UMLS lookup and from LLM few-shot prompting independently, then combine them using a simple confidence-weighted majority vote without a learned label model. Confidence weights are set by measuring each source's precision on the 10 gold sentences and used directly to train a BERT classifier.",
+          "data_needed": "Same i2b2 2010 data and UMLS as above; 10 gold-standard sentences for weight calibration; no additional tools beyond standard Python libraries for voting logic.",
+          "main_risk": "With only 10 gold sentences, the estimated precision weights are noisy and may assign too much weight to whichever source happened to perform better by chance on that tiny sample, causing the combined system to underperform both sources.",
+          "first_experiment": "In week one, compute per-source token-level precision on the 10 gold sentences and simulate 100 bootstrap samples of those 10 sentences to measure variance in the estimated weights; a signal is if the 95% confidence interval on the weight ratio is narrower than plus or minus 0.15, indicating the 10 sentences are sufficient for calibration.",
+          "trade_off": "This route is fast to implement in days rather than weeks and requires no probabilistic modeling framework, making it a strong baseline, but it gives up the principled conflict modeling of Snorkel and is likely to plateau at lower performance when label sources strongly disagree."
+        },
+        {
+          "name": "Simulation Study on Synthetic Corpus",
+          "approach": "Rather than running on real clinical text immediately, generate a synthetic token classification dataset where ground-truth labels are known, then inject controlled levels of ontology-style noise and LLM-style noise to simulate each label source. Measure how much the hybrid combination recovers F1 as a function of noise level and source correlation.",
+          "data_needed": "No clinical data access needed initially; synthetic data is generated programmatically using entity lists from the open-access subset of UMLS or from publicly available medical term lists such as MedDRA; real i2b2 data is used only for final validation.",
+          "main_risk": "Synthetic noise distributions may not match real UMLS and LLM error patterns closely enough, so conclusions about optimal combination strategies may not transfer to actual clinical text.",
+          "first_experiment": "In week one, generate 1000 synthetic sentences with known labels, apply noise at three levels for each source independently, and run both single-source and combined training; a signal is if the combined approach recovers at least 3 F1 points over the best single source at medium noise levels, validating the complementarity hypothesis before touching real data.",
+          "trade_off": "This route allows rapid, controlled experimentation without data use agreements or GPU-heavy LLM inference, and produces interpretable results about when combining helps, but it sacrifices ecological validity and reviewers may discount findings that are not demonstrated on real clinical benchmarks."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Combines medical rule databases with AI-generated labels to train a system that finds medical terms in clinical notes, using almost no human-labeled examples.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+            "year": 2024,
+            "venue": "Nature Scientific Reports",
+            "url": "https://www.nature.com/articles/s41598-024-68168-2",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "The idea of combining ontology-based labeling functions with LLM-generated weak labels in a Snorkel-style framework is a natural synthesis of “Ontology-driven weak supervision for clinical entity classification in electronic health records” (2021) and “Leveraging large language models for knowledge-",
+          "plain_one_liner": "Combines medical rule databases with AI-generated labels to train a system that finds medical terms in clinical notes, using almost no human-labeled examples.",
+          "jargon": [
+            "Ontology",
+            "NER",
+            "Weak Supervision",
+            "UMLS",
+            "Snorkel",
+            "Trove",
+            "Llama2-13B",
+            "BERT"
+          ],
+          "risk": "low",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "UMLS licensing and clinical data access agreements for i2b2 require institutional approval that can take months to secure.",
+          "objection": "This has already been done in spirit: Trove (Fries et al., 2021, from memory, unverified) explicitly combines UMLS-based ontology labeling functions with data programming for clinical NER, and subsequent work has layered LLM-generated labels into Snorkel-style pipelines. The claimed 4-point F1 gain over either source alone is plausible in principle but the specific combination on i2b2 with this ex",
+          "kill_test": "Train a simple BERT model fine-tuned only on the 10 gold sentences plus standard data augmentation (synonym replacement via UMLS), and separately run Llama2-13B zero-shot (no weak supervision pipeline) on the i2b2 test set. If either cheap baseline matches or exceeds the hybrid's F1, the added compl",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5281,
+            "consensus": 0.5084,
+            "disagreement": 0.2184,
+            "surprise_bonus": 0.0197,
+            "seats": {
+              "novelty_judge": 0.2333,
+              "feasibility_judge": 0.8683,
+              "ux_critic": 0.5333,
+              "contrarian": 0.515
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "feasibility_judge"
+          },
+          "method_routes": [
+            {
+              "name": "Snorkel Label Model Combination",
+              "approach": "Implement UMLS-based labeling functions in Snorkel alongside few-shot LLM labels treated as additional labeling functions, then train Snorkel's generative label model to resolve conflicts and produce probabilistic labels. Use these probabilistic labels to fine-tune a BERT-based token classifier on the i2b2 2010 dataset.",
+              "data_needed": "i2b2 2010 clinical NER dataset (publicly available via i2b2 portal after data use agreement), UMLS metathesaurus (free with UMLS license), unlabeled clinical notes from i2b2 training split, and 10 gold-standard annotated sentences held out for few-shot prompting.",
+              "main_risk": "Snorkel's label model assumes labeling functions are conditionally independent, which is violated when LLM outputs and ontology rules share the same underlying text signals, causing the conflict resolution to be poorly calibrated.",
+              "first_experiment": "In week one, run UMLS-only labeling functions and LLM-only labeling on 500 unlabeled sentences separately and measure their coverage and token-level precision against 50 held-out gold sentences; a signal is if LLM precision and ontology precision differ by more than 10 points on rare entity types, confirming complementarity before combining.",
+              "trade_off": "This route uses a principled probabilistic framework that handles label conflicts explicitly and is the most directly comparable to prior weak supervision literature, but it requires careful Snorkel setup and the conditional independence assumption may hurt performance compared to simpler combination methods."
+            },
+            {
+              "name": "Confidence-Weighted Ensemble Voting",
+              "approach": "Generate token-level labels from UMLS lookup and from LLM few-shot prompting independently, then combine them using a simple confidence-weighted majority vote without a learned label model. Confidence weights are set by measuring each source's precision on the 10 gold sentences and used directly to train a BERT classifier.",
+              "data_needed": "Same i2b2 2010 data and UMLS as above; 10 gold-standard sentences for weight calibration; no additional tools beyond standard Python libraries for voting logic.",
+              "main_risk": "With only 10 gold sentences, the estimated precision weights are noisy and may assign too much weight to whichever source happened to perform better by chance on that tiny sample, causing the combined system to underperform both sources.",
+              "first_experiment": "In week one, compute per-source token-level precision on the 10 gold sentences and simulate 100 bootstrap samples of those 10 sentences to measure variance in the estimated weights; a signal is if the 95% confidence interval on the weight ratio is narrower than plus or minus 0.15, indicating the 10 sentences are sufficient for calibration.",
+              "trade_off": "This route is fast to implement in days rather than weeks and requires no probabilistic modeling framework, making it a strong baseline, but it gives up the principled conflict modeling of Snorkel and is likely to plateau at lower performance when label sources strongly disagree."
+            },
+            {
+              "name": "Simulation Study on Synthetic Corpus",
+              "approach": "Rather than running on real clinical text immediately, generate a synthetic token classification dataset where ground-truth labels are known, then inject controlled levels of ontology-style noise and LLM-style noise to simulate each label source. Measure how much the hybrid combination recovers F1 as a function of noise level and source correlation.",
+              "data_needed": "No clinical data access needed initially; synthetic data is generated programmatically using entity lists from the open-access subset of UMLS or from publicly available medical term lists such as MedDRA; real i2b2 data is used only for final validation.",
+              "main_risk": "Synthetic noise distributions may not match real UMLS and LLM error patterns closely enough, so conclusions about optimal combination strategies may not transfer to actual clinical text.",
+              "first_experiment": "In week one, generate 1000 synthetic sentences with known labels, apply noise at three levels for each source independently, and run both single-source and combined training; a signal is if the combined approach recovers at least 3 F1 points over the best single source at medium noise levels, validating the complementarity hypothesis before touching real data.",
+              "trade_off": "This route allows rapid, controlled experimentation without data use agreements or GPU-heavy LLM inference, and produces interpretable results about when combining helps, but it sacrifices ecological validity and reviewers may discount findings that are not demonstrated on real clinical benchmarks."
+            }
+          ],
+          "gap": {
+            "kind": "empty_cell",
+            "gap": "No study has combined ontology-driven weak supervision with few-shot LLM prompting for clinical named entity recognition, even though both techniques exist separately for clinical text.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Trove uses medical ontologies and expert rules to generate weak supervision for clinical entity classification without manual annotation.",
+                "paper": {
+                  "title": "Ontology-driven weak supervision for clinical entity classification in electronic health records",
+                  "year": 2021,
+                  "venue": "Nature Communications",
+                  "url": "https://www.nature.com/articles/s41467-021-22328-4",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Few-shot prompting with fine-tuned Llama2-13B generates weak labels for training BERT models on clinical information extraction.",
+                "paper": {
+                  "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+                  "year": 2024,
+                  "venue": "Nature Scientific Reports",
+                  "url": "https://www.nature.com/articles/s41598-024-68168-2",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Few-shot learning approaches were applied to named entity recognition in medical texts.",
+                "paper": {
+                  "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+                  "year": 2018,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/abs/1811.05468",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Build a pipeline that uses ontology-derived labeling functions (Trove-style) and LLM-generated weak labels (Llama2-style) as complementary supervision sources in a data programming framework, then train a BERT-based NER model and compare against each source used alone on a clinical NER benchmark such as the 2010 i2b2 dataset.",
+            "idea_title": "Ontology-LLM Hybrid Weak Supervision for Clinical NER"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "scores": {
+            "panel": 0.5281,
+            "consensus": 0.5084,
+            "disagreement": 0.2184,
+            "surprise_bonus": 0.0197,
+            "seat_novelty_judge": 0.2333,
+            "seat_feasibility_judge": 0.8683,
+            "seat_ux_critic": 0.5333,
+            "seat_contrarian": 0.515,
+            "novelty": 0.35,
+            "surprise": 0.25,
+            "feasibility": 0.82,
+            "clarity": 0.35,
+            "would_click": 0.45,
+            "robustness": 0.28,
+            "originality": 0.35,
+            "quality": 0.4833
+          },
+          "composite": 0.5281,
+          "why_novel": "Combines medical rule databases with AI-generated labels to train a system that finds medical terms in clinical notes, using almost no human-labeled examples. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Leveraging large language models for knowledge-free weak supervision in clinical natural language processing”). The idea of combining ontology-based labeling functions with LLM-generated weak labels in a Snorkel-style framework is a natural synthesis of “Ontology-driven weak supervision for clinical entity classification in electronic health records” (2021) and “Leveraging large language models for knowledge- Proposed by the Gap Miner from the gap: No study has combined ontology-driven weak supervision with few-shot LLM prompting for clinical named entity recognition, even though both techniques exist separately for clinical text.. It partly survived the Contrarian's attack (This has already been done in spirit: Trove (Fries et al., 2021, from memory, unverified) explicitly combines UMLS-based ontology labeling f). The panel split on it; the Feasibility Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Classifying Unstructured Clinical Notes via Automatic Weak Supervision",
+              "year": 2022,
+              "venue": "MLSP",
+              "url": "https://arxiv.org/pdf/2206.12088",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Ontology-driven weak supervision for clinical entity classification in electronic health records",
+              "year": 2021,
+              "venue": "Nature Communications",
+              "url": "https://www.nature.com/articles/s41467-021-22328-4",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5281
+    },
+    {
+      "title": "Revisiting Few-Shot Medical NER with Modern Instruction-Tuned LLMs",
+      "motivation": "The 2018 few-shot medical NER baselines were established before instruction tuning, chain-of-thought prompting, and large biomedical pretraining existed, so the true current state of the art for this task is unknown. Establishing updated benchmarks would close a six-year knowledge gap and provide practitioners with actionable guidance.",
+      "hypothesis": "Instruction-tuned biomedical LLMs with dynamic few-shot prompting will exceed the best 2018 few-shot NER F1 scores by at least 10 points in the 5-shot regime on the same medical NER datasets, without any task-specific fine-tuning.",
+      "method": "Identify the datasets and evaluation protocol used in P1 and reproduce the original few-shot NER baselines. Apply at least three modern instruction-tuned LLMs (e.g., BioMedLM, Llama3, a general GPT-4-class model) using zero-shot, 1-shot, and 5-shot dynamic prompting with the same train/test splits. Report entity-level F1 with confidence intervals and conduct ablations on prompt template design and example selection strategy.",
+      "resources": "Original datasets from P1 (e.g., i2b2, NCBI Disease corpus), API access or local deployment of modern LLMs, one GPU cluster for open-source models, one NLP researcher, approximately 4 weeks including prompt engineering iterations.",
+      "expected_outcome": "A comprehensive updated benchmark showing that modern LLMs substantially outperform 2018 methods, along with a characterization of which entity types and shot levels benefit most, providing a new reference point for the field.",
+      "risk_assessment": "Original datasets from 2018 may have access restrictions or preprocessing differences that make exact replication difficult; mitigate by documenting all preprocessing steps and releasing code, and by using publicly available subsets where necessary.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "incremental",
+      "topic": "few-shot learning for medical NLP",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "stale_thread",
+        "gap": "Few-shot NER for medical text was studied in 2018 using methods that predate large language models, and the enabling conditions have fundamentally changed with the availability of instruction-tuned LLMs and larger biomedical corpora.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Few-shot learning approaches were applied to named entity recognition in medical texts in 2018, using methods available at that time.",
+            "paper": {
+              "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+              "year": 2018,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/1811.05468",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "A 2022 systematic review of FSL methods for medical NLP found the field rapidly evolving with new approaches for limited annotated data.",
+            "paper": {
+              "title": "Few-shot learning for medical text: A systematic review",
+              "year": 2022,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/360261240_Few-shot_learning_for_medical_text_A_systematic_review",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Dynamic few-shot prompting with lightweight open-source LLMs was investigated for clinical note classification in 2024.",
+            "paper": {
+              "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+              "year": 2024,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Re-run the few-shot medical NER benchmarks from P1 using modern instruction-tuned LLMs (e.g., BioMedLM, Llama3-Med) with dynamic few-shot prompting and compare against the 2018 baselines on the same datasets and shot settings to quantify the gap opened by six years of model progress.",
+        "idea_title": "Revisiting Few-Shot Medical NER with Modern Instruction-Tuned LLMs"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests whether today's AI tools find medical terms in text better than 2018 tools did, updating outdated benchmarks nobody has revisited.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Known",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+            "year": 2018,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/abs/1811.05468",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "This is essentially a benchmarking/replication study that updates “Few-shot Learning for Named Entity Recognition in Medical Text” (2018)'s 2018 baselines with modern LLMs, which is a straightforward and expected progression that many practitioners have already done informally, offering no conceptua",
+          "plain_one_liner": "Tests whether today's AI tools find medical terms in text better than 2018 tools did, updating outdated benchmarks nobody has revisited.",
+          "jargon": [
+            "NER",
+            "instruction-tuned",
+            "chain-of-thought prompting",
+            "biomedical pretraining",
+            "F1",
+            "5-shot regime",
+            "ablations",
+            "entity-level"
+          ],
+          "risk": "low",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Reproducing exact 2018 train/test splits and preprocessing pipelines is non-trivial and dataset access restrictions (e.g., i2b2/n2c2) require credentialed agreements that can delay the project by weeks to months.",
+          "objection": "This is a benchmarking paper masquerading as a research contribution. The hypothesis that modern instruction-tuned LLMs exceed 2018 baselines by 10+ F1 points is almost certainly true and already known informally—GPT-4 and BioMedLM have been evaluated on biomedical NER tasks extensively since 2022, making the 'knowledge gap' claim dubious. The systematic review in “Few-shot learning for medical te",
+          "kill_test": "Run GPT-4 with 5-shot dynamic prompting on any one of the original “Few-shot Learning for Named Entity Recognition in Medical Text” (2018) datasets using the same evaluation protocol. If F1 already exceeds the 2018 baseline by 10+ points with zero methodological innovation, the paper confirms the ob",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5022,
+            "consensus": 0.492,
+            "disagreement": 0.2739,
+            "surprise_bonus": 0.0103,
+            "seats": {
+              "novelty_judge": 0.0625,
+              "feasibility_judge": 0.925,
+              "ux_critic": 0.6792,
+              "contrarian": 0.515
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "feasibility_judge"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "stale_thread",
+            "gap": "Few-shot NER for medical text was studied in 2018 using methods that predate large language models, and the enabling conditions have fundamentally changed with the availability of instruction-tuned LLMs and larger biomedical corpora.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Few-shot learning approaches were applied to named entity recognition in medical texts in 2018, using methods available at that time.",
+                "paper": {
+                  "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+                  "year": 2018,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/abs/1811.05468",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "A 2022 systematic review of FSL methods for medical NLP found the field rapidly evolving with new approaches for limited annotated data.",
+                "paper": {
+                  "title": "Few-shot learning for medical text: A systematic review",
+                  "year": 2022,
+                  "venue": "ResearchGate",
+                  "url": "https://www.researchgate.net/publication/360261240_Few-shot_learning_for_medical_text_A_systematic_review",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Dynamic few-shot prompting with lightweight open-source LLMs was investigated for clinical note classification in 2024.",
+                "paper": {
+                  "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+                  "year": 2024,
+                  "venue": "ResearchGate",
+                  "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Re-run the few-shot medical NER benchmarks from P1 using modern instruction-tuned LLMs (e.g., BioMedLM, Llama3-Med) with dynamic few-shot prompting and compare against the 2018 baselines on the same datasets and shot settings to quantify the gap opened by six years of model progress.",
+            "idea_title": "Revisiting Few-Shot Medical NER with Modern Instruction-Tuned LLMs"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "scores": {
+            "panel": 0.5022,
+            "consensus": 0.492,
+            "disagreement": 0.2739,
+            "surprise_bonus": 0.0103,
+            "seat_novelty_judge": 0.0625,
+            "seat_feasibility_judge": 0.925,
+            "seat_ux_critic": 0.6792,
+            "seat_contrarian": 0.515,
+            "novelty": 0.15,
+            "surprise": 0.1,
+            "feasibility": 0.85,
+            "clarity": 0.55,
+            "would_click": 0.5,
+            "robustness": 0.28,
+            "originality": 0.15,
+            "quality": 0.56
+          },
+          "composite": 0.5022,
+          "why_novel": "Tests whether today's AI tools find medical terms in text better than 2018 tools did, updating outdated benchmarks nobody has revisited. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Few-shot Learning for Named Entity Recognition in Medical Text”). This is essentially a benchmarking/replication study that updates “Few-shot Learning for Named Entity Recognition in Medical Text” (2018)'s 2018 baselines with modern LLMs, which is a straightforward and expected progression that many practitioners have already done informally, offering no conceptua Proposed by the Gap Miner from the gap: Few-shot NER for medical text was studied in 2018 using methods that predate large language models, and the enabling conditions have fundamentally changed with the availability of instruction-tuned LLMs and larger biomedical corpora.. It partly survived the Contrarian's attack (This is a benchmarking paper masquerading as a research contribution. The hypothesis that modern instruction-tuned LLMs exceed 2018 baseline). The panel split on it; the Feasibility Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "A Systematic Review of Few-Shot Learning in Medical Imaging",
+              "year": 2023,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2309.11433",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-shot learning for medical text: A systematic review",
+              "year": 2022,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/360261240_Few-shot_learning_for_medical_text_A_systematic_review",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+              "year": 2018,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/1811.05468",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-Shot Learning for Medical Image Segmentation Using 3D U-Net and Model-Agnostic Meta-Learning (MAML)",
+              "year": 2023,
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11202447/",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5022
+    },
+    {
+      "title": "Cross-Specialty Meta-Learner That Adapts to New Clinical Domains in 5 Shots",
+      "motivation": "Clinical NLP teams waste months collecting specialty-specific labeled data because they restart from a generic medical language model every time, ignoring the rich structural similarities across specialties. Borrowing from ecology's habitat-feature meta-learning, we can encode specialty-level 'habitat signatures' (vocabulary distribution, entity-type mix, sentence length profiles) so a meta-learner treats a new specialty as an unsampled biome rather than a blank slate.",
+      "hypothesis": "A meta-learner pre-trained across radiology, pathology, and cardiology NLP tasks using specialty-feature conditioning will reach F1 ≥ 0.75 on a held-out specialty (e.g., dermatology NER) using exactly 5 labeled examples, outperforming a general clinical BERT fine-tuned on the same 5 examples by at least 10 F1 points.",
+      "method": "First, extract 10–15 quantitative 'specialty signature' features per corpus (token entropy, ICD chapter distribution, negation rate, average note length) from MIMIC-III radiology, pathology, and cardiology sub-corpora and use them as a conditioning vector fed into a MAML-style meta-learner built on top of a frozen ClinicalBERT encoder. Second, meta-train across 50+ simulated few-shot episodes drawn from these three specialties, treating specialty-signature vectors as task embeddings analogous to habitat covariates in species distribution models. Third, evaluate 5-shot transfer to two fully held-out specialties (dermatology and neurology notes from the i2b2/n2c2 shared-task datasets) on NER F1 and clinical relation extraction, comparing against standard ClinicalBERT fine-tuning, prompt-based GPT-4, and the LetEx multi-task approach [P3].",
+      "resources": "Data: MIMIC-III (radiology, pathology, cardiology notes), i2b2 2010 and 2018 shared-task corpora for held-out specialties. Compute: 4× A100 GPUs for roughly 72 hours of meta-training. People: one NLP researcher familiar with MAML, one clinical informaticist to validate specialty-signature feature choices, one annotator for the 5-shot gold labels per held-out specialty.",
+      "expected_outcome": "The specialty-conditioned meta-learner hits F1 ≥ 0.75 on dermatology NER at 5 shots, and ablation shows that removing the specialty-signature conditioning vector drops performance by ≥ 5 F1 points, confirming that cross-specialty habitat features drive generalization rather than mere pre-training scale.",
+      "risk_assessment": "The main risk is that the three source specialties are too lexically similar to force genuine meta-generalization, making the approach look good on training specialties but collapse on held-out ones. Mitigation: include at least one maximally distant source specialty (psychiatry) during meta-training and report learning curves at 1, 5, 10, and 20 shots to detect overfitting to the source biomes early.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "few-shot learning for medical NLP",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Borrow inter-specialty knowledge transfer: train a meta-learner across radiology, pathology, and cardiology NLP tasks so it adapts to a new specialty with 5 examples",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A system that learns patterns across medical specialties so it can handle a brand-new specialty accurately using only 5 training examples.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "The specific idea of encoding quantitative 'specialty signature' feature vectors (token entropy, ICD chapter distribution, negation rate) as habitat-analogy conditioning inputs to a MAML-style meta-learner for cross-specialty clinical NLP transfer is not present in the given papers or standard pract",
+          "plain_one_liner": "A system that learns patterns across medical specialties so it can handle a brand-new specialty accurately using only 5 training examples.",
+          "jargon": [
+            "meta-learner",
+            "NLP",
+            "F1",
+            "NER",
+            "MAML",
+            "ClinicalBERT",
+            "MIMIC-III",
+            "ICD chapter distribution"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "MIMIC-III and i2b2/n2c2 data access requires institutional DUAs and IRB approval that can take months, and the dermatology subset of these corpora may be too small or absent to constitute a genuinely held-out specialty with reliable NER ground truth.",
+          "objection": "The meta-training set covers only three specialties drawn from MIMIC-III, which means the meta-learner has at most three distinct task distributions to learn from. MAML-style methods require diverse task distributions to learn a genuinely transferable initialization; with three source domains, the model is almost certainly memorizing specialty-specific surface features rather than learning a unive",
+          "kill_test": "Run the proposed meta-learner on a specialty that is maximally distant from radiology/pathology/cardiology in the signature-feature space—psychiatry or social-work notes—with exactly 5 shots, and compare it to vanilla ClinicalBERT fine-tuned on the same 5 examples. If the gap is less than 5 F1 point",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5896,
+            "consensus": 0.556,
+            "disagreement": 0.1635,
+            "surprise_bonus": 0.0336,
+            "seats": {
+              "novelty_judge": 0.6342,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.5333,
+              "contrarian": 0.515
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "scores": {
+            "panel": 0.5896,
+            "consensus": 0.556,
+            "disagreement": 0.1635,
+            "surprise_bonus": 0.0336,
+            "seat_novelty_judge": 0.6342,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.5333,
+            "seat_contrarian": 0.515,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.62,
+            "clarity": 0.35,
+            "would_click": 0.45,
+            "robustness": 0.28,
+            "originality": 0.72,
+            "quality": 0.4167
+          },
+          "composite": 0.5896,
+          "why_novel": "A system that learns patterns across medical specialties so it can handle a brand-new specialty accurately using only 5 training examples. Unchecked: no paper search answered, so the label is the judge's own view. The specific idea of encoding quantitative 'specialty signature' feature vectors (token entropy, ICD chapter distribution, negation rate) as habitat-analogy conditioning inputs to a MAML-style meta-learner for cross-specialty clinical NLP transfer is not present in the given papers or standard pract Proposed by the Explorer. It partly survived the Contrarian's attack (The meta-training set covers only three specialties drawn from MIMIC-III, which means the meta-learner has at most three distinct task distr). The panel split on it; the Contrarian disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "Borrow inter-specialty knowledge transfer: train a meta-learner across radiology, pathology, and cardiology NLP tasks so it adapts to a new specialty with 5 examples",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5896
+    },
+    {
+      "title": "ICD Hierarchy Episodes with Catchment-Gap Gating: Scalable Few-Shot Clinical NLP via Free Task Distributions and Encoder Mis-centering Detection",
+      "motivation": "Designing episodic training tasks for medical NLP requires scarce expert time and produces narrow task distributions that may not reflect real clinical diversity. ICD-10's 70,000+ codes already encode a richly structured label hierarchy maintained by billing experts, offering a free, comprehensive, and clinically validated task distribution that can replace researcher-curated episodes entirely. However, even a perfect episode sampler cannot compensate for a structurally misaligned encoder: a model pretrained on PubMed abstracts applied to rare pediatric oncology discharge notes may place all target-domain representations in a sparse, off-center region of embedding space, making prototype heads systematically unreliable regardless of how episodes are constructed. The ICD hierarchy solves the episode-design bottleneck from the supply side; catchment-gap detection solves the encoder-alignment bottleneck from the infrastructure side. …",
+      "method": "Step 1 — ICD-Driven Episode Factory: Extract MIMIC-IV discharge notes with ICD-10 codes, group notes by code, and build a hierarchy-aware episode sampler that draws N-way K-shot episodes by traversing three levels (chapter → block → code). Same-block codes serve as hard negatives; cross-chapter codes serve as easy negatives, mirroring SIC-code bootstrapping from financial text classification. This replaces all researcher-curated episode design. Step 2 — Catchment-Gap Screening: Before training prototypical networks on any target subdomain, compute a catchment-gap score defined as the mean cosine distance between the pretrained encoder's representations of the target subdomain's unlabeled notes and the centroid of its training-corpus representations. Subdomains are partitioned into high-gap (score above a threshold calibrated on a validation split) and low-gap groups. Step 3 — Conditional Adapter Insertion: For high-gap subdomains only, insert a lightweight domain adapter (8–64 bottleneck units, trained on unlabeled target notes via masked language modeling for 3 epochs) before prototype-head training. Low-gap subdomains proceed directly to prototypical network training with ICD-sampled episodes. Step 4 — Evaluation: Compare four conditions on a 200-class rare-disease held-out split of MIMIC-IV discharge notes: (a) flat random episodes, no adapter; (b) ICD hierarchy episodes, no adapter; (c) ICD hierarchy episodes with adapter applied universally; (d) ICD hierarchy episodes with adapter applied only when catchment-gap score exceeds threshold (the proposed system). Primary metric is macro-F1; secondary metric is 5-shot accuracy per subdomain stratified by gap score.",
+      "hypothesis": "For clinical subdomains where the catchment-gap score between the pretrained encoder and target unlabeled notes exceeds a measurable threshold, combining ICD-hierarchy-sampled episodes with conditional lightweight adapter insertion will improve 5-shot macro-F1 by a statistically significant margin (p < 0.05, paired t-test across subdomains) over ICD-hierarchy episodes alone, while subdomains below the threshold will show no statistically significant degradation from skipping the adapter, confirming that catchment-gap score is a valid gate for adapter deployment.",
+      "resources": "MIMIC-IV clinical notes (PhysioNet credentialed access); ICD-10-CM code hierarchy (public CMS release); a pretrained biomedical LM (e.g., PubMedBERT or ClinicalBERT, publicly available); GPU compute for adapter fine-tuning (~4× A100 GPU-days estimated); standard Python NLP libraries (HuggingFace Transformers, learn2learn for prototypical networks).",
+      "expected_outcome": "The gated system (condition d) achieves at least 5 percentage points higher macro-F1 than flat random episode sampling (condition a) on the 200-class rare-disease held-out split, and outperforms universal adapter insertion (condition c) by demonstrating that unnecessary adapters on low-gap subdomains add noise. Catchment-gap score is validated as a reliable binary gate with AUC > 0.75 for predicting per-subdomain adapter benefit.",
+      "risk_assessment": "Primary risk: the catchment-gap threshold may be unstable across encoder architectures, requiring per-model calibration that reduces generalizability. Secondary risk: MIMIC-IV's billing-driven ICD codes may not align perfectly with clinically meaningful note content for rare diseases, weakening the episode-quality assumption. Mitigation: report results across two pretrained encoders (PubMedBERT and ClinicalBERT) and include a manual audit of 50 sampled episodes for clinical coherence.",
+      "source_strategy": "G",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5847,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 1,
+      "parent_title": "ICD Hierarchy as a Free Episode Factory for Few-Shot Clinical Text",
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "lineage_note": "Motivation and the ICD-hierarchy episode-factory method come from Parent A (free task distributions, MIMIC-IV, prototypical networks, 200-class rare-disease evaluation); the falsifiable hypothesis structure and the catchment-gap gating mechanism come from Parent B (encoder mis-centering detection, conditional adapter insertion, subdomain stratification by gap score); the two are reconciled by maki",
+        "regen_mode": "genetic_crossover",
+        "parent_a_title": "ICD Hierarchy as a Free Episode Factory for Few-Shot Clinical Text",
+        "parent_b_title": "Hub Relocation Before Node Placement: Adaptive Encoder Re-centering for Few-Shot Clinical NLP via TOD Catchment Correction",
+        "agents": {
+          "agent": "synthesizer",
+          "round": 1,
+          "rank": 6,
+          "parents": [
+            "ICD Hierarchy as a Free Episode Factory for Few-Shot Clinical Text",
+            "Hub Relocation Before Node Placement: Adaptive Encoder Re-centering for Few-Shot Clinical NLP via TOD Catchment Correction"
+          ],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Meta Learning for Few-Shot Medical Text Classification",
+            "year": 2022,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/html/2212.01552.pdf",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No existing paper combines ICD-hierarchy-derived episode sampling with a measurable encoder-domain-gap score used as a conditional gate for adapter insertion—the catchment-gap gating mechanism as a deployment decision criterion is entirely absent from the given literature.",
+          "plain_one_liner": "Uses hospital billing codes to auto-generate training examples for AI that learns rare diseases from just a few patient notes.",
+          "jargon": [
+            "ICD",
+            "few-shot",
+            "NLP",
+            "episodic training",
+            "catchment-gap",
+            "prototypical networks",
+            "macro-F1",
+            "encoder"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "MIMIC-IV access requires credentialing and a data use agreement, and constructing a clean 200-class rare-disease held-out split with sufficient per-class examples for meaningful 5-shot evaluation may be infeasible given the long-tail distribution of rare ICD codes in the dataset.",
+          "objection": "The core gating hypothesis is circular and likely unfalsifiable as specified: the catchment-gap threshold is calibrated on a validation split drawn from the same MIMIC-IV distribution used for evaluation, meaning the gate is optimized post-hoc to separate subdomains where adapters happened to help. On a genuinely new clinical domain or encoder, the threshold will not transfer, and the AUC > 0.75 c",
+          "kill_test": "Train the prototypical network with ICD-hierarchy episodes but replace the catchment-gap gate with a random binary gate (50/50 adapter insertion) and compare macro-F1 to the proposed gated system on the 200-class held-out split. If random gating matches or beats the catchment-gap gate, the gating me",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5847,
+            "consensus": 0.5272,
+            "disagreement": 0.2457,
+            "surprise_bonus": 0.0575,
+            "seats": {
+              "novelty_judge": 0.8067,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.0875,
+              "contrarian": 0.515
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "synthesizer",
+          "round": 1,
+          "rank": 6,
+          "parents": [
+            "ICD Hierarchy as a Free Episode Factory for Few-Shot Clinical Text",
+            "Hub Relocation Before Node Placement: Adaptive Encoder Re-centering for Few-Shot Clinical NLP via TOD Catchment Correction"
+          ],
+          "scores": {
+            "panel": 0.5847,
+            "consensus": 0.5272,
+            "disagreement": 0.2457,
+            "surprise_bonus": 0.0575,
+            "seat_novelty_judge": 0.8067,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.0875,
+            "seat_contrarian": 0.515,
+            "novelty": 0.82,
+            "surprise": 0.74,
+            "feasibility": 0.62,
+            "clarity": 0.15,
+            "would_click": 0.2,
+            "robustness": 0.28,
+            "originality": 0.82,
+            "quality": 0.35
+          },
+          "composite": 0.5847,
+          "why_novel": "Uses hospital billing codes to auto-generate training examples for AI that learns rare diseases from just a few patient notes. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Meta Learning for Few-Shot Medical Text Classification”). No existing paper combines ICD-hierarchy-derived episode sampling with a measurable encoder-domain-gap score used as a conditional gate for adapter insertion—the catchment-gap gating mechanism as a deployment decision criterion is entirely absent from the given literature. Proposed by the Synthesizer by crossing “ICD Hierarchy as a Free Episode Factory for Few-Shot Clinical Text” with “Hub Relocation Before Node Placement: Adaptive Encoder Re-centering for Few-Shot Clinical NLP via TOD Catchment Correction”. It partly survived the Contrarian's attack (The core gating hypothesis is circular and likely unfalsifiable as specified: the catchment-gap threshold is calibrated on a validation spli). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+              "year": 2024,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Learning to explain is a good biomedical few-shot learner",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/40/10/btae589/7808853",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "topic": "few-shot learning for medical NLP",
+      "swarm_agent": "synthesizer",
+      "synthesized_from": [
+        "ICD Hierarchy as a Free Episode Factory for Few-Shot Clinical Text",
+        "Hub Relocation Before Node Placement: Adaptive Encoder Re-centering for Few-Shot Clinical NLP via TOD Catchment Correction"
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses hospital billing codes to auto-generate training examples for AI that learns rare diseases from just a few patient notes."
+    },
+    {
+      "title": "EHR Structure as Free Labels: No Human Annotation Needed",
+      "motivation": "Clinical notes arrive with rich metadata—section headers like 'Assessment', 'Medications', 'Chief Complaint', note types like 'Discharge Summary' vs 'Radiology Report', and temporal ordering—that implicitly encode semantic categories without a single human label. Borrowing from manufacturing process-log anomaly detection, where machines flag defects by learning normal process signatures rather than labeled defect examples, we can treat EHR structural signals as a zero-cost supervision source to bootstrap few-shot NLP models.",
+      "hypothesis": "A model pre-trained using EHR structural metadata (section headers, note type, timestamp position) as self-supervised labels will match or exceed a 16-shot human-labeled baseline on three clinical NLP tasks (NER, relation extraction, note classification) achieving within 5 F1 points of supervised fine-tuning on MIMIC-III benchmark splits.",
+      "method": "First, parse 100k MIMIC-III notes to extract structural signals: assign pseudo-labels by mapping section headers to semantic roles (e.g., 'Assessment/Plan' → diagnosis language, 'Medications' → drug language) and use note-type × section-position as a contrastive pretraining signal, training a clinical BERT encoder with a section-prediction auxiliary head. Second, evaluate the resulting encoder on three downstream tasks using only 4, 8, and 16 labeled examples per class, comparing against standard clinical BERT fine-tuned with the same shot counts and against [P5]'s KeyClass weak supervision baseline. Third, ablate each structural signal type independently (header only, note-type only, timestamp order only) to isolate contribution, reporting macro-F1 with 95% confidence intervals across five random seeds.",
+      "resources": "MIMIC-III clinical notes (PhysioNet access required, ~2M notes), one 40GB A100 GPU for 72 hours of pretraining, one clinical informaticist to validate section-header-to-semantic-role mapping for 50 header types, standard HuggingFace stack.",
+      "expected_outcome": "The structure-pretrained encoder reaches within 5 F1 points of a 16-shot human-labeled baseline on all three tasks using zero human labels at pretraining time, demonstrating that EHR metadata is a viable free supervision source that reduces annotation burden by at least 80%.",
+      "risk_assessment": "MIMIC section headers are inconsistently used across institutions and note authors, which could make pseudo-labels noisy enough to hurt rather than help; mitigate by filtering to the 50 highest-frequency headers (covering >70% of notes) and applying a confidence threshold that discards ambiguous assignments before pretraining.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "few-shot learning for medical NLP",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Use patient record structure (section headers, note types, timestamps) as free supervision instead of labeled examples",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses built-in labels in medical records like section headers to train AI without human annotation, cutting labeling work by 80%.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "While self-supervised pretraining on clinical text is established, using EHR structural metadata (section headers, note type, temporal position) explicitly as pseudo-label supervision signals for few-shot downstream tasks—rather than just masked language modeling—is a concrete and underexplored twis",
+          "plain_one_liner": "Uses built-in labels in medical records like section headers to train AI without human annotation, cutting labeling work by 80%.",
+          "jargon": [
+            "EHR",
+            "NLP",
+            "NER",
+            "relation extraction",
+            "contrastive pretraining",
+            "BERT",
+            "pseudo-labels",
+            "macro-F1"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "MIMIC-III section headers are highly inconsistent and institution-specific, making reliable pseudo-label extraction noisy enough to undermine the core self-supervision signal without substantial hand-tuned filtering rules.",
+          "objection": "This is largely already done: structure-aware self-supervised pretraining on clinical notes using section headers and note types as auxiliary signals is the core idea behind ClinicalBERT variants and, more directly, work on section-aware clinical language models (e.g., SECTIONED, clinical note structure pretraining). The specific claim that EHR metadata provides 'free labels' sufficient to match a",
+          "kill_test": "Fine-tune stock ClinicalBERT (already pretrained on MIMIC without the proposed structural auxiliary head) at 4, 8, and 16 shots on the same three tasks. If it already lands within 5 F1 points of the 16-shot human-labeled baseline—which is highly probable given ClinicalBERT's MIMIC exposure—the propo",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.577,
+            "consensus": 0.5442,
+            "disagreement": 0.1872,
+            "surprise_bonus": 0.0328,
+            "seats": {
+              "novelty_judge": 0.4383,
+              "feasibility_judge": 0.735,
+              "ux_critic": 0.8,
+              "contrarian": 0.235
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "scores": {
+            "panel": 0.577,
+            "consensus": 0.5442,
+            "disagreement": 0.1872,
+            "surprise_bonus": 0.0328,
+            "seat_novelty_judge": 0.4383,
+            "seat_feasibility_judge": 0.735,
+            "seat_ux_critic": 0.8,
+            "seat_contrarian": 0.235,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.72,
+            "clarity": 0.55,
+            "would_click": 0.65,
+            "robustness": 0.22,
+            "originality": 0.62,
+            "quality": 0.4967
+          },
+          "composite": 0.577,
+          "why_novel": "Uses built-in labels in medical records like section headers to train AI without human annotation, cutting labeling work by 80%. Unchecked: no paper search answered, so the label is the judge's own view. While self-supervised pretraining on clinical text is established, using EHR structural metadata (section headers, note type, temporal position) explicitly as pseudo-label supervision signals for few-shot downstream tasks—rather than just masked language modeling—is a concrete and underexplored twis Proposed by the Explorer. It partly survived the Contrarian's attack (This is largely already done: structure-aware self-supervised pretraining on clinical notes using section headers and note types as auxiliar). The panel split on it; the Contrarian disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "Use patient record structure (section headers, note types, timestamps) as free supervision instead of labeled examples",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.577
+    },
+    {
+      "title": "EHR Section-Header Priors as Voice-Leading Constraints for Few-Shot Clinical NLP",
+      "motivation": "Clinical notes arrive with rich metadata—section headers like 'Assessment', 'Medications', 'Chief Complaint', note types like 'Discharge Summary' vs 'Radiology Report'—that implicitly encode semantic categories without a single human label. Yet few-shot clinical NLP prompts ignore this structural signal entirely, leaving models free to activate inconsistent regions of their output space across prompt orderings. Just as manufacturing anomaly detection learns normal process signatures rather than requiring defect labels, EHR structure provides a free supervisory signal that can anchor and constrain model behavior before any human annotation is applied.",
+      "method": "We operationalize EHR structural metadata as a voice-leading constraint grammar for few-shot prompting. Step 1 (bass-note anchoring): for each target task (medication extraction, diagnosis coding), select the single most prototypical positive and negative example via centroid distance in a clinical BERT embedding space pre-trained with a section-prediction auxiliary head on 100k MIMIC-III notes—ensuring anchor examples are grounded in section-header priors rather than random sampling. Step 2 (interval selection): choose 2–4 boundary-defining examples that span the decision surface, filtered so that each example originates from the section type most semantically aligned with the label (e.g., medication candidates drawn only from 'Medications' or 'Discharge Meds' sections). Step 3 (voice-leading constraint layer): prepend a compact constraint grammar of ≤15 rules derived from SNOMED-CT and the section-header taxonomy to the prompt—rules such as 'do not extract a drug mention unless it appears in a medication-bearing section or is co-referenced to one' and 'resolve ambiguous dosage tokens toward the nearest Medications section anchor'. These rules prune the completion space analogously to voice-leading rules in figured bass. Step 4 (evaluation): test 4-shot prompting with and without the constraint grammar on the n2c2 2018 medication extraction track, measuring label-distribution entropy across 5 prompt orderings and macro-F1.",
+      "hypothesis": "Adding a compact EHR-section-derived constraint grammar (≤15 rules) to a 4-shot clinical prompt will reduce output-space variance (measured as entropy of label distributions across 5 prompt orderings) by at least 30% and improve macro-F1 by at least 4 points absolute on n2c2 2018 medication extraction relative to unconstrained 4-shot prompting with the same anchor examples.",
+      "resources": "MIMIC-III clinical notes (100k subset for section-prediction pretraining), n2c2 2018 medication extraction dataset, a clinical BERT checkpoint, SNOMED-CT ontology for constraint grammar derivation, GPU compute for pretraining (~4× A100 days), standard NLP libraries.",
+      "expected_outcome": "A 4-shot prompting pipeline with EHR-section-derived voice-leading constraints that achieves ≥4 F1-point improvement and ≥30% entropy reduction over the unconstrained baseline on n2c2 medication extraction, demonstrating that free structural metadata can substitute for expensive prompt-engineering heuristics.",
+      "risk_assessment": "MIMIC-III section headers are inconsistently formatted, which may weaken the section-prediction pretraining signal; mitigation is a regex normalization pass over header variants. The constraint grammar may be too restrictive for edge cases (e.g., drug mentions in 'History' sections), requiring a soft-constraint fallback. n2c2 licensing may slow iteration.",
+      "source_strategy": "G",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5748,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 1,
+      "parent_title": "Figured-Bass Voice-Leading Constraints as Few-Shot Prompt Scaffolds for Clinical NLP",
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "lineage_note": "Motivation is inherited from Parent B (EHR structural metadata as free supervisory signal); method and hypothesis are inherited from Parent A (voice-leading constraint grammar, centroid-based anchor selection, entropy-variance metric, n2c2 benchmark); reconciliation replaces Parent A's generic ontology anchor with Parent B's section-header pretraining to ground example selection in EHR structure.",
+        "regen_mode": "genetic_crossover",
+        "parent_a_title": "Figured-Bass Voice-Leading Constraints as Few-Shot Prompt Scaffolds for Clinical NLP",
+        "parent_b_title": "EHR Structure as Free Labels: No Human Annotation Needed",
+        "agents": {
+          "agent": "synthesizer",
+          "round": 1,
+          "rank": 8,
+          "parents": [
+            "Figured-Bass Voice-Leading Constraints as Few-Shot Prompt Scaffolds for Clinical NLP",
+            "EHR Structure as Free Labels: No Human Annotation Needed"
+          ],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+            "year": 2024,
+            "venue": "ResearchGate",
+            "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No existing paper uses EHR section-header taxonomy as a formal constraint grammar (analogized to voice-leading rules) to reduce prompt-ordering variance in few-shot clinical NLP; “Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+          "plain_one_liner": "Uses hospital note section labels like 'Medications' as free clues to help AI extract drugs more consistently, without needing expensive human-labeled training data.",
+          "jargon": [
+            "voice-leading constraints",
+            "figured bass",
+            "EHR",
+            "few-shot",
+            "macro-F1",
+            "entropy",
+            "n2c2",
+            "MIMIC-III"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Pretraining a section-prediction auxiliary head on 100k MIMIC-III notes requires credentialed PhysioNet access plus non-trivial compute and engineering time before the core few-shot experiment can even begin.",
+          "objection": "The core claim—that section-header-derived constraint rules will yield ≥4 F1 points over unconstrained 4-shot prompting on n2c2 2018 medication extraction—is almost certainly killed by the fact that medication extraction in clinical notes is already heavily concentrated in medication-bearing sections, meaning any competent LLM baseline implicitly learns this prior from pretraining on medical text.",
+          "kill_test": "Run the unconstrained 4-shot baseline with GPT-4 or a MIMIC-pretrained clinical LLM on n2c2 2018 medication extraction and measure its section-awareness implicitly: if the model already achieves near-ceiling precision on medication-section mentions without any grammar, the constraint layer adds noth",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5748,
+            "consensus": 0.5249,
+            "disagreement": 0.2219,
+            "surprise_bonus": 0.0499,
+            "seats": {
+              "novelty_judge": 0.75,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.175,
+              "contrarian": 0.515
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "synthesizer",
+          "round": 1,
+          "rank": 8,
+          "parents": [
+            "Figured-Bass Voice-Leading Constraints as Few-Shot Prompt Scaffolds for Clinical NLP",
+            "EHR Structure as Free Labels: No Human Annotation Needed"
+          ],
+          "scores": {
+            "panel": 0.5748,
+            "consensus": 0.5249,
+            "disagreement": 0.2219,
+            "surprise_bonus": 0.0499,
+            "seat_novelty_judge": 0.75,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.175,
+            "seat_contrarian": 0.515,
+            "novelty": 0.72,
+            "surprise": 0.78,
+            "feasibility": 0.62,
+            "clarity": 0.15,
+            "would_click": 0.3,
+            "robustness": 0.28,
+            "originality": 0.72,
+            "quality": 0.35
+          },
+          "composite": 0.5748,
+          "why_novel": "Uses hospital note section labels like 'Medications' as free clues to help AI extract drugs more consistently, without needing expensive human-labeled training data. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models”). No existing paper uses EHR section-header taxonomy as a formal constraint grammar (analogized to voice-leading rules) to reduce prompt-ordering variance in few-shot clinical NLP; “Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models Proposed by the Synthesizer by crossing “Figured-Bass Voice-Leading Constraints as Few-Shot Prompt Scaffolds for Clinical NLP” with “EHR Structure as Free Labels: No Human Annotation Needed”. It partly survived the Contrarian's attack (The core claim—that section-header-derived constraint rules will yield ≥4 F1 points over unconstrained 4-shot prompting on n2c2 2018 medicat). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+              "year": 2024,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Learning to explain is a good biomedical few-shot learner",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/40/10/btae589/7808853",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "topic": "few-shot learning for medical NLP",
+      "swarm_agent": "synthesizer",
+      "synthesized_from": [
+        "Figured-Bass Voice-Leading Constraints as Few-Shot Prompt Scaffolds for Clinical NLP",
+        "EHR Structure as Free Labels: No Human Annotation Needed"
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses hospital note section labels like 'Medications' as free clues to help AI extract drugs more consistently, without needing expensive human-labeled training data."
+    },
+    {
+      "title": "Hub Relocation Before Node Placement: Adaptive Encoder Re-centering for Few-Shot Clinical NLP via TOD Catchment Correction",
+      "motivation": "The TOD analogy exposes a failure mode that existing few-shot medical NLP work largely ignores: prototype heads (nodes) placed around a mis-centered encoder hub (e.g., a general biomedical LM trained on PubMed but applied to rare pediatric oncology clinical notes) will underperform not because of insufficient labeled examples, but because the shared infrastructure is geographically wrong. Urban planners correct this by relocating or adding a secondary hub before zoning new nodes around it — a step that has no direct counterpart in current few-shot NLP pipelines. Porting this 'hub relocation' step could unlock performance on truly rare clinical subdomains without requiring more labeled data.",
+      "method": "Imported mechanism: TOD catchment-area correction via secondary hub insertion. In city planning, when a primary transit hub is poorly positioned relative to a new development zone, planners insert a lightweight secondary hub (e.g., a bus rapid transit depot) that bridges the gap, rather than extending every resident's commute to the original hub. Transplanted into few-shot medical NLP: (1) Measure encoder mis-centering by computing the mean cosine distance between the pretrained encoder's representations of the target subdomain's unlabeled notes and its representations of the data it was originally trained on (a 'catchment gap' score). (2) When the gap exceeds a threshold, insert a lightweight secondary adapter module — a small bottleneck adapter layer trained with masked language modeling on the unlabeled target-subdomain notes (available even without labels, analogous to surveying the new development zone before building) — between the frozen primary encoder and the prototype heads. (3) The adapter acts as the secondary hub: it re-centers the representational space locally without moving the primary encoder, so all subsequent prototype heads (task nodes) are zoned around a hub that is now correctly co-located with the rare subdomain population. (4) The metric-learning loss (the zoning ordinance) is applied only from the adapter output onward, preserving the primary encoder's general capacity while enforcing representational density around the corrected hub. Crucially, the decision of whether and how much to adapt is driven by the catchment gap score rather than by labeled performance, making the re-centering step label-free and principled.",
+      "hypothesis": "For clinical subdomains where the catchment gap score between the pretrained encoder and target unlabeled notes exceeds a measurable threshold, inserting a lightweight secondary adapter hub before prototype-head training will improve 5-shot task accuracy by a statistically significant margin over direct prototype heads on the frozen encoder, while subdomains with low catchment gap will show no significant difference — validating that the mechanism triggers only when hub mis-centering is the actual bottleneck.",
+      "resources": "Pretrained biomedical LMs (e.g., BioBERT, ClinicalBERT, PubMedBERT); at least two rare clinical subdomain corpora with unlabeled notes and small labeled sets (e.g., MIMIC-III filtered to rare ICD codes, pediatric oncology discharge summaries from a collaborating hospital); standard few-shot NLP benchmarks (MedNLI, n2c2 challenge subsets); compute for adapter training (modest: adapters are small); IRB approval or data-use agreements for clinical notes.",
+      "expected_outcome": "A reproducible pipeline that (a) quantifies encoder mis-centering via the catchment gap score, (b) conditionally inserts a secondary adapter hub, and (c) demonstrates that 5-shot and 10-shot F1 on rare clinical subdomain tasks improves by 5–15 percentage points over non-adapted baselines on subdomains with high catchment gap, with near-zero degradation on subdomains with low gap. …",
+      "risk_assessment": "Technical risks: (1) Unlabeled target-domain notes may be too few to meaningfully train even a small adapter, weakening the secondary hub. Mitigation: test minimum corpus size thresholds. (2) The catchment gap score (mean cosine distance) may not reliably predict task performance gains; alternative geometric measures (e.g., Frechet distance in embedding space) should be evaluated. …",
+      "source_strategy": "M",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5594,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "urban planning and city design",
+          "source_structure": "Transit-oriented development (TOD): dense, mixed-use nodes built around transit hubs, connected by sparse but high-capacity corridors to lower-density periphery",
+          "target_counterpart": "Few-shot learning architecture with a rich pretrained encoder (the hub), task-specific prototype heads (the dense nodes), and sparse labeled examples per clinical task (the low-density periphery)",
+          "morphism": "Transit hub → pretrained language model encoder (high-capacity shared infrastructure); TOD node → per-task prototype or prompt template anchored to the encoder; commuter corridor → gradient or attention pathway from labeled examples to shared representations; peripheral low-density zone → rare clinical subdomain with only 1–5 labeled instances; zoning ordinance enforcing mixed-use density → inductive bias (e.g., metric learning loss) that forces the node to remain within the encoder's representational catchment area rather than drifting into task-specific overfitting",
+          "invariant": "Accessibility under scarcity: in TOD, dense nodes remain reachable from sparse periphery because the hub absorbs most travel load; in few-shot medical NLP, rare-label tasks remain solvable because the encoder absorbs most representational load, so the prototype head needs only a tiny labeled 'commute' to reach good generalization. The preserved dynamic is load concentration at a shared hub that de",
+          "risk_of_break": "In TOD, hubs are deliberately co-located with population centers during planning; in few-shot NLP the pretrained encoder was built on general or broad biomedical text and may be systematically mis-centered relative to a highly specialized clinical subdomain (e.g., rare pediatric oncology notes). When the hub is in the wrong location, adding more TOD nodes around it does not fix poor coverage — ana",
+          "confidence": 0.71
+        },
+        "transplanted_mechanism": "TOD catchment-area correction via secondary hub insertion is ported as a label-free adapter pre-insertion step triggered by a measured representational gap between the pretrained encoder and the target clinical subdomain, re-centering the shared infrastructure before prototype heads are trained rather than assuming the hub is already correctly located.",
+        "regen_mode": "analogy",
+        "topic": "few-shot learning for medical NLP",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 9,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No given paper nor standard practice introduces a label-free 'catchment gap' metric to conditionally trigger adapter insertion before prototype-head training, treating encoder mis-centering as a measurable, threshold-gated infrastructure problem rather than a hyperparameter to tune.",
+          "plain_one_liner": "Detects when an AI language model is poorly matched to rare medical records, then inserts a small fix before training, using no extra labels.",
+          "jargon": [
+            "TOD",
+            "catchment gap score",
+            "prototype heads",
+            "encoder hub",
+            "bottleneck adapter",
+            "metric-learning loss",
+            "few-shot",
+            "LM"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Accessing sufficient unlabeled clinical notes from truly rare pediatric oncology subdomains requires IRB approval and data-sharing agreements that can easily consume most of a year's timeline.",
+          "objection": "This is domain-adaptive pretraining (DAPT) with a threshold gate and a transit metaphor stapled on top. Inserting a bottleneck adapter trained with MLM on unlabeled target-domain text before prototype heads is precisely what Gururangan et al. (2020, 'Don't Stop Pretraining') demonstrated at scale, and lightweight adapter variants of the same idea (MAD-X, AdapterHub) are well-established. The 'catc",
+          "kill_test": "Run a direct ablation: (1) frozen encoder + prototype heads, (2) proposed catchment-gap-triggered adapter + prototype heads, (3) always-on adapter + prototype heads (no gap threshold), (4) simple continued MLM pretraining of the full encoder on the same unlabeled notes + prototype heads. If conditio",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.5594,
+            "consensus": 0.4994,
+            "disagreement": 0.2535,
+            "surprise_bonus": 0.0601,
+            "seats": {
+              "novelty_judge": 0.8533,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.2708,
+              "contrarian": 0.1108
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 9,
+          "parents": [],
+          "scores": {
+            "panel": 0.5594,
+            "consensus": 0.4994,
+            "disagreement": 0.2535,
+            "surprise_bonus": 0.0601,
+            "seat_novelty_judge": 0.8533,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.2708,
+            "seat_contrarian": 0.1108,
+            "novelty": 0.82,
+            "surprise": 0.76,
+            "feasibility": 0.62,
+            "clarity": 0.2,
+            "would_click": 0.3,
+            "robustness": 0.18,
+            "originality": 0.82,
+            "quality": 0.3333
+          },
+          "composite": 0.5594,
+          "why_novel": "Detects when an AI language model is poorly matched to rare medical records, then inserts a small fix before training, using no extra labels. Unchecked: no paper search answered, so the label is the judge's own view. No given paper nor standard practice introduces a label-free 'catchment gap' metric to conditionally trigger adapter insertion before prototype-head training, treating encoder mis-centering as a measurable, threshold-gated infrastructure problem rather than a hyperparameter to tune. Proposed by the Analogist. It partly survived the Contrarian's attack (This is domain-adaptive pretraining (DAPT) with a threshold gate and a transit metaphor stapled on top. Inserting a bottleneck adapter train). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+              "year": 2024,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Learning to explain is a good biomedical few-shot learner",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/40/10/btae589/7808853",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Detects when an AI language model is poorly matched to rare medical records, then inserts a small fix before training, using no extra labels."
+    },
+    {
+      "title": "Clinical Guideline Scaffolds as Hard-Coded Prompts for Low-Data Medical NLP",
+      "motivation": "In low-data regimes, learned prompt tuning can overfit to noise or drift away from clinically safe outputs, whereas authoritative guidelines like AHA or WHO protocols encode exactly the constraints clinicians trust. Borrowing from statutory rule templates in legal NLP—where fixed rule structures dramatically cut labeled data requirements—hard-coded guideline scaffolds could anchor LLM generation to verified clinical logic without any prompt training examples.",
+      "hypothesis": "A system using hard-coded AHA/WHO guideline scaffolds as prompt structure will match or exceed the F1 score of learned soft-prompt tuning (e.g., prefix tuning with 100 labeled examples) on at least three clinical NLP tasks (diagnosis coding, triage classification, medication extraction) by ≥3 F1 points at the 5-shot and 10-shot settings, while reducing clinically unsafe outputs (protocol violations) by ≥20% as judged by a clinician panel.",
+      "method": "First, parse three major clinical guideline documents (AHA heart failure protocol, WHO ICD-11 coding rules, NIH drug interaction guidelines) into structured slot-filling prompt templates using a rule-extraction pipeline, producing a library of ~50 scaffold templates per guideline. Second, run controlled few-shot experiments on MIMIC-III clinical notes and the n2c2 shared task datasets, comparing: (a) baseline GPT-4 zero/few-shot, (b) soft prefix tuning [P2], (c) guideline-scaffold prompting with the same k shots inserted into the slots, measuring macro-F1 and protocol-violation rate. Third, conduct ablations removing individual guideline clauses to identify which constraint types drive gains, and have two board-certified clinicians rate 200 sampled outputs for safety and coherence on a 5-point Likert scale.",
+      "resources": "Data: MIMIC-III (PhysioNet access), n2c2 2018/2022 datasets, publicly available AHA/WHO/NIH guideline PDFs. Compute: 4× A100 GPUs for fine-tuning experiments plus GPT-4 API budget (~$2,000). People: one NLP researcher, one clinical informaticist for guideline parsing, two clinician annotators for safety rating (10 hours each).",
+      "expected_outcome": "Guideline-scaffold prompts outperform learned soft prompts in the 5- and 10-shot regimes on at least two of three tasks, with measurably fewer protocol-violating outputs, demonstrating that symbolic clinical knowledge is a stronger inductive bias than data-learned prompt vectors when labeled data is scarce.",
+      "risk_assessment": "Main risk: clinical guidelines are written for human interpretation and may not parse cleanly into slot-filling templates, leading to brittle or overly rigid scaffolds that hurt performance on edge cases. Control: include a fallback 'open slot' in each scaffold that allows free-form model completion for inputs that match no guideline clause, and measure coverage rate of the scaffold library before committing to full experiments.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "few-shot learning for medical NLP",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Replace learned prompt tuning with symbolic clinical guidelines (e.g., AHA, WHO protocols) as hard-coded prompt scaffolds that constrain generation in low-data regimes",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Using official medical rulebooks as rigid AI prompt templates to safely classify diagnoses with very few training examples, instead of letting AI learn its own prompts.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 10,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No given paper uses parsed clinical guideline documents as hard-coded slot-filling prompt scaffolds to replace learned soft prompts in few-shot medical NLP, though the general idea of structured/symbolic priors for prompting is known in other domains.",
+          "plain_one_liner": "Using official medical rulebooks as rigid AI prompt templates to safely classify diagnoses with very few training examples, instead of letting AI learn its own prompts.",
+          "jargon": [
+            "hard-coded prompts",
+            "low-data regimes",
+            "prompt tuning",
+            "soft-prompt tuning",
+            "prefix tuning",
+            "F1 score",
+            "scaffold templates",
+            "slot-filling"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Parsing AHA/WHO/NIH guideline documents into clean, machine-usable slot-filling templates is a labor-intensive manual engineering task that could consume most of the project timeline before any experiments begin.",
+          "objection": "The core claim collapses on the parsing assumption: clinical guidelines like AHA heart failure protocols are written in discursive, exception-laden prose designed for expert human judgment, not slot-filling. A rule-extraction pipeline that converts ~150 pages of nuanced clinical logic into ~50 rigid templates per guideline will either (a) lose so much semantic content that the scaffolds add no use",
+          "kill_test": "Run a two-cell experiment on one task (e.g., triage classification on n2c2): Cell A uses the full scaffold-template system; Cell B uses a single GPT-4 system prompt containing a plain-English summary of the same AHA/WHO guideline clauses, with the same k-shot examples appended. If Cell B matches or ",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5118,
+            "consensus": 0.4875,
+            "disagreement": 0.1385,
+            "surprise_bonus": 0.0243,
+            "seats": {
+              "novelty_judge": 0.4383,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.5333,
+              "contrarian": 0.515
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 10,
+          "parents": [],
+          "scores": {
+            "panel": 0.5118,
+            "consensus": 0.4875,
+            "disagreement": 0.1385,
+            "surprise_bonus": 0.0243,
+            "seat_novelty_judge": 0.4383,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.5333,
+            "seat_contrarian": 0.515,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.62,
+            "clarity": 0.35,
+            "would_click": 0.45,
+            "robustness": 0.28,
+            "originality": 0.62,
+            "quality": 0.4167
+          },
+          "composite": 0.5118,
+          "why_novel": "Using official medical rulebooks as rigid AI prompt templates to safely classify diagnoses with very few training examples, instead of letting AI learn its own prompts. Unchecked: no paper search answered, so the label is the judge's own view. No given paper uses parsed clinical guideline documents as hard-coded slot-filling prompt scaffolds to replace learned soft prompts in few-shot medical NLP, though the general idea of structured/symbolic priors for prompting is known in other domains. Proposed by the Explorer. It partly survived the Contrarian's attack (The core claim collapses on the parsing assumption: clinical guidelines like AHA heart failure protocols are written in discursive, exceptio).",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "Replace learned prompt tuning with symbolic clinical guidelines (e.g., AHA, WHO protocols) as hard-coded prompt scaffolds that constrain generation in low-data regimes",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Few-shot learning for medical text: A systematic review",
+              "year": 2022,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/360261240_Few-shot_learning_for_medical_text_A_systematic_review",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Ontology-driven weak supervision for clinical entity classification in electronic health records",
+              "year": 2021,
+              "venue": "Nature Communications",
+              "url": "https://www.nature.com/articles/s41467-021-22328-4",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5118
+    },
+    {
+      "title": "Geometry-Calibrated Few-Shot Medical NLP: Separating Representation Boldness from Confidence Conservatism via Support-Set Conformal Inference",
+      "motivation": "Rare diseases, novel pathogens, and low-resource clinical settings structurally cannot produce large labeled corpora, yet deploying uncalibrated few-shot models in these settings risks silent errors with life-altering consequences. A system that is simultaneously few-shot capable and reliably calibrated would transform medical AI from a data-rich luxury into a general clinical tool, enabling safe deployment in exactly the scenarios where it is most needed.",
+      "method": "Resolution mechanism: TEMPORAL AND FUNCTIONAL SEPARATION — the representation-learning objective and the confidence-estimation objective are trained with different loss surfaces, different data regimes, and operate at different inference time stages, so each force is satisfied in its own domain without compromising the other. Concretely: (1) BACKBONE PHASE — fine-tune a large biomedical language model (e.g., BioMedLM or PubMedBERT) using prototypical episode training across many synthetic few-shot tasks drawn from existing medical NLP datasets (MIMIC-III notes, MedMentions, i2b2). The backbone is trained aggressively for high-entropy exploration: it uses label-smoothed cross-entropy and mixup augmentation to encourage broad, diffuse representations that generalize across episodes. No calibration constraint is imposed here. (2) GEOMETRY-AWARE CONFORMAL CALIBRATION LAYER — at inference time, given a K-shot support set S = {(x_i, y_i)}, compute per-class prototype embeddings and, critically, estimate the intrinsic geometry of S: (a) intra-class variance (spread of support embeddings around each prototype), (b) inter-class margin (minimum cosine distance between prototypes), and (c) embedding density relative to pre-training corpus neighbors (retrieved via FAISS index over a reference embedding bank). These three geometry statistics define a nonconformity score function: a query point's nonconformity score is its distance to the nearest prototype normalized by the local intra-class spread, penalized when inter-class margin is small or when the query lies in low-density pre-training space. (3) CONFORMAL PREDICTION SET CONSTRUCTION — apply split conformal prediction using the support set itself as the calibration set (leave-one-out over support examples), producing prediction sets with finite-sample marginal coverage guarantees at a user-specified alpha (e.g., 90% coverage). …",
+      "hypothesis": "A few-shot medical NLP model equipped with support-set conformal calibration will achieve (a) competitive few-shot accuracy (within 3 percentage points of an uncalibrated prototypical network baseline) on rare-disease entity recognition and clinical NLI benchmarks, while (b) producing prediction sets with empirically verified coverage >= nominal 1-alpha on held-out episodes, and (c) issuing abstentions at a significantly higher rate on out-of-distribution queries (novel pathogen notes) than on in-distribution queries — all without requiring any additional labeled calibration data beyond the K-shot support set.",
+      "resources": "Compute: 4x A100 GPUs for backbone episodic training (~2 weeks). Data: MIMIC-III (PhysioNet credentialed access), MedMentions, i2b2 2010/2012 NER datasets for episode construction; COVID-19 clinical notes as OOD test bed. Software: HuggingFace Transformers, FAISS, the MAPIE conformal prediction library. Personnel: 1 ML researcher, 1 clinical NLP specialist for annotation of abstention-worthy cases.",
+      "expected_outcome": "Primary: demonstration that coverage guarantees hold empirically (measured as fraction of true labels falling inside prediction sets across 1000 sampled episodes) at 90% and 95% nominal levels, with prediction set size correlating with support-set geometry quality. Secondary: abstention rate on novel-pathogen notes >= 2x abstention rate on matched in-distribution notes, with no statistically significant accuracy drop vs. uncalibrated baseline on standard benchmarks.",
+      "risk_assessment": "Main risk: leave-one-out conformal calibration on K=5 support examples may produce overly conservative (wide) prediction sets because the calibration set is tiny — mitigated by using adaptive conformal scores (RAPS) that are known to be efficient under small calibration sets. Second risk: the geometry statistics may not reliably detect all OOD queries if the backbone collapses embeddings — mitigated by including the pre-training density penalty via FAISS neighbor retrieval. …",
+      "source_strategy": "C",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.4728,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "contradiction_resolved": {
+          "statement": "We want models that generalize from very few labeled medical examples AND we want those models to be reliably calibrated and safe enough for clinical use, but these two properties are in fundamental conflict.",
+          "forces_a": "Few-shot generalization requires the model to leverage broad, diffuse prior knowledge from pre-training, making confident extrapolations from sparse signals — rewarding high-entropy, exploratory repre",
+          "forces_b": "Clinical safety requires the model to know what it does not know — expressing calibrated uncertainty, refusing to extrapolate beyond evidence, and producing conservative outputs precisely when trainin",
+          "why_it_matters": "A model that is simultaneously few-shot capable and well-calibrated would unlock deployment in rare-disease NLP, low-resource clinical settings, and novel pathogen scenarios where labeled data is structurally unavailable, transforming medical AI from a data-rich luxury to a general tool.",
+          "resolution_hint": "Break it by separating the representation-learning objective from the confidence-estimation objective: train a few-shot backbone freely, then attach a conformal prediction or evidential deep learning layer that is calibrated not on held-out labels but on the geometry of the support set itself, so un",
+          "severity": 0.92
+        },
+        "resolution_mechanism": "The backbone is freed to train for maximum few-shot generalization with no calibration constraint, while a separate conformal prediction layer — calibrated solely on the geometric structure of the K-shot support set itself, requiring no additional labeled data — provides finite-sample coverage guarantees at inference time, so boldness and conservatism operate in fully separated functional stages r",
+        "regen_mode": "contradiction_driven",
+        "topic": "few-shot learning for medical NLP",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Meta Learning for Few-Shot Medical Text Classification",
+            "year": 2022,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/html/2212.01552.pdf",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No given paper combines support-set geometry statistics (intra-class variance, inter-class margin, pre-training density) with leave-one-out conformal prediction to produce finite-sample coverage guarantees in few-shot medical NLP — the conformal calibration layer applied directly to the K-shot suppo",
+          "plain_one_liner": "A medical AI that learns from very few examples and honestly admits when it is unsure, reducing dangerous silent errors in rare-disease settings.",
+          "jargon": [
+            "conformal inference",
+            "nonconformity score",
+            "prototypical network",
+            "intra-class variance",
+            "inter-class margin",
+            "FAISS",
+            "RAPS",
+            "mixup augmentation"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Leave-one-out conformal calibration on K=5 support examples is statistically fragile and likely produces prediction sets too wide to be clinically useful, and validating coverage across 1000 episodes on rare-disease benchmarks requires careful episode construction that may not be straightforward wit",
+          "objection": "The core calibration claim is mathematically undermined by its own setup: split conformal prediction requires exchangeability between calibration and test points, but using the K-shot support set (K=5) as the calibration set violates this assumption when the query distribution shifts — precisely the OOD/novel-pathogen scenario the paper most wants to handle. With only 5 calibration points, the con",
+          "kill_test": "Run the proposed system at K=5 with nominal alpha=0.10 (90% coverage) and alpha=0.05 (95% coverage) across 1000 episodes on MedMentions NER; measure (a) average prediction set size and (b) whether the two alpha levels produce statistically distinguishable prediction set sizes. If prediction sets are",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.4728,
+            "consensus": 0.4283,
+            "disagreement": 0.2162,
+            "surprise_bonus": 0.0444,
+            "seats": {
+              "novelty_judge": 0.6342,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.175,
+              "contrarian": 0.235
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "scores": {
+            "panel": 0.4728,
+            "consensus": 0.4283,
+            "disagreement": 0.2162,
+            "surprise_bonus": 0.0444,
+            "seat_novelty_judge": 0.6342,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.175,
+            "seat_contrarian": 0.235,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.62,
+            "clarity": 0.15,
+            "would_click": 0.3,
+            "robustness": 0.22,
+            "originality": 0.72,
+            "quality": 0.33
+          },
+          "composite": 0.4728,
+          "why_novel": "A medical AI that learns from very few examples and honestly admits when it is unsure, reducing dangerous silent errors in rare-disease settings. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Meta Learning for Few-Shot Medical Text Classification”). No given paper combines support-set geometry statistics (intra-class variance, inter-class margin, pre-training density) with leave-one-out conformal prediction to produce finite-sample coverage guarantees in few-shot medical NLP — the conformal calibration layer applied directly to the K-shot suppo Proposed by the Analogist. It partly survived the Contrarian's attack (The core calibration claim is mathematically undermined by its own setup: split conformal prediction requires exchangeability between calibr). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "A Systematic Review of Few-Shot Learning in Medical Imaging",
+              "year": 2023,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2309.11433",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-shot learning for medical text: A systematic review",
+              "year": 2022,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/360261240_Few-shot_learning_for_medical_text_A_systematic_review",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-shot Learning for Named Entity Recognition in Medical Text",
+              "year": 2018,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/abs/1811.05468",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-Shot Learning for Medical Image Segmentation Using 3D U-Net and Model-Agnostic Meta-Learning (MAML)",
+              "year": 2023,
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11202447/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "contradiction",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A medical AI that learns from very few examples and honestly admits when it is unsure, reducing dangerous silent errors in rare-disease settings."
+    },
+    {
+      "title": "Discriminative vs Generative Few-Shot Clinical NLP: Head-to-Head Benchmark",
+      "motivation": "Clinicians and NLP engineers choosing a few-shot system need to know whether similarity-based or generative explanation-driven models work better, but no study has compared them on identical data splits. Resolving this contradiction would directly guide system selection for real clinical deployments.",
+      "hypothesis": "Generative LLM-based few-shot learning (LetEx) will outperform SNN-based approaches by at least 5 F1 points in the 5-shot regime on clinical text classification, but SNNs will close the gap or surpass LetEx in the 1-shot regime due to lower variance.",
+      "method": "Implement PT-SNN, SOE-SNN, and LetEx using their published configurations and evaluate all three on at least two clinical classification datasets (MIMIC-III ICD coding and a clinical note section task) under 1-shot, 5-shot, and 10-shot settings with five random seed runs each. Report mean F1, accuracy, and variance across seeds for each method and shot level. Conduct paired significance tests (Wilcoxon) to determine statistically reliable winners per regime.",
+      "resources": "MIMIC-III clinical notes (requires PhysioNet credentialing), one GPU node with at least 40 GB VRAM for generative models, one NLP researcher and one clinician for label verification, approximately 2 weeks of compute time.",
+      "expected_outcome": "A clear performance ranking across shot regimes that informs practitioners which architecture class to deploy, plus a public benchmark suite for future few-shot clinical NLP comparisons.",
+      "risk_assessment": "Reproducing LetEx requires access to a large LLM and may be compute-intensive; mitigate by using a smaller open-source LLM variant and reporting results at multiple model scales.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "moderate",
+      "topic": "few-shot learning for medical NLP",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "contradiction",
+        "gap": "Siamese neural networks and generative LLM-based approaches both claim to be effective for few-shot clinical NLP, but it is unclear which paradigm achieves better performance on the same clinical text classification benchmarks.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "SNN-based approaches (PT-SNN and SOE-SNN) achieve strong few-shot performance on clinical text classification tasks.",
+            "paper": {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "LetEx, a multi-task generative approach using LLM reasoning explanations, enhances few-shot biomedical NLP learning and outperforms discriminative baselines.",
+            "paper": {
+              "title": "Learning to explain is a good biomedical few-shot learner",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/40/10/btae589/7808853",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Evaluate PT-SNN, SOE-SNN, and LetEx on the same held-out clinical text classification datasets (e.g., MIMIC-III discharge summaries) under identical 1-shot, 5-shot, and 10-shot conditions, measuring F1 and accuracy to determine which paradigm dominates across shot regimes.",
+        "idea_title": "Discriminative vs Generative Few-Shot Clinical NLP: Head-to-Head Benchmark"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests two AI approaches for learning from few medical examples to see which works better in real hospital settings.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+            "year": 2023,
+            "venue": "JMIR AI",
+            "url": "https://ai.jmir.org/2023/1/e44293",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "This is a benchmark comparison study that combines existing methods (PT-SNN, SOE-SNN from “Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks” (2023) and LetEx from “Learning to explain is a good biomedical few-shot learner” (2024)) on shared clinical datasets, ",
+          "plain_one_liner": "Tests two AI approaches for learning from few medical examples to see which works better in real hospital settings.",
+          "jargon": [
+            "few-shot",
+            "discriminative",
+            "generative",
+            "NLP",
+            "SNN",
+            "LetEx",
+            "F1",
+            "LLM"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "MIMIC-III requires credentialed PhysioNet access and a DUA, which can take weeks to months and may block the team from starting the core experiment promptly.",
+          "objection": "This is a benchmark paper whose central contribution is a head-to-head comparison, but the hypothesis is already directionally pre-answered by the source papers themselves: “Learning to explain is a good biomedical few-shot learner” (2024) demonstrates LetEx superiority on biomedical tasks and “Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks” (2023) demonst",
+          "kill_test": "Run both method families on a single held-out clinical dataset neither paper used (e.g., n2c2 2018 ADE), with identical preprocessing and a fixed LLM backbone. If the performance gap between LetEx and the best SNN is within noise (< 2 F1, non-significant by Wilcoxon) across all shot regimes, the hyp",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.3714,
+            "consensus": 0.362,
+            "disagreement": 0.1579,
+            "surprise_bonus": 0.0095,
+            "seats": {
+              "novelty_judge": 0.1417,
+              "feasibility_judge": 0.4975,
+              "ux_critic": 0.425,
+              "contrarian": 0.515
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "feasibility_judge"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "contradiction",
+            "gap": "Siamese neural networks and generative LLM-based approaches both claim to be effective for few-shot clinical NLP, but it is unclear which paradigm achieves better performance on the same clinical text classification benchmarks.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "SNN-based approaches (PT-SNN and SOE-SNN) achieve strong few-shot performance on clinical text classification tasks.",
+                "paper": {
+                  "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+                  "year": 2023,
+                  "venue": "JMIR AI",
+                  "url": "https://ai.jmir.org/2023/1/e44293",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "LetEx, a multi-task generative approach using LLM reasoning explanations, enhances few-shot biomedical NLP learning and outperforms discriminative baselines.",
+                "paper": {
+                  "title": "Learning to explain is a good biomedical few-shot learner",
+                  "year": 2024,
+                  "venue": "Bioinformatics",
+                  "url": "https://academic.oup.com/bioinformatics/article/40/10/btae589/7808853",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Evaluate PT-SNN, SOE-SNN, and LetEx on the same held-out clinical text classification datasets (e.g., MIMIC-III discharge summaries) under identical 1-shot, 5-shot, and 10-shot conditions, measuring F1 and accuracy to determine which paradigm dominates across shot regimes.",
+            "idea_title": "Discriminative vs Generative Few-Shot Clinical NLP: Head-to-Head Benchmark"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "scores": {
+            "panel": 0.3714,
+            "consensus": 0.362,
+            "disagreement": 0.1579,
+            "surprise_bonus": 0.0095,
+            "seat_novelty_judge": 0.1417,
+            "seat_feasibility_judge": 0.4975,
+            "seat_ux_critic": 0.425,
+            "seat_contrarian": 0.515,
+            "novelty": 0.25,
+            "surprise": 0.15,
+            "feasibility": 0.62,
+            "clarity": 0.3,
+            "would_click": 0.4,
+            "robustness": 0.28,
+            "originality": 0.25,
+            "quality": 0.4
+          },
+          "composite": 0.3714,
+          "why_novel": "Tests two AI approaches for learning from few medical examples to see which works better in real hospital settings. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks”). This is a benchmark comparison study that combines existing methods (PT-SNN, SOE-SNN from “Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks” (2023) and LetEx from “Learning to explain is a good biomedical few-shot learner” (2024)) on shared clinical datasets,  Proposed by the Gap Miner from the gap: Siamese neural networks and generative LLM-based approaches both claim to be effective for few-shot clinical NLP, but it is unclear which paradigm achieves better performance on the same clinical text classification benchmarks.. It partly survived the Contrarian's attack (This is a benchmark paper whose central contribution is a head-to-head comparison, but the hypothesis is already directionally pre-answered ). The panel split on it; the Feasibility Judge disagreed most.",
+          "topic": "few-shot learning for medical NLP",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Few-Shot Learning for Clinical Natural Language Processing Using Siamese Neural Networks",
+              "year": 2023,
+              "venue": "JMIR AI",
+              "url": "https://ai.jmir.org/2023/1/e44293",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Dynamic few-shot prompting for clinical note section classification using lightweight, open-source large language models",
+              "year": 2024,
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/392368366_Dynamic_few-shot_prompting_for_clinical_note_section_classification_using_lightweight_open-source_large_language_models",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Learning to explain is a good biomedical few-shot learner",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/40/10/btae589/7808853",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Meta Learning for Few-Shot Medical Text Classification",
+              "year": 2022,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2212.01552.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.3714
+    }
+  ],
+  "config": {
+    "n_angles": 4,
+    "n_gaps": 3,
+    "n_analogy": 2,
+    "n_triz": 2,
+    "rounds": 1,
+    "keep": 12,
+    "method_top_k": 3,
+    "synth_pairs": 2,
+    "seeds_kept": 6,
+    "lit_tool": true,
+    "lit_live": null,
+    "lit_web_budget": 3,
+    "papers_max": 10,
+    "seat_weights": null,
+    "surprise_weight": 0.15,
+    "kill_severity": 0.85,
+    "dedupe_threshold": 0.8,
+    "max_workers": 8,
+    "stage_timeout_s": 300.0,
+    "seed": null,
+    "skill_dir": null,
+    "output_language": ""
+  },
+  "llm_calls": 74,
+  "cost_usd": 0.732,
+  "elapsed_s": 226.0,
+  "pruned": [],
+  "literature": [],
+  "skill_stats": {
+    "explorer": {
+      "skill": "explorer",
+      "requested": 5,
+      "produced": 4,
+      "kept": 4,
+      "mean_composite": 0.5888,
+      "best_composite": 0.6767,
+      "elapsed_s": 12.08,
+      "error": null
+    },
+    "gap_miner": {
+      "skill": "gap_miner",
+      "requested": 3,
+      "produced": 3,
+      "kept": 3,
+      "mean_composite": 0.4672,
+      "best_composite": 0.5281,
+      "elapsed_s": 44.9,
+      "error": null
+    },
+    "analogist": {
+      "skill": "analogist",
+      "requested": 4,
+      "produced": 4,
+      "kept": 3,
+      "mean_composite": 0.498,
+      "best_composite": 0.6147,
+      "elapsed_s": 171.07,
+      "error": null
+    },
+    "contrarian": {
+      "skill": "contrarian",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.47,
+      "error": null
+    },
+    "novelty_judge": {
+      "skill": "novelty_judge",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.47,
+      "error": null
+    },
+    "feasibility_judge": {
+      "skill": "feasibility_judge",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.47,
+      "error": null
+    },
+    "ux_critic": {
+      "skill": "ux_critic",
+      "requested": 13,
+      "produced": 13,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.47,
+      "error": null
+    },
+    "method_designer": {
+      "skill": "method_designer",
+      "requested": 3,
+      "produced": 3,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 29.05,
+      "error": null
+    },
+    "synthesizer": {
+      "skill": "synthesizer",
+      "requested": 2,
+      "produced": 2,
+      "kept": 2,
+      "mean_composite": 0.5797,
+      "best_composite": 0.5847,
+      "elapsed_s": 26.44,
+      "error": null
+    }
+  },
+  "events": [
+    {
+      "t": 0.0,
+      "phase": "start",
+      "msg": "9 novelty agents on “few-shot learning for medical NLP”",
+      "agents": [
+        "explorer",
+        "gap_miner",
+        "analogist",
+        "contrarian",
+        "novelty_judge",
+        "feasibility_judge",
+        "ux_critic",
+        "method_designer",
+        "synthesizer"
+      ],
+      "rounds": 1
+    },
+    {
+      "t": 0.0,
+      "phase": "explore",
+      "msg": "Round 1: Explorer mapping angles"
+    },
+    {
+      "t": 35.25,
+      "phase": "literature",
+      "msg": "Found 10 paper(s) for the scouts to read",
+      "n": 10
+    },
+    {
+      "t": 35.25,
+      "phase": "scout",
+      "msg": "Round 1: 7 scout task(s) running"
+    },
+    {
+      "t": 124.6,
+      "phase": "gaps",
+      "msg": "Gap Miner found 3 gap(s), 3 backed by papers"
+    },
+    {
+      "t": 124.6,
+      "phase": "scout",
+      "msg": "Round 1: 11 new idea(s)",
+      "n": 11
+    },
+    {
+      "t": 124.6,
+      "phase": "panel",
+      "msg": "Round 1: panel of 4 seats judging 11 idea(s)"
+    },
+    {
+      "t": 196.93,
+      "phase": "synthesize",
+      "msg": "Synthesizer crossed 2 winner(s) with losing ideas"
+    },
+    {
+      "t": 196.93,
+      "phase": "map",
+      "msg": "Round 1: map covers 19% of 21 cells; 5 losing idea(s) kept as seeds"
+    },
+    {
+      "t": 196.93,
+      "phase": "methods",
+      "msg": "Method Designer writing routes for the top 3"
+    },
+    {
+      "t": 225.99,
+      "phase": "done",
+      "msg": "12 ranked idea(s) from 9 agents in 226s",
+      "kept": 12,
+      "llm_calls": 74
+    }
+  ]
+}

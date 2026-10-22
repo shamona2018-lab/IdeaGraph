@@ -1,0 +1,2265 @@
+{
+  "topic": "personal tutoring with small language models",
+  "arm": "agents",
+  "ideas": [
+    {
+      "title": "Teaching Students Using the Tutor's Own Confident Mistakes",
+      "motivation": "Small language models deployed on-device [P6] will inevitably produce confident wrong answers; current tutoring design treats these as failures to suppress rather than as structured learning opportunities. Immunology shows that a controlled, labeled exposure to something wrong (a weakened pathogen) produces stronger immunity than no exposure at all — the same logic should apply to misconception inoculation in learners.",
+      "hypothesis": "Students who receive tutoring sessions where the SLM's high-confidence errors are surfaced, labeled, and collaboratively corrected will score at least 15 percentage points higher on a delayed misconception-detection test than students who receive sessions where errors are silently filtered out, measured over a 4-week curriculum in one STEM domain.",
+      "method": "First, run a target SLM (e.g., a 1–3B parameter model from [P2]'s benchmark set) across a domain question bank and collect every answer where model confidence (softmax top-token probability) exceeds 0.85 but the answer is factually wrong — these become the 'vaccine corpus'. Second, randomly assign 60 students to two conditions: Control receives standard tutoring with errors filtered by a rule-based checker, Treatment receives the same tutoring but when a vaccine-corpus error is triggered the interface flags it explicitly and asks the student to find the flaw before the correct answer is shown. Third, administer a blinded misconception-detection posttest at 2 days and 4 weeks after the curriculum to measure retention of correct mental models.",
+      "resources": "Data: a domain question bank of ~500 items with ground-truth answers and worked solutions (can be drawn from open physics or CS datasets matching [P3] and [P2] domains); Compute: one consumer GPU to run inference and collect confidence scores for the vaccine corpus pre-study; People: 60 students (undergraduate intro course), two instructors to validate the vaccine corpus for factual correctness, one UX developer to build the flagging interface on top of an existing SLM tutoring scaffold.",
+      "expected_outcome": "The Treatment group shows ≥15 pp gain on misconception-detection at 4-week follow-up; secondary outcome is that Treatment students ask more clarifying questions during sessions (logged automatically), indicating deeper engagement rather than passive consumption of correct answers.",
+      "risk_assessment": "Main risk: surfacing wrong answers could increase student confusion or reduce trust in the system enough to lower overall learning. Control by (a) requiring human-validated vaccine items only, (b) always showing the correct resolution within the same interaction turn, and (c) monitoring session-dropout rates — if dropout exceeds 20% in Treatment the flagging protocol is revised mid-study.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "personal tutoring with small language models",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Use the model's confident wrong answers as the primary teaching signal, not its correct ones",
+      "method_routes": [
+        {
+          "name": "Live Classroom Randomized Trial",
+          "approach": "Recruit 60 students from an existing STEM course and randomly assign them to tutor with or without the error-flagging interface over 4 weeks. Run the SLM on a pre-built question bank, human-validate the high-confidence wrong answers before the study starts, and deliver sessions through a lightweight web app that logs every interaction.",
+          "data_needed": "A domain question bank (can be built from OpenStax or Khan Academy open content, which exists publicly); SLM confidence scores collected by running a 1-3B model locally; human expert labels on flagged errors (must be collected fresh, roughly 2-4 hours of expert time per 100 items).",
+          "main_risk": "Recruitment and retention: 60 students willing to commit to 4 weeks of structured tutoring sessions is hard to secure, and dropout asymmetry between conditions would invalidate the comparison.",
+          "first_experiment": "In week 1, run the SLM over 200 domain questions and count how many exceed 0.85 confidence while being factually wrong. A yield of at least 20 validated vaccine items is the signal that the corpus is large enough to sustain a 4-week curriculum without repetition fatigue.",
+          "trade_off": "This route produces the highest-validity causal evidence because randomization controls for confounders, but it is the slowest and most expensive route and requires institutional ethics approval before any student touches the system."
+        },
+        {
+          "name": "Synthetic Learner Simulation Study",
+          "approach": "Instead of recruiting students, simulate learner responses using a second language model prompted to play the role of a student at a specified knowledge level. Run hundreds of simulated tutoring sessions with and without error-flagging and measure whether the simulated student's answers on follow-up questions improve more in the treatment condition.",
+          "data_needed": "A capable general-purpose language model to act as the simulated student (GPT-4 or an open model such as Mistral-7B, both publicly accessible); the same SLM vaccine corpus described in the main method; a scripted misconception-detection posttest that can be administered as a prompt.",
+          "main_risk": "The simulated student may not reproduce the confusion, trust erosion, or engagement patterns of real learners, making the results uninformative about actual human outcomes.",
+          "first_experiment": "In week 1, run 50 simulated sessions per condition and measure whether the simulated student's posttest score (fraction of misconception items answered correctly) is at least 10 percentage points higher in the treatment condition. This number is the proxy signal before any human study is attempted.",
+          "trade_off": "This route is cheap, fast, and requires no ethics approval, allowing rapid iteration on flagging interface design; it gives up external validity entirely because simulated students are not real students, so findings must be confirmed with humans before deployment."
+        },
+        {
+          "name": "Reanalysis of Existing Error-Exposure Data",
+          "approach": "Search published datasets from prior intelligent tutoring system studies for conditions where students were shown incorrect worked examples or buggy solutions, and meta-analyze whether those conditions produced better misconception-detection outcomes than correct-only conditions. Map those findings onto the SLM error-flagging hypothesis to estimate expected effect size before running any new exper",
+          "data_needed": "Published datasets and effect sizes from intelligent tutoring system research, particularly studies using erroneous examples (a body of literature exists, e.g., work by Siegler on contrasting cases and Adams et al. on erroneous examples in physics tutors); these are available in journal supplements and the DataShop repository hosted by Carnegie Mellon University.",
+          "main_risk": "Existing studies may not isolate the specific variable of interest — high-confidence AI errors labeled in real time — so the analogy to SLM tutoring may be too loose to produce a reliable effect-size estimate.",
+          "first_experiment": "In week 1, screen at least 30 papers from the intelligent tutoring system literature and extract effect sizes for any erroneous-example condition versus correct-only control. A median effect size of Cohen's d greater than 0.4 across at least 8 studies would be the signal that the immunization hypothesis has enough prior support to justify a full human trial.",
+          "trade_off": "This route is the fastest and cheapest and requires no new data collection or ethics approval; it gives up the ability to test the SLM-specific mechanism (high-confidence labeling, collaborative correction) and can only bound the plausibility of the hypothesis rather than test it directly."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses an AI tutor's own confident wrong answers as teaching moments, turning mistakes into exercises that help students spot errors themselves.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No existing work deliberately harvests a small language model's high-confidence errors as a structured 'vaccine corpus' to inoculate students against misconceptions rather than simply suppressing those errors.",
+          "plain_one_liner": "Uses an AI tutor's own confident wrong answers as teaching moments, turning mistakes into exercises that help students spot errors themselves.",
+          "jargon": [
+            "SLM",
+            "on-device",
+            "softmax top-token probability",
+            "vaccine corpus",
+            "misconception inoculation",
+            "pp",
+            "1–3B parameter model"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "low",
+          "blocker": "Recruiting 60 students and obtaining IRB approval for an educational intervention that deliberately exposes learners to labeled wrong answers will take months and may constrain timeline significantly.",
+          "objection": "The immunology analogy is decorative, not mechanistic. The actual learning mechanism being invoked is 'errorful generation' or 'hypercorrection effect' from cognitive psychology, and that literature (Butterfield & Metcalfe 2001; Kornell et al. 2009) already shows the effect is real but highly contingent: it requires learners to have committed to the wrong answer themselves before correction, not m",
+          "kill_test": "Run a 2×2 pilot (n=20 per cell) crossing source-of-error (SLM error vs. student's own prior error elicited by pre-test) × flagging (labeled vs. silent). If the SLM-error condition does not outperform the silent-filter control but the student-own-error condition does, the core mechanism is falsified ",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.7846,
+            "consensus": 0.736,
+            "disagreement": 0.2027,
+            "surprise_bonus": 0.0486,
+            "seats": {
+              "novelty_judge": 0.7636,
+              "feasibility_judge": 0.7918,
+              "ux_critic": 0.8045,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [
+            {
+              "name": "Live Classroom Randomized Trial",
+              "approach": "Recruit 60 students from an existing STEM course and randomly assign them to tutor with or without the error-flagging interface over 4 weeks. Run the SLM on a pre-built question bank, human-validate the high-confidence wrong answers before the study starts, and deliver sessions through a lightweight web app that logs every interaction.",
+              "data_needed": "A domain question bank (can be built from OpenStax or Khan Academy open content, which exists publicly); SLM confidence scores collected by running a 1-3B model locally; human expert labels on flagged errors (must be collected fresh, roughly 2-4 hours of expert time per 100 items).",
+              "main_risk": "Recruitment and retention: 60 students willing to commit to 4 weeks of structured tutoring sessions is hard to secure, and dropout asymmetry between conditions would invalidate the comparison.",
+              "first_experiment": "In week 1, run the SLM over 200 domain questions and count how many exceed 0.85 confidence while being factually wrong. A yield of at least 20 validated vaccine items is the signal that the corpus is large enough to sustain a 4-week curriculum without repetition fatigue.",
+              "trade_off": "This route produces the highest-validity causal evidence because randomization controls for confounders, but it is the slowest and most expensive route and requires institutional ethics approval before any student touches the system."
+            },
+            {
+              "name": "Synthetic Learner Simulation Study",
+              "approach": "Instead of recruiting students, simulate learner responses using a second language model prompted to play the role of a student at a specified knowledge level. Run hundreds of simulated tutoring sessions with and without error-flagging and measure whether the simulated student's answers on follow-up questions improve more in the treatment condition.",
+              "data_needed": "A capable general-purpose language model to act as the simulated student (GPT-4 or an open model such as Mistral-7B, both publicly accessible); the same SLM vaccine corpus described in the main method; a scripted misconception-detection posttest that can be administered as a prompt.",
+              "main_risk": "The simulated student may not reproduce the confusion, trust erosion, or engagement patterns of real learners, making the results uninformative about actual human outcomes.",
+              "first_experiment": "In week 1, run 50 simulated sessions per condition and measure whether the simulated student's posttest score (fraction of misconception items answered correctly) is at least 10 percentage points higher in the treatment condition. This number is the proxy signal before any human study is attempted.",
+              "trade_off": "This route is cheap, fast, and requires no ethics approval, allowing rapid iteration on flagging interface design; it gives up external validity entirely because simulated students are not real students, so findings must be confirmed with humans before deployment."
+            },
+            {
+              "name": "Reanalysis of Existing Error-Exposure Data",
+              "approach": "Search published datasets from prior intelligent tutoring system studies for conditions where students were shown incorrect worked examples or buggy solutions, and meta-analyze whether those conditions produced better misconception-detection outcomes than correct-only conditions. Map those findings onto the SLM error-flagging hypothesis to estimate expected effect size before running any new exper",
+              "data_needed": "Published datasets and effect sizes from intelligent tutoring system research, particularly studies using erroneous examples (a body of literature exists, e.g., work by Siegler on contrasting cases and Adams et al. on erroneous examples in physics tutors); these are available in journal supplements and the DataShop repository hosted by Carnegie Mellon University.",
+              "main_risk": "Existing studies may not isolate the specific variable of interest — high-confidence AI errors labeled in real time — so the analogy to SLM tutoring may be too loose to produce a reliable effect-size estimate.",
+              "first_experiment": "In week 1, screen at least 30 papers from the intelligent tutoring system literature and extract effect sizes for any erroneous-example condition versus correct-only control. A median effect size of Cohen's d greater than 0.4 across at least 8 studies would be the signal that the immunization hypothesis has enough prior support to justify a full human trial.",
+              "trade_off": "This route is the fastest and cheapest and requires no new data collection or ethics approval; it gives up the ability to test the SLM-specific mechanism (high-confidence labeling, collaborative correction) and can only bound the plausibility of the hypothesis rather than test it directly."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "scores": {
+            "panel": 0.7846,
+            "consensus": 0.736,
+            "disagreement": 0.2027,
+            "surprise_bonus": 0.0486,
+            "seat_novelty_judge": 0.7636,
+            "seat_feasibility_judge": 0.7918,
+            "seat_ux_critic": 0.8045,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.82,
+            "surprise": 0.78,
+            "feasibility": 0.72,
+            "clarity": 0.62,
+            "would_click": 0.78,
+            "robustness": 0.28,
+            "originality": 0.82,
+            "quality": 0.54
+          },
+          "composite": 0.7846,
+          "why_novel": "Uses an AI tutor's own confident wrong answers as teaching moments, turning mistakes into exercises that help students spot errors themselves. Unchecked: no paper search answered, so the label is the judge's own view. No existing work deliberately harvests a small language model's high-confidence errors as a structured 'vaccine corpus' to inoculate students against misconceptions rather than simply suppressing those errors. Proposed by the Explorer. It partly survived the Contrarian's attack (The immunology analogy is decorative, not mechanistic. The actual learning mechanism being invoked is 'errorful generation' or 'hypercorrect). The panel split on it; the Contrarian disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "Use the model's confident wrong answers as the primary teaching signal, not its correct ones",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.7846
+    },
+    {
+      "title": "Per-Student LoRA Diffs Stored as Git-Style Error Deltas",
+      "motivation": "Current personalized tutoring systems either retrain a full model per student (expensive) or use a single shared model (not truly personal). Borrowing Git's diff-only storage, we can keep a tiny per-student adapter that encodes only what that student gets wrong, leaving the base model untouched and shared.",
+      "hypothesis": "Storing per-student LoRA adapters trained exclusively on each student's error history will occupy less than 2 MB per student while improving that student's next-problem accuracy by at least 12 percentage points over a frozen shared base model, measured on a held-out error set after 20 tutoring sessions.",
+      "method": "Deploy a shared 1–3B parameter base SLM (e.g., Phi-2 or TinyLlama) fine-tuned on a standard curriculum. For each student, maintain a LoRA adapter (rank 4–8) updated only on problems the student answered incorrectly, using the Online-SDFT approach from [P6] to prevent catastrophic forgetting. After 20 sessions, compare per-student adapter accuracy on a held-out personal error set against three baselines: frozen base model, a single shared fine-tuned model, and full per-student fine-tuning.",
+      "resources": "Dataset: ASSISTments 2009–2015 student response logs (~400k interactions across ~15k students) for realistic error histories. Compute: 2× A100 GPUs for base model training; adapter updates run on CPU/edge hardware to simulate on-device use. People: one ML engineer, one education researcher to validate problem taxonomy.",
+      "expected_outcome": "Per-student adapters average under 2 MB storage (vs. ~2 GB for a full per-student model), achieve ≥12 pp accuracy gain over the shared base, and match within 5 pp of full per-student fine-tuning, demonstrating that error-diff storage is a Pareto-efficient personalization strategy.",
+      "risk_assessment": "Students with sparse error histories (fewer than 50 errors) may produce undertrained adapters that overfit to noise. Control by setting a minimum error-count threshold before adapter activation and falling back to the shared base model below that threshold; evaluate adapter quality separately for sparse vs. dense-history cohorts.",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "topic": "personal tutoring with small language models",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Compress a personal tutoring model per student by storing only the delta between a base model and that student's error history",
+      "method_routes": [
+        {
+          "name": "Replay Existing Student Error Logs",
+          "approach": "Mine a publicly available intelligent tutoring dataset (such as ASSISTments or Junyi Academy) to extract per-student wrong-answer histories, then simulate the LoRA adapter training offline without deploying any live system. This lets you test storage size and accuracy gains on real student data within days.",
+          "data_needed": "Per-student problem attempt logs with correct/incorrect labels; ASSISTments 2009-2010 skill-builder dataset is public and contains roughly 400,000 students with error sequences.",
+          "main_risk": "Existing logs lack the actual answer text or model-generated explanations needed to fine-tune a language model, only recording right/wrong on multiple-choice items, making LoRA training targets thin.",
+          "first_experiment": "Select 200 students with at least 50 errors each, train rank-4 LoRA adapters on 80% of each student's errors, and measure accuracy on the held-out 20%; a mean gain of 8 percentage points over the frozen base in this offline simulation counts as a signal.",
+          "trade_off": "Fast and free with no IRB or deployment needed, but the data may not match the open-ended question format the hypothesis assumes, so results may underestimate real gains."
+        },
+        {
+          "name": "Live Classroom Pilot Deployment",
+          "approach": "Partner with a school or online tutoring platform to deploy the shared base model (Phi-2 or TinyLlama) as an active tutor for real students over 6-8 weeks, collecting errors in real time and training per-student LoRA adapters after each session. Accuracy is measured on held-out problems drawn from each student's personal weak topics.",
+          "data_needed": "Live student interaction logs generated during the pilot; does not exist yet and requires IRB approval, school partnership, and a working deployment stack.",
+          "main_risk": "Recruiting enough students with at least 20 sessions each within a reasonable timeline is hard; dropout and irregular attendance may leave most students below the 50-error threshold needed for a valid adapter.",
+          "first_experiment": "In the first two weeks, instrument the logging pipeline and run a dry-run with 10 volunteer adult learners doing math drills; confirm that adapter files stay under 2 MB each and that at least 6 of 10 participants accumulate 30+ errors, validating the data-density assumption.",
+          "trade_off": "Produces the most ecologically valid evidence and directly tests the deployment scenario, but is slow, expensive, and vulnerable to real-world messiness that pure simulation avoids."
+        },
+        {
+          "name": "Synthetic Error Distribution Simulation",
+          "approach": "Generate synthetic per-student error histories by sampling from a parameterized student-knowledge model (such as Bayesian Knowledge Tracing), then use those synthetic wrong answers to train LoRA adapters on a small language model and measure accuracy recovery. This lets you sweep across error-history sizes and adapter ranks in a controlled grid without any real students.",
+          "data_needed": "A small language model (Phi-2 weights are public), a BKT simulator (open-source implementations exist, e.g., pyBKT), and a question-answer dataset for a narrow domain such as middle-school algebra (available from Khan Academy or OpenStax).",
+          "main_risk": "Synthetic error patterns may be too clean and structured compared to real student mistakes, causing the adapter to look better than it would in practice and making the 12-percentage-point threshold meaningless.",
+          "first_experiment": "In two weeks, run a 5x5 grid varying error-history length (20, 50, 100, 200, 500 errors) and LoRA rank (2, 4, 8, 16, 32) across 50 synthetic students each; a clear elbow in the accuracy-vs-history-size curve at or below 50 errors counts as a signal that the sparse-history threshold is real.",
+          "trade_off": "Cheapest and most controllable route, enabling rapid hyperparameter search, but synthetic data cannot validate that the approach works on the messy, idiosyncratic errors real students make."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Saves a tiny personal file per student tracking only their mistakes, so an AI tutor improves for them without rebuilding the whole system.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "The specific framing of per-student LoRA adapters trained exclusively on error histories as 'git-style diffs' over a shared base model is a novel combination, though LoRA personalization and error-driven fine-tuning are individually known concepts.",
+          "plain_one_liner": "Saves a tiny personal file per student tracking only their mistakes, so an AI tutor improves for them without rebuilding the whole system.",
+          "jargon": [
+            "LoRA",
+            "LoRA adapters",
+            "Git-Style",
+            "Error Deltas",
+            "SLM",
+            "Phi-2",
+            "TinyLlama",
+            "Online-SDFT"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "low",
+          "blocker": "Recruiting enough real students to accumulate 20 sessions of error history per student within a year is the hardest logistical constraint, since synthetic error data may not reflect genuine misconception patterns.",
+          "objection": "The 12 percentage-point gain threshold is almost certainly unachievable through adapter fine-tuning on error history alone, because a student's held-out error set is drawn from the same distribution as the training errors—meaning the adapter is essentially memorizing a small, noisy personal error corpus rather than learning a generalizable student model. With rank-4 LoRA on a 1–3B model trained on",
+          "kill_test": "Train per-student LoRA adapters on each student's error history, then evaluate on two held-out sets: (A) paraphrased versions of the same errors the adapter trained on, and (B) genuinely novel errors from the same student on unseen problems. If the adapter shows large gains on (A) but near-zero gain",
+          "survives": "maybe",
+          "severity": 0.75,
+          "panel": {
+            "panel": 0.6232,
+            "consensus": 0.5849,
+            "disagreement": 0.1865,
+            "surprise_bonus": 0.0383,
+            "seats": {
+              "novelty_judge": 0.5925,
+              "feasibility_judge": 0.7918,
+              "ux_critic": 0.5227,
+              "contrarian": 0.375
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [
+            {
+              "name": "Replay Existing Student Error Logs",
+              "approach": "Mine a publicly available intelligent tutoring dataset (such as ASSISTments or Junyi Academy) to extract per-student wrong-answer histories, then simulate the LoRA adapter training offline without deploying any live system. This lets you test storage size and accuracy gains on real student data within days.",
+              "data_needed": "Per-student problem attempt logs with correct/incorrect labels; ASSISTments 2009-2010 skill-builder dataset is public and contains roughly 400,000 students with error sequences.",
+              "main_risk": "Existing logs lack the actual answer text or model-generated explanations needed to fine-tune a language model, only recording right/wrong on multiple-choice items, making LoRA training targets thin.",
+              "first_experiment": "Select 200 students with at least 50 errors each, train rank-4 LoRA adapters on 80% of each student's errors, and measure accuracy on the held-out 20%; a mean gain of 8 percentage points over the frozen base in this offline simulation counts as a signal.",
+              "trade_off": "Fast and free with no IRB or deployment needed, but the data may not match the open-ended question format the hypothesis assumes, so results may underestimate real gains."
+            },
+            {
+              "name": "Live Classroom Pilot Deployment",
+              "approach": "Partner with a school or online tutoring platform to deploy the shared base model (Phi-2 or TinyLlama) as an active tutor for real students over 6-8 weeks, collecting errors in real time and training per-student LoRA adapters after each session. Accuracy is measured on held-out problems drawn from each student's personal weak topics.",
+              "data_needed": "Live student interaction logs generated during the pilot; does not exist yet and requires IRB approval, school partnership, and a working deployment stack.",
+              "main_risk": "Recruiting enough students with at least 20 sessions each within a reasonable timeline is hard; dropout and irregular attendance may leave most students below the 50-error threshold needed for a valid adapter.",
+              "first_experiment": "In the first two weeks, instrument the logging pipeline and run a dry-run with 10 volunteer adult learners doing math drills; confirm that adapter files stay under 2 MB each and that at least 6 of 10 participants accumulate 30+ errors, validating the data-density assumption.",
+              "trade_off": "Produces the most ecologically valid evidence and directly tests the deployment scenario, but is slow, expensive, and vulnerable to real-world messiness that pure simulation avoids."
+            },
+            {
+              "name": "Synthetic Error Distribution Simulation",
+              "approach": "Generate synthetic per-student error histories by sampling from a parameterized student-knowledge model (such as Bayesian Knowledge Tracing), then use those synthetic wrong answers to train LoRA adapters on a small language model and measure accuracy recovery. This lets you sweep across error-history sizes and adapter ranks in a controlled grid without any real students.",
+              "data_needed": "A small language model (Phi-2 weights are public), a BKT simulator (open-source implementations exist, e.g., pyBKT), and a question-answer dataset for a narrow domain such as middle-school algebra (available from Khan Academy or OpenStax).",
+              "main_risk": "Synthetic error patterns may be too clean and structured compared to real student mistakes, causing the adapter to look better than it would in practice and making the 12-percentage-point threshold meaningless.",
+              "first_experiment": "In two weeks, run a 5x5 grid varying error-history length (20, 50, 100, 200, 500 errors) and LoRA rank (2, 4, 8, 16, 32) across 50 synthetic students each; a clear elbow in the accuracy-vs-history-size curve at or below 50 errors counts as a signal that the sparse-history threshold is real.",
+              "trade_off": "Cheapest and most controllable route, enabling rapid hyperparameter search, but synthetic data cannot validate that the approach works on the messy, idiosyncratic errors real students make."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "scores": {
+            "panel": 0.6232,
+            "consensus": 0.5849,
+            "disagreement": 0.1865,
+            "surprise_bonus": 0.0383,
+            "seat_novelty_judge": 0.5925,
+            "seat_feasibility_judge": 0.7918,
+            "seat_ux_critic": 0.5227,
+            "seat_contrarian": 0.375,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.72,
+            "clarity": 0.45,
+            "would_click": 0.55,
+            "robustness": 0.25,
+            "originality": 0.72,
+            "quality": 0.4733
+          },
+          "composite": 0.6232,
+          "why_novel": "Saves a tiny personal file per student tracking only their mistakes, so an AI tutor improves for them without rebuilding the whole system. Unchecked: no paper search answered, so the label is the judge's own view. The specific framing of per-student LoRA adapters trained exclusively on error histories as 'git-style diffs' over a shared base model is a novel combination, though LoRA personalization and error-driven fine-tuning are individually known concepts. Proposed by the Explorer. It partly survived the Contrarian's attack (The 12 percentage-point gain threshold is almost certainly unachievable through adapter fine-tuning on error history alone, because a studen). The panel split on it; the Contrarian disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "Compress a personal tutoring model per student by storing only the delta between a base model and that student's error history",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.6232
+    },
+    {
+      "title": "On-Device Sub-1B Tutor That Learns From Each Student Session",
+      "motivation": "Millions of students in low-bandwidth or privacy-sensitive settings cannot rely on cloud AI, yet no one has shown a sub-1B model can match cloud tutors on a narrow subject after per-student on-device adaptation. [P2] shows model family and training data matter more than raw size, and [P6] shows LoRA-based self-distillation enables continual on-device fine-tuning without server contact, making this combination newly feasible.",
+      "hypothesis": "A 0.5B-parameter model fine-tuned on a single high-school physics curriculum and continuously adapted on-device with Online-SDFT will reach ≥80% of GPT-4-level Socratic dialogue quality (measured by a blinded rubric on 200 student turns) while running at ≥5 tokens/second on a 2022 mid-range Android phone (Snapdragon 778G, 6 GB RAM).",
+      "method": "Step 1: Fine-tune Qwen-0.5B on the OpenStax Physics textbook plus 10,000 Socratic dialogue pairs distilled from GPT-4 to create the base subject model. Step 2: Deploy on a Snapdragon 778G device with Online-SDFT [P6] active so each student session generates new LoRA adapter updates locally; run a 4-week study with 60 high-school physics students split across on-device adapted model, static on-device model, and GPT-4 cloud baseline. Step 3: Score all tutor turns with a blinded rubric (hint quality, misconception detection, follow-up coherence) and measure physics pre/post test gain, tokens-per-second, and battery draw.",
+      "resources": "Data: OpenStax Physics corpus (~800 pages), 10k GPT-4-generated Socratic pairs (≈$150 in API cost), student interaction logs. Compute: one A100 for initial fine-tuning (~8 GPU-hours); on-device inference needs no server. People: one ML engineer for quantization and ONNX export, one education researcher to design rubric and run student study, IRB approval for minors.",
+      "expected_outcome": "The on-device adapted model scores ≥80% of GPT-4 rubric quality after 2 weeks of per-student adaptation, runs at ≥5 tok/s, uses <300 mAh per 30-minute session, and produces measurable physics learning gains (Cohen's d ≥ 0.4) comparable to the cloud baseline, demonstrating that subject-narrow on-device tutoring is viable without cloud dependency.",
+      "risk_assessment": "Main risk: 0.5B model produces factually wrong physics explanations that reinforce misconceptions, which a rubric score alone may not catch. Control: add a deterministic physics equation checker (SymPy) as a post-filter that blocks any numerically incorrect answer before it reaches the student, and include a weekly teacher review of flagged turns.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "personal tutoring with small language models",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Run the tutor entirely on the student's device using a sub-1B parameter model fine-tuned on a single subject",
+      "method_routes": [
+        {
+          "name": "Cheap Fast Curriculum Distillation",
+          "approach": "Use GPT-4 to generate 10,000 Socratic dialogue pairs from the free OpenStax High School Physics textbook, then fine-tune Qwen-0.5B on those pairs in a single overnight run on a rented GPU. Deploy the static model on one Android device and measure rubric scores against GPT-4 on 200 pre-recorded student turns before any on-device adaptation begins.",
+          "data_needed": "OpenStax High School Physics textbook (free, openly licensed, exists at openstax.org); 10,000 GPT-4-generated Socratic dialogue pairs (must be generated, cost roughly $50-100 at current API rates); 200 pre-recorded student turns for evaluation (must be collected or scripted).",
+          "main_risk": "The distilled dialogues are too clean and do not reflect real student misconceptions, so the fine-tuned model learns polished tutoring that breaks down on messy real inputs.",
+          "first_experiment": "Fine-tune Qwen-0.5B on the distilled pairs and score it with the blinded rubric on 50 pre-recorded student turns; a rubric score above 60% of GPT-4 level on those 50 turns is the signal that the base model is worth deploying.",
+          "trade_off": "This route is fast and cheap (under $200 total) and gives a clean baseline before any adaptation, but it skips on-device learning entirely and will not show whether per-student adaptation adds value."
+        },
+        {
+          "name": "Live Student Adaptation Trial",
+          "approach": "Run the full 4-week study with 60 real high-school physics students split across three arms: on-device adapted model, static on-device model, and GPT-4 cloud baseline, with Online-SDFT LoRA updates running locally after every session. Measure rubric quality, physics pre/post test gain, tokens-per-second, and battery draw across all arms.",
+          "data_needed": "60 recruited high-school physics students and parental consent (does not yet exist, requires IRB approval); a validated physics pre/post test (can adapt from existing FMCE or CSEM instruments, which are publicly available); Snapdragon 778G devices (must be procured or borrowed); Online-SDFT implementation compatible with Qwen-0.5B (must be built).",
+          "main_risk": "IRB approval and student recruitment take longer than expected, compressing the study timeline and reducing statistical power, or student dropout leaves arms unbalanced.",
+          "first_experiment": "In the first two weeks, run a technical pilot with five students (or lab members acting as students) to confirm the on-device LoRA update completes within 60 seconds per session and that tokens-per-second stays above 5 on the target device; both numbers must hold before full recruitment begins.",
+          "trade_off": "This route produces the most externally valid evidence and directly tests the core hypothesis with real learners, but it is the slowest and most expensive route and depends on institutional approvals that could stall the project."
+        },
+        {
+          "name": "Simulation-Based Adaptation Benchmark",
+          "approach": "Build a synthetic student simulator using a separate language model prompted to behave like a high-school student with specific misconceptions drawn from physics education research, then run thousands of simulated tutoring sessions to measure how rubric scores change as the on-device LoRA adapter accumulates updates. This replaces real students with a controllable, repeatable benchmark that can be",
+          "data_needed": "A catalog of documented high-school physics misconceptions (exists in published physics education research, e.g., from the Physics Education Research community); a second language model to act as the student simulator (can use an open model such as Mistral-7B on a rented GPU); the Online-SDFT adapter update code (must be implemented).",
+          "main_risk": "The synthetic student simulator does not produce realistic enough inputs, so rubric score improvements in simulation do not transfer to real students and the results are misleading.",
+          "first_experiment": "Run 500 simulated sessions with five distinct misconception profiles and plot rubric score versus session count for the adapting model versus the static model; a statistically significant upward trend (p < 0.05) in rubric score for the adapting model by session 100 is the signal.",
+          "trade_off": "This route requires no IRB approval, runs at low cost, and allows rapid iteration on the adaptation algorithm, but it cannot confirm that gains on synthetic students translate to real learning outcomes, which is ultimately what the hypothesis requires."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "A tiny AI tutor runs entirely on your phone, learns from each student, and needs no internet—never done before at this small size.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "DeepFusion: Accelerating MoE Training via Federated Knowledge Distillation from Heterogeneous Edge Devices",
+            "year": 2026,
+            "venue": "Open MIND 2026",
+            "url": "https://arxiv.org/abs/2602.14301",
+            "source": "seed",
+            "via": "offline_index"
+          },
+          "why_new": "No existing paper combines a sub-1B subject-narrow model with continuous on-device LoRA adaptation specifically for Socratic tutoring, benchmarked against GPT-4 quality on real students without any server contact.",
+          "plain_one_liner": "A tiny AI tutor runs entirely on your phone, learns from each student, and needs no internet—never done before at this small size.",
+          "jargon": [
+            "sub-1B",
+            "LoRA",
+            "self-distillation",
+            "Online-SDFT",
+            "Socratic dialogue",
+            "Snapdragon 778G",
+            "LoRA adapter",
+            "Cohen's d"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Recruiting 60 high-school physics students and obtaining IRB approval for a 4-week on-device study with minors is the hardest logistical step and will likely consume most of the timeline.",
+          "objection": "The 80%-of-GPT-4 quality threshold after on-device adaptation is almost certainly unachievable for a 0.5B model on open-ended Socratic dialogue in physics, regardless of LoRA fine-tuning. “CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming” (2026) shows that even well-trained small models fall far short of larger models on tutoring quality metrics, and the gap i",
+          "kill_test": "Run the base Qwen-0.5B model (before any on-device adaptation) against GPT-4 on the 200-turn blinded rubric immediately after Step 1 fine-tuning. If the static fine-tuned model scores below 65% of GPT-4 quality, on-device adaptation from sparse student sessions cannot plausibly close the remaining g",
+          "survives": "maybe",
+          "severity": 0.75,
+          "panel": {
+            "panel": 0.609,
+            "consensus": 0.5734,
+            "disagreement": 0.1734,
+            "surprise_bonus": 0.0356,
+            "seats": {
+              "novelty_judge": 0.5925,
+              "feasibility_judge": 0.5827,
+              "ux_critic": 0.7266,
+              "contrarian": 0.375
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [
+            {
+              "name": "Cheap Fast Curriculum Distillation",
+              "approach": "Use GPT-4 to generate 10,000 Socratic dialogue pairs from the free OpenStax High School Physics textbook, then fine-tune Qwen-0.5B on those pairs in a single overnight run on a rented GPU. Deploy the static model on one Android device and measure rubric scores against GPT-4 on 200 pre-recorded student turns before any on-device adaptation begins.",
+              "data_needed": "OpenStax High School Physics textbook (free, openly licensed, exists at openstax.org); 10,000 GPT-4-generated Socratic dialogue pairs (must be generated, cost roughly $50-100 at current API rates); 200 pre-recorded student turns for evaluation (must be collected or scripted).",
+              "main_risk": "The distilled dialogues are too clean and do not reflect real student misconceptions, so the fine-tuned model learns polished tutoring that breaks down on messy real inputs.",
+              "first_experiment": "Fine-tune Qwen-0.5B on the distilled pairs and score it with the blinded rubric on 50 pre-recorded student turns; a rubric score above 60% of GPT-4 level on those 50 turns is the signal that the base model is worth deploying.",
+              "trade_off": "This route is fast and cheap (under $200 total) and gives a clean baseline before any adaptation, but it skips on-device learning entirely and will not show whether per-student adaptation adds value."
+            },
+            {
+              "name": "Live Student Adaptation Trial",
+              "approach": "Run the full 4-week study with 60 real high-school physics students split across three arms: on-device adapted model, static on-device model, and GPT-4 cloud baseline, with Online-SDFT LoRA updates running locally after every session. Measure rubric quality, physics pre/post test gain, tokens-per-second, and battery draw across all arms.",
+              "data_needed": "60 recruited high-school physics students and parental consent (does not yet exist, requires IRB approval); a validated physics pre/post test (can adapt from existing FMCE or CSEM instruments, which are publicly available); Snapdragon 778G devices (must be procured or borrowed); Online-SDFT implementation compatible with Qwen-0.5B (must be built).",
+              "main_risk": "IRB approval and student recruitment take longer than expected, compressing the study timeline and reducing statistical power, or student dropout leaves arms unbalanced.",
+              "first_experiment": "In the first two weeks, run a technical pilot with five students (or lab members acting as students) to confirm the on-device LoRA update completes within 60 seconds per session and that tokens-per-second stays above 5 on the target device; both numbers must hold before full recruitment begins.",
+              "trade_off": "This route produces the most externally valid evidence and directly tests the core hypothesis with real learners, but it is the slowest and most expensive route and depends on institutional approvals that could stall the project."
+            },
+            {
+              "name": "Simulation-Based Adaptation Benchmark",
+              "approach": "Build a synthetic student simulator using a separate language model prompted to behave like a high-school student with specific misconceptions drawn from physics education research, then run thousands of simulated tutoring sessions to measure how rubric scores change as the on-device LoRA adapter accumulates updates. This replaces real students with a controllable, repeatable benchmark that can be",
+              "data_needed": "A catalog of documented high-school physics misconceptions (exists in published physics education research, e.g., from the Physics Education Research community); a second language model to act as the student simulator (can use an open model such as Mistral-7B on a rented GPU); the Online-SDFT adapter update code (must be implemented).",
+              "main_risk": "The synthetic student simulator does not produce realistic enough inputs, so rubric score improvements in simulation do not transfer to real students and the results are misleading.",
+              "first_experiment": "Run 500 simulated sessions with five distinct misconception profiles and plot rubric score versus session count for the adapting model versus the static model; a statistically significant upward trend (p < 0.05) in rubric score for the adapting model by session 100 is the signal.",
+              "trade_off": "This route requires no IRB approval, runs at low cost, and allows rapid iteration on the adaptation algorithm, but it cannot confirm that gains on synthetic students translate to real learning outcomes, which is ultimately what the hypothesis requires."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "scores": {
+            "panel": 0.609,
+            "consensus": 0.5734,
+            "disagreement": 0.1734,
+            "surprise_bonus": 0.0356,
+            "seat_novelty_judge": 0.5925,
+            "seat_feasibility_judge": 0.5827,
+            "seat_ux_critic": 0.7266,
+            "seat_contrarian": 0.375,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.62,
+            "clarity": 0.55,
+            "would_click": 0.72,
+            "robustness": 0.25,
+            "originality": 0.72,
+            "quality": 0.4733
+          },
+          "composite": 0.609,
+          "why_novel": "A tiny AI tutor runs entirely on your phone, learns from each student, and needs no internet—never done before at this small size. Unchecked: no paper search answered, so the label is the judge's own view (closest: “DeepFusion: Accelerating MoE Training via Federated Knowledge Distillation from Heterogeneous Edge Devices”). No existing paper combines a sub-1B subject-narrow model with continuous on-device LoRA adaptation specifically for Socratic tutoring, benchmarked against GPT-4 quality on real students without any server contact. Proposed by the Explorer. It partly survived the Contrarian's attack (The 80%-of-GPT-4 quality threshold after on-device adaptation is almost certainly unachievable for a 0.5B model on open-ended Socratic dialo). The panel split on it; the Contrarian disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "Run the tutor entirely on the student's device using a sub-1B parameter model fine-tuned on a single subject",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Catching The Correct Answer Trap: Characterising AI Tutor Blind Spots When Analysing Student Reasoning",
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2605.23925",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "DeepFusion: Accelerating MoE Training via Federated Knowledge Distillation from Heterogeneous Edge Devices",
+              "year": 2026,
+              "venue": "Open MIND 2026",
+              "url": "https://arxiv.org/abs/2602.14301",
+              "source": "seed",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.609
+    },
+    {
+      "title": "Tissot's Indicatrix for Small Tutoring Models: Local Distortion Maps of Fine-Tuned LLM Capability",
+      "motivation": "When a large language model is distilled or fine-tuned into a small tutoring model, capability degradation is not uniform — some topics, reasoning styles, or grade-level demands suffer far more than others. Currently, practitioners discover these blind spots only through downstream failure. Cartography solved the analogous problem centuries ago: Tissot's indicatrix places a tiny circle at every point on the globe; after projection, each circle deforms into an ellipse whose shape and area encode exactly how much distortion occurs locally and in which direction. Porting this mechanism gives us a principled, pre-deployment audit tool that makes distortion explicit, spatial, and actionable rather than surprising.",
+      "method": "The imported mechanism is the Tissot indicatrix: a dense grid of local probe sets that, after transformation, reveal the shape and magnitude of distortion at every point in the knowledge space. Concretely: (1) Define a 'knowledge manifold' for the teacher model by embedding a large, taxonomically structured probe set (topics × reasoning types × grade levels × pedagogical styles) using the teacher's own representations, producing a reference geometry analogous to the globe. (2) Fine-tune or distill the teacher into a small tutoring model targeting a specific learner profile (e.g., 5th-grade math, Socratic style). (3) Run the same probe set through the small model. (4) At each local region of the taxonomy, compute a 'distortion ellipse': the ratio of accuracy/fluency preserved vs. degraded, and the principal axes of degradation (e.g., loses multi-step reasoning faster than vocabulary). (5) Aggregate these into a 'capability distortion map' — a visual and queryable artifact that shows, before classroom deployment, exactly which pedagogical properties are well-preserved and which are sacrificed. The map is constructed using a locally-linear approximation of capability change, analogous to the differential geometry underlying Tissot's construction.",
+      "hypothesis": "A fine-tuning recipe that explicitly optimizes to minimize maximum local distortion (minimax over the Tissot-analog ellipses) across the targeted learner profile will produce small tutoring models with more uniform and predictable capability profiles than recipes optimized only for aggregate benchmark accuracy, as measured by lower variance in per-topic student learning gains in a controlled tutoring study.",
+      "resources": "One frontier teacher model (open weights, e.g., 70B-class); one or more small model architectures (1B–7B); a structured probe benchmark spanning at least 5 subjects × 4 reasoning types × 3 grade bands × 3 pedagogical styles (~500–2000 probe items, partially drawn from existing benchmarks and partially constructed); compute for multiple fine-tuning runs; a small-scale human tutoring evaluation with student volunteers (n~60–120) to measure learning gains per topic.",
+      "expected_outcome": "A reusable 'distortion map' methodology and open-source tooling that (a) produces pre-deployment capability maps for any teacher→student model pair, (b) demonstrates that minimax-distortion fine-tuning outperforms standard fine-tuning on per-topic variance of student learning gains, and (c) provides practitioners with an interpretable audit artifact — analogous to a map legend — specifying which learner needs the small model reliably serves and which it does not.",
+      "risk_assessment": "Primary analogy failure: in cartography, the globe is a fixed, perfectly known object, so distortion introduced by projection is precisely attributable. Here, the teacher model is itself incomplete and inconsistent, so 'distortion' conflates teacher error with compression error — the indicatrix measures deviation from the teacher, not from ground truth. Mitigation: use human-expert-labeled ground truth for a subset of probes to separate the two error sources. …",
+      "source_strategy": "M",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5241,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "cartography and map projections",
+          "source_structure": "Map projection (e.g., Mercator, equal-area, azimuthal) — a systematic transformation that trades fidelity in one geometric property (area, shape, distance, direction) to preserve another, chosen by the intended use of the map",
+          "target_counterpart": "Small language model fine-tuning or distillation strategy for a specific learner profile — a systematic compression that trades breadth of knowledge for depth/accuracy in a targeted domain or pedagogical style",
+          "morphism": "The globe (full Earth geometry) maps to the frontier LLM's full parametric knowledge. A projection maps to a fine-tuning or distillation recipe. The 2D flat map maps to the deployed small model. The choice of projection property to preserve (e.g., conformal = shape-preserving) maps to the choice of pedagogical invariant to preserve (e.g., Socratic questioning style, subject-specific accuracy, grade-level vocabulary). Distortion in neglected properties on the map maps to capability degradation in out-of-scope domains after fine-tuning.",
+          "invariant": "The trade-off structure itself: just as every projection must sacrifice at least one geometric property to gain another (Tissot's indicatrix makes distortion explicit and local), every compression of a large model into a small one must sacrifice some capability to gain another (efficiency, latency, cost). The invariant preserved is that distortion is not random — it is determined by the explicit o",
+          "risk_of_break": "In cartography, the source object (the globe) is fixed and perfectly known; the projection is a lossless mathematical transform of a known truth. In model distillation, the 'globe' (the teacher model's knowledge) is itself incomplete, inconsistent, and not fully inspectable — so distortion from the ideal is confounded with distortion introduced by the projection. Additionally, a map's distortion i",
+          "confidence": 0.72
+        },
+        "transplanted_mechanism": "Tissot's indicatrix — the practice of probing a transformation with a dense grid of local test objects and reading their post-transformation deformation to make distortion explicit, local, and directional — is ported from cartographic projection analysis to fine-tuned small model auditing, where structured probe clusters replace geographic circles and capability degradation ratios replace ellipse ",
+        "regen_mode": "analogy",
+        "topic": "personal tutoring with small language models",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No existing paper applies differential-geometry distortion mapping (analogous to Tissot's indicatrix) to characterize local capability degradation across a structured knowledge manifold when compressing a teacher LLM into a small tutoring model, nor proposes minimax-distortion fine-tuning as a train",
+          "plain_one_liner": "Maps exactly where a shrunk AI tutor gets worse at teaching, so teachers know its weak spots before students suffer.",
+          "jargon": [
+            "Tissot's Indicatrix",
+            "distillation",
+            "fine-tuned",
+            "LLM",
+            "minimax",
+            "knowledge manifold",
+            "distortion ellipse",
+            "principal axes"
+          ],
+          "risk": "high",
+          "data_needs": "new",
+          "cost": "high",
+          "blocker": "The 'knowledge manifold' and locally-linear distortion ellipse construction require a taxonomically structured probe set with human-expert ground-truth labels plus a controlled tutoring study measuring per-topic student learning gains, which together demand data collection and experimental infrastru",
+          "objection": "The core mechanism is a category error dressed in mathematical clothing. Tissot's indicatrix works because the source geometry (the sphere) is perfectly known and the distortion is purely from projection. Here, the 'knowledge manifold' of the teacher model is not a ground truth — it is itself a noisy, inconsistent, incomplete approximation. So the 'distortion ellipses' measure deviation from a fla",
+          "kill_test": "Run the proposed Tissot-analog distortion map and a flat per-topic accuracy heatmap (same probe set, no manifold embedding, no ellipse computation) on the same teacher→student model pair, then have domain experts rate which artifact more accurately predicts real classroom failure modes. If the flat ",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.5241,
+            "consensus": 0.4487,
+            "disagreement": 0.2807,
+            "surprise_bonus": 0.0754,
+            "seats": {
+              "novelty_judge": 0.9475,
+              "feasibility_judge": 0.125,
+              "ux_critic": 0.183,
+              "contrarian": 0.2464
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "scores": {
+            "panel": 0.5241,
+            "consensus": 0.4487,
+            "disagreement": 0.2807,
+            "surprise_bonus": 0.0754,
+            "seat_novelty_judge": 0.9475,
+            "seat_feasibility_judge": 0.125,
+            "seat_ux_critic": 0.183,
+            "seat_contrarian": 0.2464,
+            "novelty": 0.91,
+            "surprise": 0.88,
+            "feasibility": 0.25,
+            "clarity": 0.2,
+            "would_click": 0.35,
+            "robustness": 0.22,
+            "originality": 0.91,
+            "quality": 0.2233
+          },
+          "composite": 0.5241,
+          "why_novel": "Maps exactly where a shrunk AI tutor gets worse at teaching, so teachers know its weak spots before students suffer. Unchecked: no paper search answered, so the label is the judge's own view. No existing paper applies differential-geometry distortion mapping (analogous to Tissot's indicatrix) to characterize local capability degradation across a structured knowledge manifold when compressing a teacher LLM into a small tutoring model, nor proposes minimax-distortion fine-tuning as a train Proposed by the Analogist. It partly survived the Contrarian's attack (The core mechanism is a category error dressed in mathematical clothing. Tissot's indicatrix works because the source geometry (the sphere) ). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Empowering Private Tutoring by Chaining Large Language Models",
+              "year": 2023,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2309.08112",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation",
+              "venue": "Online-SDFT",
+              "url": "https://lin826.github.io/SLM-Online-SDFT/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2607.05571",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "LPITutor: an LLM based personalized intelligent tutoring system using RAG and prompt engineering",
+              "year": 2024,
+              "venue": "PeerJ",
+              "url": "https://peerj.com/articles/cs-2991.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "When LLMs Hallucinate: Examining the Effects of Erroneous Feedback in Math Tutoring Systems",
+              "year": 2025,
+              "venue": "EDM 2025",
+              "url": "https://educationaldatamining.org/EDM2025/proceedings/2025.EDM.doctoral-consortium-papers.254/index.html",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Leveraging large language models for knowledge-free weak supervision in clinical natural language processing",
+              "year": 2024,
+              "venue": "Nature Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-024-68168-2",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Maps exactly where a shrunk AI tutor gets worse at teaching, so teachers know its weak spots before students suffer."
+    },
+    {
+      "title": "A Small Model That Only Asks Questions, Never Tells Answers",
+      "motivation": "Every tutoring system built on language models defaults to delivering explanations, but law school Socratic seminars show that withholding answers and forcing articulation produces deeper, more durable understanding. A small language model constrained to question-only output could run on a cheap device while achieving learning gains that explanation-heavy systems require far more compute to match.",
+      "hypothesis": "Students using a question-only SLM tutor (zero direct answers, 100% Socratic prompts) will score at least 15% higher on a delayed retention test one week after a single session compared to students using a matched explanation-giving SLM tutor, measured on a 30-item physics or algebra concept test.",
+      "method": "Fine-tune a 1–3B parameter SLM (e.g., Phi-2 or Gemma-2B) using a curated dataset of Socratic question chains derived from transcripts of law school cold-call sessions and Socratic seminar recordings, constraining the model to classify every candidate output token sequence as 'question' or 'answer' and block any answer-type response. Run a two-arm RCT with 80 high-school students (40 per arm) on a five-topic algebra unit: one arm receives the question-only SLM, the other receives a standard explanation-giving SLM of identical size. Measure immediate post-test, one-week delayed retention test, and number of student self-corrections per session as a process metric.",
+      "resources": "Dataset: ~5,000 Socratic dialogue turns scraped from public law school cold-call transcripts and Socratic seminar videos, plus synthetic augmentation; Compute: one consumer GPU (RTX 3090) for LoRA fine-tuning of a 2B model over ~48 hours; People: one NLP researcher for fine-tuning, one education researcher for test design, one teacher to recruit 80 students via a single school partnership.",
+      "expected_outcome": "The question-only tutor achieves the 15% retention advantage and students in that arm show 2x more self-corrections per session, demonstrating that the model's constraint forces productive struggle without requiring a larger model.",
+      "risk_assessment": "Main risk: students disengage or feel frustrated when the model never gives direct help, inflating dropout and reducing the valid sample. Control by adding a minimal scaffolding escape valve—if a student asks the same question three times in a row, the model gives one targeted hint (not a full answer)—and by pre-registering the frustration-tolerance threshold so the intervention is reproducible.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "personal tutoring with small language models",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Replace the language model's role as explainer with its role as a Socratic questioner that never gives answers directly",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A tiny AI tutor that only asks questions, never gives answers, to see if struggling to think boosts memory better than explanations.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming",
+            "year": 2026,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/pdf/2607.05571",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No given paper constrains a small language model to produce only Socratic questions (zero direct answers) and tests whether that architectural constraint alone produces superior delayed retention compared to an explanation-giving SLM of identical size.",
+          "plain_one_liner": "A tiny AI tutor that only asks questions, never gives answers, to see if struggling to think boosts memory better than explanations.",
+          "jargon": [
+            "SLM",
+            "1–3B parameter",
+            "Phi-2",
+            "Gemma-2B",
+            "fine-tune",
+            "RCT",
+            "two-arm",
+            "output token sequence"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "low",
+          "blocker": "Curating a domain-appropriate Socratic question-chain dataset for algebra/physics from law school transcripts requires significant manual relabelling effort and the domain mismatch may degrade fine-tune quality enough to invalidate the intervention.",
+          "objection": "The 15% retention advantage hypothesis rests on the assumption that Socratic questioning transfers from law school cold-call contexts (adversarial, high-stakes, expert students) to high-school algebra novices, but decades of worked-example research (Sweller's cognitive load theory, from memory, unverified) show that novices learn faster from direct instruction than from problem-solving or question",
+          "kill_test": "Run a 48-hour pilot with 20 low-prior-knowledge algebra students (verified by pre-test below 40%) using only the question-only SLM with no escape valve. If mean session completion rate drops below 60% or mean items attempted on the immediate post-test is lower than the explanation arm by more than o",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.7327,
+            "consensus": 0.6836,
+            "disagreement": 0.2072,
+            "surprise_bonus": 0.0491,
+            "seats": {
+              "novelty_judge": 0.7132,
+              "feasibility_judge": 0.5827,
+              "ux_critic": 0.8925,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "scores": {
+            "panel": 0.7327,
+            "consensus": 0.6836,
+            "disagreement": 0.2072,
+            "surprise_bonus": 0.0491,
+            "seat_novelty_judge": 0.7132,
+            "seat_feasibility_judge": 0.5827,
+            "seat_ux_critic": 0.8925,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.82,
+            "surprise": 0.76,
+            "feasibility": 0.62,
+            "clarity": 0.72,
+            "would_click": 0.85,
+            "robustness": 0.28,
+            "originality": 0.82,
+            "quality": 0.54
+          },
+          "composite": 0.7327,
+          "why_novel": "A tiny AI tutor that only asks questions, never gives answers, to see if struggling to think boosts memory better than explanations. Unchecked: no paper search answered, so the label is the judge's own view (closest: “CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming”). No given paper constrains a small language model to produce only Socratic questions (zero direct answers) and tests whether that architectural constraint alone produces superior delayed retention compared to an explanation-giving SLM of identical size. Proposed by the Explorer. It partly survived the Contrarian's attack (The 15% retention advantage hypothesis rests on the assumption that Socratic questioning transfers from law school cold-call contexts (adver). The panel split on it; the Contrarian disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "Replace the language model's role as explainer with its role as a Socratic questioner that never gives answers directly",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Large Language Model Evaluation Via Multi AI Agents: Preliminary results",
+              "year": 2024,
+              "venue": "ICLR 2024 Workshop on Large Language Model (LLM) Agents, 2024",
+              "url": "https://arxiv.org/abs/2404.01023",
+              "source": "seed",
+              "via": "offline_index"
+            },
+            {
+              "title": "CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2607.05571",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Catching The Correct Answer Trap: Characterising AI Tutor Blind Spots When Analysing Student Reasoning",
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2605.23925",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "ToolFailBench: Diagnosing Tool-Use Failures in LLM Agents",
+              "year": 2026,
+              "venue": "18 pages, 3 figures. Published at the Workshop on Agents in the Wild: Safety, Security, and Beyond (",
+              "url": "https://arxiv.org/abs/2607.04686",
+              "source": "seed",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.7327
+    },
+    {
+      "title": "Turning SLM Confident Errors into Pedagogical Assets: Does RAG-Chaining Help On-Device Tutors Exploit Their Own Mistakes?",
+      "motivation": "Personalized tutoring via RAG and prompt chaining has shown promise with large cloud models, but it remains unknown whether these architectural gains survive compression to small on-device models — the only viable option for privacy-preserving deployment. Critically, on-device SLMs not only lose capability relative to large models; they also produce a characteristic failure mode that large models rarely exhibit at the same rate: high-confidence factually wrong answers. Rather than treating these errors as noise to be suppressed, we ask whether a RAG-chaining pipeline designed specifically for on-device SLMs can convert confident errors into structured learning opportunities, simultaneously closing the pedagogical quality gap with large models and producing students who are better calibrated against AI-generated misinformation.",
+      "method": "Deploy identical RAG-plus-chaining pipelines on two model classes: a GPT-4-class LLM and a 3B SLM running fully on-device. Before the student study, run the 3B SLM across a domain question bank (introductory CS) and collect every answer where softmax top-token confidence exceeds 0.85 but the answer is factually wrong; this becomes the 'vaccine corpus' injected into the RAG retrieval index as flagged documents. Recruit 80 students split across four conditions (LLM-plain, LLM-RAG-chain, SLM-plain, SLM-RAG-chain) for a four-week tutoring study. In the SLM-RAG-chain condition, when a vaccine-corpus error is triggered the interface explicitly flags it and prompts the student to identify the flaw before the correct answer is revealed — the RAG chain supplies the corrective context. Measure pre/post learning gains, expert-rated pedagogical quality via a validated tutoring rubric, latency, and a delayed misconception-detection test administered two weeks post-intervention.",
+      "hypothesis": "Students in the SLM-RAG-chain condition — where the pipeline surfaces, labels, and collaboratively corrects the SLM's high-confidence errors — will score at least 15 percentage points higher on a delayed misconception-detection test than students in the SLM-plain condition, while the SLM-RAG-chain condition will also close at least 70% of the pedagogical quality rubric gap between SLM-plain and LLM-plain.",
+      "resources": "80 student participants; on-device hardware (e.g., Apple M-series or Snapdragon devices) for SLM deployment; GPT-4-class API access for LLM conditions; a validated tutoring quality rubric; domain question bank in introductory CS; four weeks of study coordination; two research assistants for rubric scoring.",
+      "expected_outcome": "A quantified answer to whether RAG-chaining on a 3B on-device SLM can both match large-model pedagogical quality and produce superior misconception immunity compared to unaugmented SLM tutoring, with the vaccine-corpus mechanism identified as the key differentiator via condition contrasts.",
+      "risk_assessment": "Latency of on-device RAG retrieval may degrade the tutoring experience enough to confound learning outcomes; the vaccine corpus may be too small in a four-week CS curriculum to trigger sufficient flagged-error events for the effect to manifest; students may find the error-flagging interface disruptive rather than educational, reducing engagement.",
+      "source_strategy": "G",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5839,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 1,
+      "parent_title": "Teaching Students Using the Tutor's Own Confident Mistakes",
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "lineage_note": "Motivation and four-condition experimental structure (LLM vs SLM × plain vs RAG-chain, 80 students, introductory CS, rubric + latency measures) come from Parent B; the vaccine-corpus construction, the 15-percentage-point misconception-detection hypothesis, and the error-flagging interface mechanic come from Parent A's surprising core insight, reconciled by embedding the vaccine corpus inside the R",
+        "regen_mode": "genetic_crossover",
+        "parent_a_title": "Teaching Students Using the Tutor's Own Confident Mistakes",
+        "parent_b_title": "RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?",
+        "agents": {
+          "agent": "synthesizer",
+          "round": 1,
+          "rank": 6,
+          "parents": [
+            "Teaching Students Using the Tutor's Own Confident Mistakes",
+            "RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?"
+          ],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No existing work deliberately harvests high-confidence SLM errors into a 'vaccine corpus' and uses them as structured pedagogical triggers within a RAG-chaining tutoring pipeline — the inversion of treating model failures as learning assets rather than noise to suppress is genuinely novel.",
+          "plain_one_liner": "A tutoring app turns a small AI's confident wrong answers into lessons, teaching students to spot AI mistakes while still learning the subject.",
+          "jargon": [
+            "RAG-Chaining",
+            "SLM",
+            "softmax top-token confidence",
+            "vaccine corpus",
+            "RAG retrieval index",
+            "prompt chaining",
+            "3B",
+            "LLM"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Recruiting and retaining 80 students across four conditions for a four-week controlled tutoring study with a two-week delayed follow-up is a substantial human-subjects logistics burden that a small team will likely underpower or fail to complete on schedule.",
+          "objection": "The 'vaccine corpus' mechanism assumes that a 3B SLM's high-confidence errors are stable and reproducible across sessions — but softmax confidence in small models is notoriously miscalibrated and context-sensitive, meaning the same question rephrased slightly will not reliably re-trigger the flagged error, so the vaccine corpus will fire too infrequently and inconsistently to produce the hypothesi",
+          "kill_test": "Before any student study: run the 3B SLM on the same domain question bank twice under realistic session variation (paraphrased prompts, varied context windows, different system-prompt orderings) and measure what fraction of vaccine-corpus errors re-trigger at confidence > 0.85. If fewer than 30% of ",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.5839,
+            "consensus": 0.5277,
+            "disagreement": 0.2218,
+            "surprise_bonus": 0.0562,
+            "seats": {
+              "novelty_judge": 0.8316,
+              "feasibility_judge": 0.3736,
+              "ux_critic": 0.4698,
+              "contrarian": 0.2464
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "synthesizer",
+          "round": 1,
+          "rank": 6,
+          "parents": [
+            "Teaching Students Using the Tutor's Own Confident Mistakes",
+            "RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?"
+          ],
+          "scores": {
+            "panel": 0.5839,
+            "consensus": 0.5277,
+            "disagreement": 0.2218,
+            "surprise_bonus": 0.0562,
+            "seat_novelty_judge": 0.8316,
+            "seat_feasibility_judge": 0.3736,
+            "seat_ux_critic": 0.4698,
+            "seat_contrarian": 0.2464,
+            "novelty": 0.87,
+            "surprise": 0.82,
+            "feasibility": 0.52,
+            "clarity": 0.35,
+            "would_click": 0.62,
+            "robustness": 0.22,
+            "originality": 0.87,
+            "quality": 0.3633
+          },
+          "composite": 0.5839,
+          "why_novel": "A tutoring app turns a small AI's confident wrong answers into lessons, teaching students to spot AI mistakes while still learning the subject. Unchecked: no paper search answered, so the label is the judge's own view. No existing work deliberately harvests high-confidence SLM errors into a 'vaccine corpus' and uses them as structured pedagogical triggers within a RAG-chaining tutoring pipeline — the inversion of treating model failures as learning assets rather than noise to suppress is genuinely novel. Proposed by the Synthesizer by crossing “Teaching Students Using the Tutor's Own Confident Mistakes” with “RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?”. It partly survived the Contrarian's attack (The 'vaccine corpus' mechanism assumes that a 3B SLM's high-confidence errors are stable and reproducible across sessions — but softmax conf). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Dean of LLM Tutors: A Framework for Automated Quality Review of AI-generated Feedback",
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2508.05952",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "topic": "personal tutoring with small language models",
+      "swarm_agent": "synthesizer",
+      "synthesized_from": [
+        "Teaching Students Using the Tutor's Own Confident Mistakes",
+        "RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?"
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "A tutoring app turns a small AI's confident wrong answers into lessons, teaching students to spot AI mistakes while still learning the subject."
+    },
+    {
+      "title": "RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?",
+      "motivation": "Personalized tutoring via RAG and prompt chaining has been validated for large cloud models, but it is unknown whether these gains survive compression to small on-device models, which are the only viable option for privacy-preserving deployment. Settling this determines whether the field should invest in pipeline engineering or model scaling for on-device tutoring.",
+      "hypothesis": "An SLM tutor (3B parameters) augmented with RAG and prompt chaining will close at least 70% of the pedagogical quality gap observed between a baseline SLM and a large LLM tutor, as measured by a validated tutoring rubric score.",
+      "method": "Implement identical RAG-plus-chaining pipelines for GPT-4-class LLM and a 3B SLM running on-device. Recruit 60 students split across four conditions (LLM-plain, LLM-RAG-chain, SLM-plain, SLM-RAG-chain) for a four-week tutoring study in introductory CS. Measure pre/post learning gains, expert-rated pedagogical quality, and latency.",
+      "resources": "60 student participants, one smartphone per SLM participant, cloud API budget for LLM conditions, a curated course knowledge base for RAG, two expert raters, and approximately 200 GPU-hours for any fine-tuning.",
+      "expected_outcome": "SLM-RAG-chain significantly outperforms SLM-plain and narrows the gap to LLM conditions, demonstrating that pipeline design compensates substantially for smaller model capacity.",
+      "risk_assessment": "SLM context windows may be too short to support multi-turn chaining, degrading coherence; mitigate by testing two chain-length configurations and reporting results separately.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "moderate",
+      "topic": "personal tutoring with small language models",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "contradiction",
+        "gap": "Large LLMs use chain-of-thought chaining and RAG to personalize tutoring, but small on-device models have not been tested with these same techniques, leaving it unclear whether the personalization gains transfer to SLMs running locally.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Chaining large language models with prompt engineering and RAG yields personalized, adaptive tutoring responses.",
+            "paper": {
+              "title": "Empowering Private Tutoring by Chaining Large Language Models",
+              "year": 2023,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2309.08112",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Model family and training data matter more than parameter count for tutoring quality in small language models.",
+            "paper": {
+              "title": "CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2607.05571",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "RAG and prompt engineering enable customized, adaptive learning responses in LLM-based tutoring.",
+            "paper": {
+              "title": "LPITutor: an LLM based personalized intelligent tutoring system using RAG and prompt engineering",
+              "year": 2024,
+              "venue": "PeerJ",
+              "url": "https://peerj.com/articles/cs-2991.pdf",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Deploy a matched RAG-plus-chaining pipeline on both a large cloud LLM and a small on-device SLM (3B parameters), then measure pedagogical quality scores and student learning gains on the same benchmark to see whether the personalization gap is attributable to model size or pipeline design.",
+        "idea_title": "RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests whether a tiny AI tutor running privately on your device can teach as well as a big cloud AI, using smart retrieval tricks.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No given paper empirically tests whether RAG-plus-prompt-chaining pipelines preserve pedagogical quality when the backbone model is compressed to a 3B on-device SLM, making this a genuinely open empirical question about pipeline vs. scale trade-offs in tutoring.",
+          "plain_one_liner": "Tests whether a tiny AI tutor running privately on your device can teach as well as a big cloud AI, using smart retrieval tricks.",
+          "jargon": [
+            "RAG",
+            "RAG-Chaining",
+            "SLM",
+            "prompt chaining",
+            "3B parameters",
+            "pedagogical",
+            "pipeline engineering",
+            "model scaling"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Recruiting and retaining 60 students across four conditions for a four-week controlled tutoring study within a single academic year is the hardest logistical constraint.",
+          "objection": "The 70% gap-closure threshold is empirically arbitrary and the hypothesis is likely unfalsifiable as stated: if the SLM closes 65% of the gap, does the idea fail? More critically, “CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming” (2026) already benchmarks SLMs as CS tutors and finds that model family and training data dominate parameter count—meaning the RAG-",
+          "kill_test": "Run a zero-shot 3B SLM against a RAG-chained 3B SLM on the CSTutorBench rubric used in “CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming” (2026) with no human subjects required. If RAG-chaining yields less than a 10% rubric score improvement over the plain SLM b",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5834,
+            "consensus": 0.5498,
+            "disagreement": 0.1766,
+            "surprise_bonus": 0.0336,
+            "seats": {
+              "novelty_judge": 0.4993,
+              "feasibility_judge": 0.7918,
+              "ux_critic": 0.3364,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "contradiction",
+            "gap": "Large LLMs use chain-of-thought chaining and RAG to personalize tutoring, but small on-device models have not been tested with these same techniques, leaving it unclear whether the personalization gains transfer to SLMs running locally.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Chaining large language models with prompt engineering and RAG yields personalized, adaptive tutoring responses.",
+                "paper": {
+                  "title": "Empowering Private Tutoring by Chaining Large Language Models",
+                  "year": 2023,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/pdf/2309.08112",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Model family and training data matter more than parameter count for tutoring quality in small language models.",
+                "paper": {
+                  "title": "CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming",
+                  "year": 2026,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/pdf/2607.05571",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "RAG and prompt engineering enable customized, adaptive learning responses in LLM-based tutoring.",
+                "paper": {
+                  "title": "LPITutor: an LLM based personalized intelligent tutoring system using RAG and prompt engineering",
+                  "year": 2024,
+                  "venue": "PeerJ",
+                  "url": "https://peerj.com/articles/cs-2991.pdf",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Deploy a matched RAG-plus-chaining pipeline on both a large cloud LLM and a small on-device SLM (3B parameters), then measure pedagogical quality scores and student learning gains on the same benchmark to see whether the personalization gap is attributable to model size or pipeline design.",
+            "idea_title": "RAG-Chaining for On-Device SLM Tutors: Does Personalization Scale Down?"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "scores": {
+            "panel": 0.5834,
+            "consensus": 0.5498,
+            "disagreement": 0.1766,
+            "surprise_bonus": 0.0336,
+            "seat_novelty_judge": 0.4993,
+            "seat_feasibility_judge": 0.7918,
+            "seat_ux_critic": 0.3364,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.72,
+            "surprise": 0.55,
+            "feasibility": 0.72,
+            "clarity": 0.35,
+            "would_click": 0.45,
+            "robustness": 0.28,
+            "originality": 0.72,
+            "quality": 0.45
+          },
+          "composite": 0.5834,
+          "why_novel": "Tests whether a tiny AI tutor running privately on your device can teach as well as a big cloud AI, using smart retrieval tricks. Unchecked: no paper search answered, so the label is the judge's own view. No given paper empirically tests whether RAG-plus-prompt-chaining pipelines preserve pedagogical quality when the backbone model is compressed to a 3B on-device SLM, making this a genuinely open empirical question about pipeline vs. scale trade-offs in tutoring. Proposed by the Gap Miner from the gap: Large LLMs use chain-of-thought chaining and RAG to personalize tutoring, but small on-device models have not been tested with these same techniques, leaving it unclear whether the personalization gains transfer to SLMs running locally.. It partly survived the Contrarian's attack (The 70% gap-closure threshold is empirically arbitrary and the hypothesis is likely unfalsifiable as stated: if the SLM closes 65% of the ga). The panel split on it; the Contrarian disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation",
+              "venue": "Online-SDFT",
+              "url": "https://lin826.github.io/SLM-Online-SDFT/",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5834
+    },
+    {
+      "title": "KnowledgeVector-Injected SLM Tutoring: Externalizing Learner State for On-Device Adaptive Education",
+      "motivation": "Genuinely adaptive tutoring remains locked behind cloud APIs, excluding hundreds of millions of learners in low-connectivity schools, rural clinics, and low-cost device environments. Breaking the personalization-vs-model-size contradiction would make high-quality, individualized instruction available entirely offline, with no subscription or data-privacy tradeoff.",
+      "method": "Resolution mechanism: SEPARATION IN SPACE — personalization depth lives in a structured external store (the learner knowledge-state vector, or KSV), while the language model remains a stateless, small inference engine that never needs to hold the full learner history in its context window. Concretely: (1) Maintain a per-learner KSV as a compact JSON-like record (~2–8 KB) stored on-device outside the LLM. Each KSV entry is a tuple (concept_id, mastery_estimate [0–1], misconception_flags [], last_seen_timestamp, difficulty_last_attempted). Mastery estimates are updated after each interaction using a lightweight Bayesian Knowledge Tracing (BKT) update rule running in a separate CPU thread — no LLM inference required for state updates. (2) Before each LLM call, a deterministic 'context compiler' reads the KSV, selects the 3–5 most decision-relevant concepts (those with highest uncertainty, most recent exposure, or flagged misconceptions), and formats them into a fixed-length structured prefix: 'Learner profile: [concept A: mastery=0.42, misconception=confuses sign rules; concept B: mastery=0.81; ...] Task: ...' This prefix consumes a fixed, small token budget (e.g., 128 tokens) regardless of learner history length. (3) The SLM (e.g., Phi-2, Gemma-2B, or Mistral-7B quantized to 4-bit) receives only this compiled slice plus the current task prompt, generates a pedagogically appropriate response, and returns. (4) The learner's response is scored by a rule-based or small classifier (not the SLM) to produce a binary or graded correctness signal, which feeds the BKT update. The SLM is never fine-tuned per learner; all personalization is encoded in the KSV and injected at inference time. The analogy bridge: this mirrors the architecture of a GPS navigation system — the map database (KSV) is large and persistent, the routing engine (SLM) is a fixed algorithm, and only the locally relevant map tile is loaded into working memory per query. …",
+      "hypothesis": "An SLM augmented with external BKT-based KSV injection will achieve learning-gain outcomes within 10% of a GPT-4-class cloud tutor on a standardized post-test (e.g., ASSISTments math benchmark), while running entirely on a device with ≤8 GB RAM and no internet connection, outperforming the same SLM without KSV injection by at least 20% on learning gain in a controlled 4-week study.",
+      "resources": "Compute: 2–4 consumer GPUs for offline simulation; 10–20 low-cost Android tablets (4–8 GB RAM) for field pilot. Data: ASSISTments or Khan Academy open interaction logs for BKT calibration. Software: llama.cpp or MLC-LLM for quantized on-device inference; existing open BKT libraries (e.g., pyBKT). Personnel: 1 ML engineer (BKT + context compiler), 1 SLM inference engineer, 1 learning-science collaborator for curriculum mapping, 1 field coordinator. …",
+      "expected_outcome": "A fully offline tutoring system running on sub-$200 tablets demonstrating: (a) statistically significant learning gains vs. no-personalization SLM baseline; (b) KSV update latency <50 ms per interaction; (c) total RAM footprint <6 GB including quantized model; (d) a published dataset of on-device learner interaction traces and KSV trajectories to enable future research.",
+      "risk_assessment": "Primary risk: BKT mastery estimates may be too coarse to capture nuanced misconceptions, causing the context compiler to inject misleading or irrelevant slices. Mitigation: augment BKT with a small misconception-flag vocabulary (30–50 hand-coded error types per domain) populated by a lightweight rule-based response classifier. Secondary risk: fixed 128-token KSV prefix may be insufficient for learners with complex, multi-concept confusions. …",
+      "source_strategy": "C",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5389,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "contradiction_resolved": {
+          "statement": "We want the tutor to deeply personalize to each learner's evolving knowledge state AND we want the model to remain small enough to run on-device without cloud dependency.",
+          "forces_a": "Deep personalization requires storing, updating, and reasoning over rich, long-horizon learner models — which demands large context windows, retrieval augmentation, or fine-tuning loops that balloon m",
+          "forces_b": "Small, on-device models are constrained to tight parameter counts and RAM budgets, which limits context length, working memory, and the representational capacity needed to track subtle misconceptions ",
+          "why_it_matters": "Breaking this contradiction would make genuinely adaptive tutoring available offline and in low-resource settings — schools without reliable internet, rural clinics, low-cost tablets — rather than only for users with cloud access.",
+          "resolution_hint": "Externalize the learner model entirely from the language model: maintain a compact, structured knowledge-state vector outside the LLM and inject only the most decision-relevant slice into each prompt, so the LLM stays small while personalization depth lives in a lightweight side-store.",
+          "severity": 0.88
+        },
+        "resolution_mechanism": "Personalization depth is separated in space from the language model: an external, continuously updated knowledge-state vector holds the full learner history while a deterministic context compiler injects only a fixed-size, decision-relevant slice into each SLM prompt, so the model stays small and stateless while personalization scales without bound.",
+        "regen_mode": "contradiction_driven",
+        "topic": "personal tutoring with small language models",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 8,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "LPITutor: an LLM based personalized intelligent tutoring system using RAG and prompt engineering",
+            "year": 2024,
+            "venue": "PeerJ",
+            "url": "https://peerj.com/articles/cs-2991.pdf",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "The specific architecture of externalizing learner state as a compact BKT-updated KSV that is compiled into a fixed-token prefix for a stateless on-device SLM—decoupling personalization from model weights entirely—is not done in P1 or standard ITS practice, though the combination of BKT and LLMs has",
+          "plain_one_liner": "A tiny AI tutor that tracks what each student knows locally on cheap devices, so personalized learning works offline without cloud or subscriptions.",
+          "jargon": [
+            "KnowledgeVector",
+            "SLM",
+            "BKT",
+            "KSV",
+            "ASSISTments",
+            "Bayesian Knowledge Tracing",
+            "mastery_estimate",
+            "misconception_flags"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Recruiting enough learners for a controlled 4-week study with sufficient statistical power to detect a 20% learning-gain difference is the hardest logistical step, requiring school or clinic partnerships that typically take months to negotiate.",
+          "objection": "The core claim—that a 128-token BKT-injected KSV prefix will lift a 2–7B SLM to within 10% of GPT-4-class tutoring on learning gain—is almost certainly false, and the gap is not primarily about personalization state. The bottleneck for small models in tutoring is not lack of learner context; it is the model's inability to generate correct, coherent multi-step mathematical explanations and to detec",
+          "kill_test": "Run a two-cell ablation in a single 2-hour session (no 4-week study needed): Cell A gets the full KSV-injected SLM; Cell B gets the same SLM with a single hand-written static prompt that says 'Assume the student is a struggling middle-schooler who confuses sign rules.' Measure post-test scores. If C",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5389,
+            "consensus": 0.5092,
+            "disagreement": 0.1688,
+            "surprise_bonus": 0.0296,
+            "seats": {
+              "novelty_judge": 0.3834,
+              "feasibility_judge": 0.7918,
+              "ux_critic": 0.3364,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "feasibility_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 8,
+          "parents": [],
+          "scores": {
+            "panel": 0.5389,
+            "consensus": 0.5092,
+            "disagreement": 0.1688,
+            "surprise_bonus": 0.0296,
+            "seat_novelty_judge": 0.3834,
+            "seat_feasibility_judge": 0.7918,
+            "seat_ux_critic": 0.3364,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.72,
+            "clarity": 0.3,
+            "would_click": 0.5,
+            "robustness": 0.28,
+            "originality": 0.62,
+            "quality": 0.4333
+          },
+          "composite": 0.5389,
+          "why_novel": "A tiny AI tutor that tracks what each student knows locally on cheap devices, so personalized learning works offline without cloud or subscriptions. Unchecked: no paper search answered, so the label is the judge's own view (closest: “LPITutor: an LLM based personalized intelligent tutoring system using RAG and prompt engineering”). The specific architecture of externalizing learner state as a compact BKT-updated KSV that is compiled into a fixed-token prefix for a stateless on-device SLM—decoupling personalization from model weights entirely—is not done in P1 or standard ITS practice, though the combination of BKT and LLMs has Proposed by the Analogist. It partly survived the Contrarian's attack (The core claim—that a 128-token BKT-injected KSV prefix will lift a 2–7B SLM to within 10% of GPT-4-class tutoring on learning gain—is almos). The panel split on it; the Feasibility Judge disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "LPITutor: an LLM based personalized intelligent tutoring system using RAG and prompt engineering",
+              "year": 2024,
+              "venue": "PeerJ",
+              "url": "https://peerj.com/articles/cs-2991.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "contradiction",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A tiny AI tutor that tracks what each student knows locally on cheap devices, so personalized learning works offline without cloud or subscriptions."
+    },
+    {
+      "title": "Incentive-Compatible Diagnostic Probing: Porting the Revelation Principle to Small-LM Tutors",
+      "motivation": "Small language models lack the capacity to infer latent knowledge states from subtle behavioral cues alone. Students routinely mask confusion to avoid stigma or extra work, producing a corrupted signal that degrades adaptive sequencing. Mechanism design offers a principled, constructive recipe — not a heuristic — for designing interactions where honest self-disclosure is the student's dominant strategy, independent of the tutor's inference power. If the payoff structure (question difficulty, pacing, praise) is engineered so that misrepresentation reliably yields worse outcomes for the student than honest reporting, the small LM does not need to 'read between the lines'; truthful answers become the equilibrium behavior.",
+      "method": "Implement a direct incentive-compatible probing (DICP) protocol inspired by the Revelation Principle. (1) Type space construction: define a discrete knowledge-state lattice (e.g., {unaware, misconception, partial, fluent}) per concept node, operationalizing the 'type space'. (2) Direct mechanism design: for each concept node, construct a small bank of low-stakes micro-questions whose branching consequences are made transparent to the student ('if you say this is easy, the next question will be harder; if you say it is hard, we will slow down and revisit'). Transparency replaces the black-box inference step. (3) Incentive-compatibility constraint as reward shaping: calibrate the downstream question difficulty and encouragement schedule so that a student who over-reports competence receives harder questions and less scaffolding (worse experience), while a student who under-reports receives redundant easy questions that waste time they value — making honest reporting the unique best response. (4) Implement this policy as a deterministic finite automaton (DFA) over knowledge-state transitions, small enough to run on a 1–7B parameter LM without fine-tuning: the LM handles natural-language generation; the DFA encodes the mechanism. (5) Run a controlled experiment: students (N≈120, introductory programming or math) are randomly assigned to (a) DICP tutor, (b) standard adaptive tutor with hidden inference, (c) fixed-sequence tutor. Measure knowledge-state estimate accuracy (validated by a blind post-test) and learning gains.",
+      "hypothesis": "Students interacting with the DICP tutor will produce self-assessments that correlate more strongly with blind post-test scores (knowledge-state estimate accuracy ≥ 0.15 Pearson r improvement over the hidden-inference baseline), and will show equal or greater learning gains, because honest self-disclosure gives the sequencing policy a cleaner signal.",
+      "resources": "A 3–7B open-weight LM (e.g., Mistral-7B or Phi-3-mini) for text generation; a concept-graph and question bank for one introductory domain (≈200 questions, 30 concept nodes); software engineering effort to implement the DFA mechanism layer (~2 person-months); IRB approval and recruitment of ~120 students via university or online platform; blind post-test instrument; approximately $20k–$40k total including compute and participant compensation.",
+      "expected_outcome": "A working DICP system and empirical evidence on whether transparent, incentive-compatible probing yields more accurate knowledge-state estimates than opaque adaptive inference under small-LM constraints. Secondary outcome: a formal characterization of which violations of the rational-agent assumption (inconsistent meta-cognition vs. emotional state shifts) most erode the IC guarantee, guiding future robustness patches.",
+      "risk_assessment": "Primary analogy failure point: the Revelation Principle assumes agents know their own type. Students with genuine meta-cognitive blindness cannot report truthfully even when incentivized — the IC guarantee becomes vacuous. Mitigation: add a 'calibration warm-up' phase using worked examples with immediate feedback to anchor self-assessment before the IC mechanism engages. …",
+      "source_strategy": "M",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.516,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "game theory and mechanism design",
+          "source_structure": "Revelation Principle with incentive-compatible direct mechanisms",
+          "target_counterpart": "Adaptive question sequencing in a small-LM tutor that elicits true knowledge state",
+          "morphism": "The mechanism designer maps to the tutor's question-selection policy; the strategic agent maps to the student (who may conceal confusion to avoid embarrassment or extra work); the type space (private information) maps to the student's actual knowledge gaps; the direct mechanism (asking agents to report types truthfully) maps to low-stakes diagnostic micro-questions designed so honest answers dominate strategic ones; the incentive-compatibility constraint maps to the tutor's reward shaping — correct self-assessment leads to easier subsequent questions, making honesty the student's best response",
+          "invariant": "Truth-telling as a dominant strategy: the sequencing policy preserves the property that the student's optimal response to each probe is accurate self-disclosure, because the payoff structure (question difficulty, pacing, encouragement) is designed so misrepresentation yields worse outcomes for the student than honest reporting",
+          "risk_of_break": "Game theory assumes rational, self-interested agents with stable preferences; students have inconsistent meta-cognition (they may not know their own knowledge state), emotional states that shift preferences mid-session, and no well-defined utility function over learning outcomes — so the incentive-compatibility guarantee dissolves when the 'agent' cannot accurately report their own type even if th",
+          "confidence": 0.71
+        },
+        "transplanted_mechanism": "The Revelation Principle's incentive-compatibility construction is ported as a transparent payoff-shaping layer — a deterministic branching policy that makes the student's downstream question difficulty and pacing contingent on self-reported knowledge state in a way that renders honest reporting a dominant strategy, replacing latent-state inference with mechanism design.",
+        "regen_mode": "analogy",
+        "topic": "personal tutoring with small language models",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 9,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No existing work applies the Revelation Principle from mechanism design as a constructive, transparency-based protocol to elicit honest self-assessment in tutoring systems, especially as a workaround for small LMs' limited inference capacity.",
+          "plain_one_liner": "A tutoring system that makes students want to be honest about confusion by rewarding honesty with better-paced lessons, using a tiny AI.",
+          "jargon": [
+            "Incentive-Compatible",
+            "Revelation Principle",
+            "Small-LM",
+            "DICP",
+            "latent knowledge states",
+            "adaptive sequencing",
+            "dominant strategy",
+            "mechanism design"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Recruiting ~120 students and running a controlled tutoring experiment with IRB approval, session logistics, and blind post-test administration within a year is the primary execution bottleneck for a small team.",
+          "objection": "The core mechanism-design analogy is fatally undermined by the assumption that students are rational agents who know their own knowledge state ('know their type'). The Revelation Principle's incentive-compatibility guarantee is mathematically vacuous when agents have systematically miscalibrated self-models — which is precisely the normal condition for novice learners. A student who genuinely beli",
+          "kill_test": "Run a single pre-experiment: administer a validated metacognitive calibration battery (e.g., Dunning-Kruger-style confidence-accuracy correlation) to 30 introductory-level students in the target domain. If the mean confidence-accuracy Pearson r is below 0.4, students cannot reliably know their own t",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.516,
+            "consensus": 0.4488,
+            "disagreement": 0.2635,
+            "surprise_bonus": 0.0672,
+            "seats": {
+              "novelty_judge": 0.8795,
+              "feasibility_judge": 0.3736,
+              "ux_critic": 0.125,
+              "contrarian": 0.1127
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 9,
+          "parents": [],
+          "scores": {
+            "panel": 0.516,
+            "consensus": 0.4488,
+            "disagreement": 0.2635,
+            "surprise_bonus": 0.0672,
+            "seat_novelty_judge": 0.8795,
+            "seat_feasibility_judge": 0.3736,
+            "seat_ux_critic": 0.125,
+            "seat_contrarian": 0.1127,
+            "novelty": 0.88,
+            "surprise": 0.82,
+            "feasibility": 0.52,
+            "clarity": 0.2,
+            "would_click": 0.3,
+            "robustness": 0.18,
+            "originality": 0.88,
+            "quality": 0.3
+          },
+          "composite": 0.516,
+          "why_novel": "A tutoring system that makes students want to be honest about confusion by rewarding honesty with better-paced lessons, using a tiny AI. Unchecked: no paper search answered, so the label is the judge's own view. No existing work applies the Revelation Principle from mechanism design as a constructive, transparency-based protocol to elicit honest self-assessment in tutoring systems, especially as a workaround for small LMs' limited inference capacity. Proposed by the Analogist. It partly survived the Contrarian's attack (The core mechanism-design analogy is fatally undermined by the assumption that students are rational agents who know their own knowledge sta). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A tutoring system that makes students want to be honest about confusion by rewarding honesty with better-paced lessons, using a tiny AI."
+    },
+    {
+      "title": "Personality-Aware On-Device SLM Tutors Without Cloud Dependency",
+      "motivation": "Personality-aware tutoring has shown promise for large cloud LLMs, but cloud dependency raises privacy concerns that are especially acute for minors using educational apps. If small on-device models can faithfully execute personality-aware strategies, fully private personalized tutoring becomes deployable at scale.",
+      "hypothesis": "A 3B on-device SLM using personality-aware prompting will achieve student satisfaction scores within 15% of a cloud LLM baseline using the same strategy, while keeping all student data on-device.",
+      "method": "Administer a validated personality questionnaire (Big Five) to 80 students, then randomly assign them to three conditions: cloud LLM with PATS, on-device SLM with PATS, and on-device SLM without PATS. Run a three-week tutoring study in a STEM subject. Collect interaction logs, student satisfaction surveys, and pre/post knowledge tests.",
+      "resources": "80 student participants, 27 smartphones for on-device conditions, cloud API access for LLM baseline, validated personality instruments, one STEM subject with pre/post assessments, and two weeks of researcher time for prompt engineering.",
+      "expected_outcome": "On-device SLM with PATS matches or approaches cloud LLM satisfaction and learning gains, demonstrating that personality-aware tutoring does not require large cloud models.",
+      "risk_assessment": "Small model capacity may prevent accurate adherence to personality-specific instructions; mitigate by including a lightweight fine-tuning step on personality-conditioned tutoring examples and testing instruction-following accuracy before the main study.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "personal tutoring with small language models",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "empty_cell",
+        "gap": "Personality-aware teaching strategies have been developed for large LLMs, but no work has tested whether small on-device language models can represent and act on student personality profiles without server-side inference.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Personality-aware teaching strategies for LLM tutors improve personalization of instructional approaches.",
+            "paper": {
+              "title": "PATS: Personality-Aware Teaching Strategies with Large Language Model Tutors",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2601.08402",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "On-device language models can be fine-tuned and deployed on smartphones with acceptable latency.",
+            "paper": {
+              "title": "On-Device Language Models: A Comprehensive Review",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2409.00088v1",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "On-device fine-tuning of a 3B model is feasible on current smartphones.",
+            "paper": {
+              "title": "Fine-Tuning a 3B-Parameter LLM on a Smartphone: Characterizing Sustained Training",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2610.06325",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Implement the PATS personality-aware prompting strategy on a 3B SLM running fully on-device, then compare tutoring interaction quality and student satisfaction against a cloud LLM using the same strategy and an SLM without personality awareness.",
+        "idea_title": "Personality-Aware On-Device SLM Tutors Without Cloud Dependency"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests whether a small AI tutor running privately on your device can match a cloud AI by adapting to your personality type.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 10,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "PATS: Personality-Aware Teaching Strategies with Large Language Model Tutors",
+            "year": 2025,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/pdf/2601.08402",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "P1 establishes personality-aware tutoring with cloud LLMs, but no existing work specifically tests whether on-device SLMs can faithfully execute these strategies while preserving full privacy, making the cloud-free deployment the genuine new contribution.",
+          "plain_one_liner": "Tests whether a small AI tutor running privately on your device can match a cloud AI by adapting to your personality type.",
+          "jargon": [
+            "SLM",
+            "PATS",
+            "Big Five",
+            "3B",
+            "on-device",
+            "personality-aware prompting",
+            "fine-tuning",
+            "instruction-following"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Recruiting 80 students and running a three-week controlled tutoring study with IRB approval for minors is the primary logistical bottleneck that could easily consume most of the project timeline.",
+          "objection": "The 15% satisfaction threshold is the core empirical claim, but satisfaction surveys are notoriously insensitive to model quality differences—students often rate any responsive system highly regardless of pedagogical fidelity. More critically, a 3B parameter model is unlikely to reliably follow complex, multi-dimensional personality-conditioned prompts (e.g., simultaneously adjusting tone, scaffol",
+          "kill_test": "Before any student study, run a blind instruction-following audit: give the 3B SLM and the cloud LLM identical PATS prompts across all 32 Big Five profile combinations, then have expert raters (blind to model identity) score whether each response actually reflects the target personality adaptation. ",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.4927,
+            "consensus": 0.4713,
+            "disagreement": 0.1334,
+            "surprise_bonus": 0.0214,
+            "seats": {
+              "novelty_judge": 0.2675,
+              "feasibility_judge": 0.5827,
+              "ux_critic": 0.6107,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "empty_cell",
+            "gap": "Personality-aware teaching strategies have been developed for large LLMs, but no work has tested whether small on-device language models can represent and act on student personality profiles without server-side inference.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Personality-aware teaching strategies for LLM tutors improve personalization of instructional approaches.",
+                "paper": {
+                  "title": "PATS: Personality-Aware Teaching Strategies with Large Language Model Tutors",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/pdf/2601.08402",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "On-device language models can be fine-tuned and deployed on smartphones with acceptable latency.",
+                "paper": {
+                  "title": "On-Device Language Models: A Comprehensive Review",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/html/2409.00088v1",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "On-device fine-tuning of a 3B model is feasible on current smartphones.",
+                "paper": {
+                  "title": "Fine-Tuning a 3B-Parameter LLM on a Smartphone: Characterizing Sustained Training",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/html/2610.06325",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Implement the PATS personality-aware prompting strategy on a 3B SLM running fully on-device, then compare tutoring interaction quality and student satisfaction against a cloud LLM using the same strategy and an SLM without personality awareness.",
+            "idea_title": "Personality-Aware On-Device SLM Tutors Without Cloud Dependency"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 10,
+          "parents": [],
+          "scores": {
+            "panel": 0.4927,
+            "consensus": 0.4713,
+            "disagreement": 0.1334,
+            "surprise_bonus": 0.0214,
+            "seat_novelty_judge": 0.2675,
+            "seat_feasibility_judge": 0.5827,
+            "seat_ux_critic": 0.6107,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.62,
+            "surprise": 0.45,
+            "feasibility": 0.62,
+            "clarity": 0.55,
+            "would_click": 0.62,
+            "robustness": 0.28,
+            "originality": 0.62,
+            "quality": 0.4833
+          },
+          "composite": 0.4927,
+          "why_novel": "Tests whether a small AI tutor running privately on your device can match a cloud AI by adapting to your personality type. Unchecked: no paper search answered, so the label is the judge's own view (closest: “PATS: Personality-Aware Teaching Strategies with Large Language Model Tutors”). P1 establishes personality-aware tutoring with cloud LLMs, but no existing work specifically tests whether on-device SLMs can faithfully execute these strategies while preserving full privacy, making the cloud-free deployment the genuine new contribution. Proposed by the Gap Miner from the gap: Personality-aware teaching strategies have been developed for large LLMs, but no work has tested whether small on-device language models can represent and act on student personality profiles without server-side inference.. It partly survived the Contrarian's attack (The 15% satisfaction threshold is the core empirical claim, but satisfaction surveys are notoriously insensitive to model quality difference).",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "PATS: Personality-Aware Teaching Strategies with Large Language Model Tutors",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2601.08402",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation",
+              "venue": "Online-SDFT",
+              "url": "https://lin826.github.io/SLM-Online-SDFT/",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.4927
+    },
+    {
+      "title": "On-Device Continual Fine-Tuning to Reduce Tutoring Hallucinations",
+      "motivation": "Hallucinated feedback from LLM tutors demonstrably harms student learning, yet existing hallucination mitigation work targets large cloud models. On-device continual fine-tuning is now technically feasible and could suppress domain-specific hallucinations by adapting the model to verified course material without privacy risks.",
+      "hypothesis": "After 10 hours of on-device continual fine-tuning on verified math tutoring interactions, the hallucination rate of a 3B SLM tutor will drop by at least 30% relative to the frozen baseline, as measured by expert fact-checking of generated feedback.",
+      "method": "Collect 500 verified math tutoring Q&A pairs from a course instructor. Run a 3B SLM tutor with 40 students for one week (pre-tuning), log interactions, apply Online-SDFT on-device using verified pairs, then run the same students for a second week (post-tuning). Compare hallucination rates (expert-annotated) and pre/post quiz scores across phases.",
+      "resources": "40 student participants, 20 smartphones capable of 4-bit LoRA fine-tuning, 500 verified math Q&A pairs, two expert annotators for hallucination labeling, and IRB approval for student data.",
+      "expected_outcome": "Post-tuning SLM shows significantly fewer hallucinated explanations and higher student quiz scores, establishing on-device continual fine-tuning as a practical hallucination mitigation strategy.",
+      "risk_assessment": "Catastrophic forgetting during continual fine-tuning could degrade general language ability; mitigate by using self-distillation regularization as in Online-SDFT and monitoring perplexity on a held-out general set.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "personal tutoring with small language models",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "empty_cell",
+        "gap": "On-device continual fine-tuning of SLMs for tutoring has been demonstrated for general personalization, but no study has tested whether it improves tutoring accuracy and reduces hallucinated feedback in educational settings.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "On-device fine-tuning with self-distillation and LoRA enables continual personalization without sending data to servers.",
+            "paper": {
+              "title": "Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation",
+              "venue": "Online-SDFT",
+              "url": "https://lin826.github.io/SLM-Online-SDFT/",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "On-device fine-tuning of a 3B model on a smartphone is feasible with LoRA and 4-bit quantization.",
+            "paper": {
+              "title": "Fine-Tuning a 3B-Parameter LLM on a Smartphone: Characterizing Sustained Training",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2610.06325",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Different levels of LLM hallucinations in tutoring feedback measurably affect student learning gains.",
+            "paper": {
+              "title": "When LLMs Hallucinate: Examining the Effects of Erroneous Feedback in Math Tutoring Systems",
+              "year": 2025,
+              "venue": "EDM 2025",
+              "url": "https://educationaldatamining.org/EDM2025/proceedings/2025.EDM.doctoral-consortium-papers.254/index.html",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Fine-tune a 3B SLM on-device using student interaction logs from a math tutoring session, then measure hallucination rate and student learning gains before and after fine-tuning compared to a frozen SLM baseline.",
+        "idea_title": "On-Device Continual Fine-Tuning to Reduce Tutoring Hallucinations"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Trains a small AI tutor directly on your device using verified lessons so it stops making up wrong answers, without sending data to the cloud.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation",
+            "venue": "Online-SDFT",
+            "url": "https://lin826.github.io/SLM-Online-SDFT/",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No given paper applies on-device continual fine-tuning specifically as a hallucination-reduction mechanism in tutoring, though “Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation” provides the fine-tuning method and “When LLMs Hallucinate: Examining the Effects",
+          "plain_one_liner": "Trains a small AI tutor directly on your device using verified lessons so it stops making up wrong answers, without sending data to the cloud.",
+          "jargon": [
+            "continual fine-tuning",
+            "hallucinations",
+            "SLM",
+            "3B",
+            "Online-SDFT",
+            "perplexity",
+            "self-distillation regularization",
+            "catastrophic forgetting"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Recruiting 40 students willing to use an on-device SLM tutor for two consecutive weeks with consistent engagement is logistically difficult and introduces confounds that make clean pre/post comparisons unreliable.",
+          "objection": "The 30% hallucination reduction target is almost certainly achievable by a far cheaper and already-established baseline: Retrieval-Augmented Generation (RAG) over the same 500 verified Q&A pairs. RAG requires no fine-tuning, no catastrophic-forgetting risk, no on-device compute budget, and has already been demonstrated in tutoring contexts “LPITutor: an LLM based personalized intelligent tutoring ",
+          "kill_test": "Run a three-arm experiment simultaneously: (1) frozen SLM baseline, (2) frozen SLM + RAG over the 500 verified pairs, (3) continually fine-tuned SLM. If arm 2 achieves hallucination reduction within the margin of arm 3, the idea is dead. This can be done in days without recruiting 40 students, using",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.4129,
+            "consensus": 0.3829,
+            "disagreement": 0.1708,
+            "surprise_bonus": 0.03,
+            "seats": {
+              "novelty_judge": 0.3834,
+              "feasibility_judge": 0.3736,
+              "ux_critic": 0.6636,
+              "contrarian": 0.1127
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "empty_cell",
+            "gap": "On-device continual fine-tuning of SLMs for tutoring has been demonstrated for general personalization, but no study has tested whether it improves tutoring accuracy and reduces hallucinated feedback in educational settings.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "On-device fine-tuning with self-distillation and LoRA enables continual personalization without sending data to servers.",
+                "paper": {
+                  "title": "Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation",
+                  "venue": "Online-SDFT",
+                  "url": "https://lin826.github.io/SLM-Online-SDFT/",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "On-device fine-tuning of a 3B model on a smartphone is feasible with LoRA and 4-bit quantization.",
+                "paper": {
+                  "title": "Fine-Tuning a 3B-Parameter LLM on a Smartphone: Characterizing Sustained Training",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "url": "https://arxiv.org/html/2610.06325",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Different levels of LLM hallucinations in tutoring feedback measurably affect student learning gains.",
+                "paper": {
+                  "title": "When LLMs Hallucinate: Examining the Effects of Erroneous Feedback in Math Tutoring Systems",
+                  "year": 2025,
+                  "venue": "EDM 2025",
+                  "url": "https://educationaldatamining.org/EDM2025/proceedings/2025.EDM.doctoral-consortium-papers.254/index.html",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Fine-tune a 3B SLM on-device using student interaction logs from a math tutoring session, then measure hallucination rate and student learning gains before and after fine-tuning compared to a frozen SLM baseline.",
+            "idea_title": "On-Device Continual Fine-Tuning to Reduce Tutoring Hallucinations"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "scores": {
+            "panel": 0.4129,
+            "consensus": 0.3829,
+            "disagreement": 0.1708,
+            "surprise_bonus": 0.03,
+            "seat_novelty_judge": 0.3834,
+            "seat_feasibility_judge": 0.3736,
+            "seat_ux_critic": 0.6636,
+            "seat_contrarian": 0.1127,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.52,
+            "clarity": 0.55,
+            "would_click": 0.65,
+            "robustness": 0.18,
+            "originality": 0.62,
+            "quality": 0.4167
+          },
+          "composite": 0.4129,
+          "why_novel": "Trains a small AI tutor directly on your device using verified lessons so it stops making up wrong answers, without sending data to the cloud. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation”). No given paper applies on-device continual fine-tuning specifically as a hallucination-reduction mechanism in tutoring, though “Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation” provides the fine-tuning method and “When LLMs Hallucinate: Examining the Effects Proposed by the Gap Miner from the gap: On-device continual fine-tuning of SLMs for tutoring has been demonstrated for general personalization, but no study has tested whether it improves tutoring accuracy and reduces hallucinated feedback in educational settings.. It partly survived the Contrarian's attack (The 30% hallucination reduction target is almost certainly achievable by a far cheaper and already-established baseline: Retrieval-Augmented). The panel split on it; the Contrarian disagreed most.",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Fine-Tuning Small Language Models for Continual Learning On-Device with Self-Distillation",
+              "venue": "Online-SDFT",
+              "url": "https://lin826.github.io/SLM-Online-SDFT/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "On-Device Language Models: A Comprehensive Review",
+              "year": 2024,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2409.00088v1",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Fine-Tuning a 3B-Parameter LLM on a Smartphone: Characterizing Sustained Training",
+              "year": 2025,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/html/2610.06325",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "When LLMs Hallucinate: Examining the Effects of Erroneous Feedback in Math Tutoring Systems",
+              "year": 2025,
+              "venue": "EDM 2025",
+              "url": "https://educationaldatamining.org/EDM2025/proceedings/2025.EDM.doctoral-consortium-papers.254/index.html",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Dean of LLM Tutors: A Framework for Automated Quality Review of AI-generated Feedback",
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2508.05952",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.4129
+    },
+    {
+      "title": "Semantic-Anchored Generation: Decoupling Verified Knowledge Graphs from Free-Form Explanation in Small LM Tutors",
+      "motivation": "Small language models deployed as personal tutors face an irreducible tension: constrained outputs preserve factual correctness but produce rigid, one-size-fits-all explanations, while free generation enables adaptive scaffolding but introduces confident misconceptions. Resolving this is the central unsolved problem of automated pedagogy at the edge, where large, heavily-aligned models are unavailable due to cost, latency, or privacy constraints.",
+      "method": "The system separates the tutoring pipeline into two structurally independent layers using asymmetric routing. Layer 1 — the Semantic Anchor — is a curriculum knowledge graph (CKG) in which every node encodes a concept as a structured tuple: (canonical definition, prerequisite set, common misconception list, valid inferential edges). This graph is authored and validated by domain experts and is immutable at inference time. Layer 2 — the Generative Surface — is a small LM (3B–7B parameters, e.g., Phi-3-mini or Mistral-7B) whose sole job is to produce natural-language realizations of whatever semantic content the CKG specifies for the current pedagogical move. The routing mechanism works as follows: (a) A lightweight intent classifier maps the learner's input to a CKG node or edge traversal, selecting the 'what' — the exact propositional content to convey, the misconception to address, or the Socratic sub-question to pose. (b) The selected CKG payload is serialized into a structured prompt prefix that acts as a hard semantic constraint: the LM is conditioned on the ground-truth propositional content and instructed to rephrase, analogize, or elaborate freely — but any generated claim must be entailed by or consistent with the prefix. (c) A post-generation entailment checker (a fine-tuned NLI classifier, e.g., DeBERTa-v3-small) verifies that the LM's output does not contradict the CKG payload; outputs that fail are either regenerated with a tighter prompt or replaced by a safe fallback template. Analogy generation is explicitly permitted and encouraged — the LM is given a learner context profile (age, prior concepts mastered, expressed interests) and asked to produce a bridging analogy, but the analogy's target-domain mapping is checked for structural validity against the CKG edge it is meant to illustrate. …",
+      "hypothesis": "A tutor built on semantic-anchored generation will simultaneously achieve factual accuracy (measured by expert rating of generated explanations) no worse than a retrieval-only baseline AND adaptive explanation quality (measured by learner comprehension gain and engagement ratings) no worse than an unconstrained small-LM baseline, whereas each baseline alone will fail on the metric it does not optimize for.",
+      "resources": "One small LM (3B–7B, open weights, runs on a single consumer GPU or CPU-only edge device); one domain-specific curriculum knowledge graph (~500–2000 nodes, constructable from open sources in 2–4 person-months); a fine-tuned NLI classifier for entailment checking (DeBERTa-v3-small, fine-tuned on ~5k domain-specific premise-hypothesis pairs); a learner study with N≥60 participants across 3 proficiency levels; 2–3 domain experts for annotation and evaluation; …",
+      "expected_outcome": "Expert-rated factual accuracy of generated explanations exceeds 90% (vs. ~70% for unconstrained small LM baseline); learner comprehension gain on post-tests is ≥15% higher than a rigid retrieval-only tutor; the entailment checker catches and corrects >85% of factual contradictions introduced by the generative layer, verified by expert audit of flagged outputs.",
+      "risk_assessment": "Primary risk: the intent classifier misroutes ambiguous learner inputs to wrong CKG nodes, causing the LM to produce accurate-but-irrelevant explanations — mitigated by training the classifier on learner dialogue corpora and adding a clarification-request fallback. Secondary risk: the NLI entailment checker itself makes errors (false negatives allowing hallucinations through, or false positives blocking valid analogies) — mitigated by using a conservative threshold and human-in-the-loop audit …",
+      "source_strategy": "C",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.3685,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "contradiction_resolved": {
+          "statement": "We want the tutor to give accurate, reliable explanations AND we want it to adapt its language, analogies, and scaffolding freely to each learner's level and context.",
+          "forces_a": "Factual accuracy and pedagogical correctness demand constrained, verifiable outputs — which pushes toward retrieval from fixed corpora, templated responses, or heavy guardrails that reduce hallucinati",
+          "forces_b": "Adaptive explanation requires creative, open-ended generation — novel analogies, rephrasing, Socratic questioning — which is precisely the generative freedom that also produces confident errors in sma",
+          "why_it_matters": "A tutor that is accurate but rigid cannot meet learners where they are; one that is flexible but unreliable actively teaches misconceptions — breaking the tension is the core unsolved problem of automated pedagogy.",
+          "resolution_hint": "Separate the 'what to say' (a verified, structured knowledge graph or curriculum graph) from the 'how to say it' (the small LLM's generative surface), so the model can range freely over phrasing and analogy while the semantic content is anchored to a ground-truth structure it cannot contradict.",
+          "severity": 0.92
+        },
+        "resolution_mechanism": "Asymmetric routing separates 'what to say' (immutable CKG nodes fix propositional content) from 'how to say it' (the small LM ranges freely over phrasing and analogy), with a post-hoc NLI entailment gate ensuring generative freedom never escapes the semantic boundary — making factual accuracy and adaptive explanation simultaneously achievable rather than traded off.",
+        "regen_mode": "contradiction_driven",
+        "topic": "personal tutoring with small language models",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming",
+            "year": 2026,
+            "venue": "arXiv",
+            "url": "https://arxiv.org/pdf/2607.05571",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "The specific architectural pattern of a hard-constraint semantic anchor (expert-validated CKG as immutable propositional prefix) combined with post-hoc NLI entailment checking to gate small-LM free-form generation has not been proposed in the given papers, though the general idea of grounding LM tut",
+          "plain_one_liner": "A small AI tutor that keeps facts locked in a verified map while still explaining things flexibly and personally to each learner.",
+          "jargon": [
+            "Semantic-Anchored Generation",
+            "CKG",
+            "asymmetric routing",
+            "inferential edges",
+            "pedagogical move",
+            "propositional content",
+            "NLI classifier",
+            "DeBERTa-v3-small"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "Building and expert-validating a curriculum knowledge graph with structured tuples for even one domain is a substantial manual effort that will consume most of the team's time and budget before any model experiments begin.",
+          "objection": "The entailment checker is the load-bearing component of the entire architecture, yet small NLI models (DeBERTa-v3-small) are notoriously unreliable on domain-specific, multi-hop, or analogy-laden text — exactly the outputs this system is designed to produce. A fine-tuned NLI classifier trained on general NLI benchmarks will have systematic false-negative rates on pedagogical analogies (e.g., 'elec",
+          "kill_test": "Run the NLI entailment checker in isolation on 200 expert-authored pedagogical analogies (known to be structurally valid) and 200 expert-identified factual contradictions drawn from the target domain. Measure precision and recall. If recall on contradictions is below 85% OR precision on valid analog",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.3685,
+            "consensus": 0.3441,
+            "disagreement": 0.1389,
+            "surprise_bonus": 0.0244,
+            "seats": {
+              "novelty_judge": 0.3834,
+              "feasibility_judge": 0.3736,
+              "ux_critic": 0.3364,
+              "contrarian": 0.2464
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "scores": {
+            "panel": 0.3685,
+            "consensus": 0.3441,
+            "disagreement": 0.1389,
+            "surprise_bonus": 0.0244,
+            "seat_novelty_judge": 0.3834,
+            "seat_feasibility_judge": 0.3736,
+            "seat_ux_critic": 0.3364,
+            "seat_contrarian": 0.2464,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.52,
+            "clarity": 0.35,
+            "would_click": 0.45,
+            "robustness": 0.22,
+            "originality": 0.62,
+            "quality": 0.3633
+          },
+          "composite": 0.3685,
+          "why_novel": "A small AI tutor that keeps facts locked in a verified map while still explaining things flexibly and personally to each learner. Unchecked: no paper search answered, so the label is the judge's own view (closest: “CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming”). The specific architectural pattern of a hard-constraint semantic anchor (expert-validated CKG as immutable propositional prefix) combined with post-hoc NLI entailment checking to gate small-LM free-form generation has not been proposed in the given papers, though the general idea of grounding LM tut Proposed by the Analogist. It partly survived the Contrarian's attack (The entailment checker is the load-bearing component of the entire architecture, yet small NLI models (DeBERTa-v3-small) are notoriously unr).",
+          "topic": "personal tutoring with small language models",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "CSTutorBench: Benchmarking Small Language Models as Tutors for Block-Based Programming",
+              "year": 2026,
+              "venue": "arXiv",
+              "url": "https://arxiv.org/pdf/2607.05571",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Evaluating Class Membership Relations in Knowledge Graphs using Large Language Models",
+              "year": 2024,
+              "venue": "11 pages, 1 figure, 2 tables, accepted at the European Semantic Web Conference Special Track on Larg",
+              "url": "https://arxiv.org/abs/2404.17000",
+              "source": "seed",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "IGMiRAG: Intuition-Guided Retrieval-Augmented Generation with Adaptive Mining of In-Depth Memory",
+              "year": 2026,
+              "venue": "Open MIND 2026",
+              "url": "https://arxiv.org/abs/2602.07525",
+              "source": "seed",
+              "via": "offline_index"
+            },
+            {
+              "title": "Improving Graph Embeddings in Machine Learning Using Knowledge Completion with Validation in a Case Study on COVID-19 Spread",
+              "year": 2025,
+              "venue": "2025 IEEE International Conference on Knowledge Graphs (ICKG)",
+              "url": "https://arxiv.org/abs/2511.12071",
+              "source": "seed",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "contradiction",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A small AI tutor that keeps facts locked in a verified map while still explaining things flexibly and personally to each learner."
+    }
+  ],
+  "config": {
+    "n_angles": 4,
+    "n_gaps": 3,
+    "n_analogy": 2,
+    "n_triz": 2,
+    "rounds": 1,
+    "keep": 12,
+    "method_top_k": 3,
+    "synth_pairs": 2,
+    "seeds_kept": 6,
+    "lit_tool": true,
+    "lit_live": null,
+    "lit_web_budget": 3,
+    "papers_max": 10,
+    "seat_weights": null,
+    "surprise_weight": 0.15,
+    "kill_severity": 0.85,
+    "dedupe_threshold": 0.8,
+    "max_workers": 8,
+    "stage_timeout_s": 300.0,
+    "seed": null,
+    "skill_dir": null,
+    "output_language": ""
+  },
+  "llm_calls": 70,
+  "cost_usd": 0.655,
+  "elapsed_s": 207.7,
+  "pruned": [],
+  "literature": [],
+  "skill_stats": {
+    "explorer": {
+      "skill": "explorer",
+      "requested": 5,
+      "produced": 4,
+      "kept": 4,
+      "mean_composite": 0.6874,
+      "best_composite": 0.7846,
+      "elapsed_s": 10.73,
+      "error": null
+    },
+    "gap_miner": {
+      "skill": "gap_miner",
+      "requested": 3,
+      "produced": 3,
+      "kept": 3,
+      "mean_composite": 0.4963,
+      "best_composite": 0.5834,
+      "elapsed_s": 40.21,
+      "error": null
+    },
+    "analogist": {
+      "skill": "analogist",
+      "requested": 4,
+      "produced": 4,
+      "kept": 4,
+      "mean_composite": 0.4869,
+      "best_composite": 0.5389,
+      "elapsed_s": 162.37,
+      "error": null
+    },
+    "contrarian": {
+      "skill": "contrarian",
+      "requested": 12,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.4,
+      "error": null
+    },
+    "novelty_judge": {
+      "skill": "novelty_judge",
+      "requested": 12,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.4,
+      "error": null
+    },
+    "feasibility_judge": {
+      "skill": "feasibility_judge",
+      "requested": 12,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.4,
+      "error": null
+    },
+    "ux_critic": {
+      "skill": "ux_critic",
+      "requested": 12,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 11.4,
+      "error": null
+    },
+    "method_designer": {
+      "skill": "method_designer",
+      "requested": 3,
+      "produced": 3,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 26.9,
+      "error": null
+    },
+    "synthesizer": {
+      "skill": "synthesizer",
+      "requested": 2,
+      "produced": 2,
+      "kept": 1,
+      "mean_composite": 0.5839,
+      "best_composite": 0.5839,
+      "elapsed_s": 19.82,
+      "error": null
+    }
+  },
+  "events": [
+    {
+      "t": 0.0,
+      "phase": "start",
+      "msg": "9 novelty agents on “personal tutoring with small language models”",
+      "agents": [
+        "explorer",
+        "gap_miner",
+        "analogist",
+        "contrarian",
+        "novelty_judge",
+        "feasibility_judge",
+        "ux_critic",
+        "method_designer",
+        "synthesizer"
+      ],
+      "rounds": 1
+    },
+    {
+      "t": 0.0,
+      "phase": "explore",
+      "msg": "Round 1: Explorer mapping angles"
+    },
+    {
+      "t": 32.97,
+      "phase": "literature",
+      "msg": "Found 10 paper(s) for the scouts to read",
+      "n": 10
+    },
+    {
+      "t": 32.97,
+      "phase": "scout",
+      "msg": "Round 1: 7 scout task(s) running"
+    },
+    {
+      "t": 115.31,
+      "phase": "gaps",
+      "msg": "Gap Miner found 3 gap(s), 3 backed by papers"
+    },
+    {
+      "t": 115.31,
+      "phase": "scout",
+      "msg": "Round 1: 11 new idea(s)",
+      "n": 11
+    },
+    {
+      "t": 115.32,
+      "phase": "panel",
+      "msg": "Round 1: panel of 4 seats judging 11 idea(s)"
+    },
+    {
+      "t": 180.74,
+      "phase": "synthesize",
+      "msg": "Synthesizer crossed 2 winner(s) with losing ideas"
+    },
+    {
+      "t": 180.74,
+      "phase": "map",
+      "msg": "Round 1: map covers 19% of 21 cells; 4 losing idea(s) kept as seeds"
+    },
+    {
+      "t": 180.74,
+      "phase": "methods",
+      "msg": "Method Designer writing routes for the top 3"
+    },
+    {
+      "t": 207.65,
+      "phase": "done",
+      "msg": "12 ranked idea(s) from 9 agents in 208s",
+      "kept": 12,
+      "llm_calls": 70
+    }
+  ]
+}

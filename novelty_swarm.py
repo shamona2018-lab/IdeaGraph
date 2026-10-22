@@ -134,7 +134,7 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
                "imagines the field in 2040 and back-propagates the missing step"),
     SwarmSkill("failure_mode", "Failure antibody", "🛡️", "failure_mode_ideation", "failure_mode_batch", "Y",
                "enumerates how current methods fail and designs immunity in"),
-    SwarmSkill("contradiction", "Contradiction (TRIZ)", "⚔️", "contradiction_ideation",
+    SwarmSkill("contradiction", "Trade-off breaker", "⚔️", "contradiction_ideation",
                "generate_from_contradictions_batch", "C",
                "names two forces the field trades off and resolves both at once"),
     SwarmSkill("counterfactual", "Counterfactual literature", "🔍", "counterfactual_literature",
@@ -148,12 +148,22 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
     SwarmSkill("composable_primitive", "Composable primitive", "🧩", "composable_primitive_ideation",
                "composable_primitive_batch", "D",
                "builds the reusable building block instead of the one-off paper"),
-    SwarmSkill("stakeholder_pareto", "Stakeholder Pareto", "🤹", "stakeholder_pareto_ideation",
+    SwarmSkill("stakeholder_pareto", "Everyone wins", "🤹", "stakeholder_pareto_ideation",
                "stakeholder_pareto_batch", "S",
                "finds a design where every stakeholder measurably wins"),
+    # Opt-in operators (creative_ops.py): not in DEFAULT_SKILLS until a paid
+    # benchmark shows they beat the v2 line-up.
+    SwarmSkill("scamper", "SCAMPER", "🛠️", "creative_ops", "scamper_batch", "J",
+               "applies one SCAMPER move (substitute, combine, adapt, modify, other use, eliminate, reverse)"),
+    SwarmSkill("option_matrix", "Option matrix", "🔢", "creative_ops", "option_matrix_batch", "O",
+               "splits the problem into design dimensions and builds from combinations nobody tries"),
+    SwarmSkill("revive", "Revive a failed idea", "🌱", "creative_ops", "revive_batch", "V",
+               "takes a published idea that stalled, says what has changed since, and designs the new attempt"),
 ]}
 
-DEFAULT_SKILLS: Tuple[str, ...] = tuple(SKILLS.keys())
+OPT_IN_SKILLS: Tuple[str, ...] = ("scamper", "option_matrix", "revive")
+# The benchmarked line-up (v2, PRs #19/#20). New skills join it only after a benchmark.
+DEFAULT_SKILLS: Tuple[str, ...] = tuple(k for k in SKILLS if k not in OPT_IN_SKILLS)
 CROSSOVER_SKILL_ID = "crossover"
 
 # Composite weights. prior_art only counts when it ran; weights renormalise.
@@ -205,6 +215,14 @@ class SwarmConfig:
     routes_top_k: int = 0               # 3 method routes + a plain summary for the top k (one call each)
     card_model: Optional[str] = "claude-haiku-4-5"   # cheaper model for card calls when the provider has it
     stream_previews: bool = True        # scout events carry their ideas so the UI can show them at once
+    # Lineage learning (lineage.py): operator -> weight from what this person
+    # saved, shared or dismissed before. None = off. The nudge is at most
+    # ±lineage_strength on the 0..1 composite, and 0 when there is no history.
+    operator_weights: Optional[Dict[str, float]] = None
+    lineage_strength: float = 0.1
+    # Language the ideas and cards are written in ("" = whatever the model
+    # picks, usually the topic's language). The UI sets "Arabic" for Arabic.
+    output_language: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -734,6 +752,15 @@ def plan_angles(topic: str, client: Any, n: int) -> List[Dict[str, str]]:
         if len(out) >= n:
             break
     return out
+
+
+def language_note(language: str) -> str:
+    """Suffix that asks agents to write in `language` ("" = no suffix)."""
+    lang = str(language or "").strip()
+    if not lang or lang.lower() == "english":
+        return ""
+    return (f" (write every field of your answer in {lang}; keep JSON keys and the allowed option "
+            f"values in English; keep a technical term in English when {lang} has no common word for it)")
 
 
 def angled_topic(topic: str, angle: Optional[Dict[str, str]]) -> str:
@@ -1689,7 +1716,7 @@ def run_swarm(
     # ── Strategist (optional) ───────────────────────────────────────────
     skill_angle: Dict[str, Dict[str, str]] = {}
     if cfg.plan:
-        emit("plan", "Strategist mapping angles of attack")
+        emit("plan", "Planner mapping angles of attack")
         angles = plan_angles(topic, client, n=min(len(skills), 6))
         if angles:
             result.llm_calls += 1
@@ -1850,7 +1877,8 @@ def run_swarm(
             if skill_papers.get(s):
                 brief_papers = [{"title": p["title"]} for p in skill_papers[s]] + list(result.literature)
             futs[pool.submit(_run_skill, SKILLS[s],
-                             fenced_topic(angled_topic(topic, ang), result.obvious, brief_papers),
+                             fenced_topic(angled_topic(topic, ang), result.obvious, brief_papers)
+                             + language_note(cfg.output_language),
                              n, client, rnd,
                              ang["angle"] if ang else "", topic, cancel)] = s
         def _scout_done(fut: Any) -> None:
@@ -2125,7 +2153,7 @@ def run_swarm(
         revisions: List[Any] = []
         if to_revise:
             emit("revise", f"Reviser answering the threats in {len(to_revise)} idea(s)")
-            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic, client), to_revise, workers,
+            revisions = _pmap(lambda pr: revise_candidate(pr[0], pr[1], topic + language_note(cfg.output_language), client), to_revise, workers,
                               timeout_s=stage_timeout)
         accepted = 0
         for (c, rv), new in zip(to_revise, revisions):
@@ -2199,7 +2227,7 @@ def run_swarm(
             import literature
             return literature.merge(c.prior_work, result.literature, cap=6)
 
-        outs = _pmap(lambda c: ground_candidate(c, topic, client, _ground_papers(c)), need, workers,
+        outs = _pmap(lambda c: ground_candidate(c, topic + language_note(cfg.output_language), client, _ground_papers(c)), need, workers,
                      timeout_s=stage_timeout)
         for c, g in zip(need, outs):
             if isinstance(g, Exception) or not g:
@@ -2229,6 +2257,23 @@ def run_swarm(
                 pruned_n += 1
         emit("ground", f"{k_g - len(failing)} of {k_g} top idea(s) pass the gate"
                        + (f"; pruned {pruned_n}" if pruned_n else ""))
+
+    # ── Lineage nudge: operators whose ideas this person keeps rank a bit higher
+    if cfg.operator_weights:
+        try:
+            import lineage
+            nudged = 0
+            for c in kept:
+                b = lineage.selection_bonus(lineage.operator_of(c), cfg.operator_weights,
+                                            strength=float(cfg.lineage_strength))
+                if b:
+                    c.scores["lineage_bonus"] = b
+                    c.composite = round(max(0.0, min(1.0, c.composite + b)), 4)
+                    nudged += 1
+            if nudged:
+                emit("learn", f"Your saves and shares nudged {nudged} idea(s) in the ranking")
+        except Exception as e:  # noqa: BLE001 — learning is a bonus, never a failure
+            emit("learn", f"could not apply lineage weights: {type(e).__name__}", ok=False)
 
     # ── Final ranking with a small coverage bonus ───────────────────────
     kept.sort(key=lambda c: c.composite, reverse=True)
@@ -2284,7 +2329,7 @@ def run_swarm(
             ops = [o for o in MUTATIONS if o != "combine" or len(kept) > 1]
             picks = rng.sample(ops, k=min(2, len(ops)))
             neighbours = [c.title for c in kept[1:5]]
-            outs = _pmap(lambda op: mutate_candidate(champ, op, topic, client, neighbours, result.obvious),
+            outs = _pmap(lambda op: mutate_candidate(champ, op, topic + language_note(cfg.output_language), client, neighbours, result.obvious),
                          picks, workers, timeout_s=stage_timeout)
             kids: List[SwarmCandidate] = []
             for op, child in zip(picks, outs):
@@ -2374,7 +2419,8 @@ def run_swarm(
 
             def _label(c: SwarmCandidate) -> Dict[str, Any]:
                 papers, status = pw_raw.get(id(c), ([], {}))
-                return idea_cards.check_novelty(c.idea, papers, status, client, topic, **card_kw)
+                return idea_cards.check_novelty(c.idea, papers, status, client,
+                                                topic + language_note(cfg.output_language), **card_kw)
             labels = _pmap(_label, to_label, min(workers, 6), timeout_s=stage_timeout)
             for c, lab in zip(to_label, labels):
                 if isinstance(lab, dict):
@@ -2392,7 +2438,8 @@ def run_swarm(
         if k_rt:
             to_route = kept[:k_rt]
             emit("routes", f"Method designer writing {idea_cards.N_ROUTES} routes for the top {k_rt} idea(s)")
-            outs = _pmap(lambda c: idea_cards.design_routes(c.idea, topic, client, **card_kw), to_route,
+            outs = _pmap(lambda c: idea_cards.design_routes(c.idea, topic + language_note(cfg.output_language),
+                                                            client, **card_kw), to_route,
                          min(workers, 6), timeout_s=stage_timeout)
             n_ok = 0
             for c, o in zip(to_route, outs):

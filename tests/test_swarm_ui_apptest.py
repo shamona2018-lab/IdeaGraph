@@ -52,7 +52,7 @@ def test_swarm_panel_happy_path(stub_client):
     # Metrics row: ideas > 0, judge = LLM (the stand-in answered the judge prompt).
     metrics = {m.label: m.value for m in at.metric}
     assert int(metrics["Ranked ideas"]) > 0
-    assert metrics["Judge"] == "LLM"
+    assert metrics["Judge"] == "AI"
     assert "ok" in metrics["Agents"]
     # Add everything to the session: the caller's list grows and the UI says so.
     at.button(key="_swarm_add_all").click()
@@ -104,7 +104,7 @@ def test_swarm_panel_demo_mode_needs_no_key(monkeypatch):
     assert "ranked idea(s)" in texts and "[stub]" in texts
     metrics = {m.label: m.value for m in at.metric}
     assert int(metrics["Ranked ideas"]) > 0
-    assert metrics["Judge"] == "LLM"
+    assert metrics["Judge"] == "AI"
 
 
 def test_demo_client_is_a_real_client():

@@ -251,6 +251,22 @@ def arm_config(arm: str) -> SwarmConfig:
         return SwarmConfig(n_per_skill=2, rounds=1, judge=True, critic=False, prior_art=False,
                            crossover_pairs=2, plan=True, review_top_k=3, revise=True,
                            diversity_lambda=0.75)
+    if arm == "v2ops":
+        # v2 plus the two opt-in operators from Phase 2 (SCAMPER, option
+        # matrix): tests whether new creative moves widen the idea map.
+        cfg = arm_config("v2")
+        from novelty_swarm import DEFAULT_SKILLS, OPT_IN_SKILLS
+        cfg.skills = tuple(DEFAULT_SKILLS) + tuple(OPT_IN_SKILLS)
+        return cfg
+    if arm.startswith("v2+"):
+        # v2 plus one named operator, so each creative move can be scored on its own.
+        from novelty_swarm import DEFAULT_SKILLS
+        extra = arm[3:]
+        if extra not in SKILLS:
+            raise ValueError(f"unknown operator {extra!r} in arm {arm!r}")
+        cfg = arm_config("v2")
+        cfg.skills = tuple(DEFAULT_SKILLS) + ((extra,) if extra not in DEFAULT_SKILLS else ())
+        return cfg
     if arm == "v3":
         # Balanced as of PR #16: v2 + obvious-idea fence, top-4 tournament, one
         # generation of evolution and offline nearest-paper evidence. Pinned.
@@ -277,7 +293,7 @@ def arm_config(arm: str) -> SwarmConfig:
 
 
 AGENT_ARMS = ("agents", "agents2")
-ARMS = ("v1", "v2", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
+ARMS = ("v1", "v2", "v2ops", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
 
 
 def agents_config(arm: str) -> Any:
@@ -352,11 +368,20 @@ def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
             row = {"set": arm, "topic": topic, **score_idea_set(ideas, topic, prior_art),
                    "agents_ok": _agents_ok(res.skill_stats),
                    "llm_calls": res.llm_calls, "elapsed_s": round(time.time() - t0, 1)}
-            if arm in AGENT_ARMS:
-                labels = [str(i.get("novelty_label") or "Unchecked") for i in ideas]
+            # Idea-map coverage (7 x 3 grid) and card fields, for every arm.
+            labels = [str(i.get("novelty_label") or "Unchecked") for i in ideas]
+            try:
+                from benchmarks.engine_baseline import grid_coverage
+                row["map_coverage"] = round(grid_coverage(ideas), 4)
+            except Exception:  # noqa: BLE001
                 row["map_coverage"] = float(getattr(res, "map", {}).get("coverage", 0.0))
-                row["verified_new"] = round(labels.count("New") / len(labels), 3) if labels else 0.0
-                row["with_routes"] = sum(1 for i in ideas if i.get("method_routes"))
+            row["verified_new"] = round(labels.count("New") / len(labels), 3) if labels else 0.0
+            row["with_routes"] = sum(1 for i in ideas if i.get("method_routes"))
+            if arm not in AGENT_ARMS:
+                ops = {}
+                for c in res.candidates:
+                    ops[c.skill] = ops.get(c.skill, 0) + 1
+                row["operators_kept"] = len(ops)
             spent1 = _spend(client)
             if spent0 is not None and spent1 is not None:
                 row["cost_usd"] = round(spent1[0] - spent0[0], 3)
@@ -699,7 +724,7 @@ def compare(sets: Dict[str, List[Any]], topic: str = "", prior_art: bool = False
 # ── Output ───────────────────────────────────────────────────────────────────
 
 _COLS = ("rank", "set", "topic", "n", "distinct", "diversity", "completeness", "quality", "best",
-         "prior_art", "score", "falsifiable", "baseline", "map_coverage", "verified_new", "with_routes",
+         "prior_art", "score", "falsifiable", "baseline", "map_coverage", "verified_new", "with_routes", "operators_kept",
          "agents_ok", "llm_calls", "tokens_k", "cost_usd",
          "elapsed_s", "error")
 
@@ -731,8 +756,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--prior-art", action="store_true", help="also score prior-art novelty (network)")
     ap.add_argument("--compare", nargs="*", default=[], metavar="NAME=PATH",
                     help="score saved idea sets side by side")
-    ap.add_argument("--arms", default="", help="comma list of arms to run on --topics: "
-                    "v1,v2,deep,agents,baseline (replaces the default swarm-vs-baseline run)")
+    ap.add_argument("--arms", default="", help="comma list of arms to run on --topics: v1,v2,v2ops,"
+                    "v2+<operator>,deep,agents,baseline (replaces the default swarm-vs-baseline run)")
     ap.add_argument("--pairwise", nargs=2, metavar=("ARM_A", "ARM_B"), default=None,
                     help="blind LLM pairwise judge between two arms (needs a real provider)")
     ap.add_argument("--judge-model", default="", help="model for the pairwise judge (default: the "
@@ -771,7 +796,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             title += " (stand-in model: placeholder text, structure only)"
         if args.arms:
             arms = [a.strip() for a in args.arms.split(",") if a.strip()]
-            bad = [a for a in arms if a not in ARMS]
+            bad = [a for a in arms if a not in ARMS and not (a.startswith("v2+") and a[3:] in SKILLS)]
             if bad:
                 ap.error(f"unknown arm(s) {bad}; choose from {', '.join(ARMS)}")
             reuse = load_arm_files(args.reuse) if args.reuse else None

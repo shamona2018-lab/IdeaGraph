@@ -74,16 +74,30 @@ def render_shared_idea_page(token: str) -> bool:
         unsafe_allow_html=True,
     )
 
-    # Quality + metadata
-    q = idea.get("quality_score", 0)
-    badge_color = "#2ecc71" if q >= 0.7 else "#f39c12" if q >= 0.5 else "#e74c3c"
-    badge_text = "Excellent" if q >= 0.7 else "Good" if q >= 0.5 else "Experimental"
+    # The plain card first (same as in the app): novelty label with the
+    # closest paper, why it is new, a plain summary and ways to do it. Two
+    # columns, not four, so it reads on a phone.
+    try:
+        from novelty_swarm_ui import novelty_badge_html, routes_html
+        cand = {"idea": idea}
+        if idea.get("novelty_check") or idea.get("novelty_label"):
+            st.markdown(novelty_badge_html(cand), unsafe_allow_html=True)
+        why = str(idea.get("why_new") or "").strip()
+        if why:
+            st.markdown(f'<div style="font-size:15px;margin:2px 0 8px 0"><b>Why this is new.</b> '
+                        f'{html.escape(why)}</div>', unsafe_allow_html=True)
+        if idea.get("plain_summary"):
+            st.markdown(str(idea["plain_summary"]))
+        if idea.get("method_routes"):
+            st.markdown(routes_html(list(idea["method_routes"])), unsafe_allow_html=True)
+    except Exception:  # noqa: BLE001 — the rest of the page still renders
+        pass
 
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Quality", f"{q:.2f}")
-    col2.metric("Type", (idea.get("methodology_type") or "?").replace("_", " ").title()[:15])
-    col3.metric("Novelty", (idea.get("novelty_level") or "?").capitalize())
-    col4.metric("Rating", badge_text)
+    q = idea.get("quality_score", 0)
+    badge_text = "Excellent" if q >= 0.7 else "Good" if q >= 0.5 else "Experimental"
+    col1, col2 = st.columns(2)
+    col1.metric("Kind of work", (idea.get("methodology_type") or "?").replace("_", " ").title()[:22])
+    col2.metric("Size of step", (idea.get("novelty_level") or "?").capitalize())
 
     # Content sections
     st.markdown("### 💡 Motivation")
@@ -126,11 +140,16 @@ def render_shared_idea_page(token: str) -> bool:
         share_link = f"{get_base_url()}/?share={token}"
         st.code(share_link, language=None)
     with action_col3:
+        # The one thing a visitor can do next: make their own ideas on the
+        # same topic. The landing page picks the topic up from _pending_topic.
+        if st.button("✨ Get ideas on your own topic", type="secondary", use_container_width=True,
+                     key="_share_try"):
+            st.session_state.clear()
+            st.session_state["_pending_topic"] = str(topic)[:300]
+            st.query_params.clear()
+            st.rerun()
         if marked:
-            st.info("Made with **IdeaGraph Free** — AI-powered research ideation")
-            if st.button("Try IdeaGraph Free →", type="secondary"):
-                st.session_state.clear()
-                st.rerun()
+            st.caption("Made with IdeaGraph Free")
         else:
             st.caption("Shared from IdeaGraph")
 

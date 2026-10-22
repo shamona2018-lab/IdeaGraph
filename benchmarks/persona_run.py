@@ -93,6 +93,8 @@ def _strip_idea_text(text: str, ideas: List[Dict[str, Any]]) -> str:
             if len(v) > 8:
                 text = text.replace(v, " ")
                 text = text.replace(v[:120], " ")
+    # Paper titles in links are the papers' own words, not the app's.
+    text = re.sub(r"\[([^\]]*)\]\(https?://[^)]*\)", " ", text)
     return re.sub(r"\[stub\][^\n]*", " ", text)
 
 
@@ -111,6 +113,9 @@ def _labels(at) -> List[str]:
                  "download_button", "segmented_control", "pills"):
         try:
             labels += [str(w.label) for w in at.get(kind)]
+            if kind in ("radio", "selectbox"):     # the choices are on screen too
+                for w in at.get(kind):
+                    labels += [str(o) for o in (getattr(w, "options", None) or [])]
         except Exception:
             pass
     return labels

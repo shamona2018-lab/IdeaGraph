@@ -1,0 +1,2327 @@
+{
+  "topic": "graph neural networks for drug repurposing",
+  "arm": "agents",
+  "ideas": [
+    {
+      "title": "Failure-Typed Edges in Drug Graphs Improve Repurposing Precision",
+      "motivation": "Current drug-protein knowledge graphs treat all edges as positive signals and silently ignore clinical trial failures, toxicity withdrawals, and off-target dropout events, which means the model cannot distinguish a promising untested candidate from a repeatedly failed one. Encoding failure reasons as typed negative edges—mirroring how credit-scoring models use default and near-miss events to sharpen risk predictions—should let GNNs actively avoid historically toxic or off-target paths rather than merely not knowing about them.",
+      "hypothesis": "A heterogeneous GNN trained on a graph where failure-typed edges (toxicity, off-target binding, trial dropout) are explicitly encoded as distinct negative-signal edge types will achieve at least 15% higher precision@50 on held-out repurposing benchmarks compared to the same architecture trained on a positive-only graph, and will reduce predicted candidates with known toxicity flags by at least 25%.",
+      "method": "Construct an augmented knowledge graph by mining ClinicalTrials.gov termination records, FDA adverse-event reports (FAERS), and ChEMBL bioactivity data to label edges with one of five failure codes (hepatotoxicity, cardiotoxicity, off-target binding, pharmacokinetic failure, trial dropout for efficacy); assign learned edge-type embeddings so the message-passing step weights negative-typed edges with a sign-flipped or repulsion kernel. Train a heterogeneous GraphSAGE model [P1] on this signed graph and compare against a baseline trained on the same graph with all failure edges removed, using the Therapeutic Target Database benchmark split. Evaluate precision@50, AUROC, and fraction of top-50 predictions that carry any FAERS toxicity signal as three independent metrics.",
+      "resources": "Data: ClinicalTrials.gov bulk download (~450k trials), FAERS quarterly files, ChEMBL 33, DrugBank 5.1, Therapeutic Target Database for evaluation. Compute: one 40GB A100 GPU for ~72 hours of training. People: one graph-ML engineer, one pharmacologist to validate failure-code taxonomy, one data engineer for ETL.",
+      "expected_outcome": "A signed heterogeneous drug-protein-disease graph with documented failure semantics, a public benchmark split with negative-typed edges, and a trained model that surfaces repurposing candidates ranked higher on mechanistic plausibility and lower on historical failure overlap—providing an actionable shortlist for wet-lab validation.",
+      "risk_assessment": "The main risk is label sparsity and noise: many trial terminations lack machine-readable failure reasons, which could make negative edges unreliable. Control by (a) restricting to termination records with structured reason codes and cross-validating against FAERS co-occurrence, (b) treating ambiguous edges as 'unknown' rather than forcing them into a failure category, and (c) running ablations that progressively increase the fraction of labeled failure edges to measure sensitivity.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "graph neural networks for drug repurposing",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Use edge types that encode failure reasons (toxicity, off-target, trial dropout) rather than just interaction existence",
+      "method_routes": [
+        {
+          "name": "Mine and Label Existing Data",
+          "approach": "Pull termination records from ClinicalTrials.gov, FAERS adverse-event reports, and ChEMBL bioactivity tables, then apply rule-based keyword matching and structured-code lookups to assign one of five failure-type labels to each drug-target edge. Train a heterogeneous GraphSAGE on this augmented graph and compare precision@50 against a positive-only baseline using the Therapeutic Target Database spl",
+          "data_needed": "ClinicalTrials.gov XML dumps (public, updated weekly), FAERS quarterly files (public, FDA website), ChEMBL SQLite release (public). All three exist and are freely downloadable. Expect roughly 30-40% of termination records to carry usable structured reason codes.",
+          "main_risk": "Label noise dominates: many termination records use vague free-text reasons, so a large fraction of negative edges get mislabeled or left as unknown, diluting the signal the model needs to learn repulsion kernels.",
+          "first_experiment": "In two weeks, build the labeled edge set and measure inter-source agreement: check what fraction of edges labeled hepatotoxic by FAERS co-occurrence also appear in ClinicalTrials structured codes. A Cohen's kappa above 0.40 between the two sources is the go/no-go signal for label reliability.",
+          "trade_off": "Fast and cheap because it reuses public data with no new collection; gives up label completeness and cleanliness compared to routes that curate or generate labels more carefully."
+        },
+        {
+          "name": "LLM-Assisted Failure Extraction",
+          "approach": "Use a large language model (such as an open-weights model like Llama-3) to read free-text trial termination summaries and clinical study reports, then extract and classify failure reasons into the five typed categories. This converts the noisy unstructured majority of records into labeled edges, substantially expanding the negative-edge set before GNN training.",
+          "data_needed": "ClinicalTrials.gov free-text fields (public), PubMed abstracts for terminated trials (public via PubMed API), and a small human-curated validation set of roughly 200 records to measure extraction accuracy. The validation set must be created manually and does not yet exist.",
+          "main_risk": "The language model hallucinates or systematically misclassifies ambiguous terminations, injecting confident but wrong failure labels that mislead the GNN more than missing labels would.",
+          "first_experiment": "In two weeks, run the LLM extractor on 200 manually labeled termination summaries and compute F1 per failure category. An average F1 above 0.65 across the five categories is the threshold that justifies using LLM labels at scale.",
+          "trade_off": "Gains a much larger and more complete negative-edge set than rule-based mining alone; gives up interpretability and introduces a dependency on LLM reliability, which is harder to audit than structured-code lookups."
+        },
+        {
+          "name": "Simulation Study on Synthetic Graphs",
+          "approach": "Generate synthetic drug-protein-disease graphs with known ground-truth failure-edge placements at varying densities and noise levels, then measure how much precision@50 improves as a function of negative-edge label quality and coverage. This tests the theoretical value of failure-typed edges before committing to expensive real-data curation.",
+          "data_needed": "No external biological data required in the first phase. Synthetic graphs are generated programmatically using configurable parameters (node count, edge density, failure-label noise rate). Real benchmark data from the Therapeutic Target Database is needed only in a later validation phase and is publicly available.",
+          "main_risk": "Synthetic graphs may not capture the structural properties of real drug-protein networks (degree distributions, motif patterns), making the simulation conclusions unreliable guides for real-data performance.",
+          "first_experiment": "In two weeks, generate 10 synthetic graph variants spanning failure-edge label noise from 0% to 50% and measure the slope of precision@50 versus noise rate. A statistically significant drop in precision above 20% noise (p < 0.05 across five random seeds) would confirm that label quality is the binding constraint and justify investing in cleaner real-data curation.",
+          "trade_off": "Gains theoretical clarity about how much label noise is tolerable and what coverage is needed before any real data is touched; gives up direct applicability because synthetic results may not transfer to the messier structure of real biomedical graphs."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Teaches a drug-discovery AI why past drugs failed, not just which ones worked, so it avoids recommending repeatedly toxic candidates.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+            "year": 2024,
+            "venue": "ScienceDirect",
+            "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No given paper encodes typed negative-signal edges from clinical failure events (toxicity, off-target, trial dropout) into the drug knowledge graph; all surveyed work treats edges as positive signals only.",
+          "plain_one_liner": "Teaches a drug-discovery AI why past drugs failed, not just which ones worked, so it avoids recommending repeatedly toxic candidates.",
+          "jargon": [
+            "GNN",
+            "heterogeneous GNN",
+            "precision@50",
+            "AUROC",
+            "GraphSAGE",
+            "message-passing",
+            "repulsion kernel",
+            "FAERS"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "ClinicalTrials.gov termination records rarely include structured, machine-readable failure reason codes, so extracting reliable typed negative edges will require substantial NLP preprocessing and manual validation that could consume most of the project timeline.",
+          "objection": "The core assumption—that failure-typed negative edges carry reliable, machine-readable signal—collapses on contact with the actual data. ClinicalTrials.gov termination records are notoriously underspecified: roughly 40-60% of terminated trials list reasons like 'business decision,' 'sponsor decision,' or 'other,' which are uninformative for mechanistic failure typing. FAERS is a voluntary adverse-",
+          "kill_test": "Train the model on the full signed graph, then retrain on a version where all failure-edge type labels are randomly permuted among the five failure codes while keeping edge existence intact. If precision@50 and the toxicity-flag reduction metric do not degrade significantly between the correctly-lab",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.7582,
+            "consensus": 0.7141,
+            "disagreement": 0.1862,
+            "surprise_bonus": 0.0441,
+            "seats": {
+              "novelty_judge": 0.8268,
+              "feasibility_judge": 0.6055,
+              "ux_critic": 0.8175,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [
+            {
+              "name": "Mine and Label Existing Data",
+              "approach": "Pull termination records from ClinicalTrials.gov, FAERS adverse-event reports, and ChEMBL bioactivity tables, then apply rule-based keyword matching and structured-code lookups to assign one of five failure-type labels to each drug-target edge. Train a heterogeneous GraphSAGE on this augmented graph and compare precision@50 against a positive-only baseline using the Therapeutic Target Database spl",
+              "data_needed": "ClinicalTrials.gov XML dumps (public, updated weekly), FAERS quarterly files (public, FDA website), ChEMBL SQLite release (public). All three exist and are freely downloadable. Expect roughly 30-40% of termination records to carry usable structured reason codes.",
+              "main_risk": "Label noise dominates: many termination records use vague free-text reasons, so a large fraction of negative edges get mislabeled or left as unknown, diluting the signal the model needs to learn repulsion kernels.",
+              "first_experiment": "In two weeks, build the labeled edge set and measure inter-source agreement: check what fraction of edges labeled hepatotoxic by FAERS co-occurrence also appear in ClinicalTrials structured codes. A Cohen's kappa above 0.40 between the two sources is the go/no-go signal for label reliability.",
+              "trade_off": "Fast and cheap because it reuses public data with no new collection; gives up label completeness and cleanliness compared to routes that curate or generate labels more carefully."
+            },
+            {
+              "name": "LLM-Assisted Failure Extraction",
+              "approach": "Use a large language model (such as an open-weights model like Llama-3) to read free-text trial termination summaries and clinical study reports, then extract and classify failure reasons into the five typed categories. This converts the noisy unstructured majority of records into labeled edges, substantially expanding the negative-edge set before GNN training.",
+              "data_needed": "ClinicalTrials.gov free-text fields (public), PubMed abstracts for terminated trials (public via PubMed API), and a small human-curated validation set of roughly 200 records to measure extraction accuracy. The validation set must be created manually and does not yet exist.",
+              "main_risk": "The language model hallucinates or systematically misclassifies ambiguous terminations, injecting confident but wrong failure labels that mislead the GNN more than missing labels would.",
+              "first_experiment": "In two weeks, run the LLM extractor on 200 manually labeled termination summaries and compute F1 per failure category. An average F1 above 0.65 across the five categories is the threshold that justifies using LLM labels at scale.",
+              "trade_off": "Gains a much larger and more complete negative-edge set than rule-based mining alone; gives up interpretability and introduces a dependency on LLM reliability, which is harder to audit than structured-code lookups."
+            },
+            {
+              "name": "Simulation Study on Synthetic Graphs",
+              "approach": "Generate synthetic drug-protein-disease graphs with known ground-truth failure-edge placements at varying densities and noise levels, then measure how much precision@50 improves as a function of negative-edge label quality and coverage. This tests the theoretical value of failure-typed edges before committing to expensive real-data curation.",
+              "data_needed": "No external biological data required in the first phase. Synthetic graphs are generated programmatically using configurable parameters (node count, edge density, failure-label noise rate). Real benchmark data from the Therapeutic Target Database is needed only in a later validation phase and is publicly available.",
+              "main_risk": "Synthetic graphs may not capture the structural properties of real drug-protein networks (degree distributions, motif patterns), making the simulation conclusions unreliable guides for real-data performance.",
+              "first_experiment": "In two weeks, generate 10 synthetic graph variants spanning failure-edge label noise from 0% to 50% and measure the slope of precision@50 versus noise rate. A statistically significant drop in precision above 20% noise (p < 0.05 across five random seeds) would confirm that label quality is the binding constraint and justify investing in cleaner real-data curation.",
+              "trade_off": "Gains theoretical clarity about how much label noise is tolerable and what coverage is needed before any real data is touched; gives up direct applicability because synthetic results may not transfer to the messier structure of real biomedical graphs."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 1,
+          "parents": [],
+          "scores": {
+            "panel": 0.7582,
+            "consensus": 0.7141,
+            "disagreement": 0.1862,
+            "surprise_bonus": 0.0441,
+            "seat_novelty_judge": 0.8268,
+            "seat_feasibility_judge": 0.6055,
+            "seat_ux_critic": 0.8175,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.82,
+            "surprise": 0.76,
+            "feasibility": 0.62,
+            "clarity": 0.55,
+            "would_click": 0.72,
+            "robustness": 0.28,
+            "originality": 0.82,
+            "quality": 0.4833
+          },
+          "composite": 0.7582,
+          "why_novel": "Teaches a drug-discovery AI why past drugs failed, not just which ones worked, so it avoids recommending repeatedly toxic candidates. Unchecked: no paper search answered, so the label is the judge's own view (closest: “The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks”). No given paper encodes typed negative-signal edges from clinical failure events (toxicity, off-target, trial dropout) into the drug knowledge graph; all surveyed work treats edges as positive signals only. Proposed by the Explorer. It partly survived the Contrarian's attack (The core assumption—that failure-typed negative edges carry reliable, machine-readable signal—collapses on contact with the actual data. Cli). The panel split on it; the Contrarian disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "Use edge types that encode failure reasons (toxicity, off-target, trial dropout) rather than just interaction existence",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.7582
+    },
+    {
+      "title": "Updating COVID-19 GNN Repurposing with Variant-Aware Graphs",
+      "motivation": "The SARS-CoV-2 virus has undergone substantial antigenic evolution since 2021, and millions of new patient records now exist; repurposing candidates ranked on early-pandemic graphs may no longer be optimal for current variants. Refreshing these models with variant-specific protein interaction data and real-world outcome evidence is a direct path to actionable clinical guidance.",
+      "hypothesis": "At least 40% of the top-20 drug candidates from the 2021 GNN models will be displaced when the model is retrained on an Omicron-era knowledge graph augmented with post-2022 EHR outcomes.",
+      "method": "Construct an updated SARS-CoV-2 knowledge graph incorporating Omicron subvariant protein structures, updated drug-target interactions from ChEMBL 2024, and COVID-19 EHR outcomes from a post-2022 hospital cohort. Retrain the original deep GNN architectures from [P3] and [P4] on this new graph and compare ranked drug lists using Kendall's tau and recall against clinical trial outcomes. Perform in-silico docking validation for newly ranked candidates.",
+      "resources": "ChEMBL 2024, PDB Omicron structures, a post-2022 COVID EHR cohort (e.g., N3C database), two GPU nodes, two months, one virologist and one GNN engineer.",
+      "expected_outcome": "An updated ranked list of repurposable drugs for current SARS-CoV-2 variants with quantified shift from 2021 recommendations and mechanistic justification for changes.",
+      "risk_assessment": "EHR confounding (e.g., vaccination status) may obscure true drug effects; mitigate with propensity-score matching in the epidemiological validation layer.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "moderate",
+      "topic": "graph neural networks for drug repurposing",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "stale_thread",
+        "gap": "COVID-19 drug repurposing GNN studies were validated against 2020-2021 viral strains and in-vitro data, but the emergence of new variants and larger post-pandemic EHR datasets makes those conclusions potentially outdated.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Develops integrative drug repurposing pipeline using deep GNNs validated against genetic profiles and in vitro efficacy for COVID-19 treatment (2021).",
+            "paper": {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Uses deep GNNs on SARS-CoV-2 knowledge graph with in-vitro and population-based validations, published during the acute pandemic phase.",
+            "paper": {
+              "title": "Drug Repurposing for COVID-19 using Graph Neural Network with Genetic, Mechanistic, and Epidemiological Validation",
+              "venue": "PMC/NIH",
+              "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7743080/",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Re-run the original SARS-CoV-2 GNN pipelines on an updated knowledge graph that includes Omicron-era protein interaction data and post-pandemic EHR drug-outcome records, then compare the new top-ranked candidates against the original lists to quantify how much the recommendations have shifted.",
+        "idea_title": "Updating COVID-19 GNN Repurposing with Variant-Aware Graphs"
+      },
+      "novelty_label": "Unchecked",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": null,
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "",
+          "plain_one_liner": "",
+          "jargon": [],
+          "risk": null,
+          "data_needs": null,
+          "cost": null,
+          "blocker": "",
+          "objection": "",
+          "kill_test": "",
+          "survives": null,
+          "severity": null,
+          "panel": {},
+          "method_routes": [],
+          "gap": {
+            "kind": "stale_thread",
+            "gap": "COVID-19 drug repurposing GNN studies were validated against 2020-2021 viral strains and in-vitro data, but the emergence of new variants and larger post-pandemic EHR datasets makes those conclusions potentially outdated.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Develops integrative drug repurposing pipeline using deep GNNs validated against genetic profiles and in vitro efficacy for COVID-19 treatment (2021).",
+                "paper": {
+                  "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+                  "year": 2021,
+                  "venue": "Scientific Reports",
+                  "url": "https://www.nature.com/articles/s41598-021-02353-5",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Uses deep GNNs on SARS-CoV-2 knowledge graph with in-vitro and population-based validations, published during the acute pandemic phase.",
+                "paper": {
+                  "title": "Drug Repurposing for COVID-19 using Graph Neural Network with Genetic, Mechanistic, and Epidemiological Validation",
+                  "venue": "PMC/NIH",
+                  "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7743080/",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Re-run the original SARS-CoV-2 GNN pipelines on an updated knowledge graph that includes Omicron-era protein interaction data and post-pandemic EHR drug-outcome records, then compare the new top-ranked candidates against the original lists to quantify how much the recommendations have shifted.",
+            "idea_title": "Updating COVID-19 GNN Repurposing with Variant-Aware Graphs"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 2,
+          "parents": [],
+          "scores": {
+            "originality": 0.63,
+            "quality": 0.868,
+            "panel": 0.749
+          },
+          "composite": 0.749,
+          "why_novel": "Proposed by the Gap Miner from the gap: COVID-19 drug repurposing GNN studies were validated against 2020-2021 viral strains and in-vitro data, but the emergence of new variants and larger post-pandemic EHR datasets makes those conclusions potentially outdated..",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.749
+    },
+    {
+      "title": "Propensity-Decoupled Message Passing: Inverse-Observation-Weighted GNNs for Unbiased Drug Repurposing",
+      "motivation": "GNNs trained on biomedical knowledge graphs systematically recapitulate literature attention rather than biological signal, causing them to re-rank already-explored drug–disease pairs while neglecting rare diseases and understudied drugs with the greatest unmet need. Simply subsampling the graph sacrifices coverage; simple reweighting of loss terms does not correct the structural bias baked into message-passing aggregation itself, where high-degree nodes dominate neighborhood representations. Breaking this bias without discarding data is the central unsolved tension in computational repurposing.",
+      "method": "Resolution mechanism: SEPARATION IN REPRESENTATIONAL SPACE via inverse-propensity-weighted message aggregation — the full graph is retained for coverage, but each edge's influence on learned representations is down-weighted in exact proportion to how likely that edge was to be observed given non-biological factors, so the GNN's weights are fit to biology rather than to publication volume.\n\nConcrete steps:\n1. AUXILIARY OBSERVATION MODEL. Train a gradient-boosted propensity model p(observe edge e | degree(u), degree(v), publication_count(u), publication_count(v), data_source_type) using held-out edge timestamps as a causal proxy. This model outputs, for every edge in the graph, an estimated observation probability p_e.\n\n2. INVERSE-PROPENSITY EDGE WEIGHTS. Compute IPW_e = 1 / p_e, clipped at a 95th-percentile cap to control variance. These weights are attached to edges as scalar attributes before any GNN computation.\n\n3. IPW MESSAGE PASSING. Replace the standard mean/sum aggregation in each GNN layer with an IPW-normalized aggregation: h_v^(l+1) = sigma( W * SUM_{u in N(v)} [IPW_{u,v} * h_u^(l)] / SUM_{u in N(v)} IPW_{u,v} ). This is implemented as a custom MessagePassing layer in PyTorch Geometric. The normalization denominator ensures that a node with one high-IPW (surprising, data-sparse) neighbor can dominate over many low-IPW (expected, data-dense) neighbors.\n\n4. DOUBLY ROBUST LOSS. At training time, the link-prediction loss is further multiplied by IPW_e for each observed edge and by 1/(1-p_e) for each sampled negative edge, following doubly robust estimation. This corrects both the representation-learning step and the scoring step.\n\n5. CALIBRATION AND EVALUATION. Evaluate separately on (a) well-studied drug–disease pairs, (b) rare-disease pairs (Orphanet-defined, <200k prevalence), and (c) neglected tropical disease pairs, using area under the precision-recall curve stratified by node degree decile. …",
+      "hypothesis": "A GNN trained with inverse-propensity-weighted message aggregation will achieve statistically significantly higher AUPRC on rare-disease and neglected-drug repurposing pairs (bottom two degree deciles) compared to a standard R-GCN baseline, while maintaining within 5% AUPRC on well-studied pairs — demonstrating that comprehensiveness and novelty/fairness are simultaneously achievable rather than traded off.",
+      "resources": "Heterogeneous knowledge graph: Hetionet or DRKG (publicly available). Drug metadata: DrugBank, ChEMBL. Disease metadata: Orphanet, OMIM. Publication counts: PubMed entity co-occurrence counts (available via PubTator). Compute: 2–4 A100 GPUs for GNN training; propensity model training is CPU-feasible. Software: PyTorch Geometric, LightGBM, RDKit. Personnel: 1 ML engineer, 1 bioinformatician, 6–12 months.",
+      "expected_outcome": ">=15% relative AUPRC improvement on rare-disease repurposing pairs; <5% AUPRC degradation on common-disease pairs; top-20 predictions for at least 3 neglected tropical diseases include at least one clinically plausible candidate (assessed by domain expert review) not present in existing repurposing databases.",
+      "risk_assessment": "1. Propensity model misspecification: if observation probability is poorly estimated, IPW correction may amplify noise rather than remove bias — mitigated by cross-validated propensity calibration and variance clipping. 2. IPW variance explosion for extremely rare nodes: clipping and doubly robust combination reduce but do not eliminate this. 3. …",
+      "source_strategy": "C",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.569,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "contradiction_resolved": {
+          "statement": "We want the training graph to be comprehensive enough to predict novel repurposing opportunities AND to be free of the systematic biases that make well-studied drugs and diseases dominate predictions, but these two goals directly oppose each other.",
+          "forces_a": "Comprehensiveness demands ingesting all available interaction data — literature-mined associations, clinical co-occurrences, omics screens — which are densest for blockbuster drugs and common diseases",
+          "forces_b": "Novelty and fairness require that rare diseases and neglected drugs receive predictions with equal confidence, which demands either withheld data (reducing coverage) or explicit debiasing that fights ",
+          "why_it_matters": "If the bias is not broken, GNNs will systematically re-recommend already-explored drug–disease pairs, providing no actionable novelty, while the rare diseases with greatest unmet need remain perpetually under-predicted — defeating the core promise of computational repurposing.",
+          "resolution_hint": "Treat graph density as a first-class variable: train an auxiliary model that predicts edge-observation probability from node degree and publication volume, then use inverse-propensity weighting during message-passing so the primary GNN learns biology rather than literature attention — decoupling kno",
+          "severity": 0.87
+        },
+        "resolution_mechanism": "By computing each edge's observation propensity from non-biological covariates and applying its inverse as an aggregation weight inside every message-passing layer, the method retains the full graph for coverage (Force A) while mathematically canceling literature-attention bias from the learned representations (Force B), making both forces hold in the same model simultaneously.",
+        "regen_mode": "contradiction_driven",
+        "topic": "graph neural networks for drug repurposing",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+            "year": 2025,
+            "venue": "SSRN",
+            "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No existing GNN repurposing paper applies inverse-propensity-weighted message aggregation to decouple literature-attention bias from biological signal at the representation level rather than just reweighting the loss.",
+          "plain_one_liner": "Trains an AI to find drug reuses for rare diseases by reducing bias toward already-famous drugs, without throwing away any data.",
+          "jargon": [
+            "propensity-decoupled",
+            "message passing",
+            "inverse-observation-weighted",
+            "GNNs",
+            "AUPRC",
+            "R-GCN",
+            "IPW",
+            "doubly robust estimation"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Constructing reliable edge-level observation timestamps and publication-count covariates across heterogeneous biomedical knowledge graph sources (e.g., DRKG, Hetionet) is a non-trivial data engineering task that could consume most of the project timeline before any modeling begins.",
+          "objection": "The core causal claim is unfalsifiable as specified: the propensity model conflates observation bias with genuine biological signal. High-degree drug and disease nodes are high-degree partly *because* they are biologically promiscuous (broad mechanism of action, broad disease etiology), not solely because of publication attention. Down-weighting edges proportional to observation probability theref",
+          "kill_test": "Train the propensity model on a synthetic graph where ground-truth biology is known (e.g., a simulation where observation probability is injected independently of edge validity), then measure whether IPW-corrected GNN recovers true edges better than a degree-normalized baseline (e.g., GCN with 1/sqr",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.569,
+            "consensus": 0.5301,
+            "disagreement": 0.1889,
+            "surprise_bonus": 0.0388,
+            "seats": {
+              "novelty_judge": 0.638,
+              "feasibility_judge": 0.6055,
+              "ux_critic": 0.2284,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [
+            {
+              "name": "Timestamp-Based Propensity Reweighting",
+              "approach": "Use the publication year of each edge's supporting evidence as a cheap proxy for observation bias: edges backed only by recent or sparse literature get higher inverse weights. Train a gradient-boosted classifier on node degree, publication count, and data-source type using held-out 2022-2023 edges as the positive signal, then attach the resulting IPW scores to edges before standard R-GCN training ",
+              "data_needed": "A biomedical knowledge graph with edge timestamps — Hetionet (public, exists) or DRKG (public, exists) both carry source metadata; PubMed publication counts per entity are publicly queryable; Orphanet rare-disease list is public. No new data collection needed.",
+              "main_risk": "Publication year is a noisy proxy for observation probability; edges from high-throughput screens appear recent but are not literature-biased, so the propensity model mislabels them and the IPW correction distorts rather than fixes the bias.",
+              "first_experiment": "Train the propensity classifier on DRKG with 80/10/10 temporal split; check calibration (Brier score < 0.15 on held-out edges) and confirm that bottom-degree-decile nodes receive mean IPW at least 3x higher than top-degree-decile nodes within 10 days — that ratio is the signal.",
+              "trade_off": "Fast and cheap — runnable on a single GPU in days using existing data — but relies on a crude proxy for observation bias, so the IPW estimates are noisier than those from a richer causal model; the other routes get cleaner propensity estimates at higher cost."
+            },
+            {
+              "name": "Causal Audit Graph Simulation",
+              "approach": "Simulate a synthetic biomedical knowledge graph where ground-truth drug-disease links are known and observation bias is injected by a controlled preferential-attachment mechanism tied to node degree. Train both a standard R-GCN and the IPW-GNN on the biased observed graph, then evaluate both against the known ground truth to measure exactly how much bias the IPW correction removes.",
+              "data_needed": "No real biological data needed in the first phase — the graph is fully synthetic, generated with NetworkX or a custom script. In a second phase, real Orphanet disease prevalence figures (public) parameterize the simulation to make it biologically plausible.",
+              "main_risk": "The synthetic bias model may not match real literature bias closely enough, so a method that wins on simulation fails on real knowledge graphs — the route produces a proof of concept that does not transfer.",
+              "first_experiment": "Generate 10 synthetic graphs of 5,000 nodes with known links and varying bias strengths (degree exponents 1.0, 1.5, 2.0); run standard R-GCN vs IPW-GNN; signal is IPW-GNN recovering at least 20% more true rare-node links at identical precision within two weeks.",
+              "trade_off": "Gives a clean, controlled measurement of what IPW correction theoretically achieves and costs nothing in data licensing or compute, but cannot prove the method works on real biology — the other routes provide empirical validation on actual drug-disease pairs."
+            },
+            {
+              "name": "Reanalysis of Existing Repurposing Benchmarks",
+              "approach": "Take two publicly available repurposing benchmark datasets — DRKG and the Therapeutics Data Commons repurposing splits — and retroactively compute observation propensities from their embedded metadata without any new data collection. Implement IPW aggregation as a drop-in replacement for the aggregation layer in an existing open-source R-GCN codebase and compare stratified AUPRC across degree deci",
+              "data_needed": "DRKG (public, downloadable), Therapeutics Data Commons drug-disease task splits (public), PubMed entity mention counts (public via PubTator). All exist and require no new collection.",
+              "main_risk": "Existing benchmark splits were constructed to test memorization of well-studied pairs, so rare-disease evaluation sets are too small (fewer than 50 positive pairs) to produce statistically reliable AUPRC differences, making the hypothesis untestable on these data alone.",
+              "first_experiment": "Count rare-disease positive pairs (Orphanet prevalence < 200k) in the TDC repurposing split; if fewer than 100 exist, flag the benchmark gap immediately — finding fewer than 100 is itself a publishable negative result that motivates new benchmark construction; finding 100 or more lets the full IPW experiment proceed within two weeks.",
+              "trade_off": "Maximally fast and reproducible — other researchers can replicate with public code and data — but is constrained by whatever biases and gaps already exist in the benchmarks, whereas the simulation route controls bias precisely and the timestamp route can be extended to larger proprietary graphs."
+            }
+          ],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 3,
+          "parents": [],
+          "scores": {
+            "panel": 0.569,
+            "consensus": 0.5301,
+            "disagreement": 0.1889,
+            "surprise_bonus": 0.0388,
+            "seat_novelty_judge": 0.638,
+            "seat_feasibility_judge": 0.6055,
+            "seat_ux_critic": 0.2284,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.62,
+            "clarity": 0.2,
+            "would_click": 0.35,
+            "robustness": 0.28,
+            "originality": 0.72,
+            "quality": 0.3667
+          },
+          "composite": 0.569,
+          "why_novel": "Trains an AI to find drug reuses for rare diseases by reducing bias toward already-famous drugs, without throwing away any data. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey”). No existing GNN repurposing paper applies inverse-propensity-weighted message aggregation to decouple literature-attention bias from biological signal at the representation level rather than just reweighting the loss. Proposed by the Analogist. It partly survived the Contrarian's attack (The core causal claim is unfalsifiable as specified: the propensity model conflates observation bias with genuine biological signal. High-de). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "contradiction",
+      "method_routes": [
+        {
+          "name": "Timestamp-Based Propensity Reweighting",
+          "approach": "Use the publication year of each edge's supporting evidence as a cheap proxy for observation bias: edges backed only by recent or sparse literature get higher inverse weights. Train a gradient-boosted classifier on node degree, publication count, and data-source type using held-out 2022-2023 edges as the positive signal, then attach the resulting IPW scores to edges before standard R-GCN training ",
+          "data_needed": "A biomedical knowledge graph with edge timestamps — Hetionet (public, exists) or DRKG (public, exists) both carry source metadata; PubMed publication counts per entity are publicly queryable; Orphanet rare-disease list is public. No new data collection needed.",
+          "main_risk": "Publication year is a noisy proxy for observation probability; edges from high-throughput screens appear recent but are not literature-biased, so the propensity model mislabels them and the IPW correction distorts rather than fixes the bias.",
+          "first_experiment": "Train the propensity classifier on DRKG with 80/10/10 temporal split; check calibration (Brier score < 0.15 on held-out edges) and confirm that bottom-degree-decile nodes receive mean IPW at least 3x higher than top-degree-decile nodes within 10 days — that ratio is the signal.",
+          "trade_off": "Fast and cheap — runnable on a single GPU in days using existing data — but relies on a crude proxy for observation bias, so the IPW estimates are noisier than those from a richer causal model; the other routes get cleaner propensity estimates at higher cost."
+        },
+        {
+          "name": "Causal Audit Graph Simulation",
+          "approach": "Simulate a synthetic biomedical knowledge graph where ground-truth drug-disease links are known and observation bias is injected by a controlled preferential-attachment mechanism tied to node degree. Train both a standard R-GCN and the IPW-GNN on the biased observed graph, then evaluate both against the known ground truth to measure exactly how much bias the IPW correction removes.",
+          "data_needed": "No real biological data needed in the first phase — the graph is fully synthetic, generated with NetworkX or a custom script. In a second phase, real Orphanet disease prevalence figures (public) parameterize the simulation to make it biologically plausible.",
+          "main_risk": "The synthetic bias model may not match real literature bias closely enough, so a method that wins on simulation fails on real knowledge graphs — the route produces a proof of concept that does not transfer.",
+          "first_experiment": "Generate 10 synthetic graphs of 5,000 nodes with known links and varying bias strengths (degree exponents 1.0, 1.5, 2.0); run standard R-GCN vs IPW-GNN; signal is IPW-GNN recovering at least 20% more true rare-node links at identical precision within two weeks.",
+          "trade_off": "Gives a clean, controlled measurement of what IPW correction theoretically achieves and costs nothing in data licensing or compute, but cannot prove the method works on real biology — the other routes provide empirical validation on actual drug-disease pairs."
+        },
+        {
+          "name": "Reanalysis of Existing Repurposing Benchmarks",
+          "approach": "Take two publicly available repurposing benchmark datasets — DRKG and the Therapeutics Data Commons repurposing splits — and retroactively compute observation propensities from their embedded metadata without any new data collection. Implement IPW aggregation as a drop-in replacement for the aggregation layer in an existing open-source R-GCN codebase and compare stratified AUPRC across degree deci",
+          "data_needed": "DRKG (public, downloadable), Therapeutics Data Commons drug-disease task splits (public), PubMed entity mention counts (public via PubTator). All exist and require no new collection.",
+          "main_risk": "Existing benchmark splits were constructed to test memorization of well-studied pairs, so rare-disease evaluation sets are too small (fewer than 50 positive pairs) to produce statistically reliable AUPRC differences, making the hypothesis untestable on these data alone.",
+          "first_experiment": "Count rare-disease positive pairs (Orphanet prevalence < 200k) in the TDC repurposing split; if fewer than 100 exist, flag the benchmark gap immediately — finding fewer than 100 is itself a publishable negative result that motivates new benchmark construction; finding 100 or more lets the full IPW experiment proceed within two weeks.",
+          "trade_off": "Maximally fast and reproducible — other researchers can replicate with public code and data — but is constrained by whatever biases and gaps already exist in the benchmarks, whereas the simulation route controls bias precisely and the timestamp route can be extended to larger proprietary graphs."
+        }
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Trains an AI to find drug reuses for rare diseases by reducing bias toward already-famous drugs, without throwing away any data."
+    },
+    {
+      "title": "Keystone Species Removal Experiments as a Protocol for Identifying Hub-Target Sensitivity in Drug-Repurposing GNNs",
+      "motivation": "In ecology, keystone species are identified not by their abundance but by the disproportionate collapse their removal causes across the entire ecosystem — a non-local, cascading sensitivity test. GNN drug-repurposing models have an analogous structural problem: hub target proteins dominate message-passing aggregation, yet it is unknown whether this dominance reflects true biological criticality or is an artifact of database curation biases. Porting the ecological removal-experiment protocol gives a principled, mechanism-grounded way to distinguish biological keystones from aggregation artifacts, something no existing GNN regularization or attention scheme currently does.",
+      "method": "Transplanted mechanism: the structured sequential-knockout protocol from Lotka-Volterra stability analysis. In ecology, one removes each candidate keystone species from the ODE system and measures the change in the equilibrium population vector (Jacobian sensitivity at steady state). We port this as follows: (1) Train a heterogeneous GNN (e.g., HAN or R-GCN) on a drug-protein-disease graph from DrugBank + STRING + OMIM. (2) For each hub target node (top-k by degree and by betweenness centrality), perform a 'virtual knockout': zero out all edges incident to that node and re-run message passing to convergence, recording the L2 displacement of ALL disease node embeddings from their full-graph equilibrium — this is the 'ecosystem collapse metric', analogous to the post-removal equilibrium shift in Lotka-Volterra. (3) Rank targets by this non-local collapse metric. (4) Separately, score the same targets by a naive GNN attention weight or degree rank. (5) Validate both rankings against ground-truth biological essentiality (CRISPR fitness scores from DepMap, known polypharmacology essentiality from literature) to determine which ranking recovers true biological keystone status. (6) Use the collapse metric as an auxiliary loss signal during GNN training: down-weight edges to nodes whose collapse score is disproportionate relative to their ground-truth essentiality, as a form of database-bias regularization.",
+      "hypothesis": "Hub target nodes whose virtual-knockout collapse metric is high but whose DepMap CRISPR essentiality score is low represent database-construction artifacts; re-training the GNN with a collapse-metric regularizer that penalizes this discrepancy will improve drug-repurposing link-prediction AUC on held-out disease-drug pairs by at least 3 percentage points relative to a degree-weighted attention baseline.",
+      "resources": "Heterogeneous graph construction: DrugBank 5.x, STRING v12, OMIM, ChEMBL. Ground-truth essentiality: DepMap 23Q4 CRISPR gene effect scores. Compute: iterative re-convergence of GNN for each knockout requires ~k x T forward passes (k = number of hub candidates ~200, T = message-passing steps ~5); feasible on a single A100 GPU. Personnel: one ML researcher familiar with R-GCN/HAN + one computational biologist for essentiality annotation. Timeline: ~6 months.",
+      "expected_outcome": "A ranked list of hub target proteins separated into 'true biological keystones' vs 'graph-construction artifacts', validated against CRISPR essentiality. A collapse-metric-regularized GNN that outperforms standard GNN baselines on drug-repurposing benchmarks (Gottlieb, PREDICT datasets). A publicly released tool that computes virtual-knockout collapse scores for any heterogeneous biomedical graph.",
+      "risk_assessment": "Primary analogy risk: Lotka-Volterra removal experiments test causal removal from a dynamical system with known governing equations; GNN virtual knockout is a static perturbation of a learned representation, not a causal intervention — the collapse metric may reflect learned co-occurrence patterns rather than biological causality. Mitigation: cross-validate collapse rankings against multiple independent essentiality databases (DepMap, Blomen et al. CRISPR screens). …",
+      "source_strategy": "M",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.669,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "ecology and population dynamics",
+          "source_structure": "Lotka-Volterra predator-prey interaction network with keystone species",
+          "target_counterpart": "Heterogeneous drug-protein-disease graph with hub nodes representing promiscuous polypharmacology targets",
+          "morphism": "Keystone species (whose removal causes disproportionate ecosystem collapse) maps to hub target proteins whose embedding in the GNN aggregation scheme disproportionately gates message-passing flow to disease nodes; predator-prey oscillatory coupling maps to the bidirectional edge-weight update between drug nodes and target nodes during iterative GNN message passing; species population equilibrium maps to the convergence state of node embeddings after L layers",
+          "invariant": "Disproportionate systemic influence of a small number of high-degree nodes: removing or perturbing a keystone species / hub target collapses the stable state of the entire network, not just local neighborhoods — the invariant is non-local cascading sensitivity to a sparse set of connectors",
+          "risk_of_break": "In ecology, keystone status is empirically validated through removal experiments and reflects true causal dependency; in GNNs, high-degree hub nodes may dominate aggregation purely as an artifact of graph construction choices (e.g., which databases were used, how edges were thresholded) rather than true biological centrality. The oscillatory dynamics in Lotka-Volterra are time-continuous and gover",
+          "confidence": 0.67
+        },
+        "transplanted_mechanism": "The Lotka-Volterra structured sequential-knockout protocol — measure the non-local equilibrium displacement of all other nodes when one candidate keystone node is removed — is ported as a 'virtual knockout collapse metric' that quantifies how much each hub target protein distorts the convergence state of disease node embeddings across the full drug-protein-disease GNN, used both as a diagnostic to",
+        "regen_mode": "analogy",
+        "topic": "graph neural networks for drug repurposing",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "No existing work ports the ecological keystone-species sequential-knockout protocol (Lotka-Volterra equilibrium shift) as a regularization signal to distinguish database-curation hub artifacts from biologically essential targets in drug-repurposing GNNs.",
+          "plain_one_liner": "Borrows an ecology trick to find which protein nodes in a drug-discovery AI are genuinely important versus just database noise.",
+          "jargon": [
+            "GNN",
+            "hub-target",
+            "message-passing aggregation",
+            "DepMap",
+            "CRISPR essentiality score",
+            "collapse-metric regularizer",
+            "link-prediction AUC",
+            "degree-weighted attention baseline"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "The collapse metric is a static representational perturbation, not a causal intervention, so its correlation with DepMap CRISPR essentiality may be too weak to produce the claimed 3-point AUC gain, making the core validation step likely to disappoint without additional causal grounding.",
+          "objection": "The core analogy is mechanistically broken in a way that undermines the entire validation strategy. Lotka-Volterra removal experiments test causal perturbations in a dynamical system with explicit governing equations where 'collapse' has a precise, interpretable meaning tied to population dynamics. GNN virtual knockout — zeroing edge weights and re-running message passing — is a static perturbatio",
+          "kill_test": "Train the collapse-metric-regularized GNN and the degree-weighted attention baseline on the same DrugBank+STRING+OMIM graph. Then evaluate both on a held-out benchmark (Gottlieb or PREDICT) AND on a completely independent graph constructed from a different database curation pipeline (e.g., Hetionet ",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.669,
+            "consensus": 0.5971,
+            "disagreement": 0.2835,
+            "surprise_bonus": 0.0719,
+            "seats": {
+              "novelty_judge": 0.9225,
+              "feasibility_judge": 0.7918,
+              "ux_critic": 0.1125,
+              "contrarian": 0.2691
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 4,
+          "parents": [],
+          "scores": {
+            "panel": 0.669,
+            "consensus": 0.5971,
+            "disagreement": 0.2835,
+            "surprise_bonus": 0.0719,
+            "seat_novelty_judge": 0.9225,
+            "seat_feasibility_judge": 0.7918,
+            "seat_ux_critic": 0.1125,
+            "seat_contrarian": 0.2691,
+            "novelty": 0.87,
+            "surprise": 0.82,
+            "feasibility": 0.72,
+            "clarity": 0.15,
+            "would_click": 0.3,
+            "robustness": 0.22,
+            "originality": 0.87,
+            "quality": 0.3633
+          },
+          "composite": 0.669,
+          "why_novel": "Borrows an ecology trick to find which protein nodes in a drug-discovery AI are genuinely important versus just database noise. Unchecked: no paper search answered, so the label is the judge's own view. No existing work ports the ecological keystone-species sequential-knockout protocol (Lotka-Volterra equilibrium shift) as a regularization signal to distinguish database-curation hub artifacts from biologically essential targets in drug-repurposing GNNs. Proposed by the Analogist. It partly survived the Contrarian's attack (The core analogy is mechanistically broken in a way that undermines the entire validation strategy. Lotka-Volterra removal experiments test ). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Borrows an ecology trick to find which protein nodes in a drug-discovery AI are genuinely important versus just database noise."
+    },
+    {
+      "title": "Binding-Pocket Mesh GNNs Replace PPI Proxies for Drug Repurposing",
+      "motivation": "Current drug repurposing GNNs use protein-protein interaction or co-expression networks that capture correlation but not the physical geometry where drugs actually bind, causing the model to miss mechanistically valid repositioning candidates. Treating AlphaFold-predicted structures as finite-element-style spatial meshes lets the GNN reason about pocket shape, electrostatics, and residue proximity—the same features a medicinal chemist inspects.",
+      "hypothesis": "A GNN trained on 3-D spatial graphs of AlphaFold binding pockets will achieve at least 15 percentage-point higher area-under-precision-recall (AUPR) than a matched GraphSAGE model trained on STRING PPI edges when evaluated on held-out drug-target pairs from ChEMBL with experimental binding affinity labels (Ki < 1 µM threshold).",
+      "method": "For each human protein in ChEMBL (≈4,500 targets with known ligands), extract the top-ranked AlphaFold v2 structure, identify binding pockets with fpocket, and construct a spatial graph where nodes are residues within 10 Å of the pocket centroid and edges connect residues within 5 Å, weighted by Coulomb interaction energy. Train an E(3)-equivariant GNN (e.g., EGNN) on these pocket graphs paired with Morgan fingerprints of known drugs to predict binding probability, then score all FDA-approved drugs against all pockets to generate repurposing candidates. Evaluate on a time-split held-out set of ChEMBL binding assays published after 2022, comparing AUPR against [P1]-style GraphSAGE baselines using STRING PPI edges.",
+      "resources": "AlphaFold DB (freely available, ≈214 k human structures), ChEMBL 33 binding data, fpocket for pocket detection, one 8-GPU A100 node for ≈72 h training; team needs one structural bioinformatician, one GNN engineer, and one cheminformatician.",
+      "expected_outcome": "The pocket-mesh GNN surfaces at least 10 drug-disease pairs where the mechanistic rationale (shared pocket geometry) is traceable to a specific structural motif, with ≥5 of those pairs having supporting literature evidence not present in the training graph—demonstrating that structural reasoning recovers candidates invisible to PPI-based models.",
+      "risk_assessment": "AlphaFold structures for disordered or membrane proteins may have unreliable pocket geometry, biasing the spatial graph; mitigate by filtering to proteins with AlphaFold pLDDT > 70 in the pocket region and separately benchmarking on experimentally solved PDB structures to quantify the confidence gap.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "graph neural networks for drug repurposing",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Replace protein-protein interaction backbones with 3-D spatial graphs derived from AlphaFold structures, so the GNN reasons about binding pockets rather than co-expression proxies",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Uses 3D protein shape maps instead of gene-interaction networks to find new uses for existing drugs, catching matches older methods miss.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+            "venue": "ResearchGate",
+            "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "All cited papers use PPI, knowledge-graph, or co-expression networks as the graph substrate; this idea replaces those relational proxies with E(3)-equivariant spatial meshes built directly from AlphaFold binding-pocket geometry, making physical pocket shape the primary inductive bias rather than a s",
+          "plain_one_liner": "Uses 3D protein shape maps instead of gene-interaction networks to find new uses for existing drugs, catching matches older methods miss.",
+          "jargon": [
+            "GNN",
+            "PPI",
+            "GraphSAGE",
+            "AUPR",
+            "AlphaFold",
+            "fpocket",
+            "E(3)-equivariant",
+            "EGNN"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Constructing reliable, consistent binding-pocket graphs for ~4,500 targets using fpocket on AlphaFold structures is a noisy, labor-intensive pipeline step where pocket detection failures and inconsistent pocket definitions will corrupt a significant fraction of training examples and require substant",
+          "objection": "Structure-based virtual screening on binding pockets is a decades-old paradigm, and the specific combination of AlphaFold structures + equivariant GNNs for drug-target interaction prediction has already been extensively explored—most critically, multiple published benchmarks (e.g., EquiBind, DiffDock, and pocket-aware DTI models) show that AlphaFold pocket quality for non-kinase, disordered, or al",
+          "kill_test": "Run the identical evaluation pipeline but replace the pocket-mesh GNN with a simple Morgan fingerprint + ESM-2 protein sequence embedding MLP (no 3D structure at all); if this flat baseline matches or exceeds the pocket-mesh GNN AUPR on the ChEMBL time-split, the structural graph adds nothing and th",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.5695,
+            "consensus": 0.5326,
+            "disagreement": 0.1798,
+            "surprise_bonus": 0.037,
+            "seats": {
+              "novelty_judge": 0.638,
+              "feasibility_judge": 0.6055,
+              "ux_critic": 0.5205,
+              "contrarian": 0.2691
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 5,
+          "parents": [],
+          "scores": {
+            "panel": 0.5695,
+            "consensus": 0.5326,
+            "disagreement": 0.1798,
+            "surprise_bonus": 0.037,
+            "seat_novelty_judge": 0.638,
+            "seat_feasibility_judge": 0.6055,
+            "seat_ux_critic": 0.5205,
+            "seat_contrarian": 0.2691,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.62,
+            "clarity": 0.35,
+            "would_click": 0.55,
+            "robustness": 0.22,
+            "originality": 0.72,
+            "quality": 0.3967
+          },
+          "composite": 0.5695,
+          "why_novel": "Uses 3D protein shape maps instead of gene-interaction networks to find new uses for existing drugs, catching matches older methods miss. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Drug Repurposing Using Graph Neural Networks (GNN)”). All cited papers use PPI, knowledge-graph, or co-expression networks as the graph substrate; this idea replaces those relational proxies with E(3)-equivariant spatial meshes built directly from AlphaFold binding-pocket geometry, making physical pocket shape the primary inductive bias rather than a s Proposed by the Explorer. It partly survived the Contrarian's attack (Structure-based virtual screening on binding pockets is a decades-old paradigm, and the specific combination of AlphaFold structures + equiv). The panel split on it; the Contrarian disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "Replace protein-protein interaction backbones with 3-D spatial graphs derived from AlphaFold structures, so the GNN reasons about binding pockets rather than co-expression proxies",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5695
+    },
+    {
+      "title": "Failure-Typed Negative Edges Enable Precision-Calibrated Drug Repurposing GNNs",
+      "motivation": "Current drug-protein knowledge graphs treat all edges as positive signals and silently discard clinical trial failures, toxicity withdrawals, and off-target dropout events, leaving models unable to distinguish a promising untested candidate from a repeatedly failed one. This blind spot is compounded by the field's unresolved reliance on arbitrary negative sampling strategies—a choice known to heavily distort link-prediction quality yet never benchmarked under controlled conditions on graphs that encode failure semantics. By encoding failure reasons as typed negative edges—mirroring how credit-scoring models use default events to sharpen discrimination—and then rigorously evaluating how negative sampling interacts with these failure-typed edges, we can simultaneously enrich the graph's information content and establish principled sampling norms for biomedical repurposing.",
+      "method": "Construct an augmented heterogeneous knowledge graph by mining ClinicalTrials.gov termination records, FDA FAERS adverse-event reports, and ChEMBL bioactivity data to label edges with one of five failure codes: hepatotoxicity, cardiotoxicity, off-target binding, pharmacokinetic failure, and efficacy dropout. Assign learned edge-type embeddings so the GraphSAGE message-passing step weights negative-typed edges with a sign-flipped repulsion kernel, distinguishing them from both positive edges and unlabeled absent edges. Fix this signed-graph GraphSAGE backbone and train it under five negative sampling strategies (random, type-constrained, degree-weighted, hard-negative mining, and failure-code-stratified) across three biomedical graph scopes: a general drug-disease graph, a drug-target-disease graph, and a COVID-19-specific subgraph. Evaluate all conditions on a held-out positive benchmark set using AUC-ROC, AUC-PR, Brier score, and precision@50, reporting bootstrap confidence intervals across ten random seeds. A matched baseline trained on the same graphs with all failure edges removed and random negative sampling serves as the reference condition.",
+      "hypothesis": "Across all three tested knowledge graphs, type-constrained or failure-code-stratified negative sampling combined with failure-typed negative edges will improve AUC-PR by at least 5 percentage points over random negative sampling on a graph with failure edges removed, as measured with bootstrap confidence intervals across ten random seeds.",
+      "resources": "ClinicalTrials.gov bulk download, FDA FAERS public release, ChEMBL database (v33+), GPU cluster for ten-seed training runs (~40 GPU-hours per condition), Python with PyTorch Geometric, and a biomedical KG construction pipeline.",
+      "expected_outcome": "A signed heterogeneous knowledge graph with five failure-typed edge codes, benchmark results across 15 training conditions (3 graphs × 5 sampling strategies), and a statistically validated recommendation on which negative sampling strategy best complements failure-typed edges, with AUC-PR gains of ≥5 pp over the baseline.",
+      "risk_assessment": "ClinicalTrials.gov termination reasons are inconsistently recorded, which may limit the coverage of failure-typed edges and reduce statistical power; mitigate by supplementing with FAERS and ChEMBL and reporting coverage statistics. Sign-flipped repulsion kernels may destabilize training; mitigate with margin-based loss clamping and early stopping.",
+      "source_strategy": "G",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5577,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 1,
+      "parent_title": "Failure-Typed Edges in Drug Graphs Improve Repurposing Precision",
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "lineage_note": "Motivation and method (failure-typed edge construction, five failure codes, sign-flipped GraphSAGE) come from Parent A; the hypothesis framing (AUC-PR ≥5 pp improvement, three graph scopes, five sampling strategies, ten-seed bootstrap evaluation) comes from Parent B, reconciled by making the sampling-strategy comparison conditional on the failure-typed graph architecture rather than a standalone a",
+        "regen_mode": "genetic_crossover",
+        "parent_a_title": "Failure-Typed Edges in Drug Graphs Improve Repurposing Precision",
+        "parent_b_title": "Settling Negative Sampling in Drug Repurposing GNNs",
+        "agents": {
+          "agent": "synthesizer",
+          "round": 1,
+          "rank": 6,
+          "parents": [
+            "Failure-Typed Edges in Drug Graphs Improve Repurposing Precision",
+            "Settling Negative Sampling in Drug Repurposing GNNs"
+          ],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "New",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+            "year": 2024,
+            "venue": "Bioinformatics",
+            "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No existing paper encodes clinical trial failure reasons as typed negative edges with sign-flipped repulsion kernels in a GNN, nor systematically benchmarks how failure-code-stratified negative sampling interacts with such failure semantics— “KG-bench: benchmarking graph neural network algorithms fo",
+          "plain_one_liner": "Teaches a drug-discovery AI why past drugs failed, so it stops recommending drugs that have already been tried and rejected.",
+          "jargon": [
+            "GNNs",
+            "AUC-PR",
+            "GraphSAGE",
+            "heterogeneous knowledge graph",
+            "sign-flipped repulsion kernel",
+            "negative sampling",
+            "link-prediction",
+            "AUC-ROC"
+          ],
+          "risk": "mid",
+          "data_needs": "new",
+          "cost": "mid",
+          "blocker": "ClinicalTrials.gov termination reasons are inconsistently free-text and require substantial manual curation or NLP to reliably assign the five failure codes, making graph construction the dominant time sink that could consume most of the project year before any GNN training begins.",
+          "objection": "The data does not exist at sufficient scale or quality to support the core claim. ClinicalTrials.gov termination reasons are notoriously free-text, inconsistently coded, and frequently missing or euphemistic (e.g., 'business reasons' masking efficacy failure). FAERS is heavily biased toward marketed drugs and post-market events, not development-stage failures. ChEMBL bioactivity data does not syst",
+          "kill_test": "Before any GNN training, audit the raw coverage: extract all drug-disease pairs from the three target graphs and determine what fraction receive at least one typed failure edge from the three sources combined. If fewer than 15% of negative pairs receive a typed edge—highly likely given known data sp",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.5577,
+            "consensus": 0.5052,
+            "disagreement": 0.2212,
+            "surprise_bonus": 0.0524,
+            "seats": {
+              "novelty_judge": 0.8268,
+              "feasibility_judge": 0.4191,
+              "ux_critic": 0.2864,
+              "contrarian": 0.2691
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "synthesizer",
+          "round": 1,
+          "rank": 6,
+          "parents": [
+            "Failure-Typed Edges in Drug Graphs Improve Repurposing Precision",
+            "Settling Negative Sampling in Drug Repurposing GNNs"
+          ],
+          "scores": {
+            "panel": 0.5577,
+            "consensus": 0.5052,
+            "disagreement": 0.2212,
+            "surprise_bonus": 0.0524,
+            "seat_novelty_judge": 0.8268,
+            "seat_feasibility_judge": 0.4191,
+            "seat_ux_critic": 0.2864,
+            "seat_contrarian": 0.2691,
+            "novelty": 0.82,
+            "surprise": 0.76,
+            "feasibility": 0.52,
+            "clarity": 0.25,
+            "would_click": 0.35,
+            "robustness": 0.22,
+            "originality": 0.82,
+            "quality": 0.33
+          },
+          "composite": 0.5577,
+          "why_novel": "Teaches a drug-discovery AI why past drugs failed, so it stops recommending drugs that have already been tried and rejected. Unchecked: no paper search answered, so the label is the judge's own view (closest: “KG-bench: benchmarking graph neural network algorithms for drug repurposing”). No existing paper encodes clinical trial failure reasons as typed negative edges with sign-flipped repulsion kernels in a GNN, nor systematically benchmarks how failure-code-stratified negative sampling interacts with such failure semantics— “KG-bench: benchmarking graph neural network algorithms fo Proposed by the Synthesizer by crossing “Failure-Typed Edges in Drug Graphs Improve Repurposing Precision” with “Settling Negative Sampling in Drug Repurposing GNNs”. It partly survived the Contrarian's attack (The data does not exist at sufficient scale or quality to support the core claim. ClinicalTrials.gov termination reasons are notoriously fre). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "topic": "graph neural networks for drug repurposing",
+      "swarm_agent": "synthesizer",
+      "synthesized_from": [
+        "Failure-Typed Edges in Drug Graphs Improve Repurposing Precision",
+        "Settling Negative Sampling in Drug Repurposing GNNs"
+      ],
+      "novelty_label": "Unchecked",
+      "plain_summary": "Teaches a drug-discovery AI why past drugs failed, so it stops recommending drugs that have already been tried and rejected."
+    },
+    {
+      "title": "Settling Negative Sampling in Drug Repurposing GNNs",
+      "motivation": "Negative sampling strategy is known to heavily influence link-prediction quality, yet no study has systematically compared strategies across multiple biomedical graphs under identical conditions. Resolving this would immediately improve the reliability of repurposing predictions for downstream clinical use.",
+      "hypothesis": "Type-constrained negative sampling will improve AUC-PR by at least 5 percentage points over random sampling across all three tested knowledge graphs.",
+      "method": "Construct three heterogeneous biomedical knowledge graphs (drug-disease, drug-target-disease, and a COVID-19-specific graph) and fix a single GraphSAGE backbone. Train each graph with five negative sampling strategies and evaluate on a held-out positive set using AUC-ROC, AUC-PR, and Brier score. Report statistical significance with bootstrap confidence intervals across ten random seeds.",
+      "resources": "Public biomedical KGs (DrugBank, OMIM, STRING), one GPU node (A100), two weeks of compute, one bioinformatician and one ML engineer.",
+      "expected_outcome": "A ranked table of sampling strategies with effect sizes, enabling practitioners to select the best strategy for their graph topology.",
+      "risk_assessment": "Graph topology differences may prevent any single strategy from dominating; mitigate by stratifying results by graph density and node-type heterogeneity.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "moderate",
+      "topic": "graph neural networks for drug repurposing",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "contradiction",
+        "gap": "Two papers treat negative edge sampling differently: one treats it as a critical factor for model performance while another benchmarks GNNs without systematically resolving which sampling strategy wins across datasets.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Negative edge sampling methods are critically important for knowledge-graph-based drug repurposing model performance.",
+            "paper": {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Benchmarked GNN algorithms on drug repurposing tasks with focus on negative edge sampling and class imbalance robustness, but no single strategy emerged as universally best.",
+            "paper": {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Run a controlled head-to-head comparison of at least five negative sampling strategies (random, degree-biased, type-constrained, adversarial, and structure-aware) across three heterogeneous biomedical knowledge graphs using the same GNN backbone, measuring AUC-ROC, AUC-PR, and calibration error to identify which strategy is robustly superior.",
+        "idea_title": "Settling Negative Sampling in Drug Repurposing GNNs"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Tests which data-preparation trick best helps AI find new uses for old drugs, a comparison no one has done systematically before.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+            "year": 2024,
+            "venue": "Bioinformatics",
+            "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "While “KG-bench: benchmarking graph neural network algorithms for drug repurposing” (2024) benchmarks GNN algorithms for drug repurposing, no given paper systematically isolates and compares negative sampling strategies as the sole variable across multiple biomedical knowledge graphs, though the ide",
+          "plain_one_liner": "Tests which data-preparation trick best helps AI find new uses for old drugs, a comparison no one has done systematically before.",
+          "jargon": [
+            "GNNs",
+            "negative sampling",
+            "link-prediction",
+            "AUC-PR",
+            "AUC-ROC",
+            "Brier score",
+            "GraphSAGE",
+            "heterogeneous"
+          ],
+          "risk": "low",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "Constructing three clean, consistently formatted heterogeneous knowledge graphs from disparate public sources (DrugBank, OMIM, STRING, etc.) requires significant data wrangling that can easily consume months of the project timeline.",
+          "objection": "This is a benchmarking study masquerading as a hypothesis-driven contribution. The core claim—that type-constrained negative sampling will improve AUC-PR by ≥5 pp across ALL three graphs—is almost certainly false as a universal law, because graph topology, density, and label noise interact with sampling strategy in ways that produce contradictory rankings across datasets. The likely result is a me",
+          "kill_test": "Run the five strategies on just one of the three graphs (e.g., the drug-disease graph) with the fixed GraphSAGE backbone. If type-constrained sampling does NOT achieve a statistically significant ≥5 pp AUC-PR gain over random sampling on even this single graph, the universal hypothesis is dead befor",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.5373,
+            "consensus": 0.5162,
+            "disagreement": 0.2101,
+            "surprise_bonus": 0.0211,
+            "seats": {
+              "novelty_judge": 0.1675,
+              "feasibility_judge": 0.91,
+              "ux_critic": 0.6011,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "feasibility_judge"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "contradiction",
+            "gap": "Two papers treat negative edge sampling differently: one treats it as a critical factor for model performance while another benchmarks GNNs without systematically resolving which sampling strategy wins across datasets.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Negative edge sampling methods are critically important for knowledge-graph-based drug repurposing model performance.",
+                "paper": {
+                  "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+                  "year": 2024,
+                  "venue": "ScienceDirect",
+                  "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Benchmarked GNN algorithms on drug repurposing tasks with focus on negative edge sampling and class imbalance robustness, but no single strategy emerged as universally best.",
+                "paper": {
+                  "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+                  "year": 2024,
+                  "venue": "Bioinformatics",
+                  "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Run a controlled head-to-head comparison of at least five negative sampling strategies (random, degree-biased, type-constrained, adversarial, and structure-aware) across three heterogeneous biomedical knowledge graphs using the same GNN backbone, measuring AUC-ROC, AUC-PR, and calibration error to identify which strategy is robustly superior.",
+            "idea_title": "Settling Negative Sampling in Drug Repurposing GNNs"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 7,
+          "parents": [],
+          "scores": {
+            "panel": 0.5373,
+            "consensus": 0.5162,
+            "disagreement": 0.2101,
+            "surprise_bonus": 0.0211,
+            "seat_novelty_judge": 0.1675,
+            "seat_feasibility_judge": 0.91,
+            "seat_ux_critic": 0.6011,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.42,
+            "surprise": 0.25,
+            "feasibility": 0.82,
+            "clarity": 0.45,
+            "would_click": 0.5,
+            "robustness": 0.28,
+            "originality": 0.42,
+            "quality": 0.5167
+          },
+          "composite": 0.5373,
+          "why_novel": "Tests which data-preparation trick best helps AI find new uses for old drugs, a comparison no one has done systematically before. Unchecked: no paper search answered, so the label is the judge's own view (closest: “KG-bench: benchmarking graph neural network algorithms for drug repurposing”). While “KG-bench: benchmarking graph neural network algorithms for drug repurposing” (2024) benchmarks GNN algorithms for drug repurposing, no given paper systematically isolates and compares negative sampling strategies as the sole variable across multiple biomedical knowledge graphs, though the ide Proposed by the Gap Miner from the gap: Two papers treat negative edge sampling differently: one treats it as a critical factor for model performance while another benchmarks GNNs without systematically resolving which sampling strategy wins across datasets.. It partly survived the Contrarian's attack (This is a benchmarking study masquerading as a hypothesis-driven contribution. The core claim—that type-constrained negative sampling will i). The panel split on it; the Feasibility Judge disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5373
+    },
+    {
+      "title": "Stratified-Layer GNNs with Biologically Typed Message Passing for Interpretable Drug Repurposing",
+      "motivation": "GNN-predicted repurposing candidates stall in translation because deep aggregation destroys correspondence to named biological pathways, making it impossible for clinicians or regulators to distinguish a real mechanism from a spurious correlation. Resolving this contradiction would allow GNN predictions to be audited pathway-by-pathway, enabling prioritization of candidates for clinical trials with mechanistic justification.",
+      "method": "The resolution mechanism is spatial separation of aggregation by biological edge type: each message-passing layer is hard-constrained to propagate information exclusively along one typed edge class, so depth in the network maps onto a legible biological hierarchy rather than abstract latent mixing. Concretely: Layer 1 aggregates only over protein–protein interaction (PPI) edges, learning a 'molecular neighborhood' embedding per protein node. Layer 2 aggregates only over protein–pathway membership edges, producing a pathway-level embedding that is an explicit weighted sum of its constituent protein embeddings — weights are logged and interpretable as 'pathway activation scores.' Layer 3 aggregates only over pathway–disease phenotype association edges, producing a disease embedding that decomposes into named pathway contributions. A final bilinear scoring head computes drug–disease affinity from drug compound embeddings (initialized from known target proteins via Layer 1) and disease embeddings. Crucially, no cross-type edge mixing is permitted within a layer; a gating module learns which typed layers are most informative per prediction but cannot fuse them mid-propagation. Interpretability is enforced structurally: for any predicted drug–disease pair, the pathway activation scores at Layer 2 and the pathway–disease weights at Layer 3 yield a human-readable causal chain (drug → target proteins → activated pathways → disease phenotype). Generalization is preserved because the model still learns latent embeddings within each typed layer and can aggregate over large, heterogeneous graphs — it just does so in biologically constrained passes. The model is trained on known repurposing pairs from DrugBank, ChEMBL, and OMIM using a link-prediction objective with negative sampling, on a heterogeneous knowledge graph built from STRING (PPI), Reactome (pathway membership), and GWAS Catalog (pathway–disease associations).",
+      "hypothesis": "A stratified-layer GNN constrained to propagate along one biological edge type per layer will achieve repurposing link-prediction AUC within 3 percentage points of an unconstrained deep GNN baseline, while producing pathway-level attribution scores that achieve statistically significant enrichment (p < 0.01, Fisher's exact test) for known mechanism-of-action pathways in a held-out benchmark of established repurposed drugs — demonstrating that generalization and mechanistic interpretability hold simultaneously rather than trading off.",
+      "resources": "Heterogeneous knowledge graph construction from STRING v12, Reactome, DrugBank 5.0, ChEMBL 33, GWAS Catalog, and OMIM (all publicly available). GPU cluster for GNN training (4×A100, ~2 weeks). Benchmark of ~150 established repurposed drug–disease pairs with known mechanisms (manually curated from literature). 2 FTE: one graph ML engineer, one computational biologist for pathway annotation and evaluation. Optionally, regulatory science collaborator for audit framework design.",
+      "expected_outcome": "A trained stratified-layer GNN model with a companion interpretability module that outputs, for each top-ranked repurposing prediction, a ranked list of contributing pathways with attribution scores. Quantitative targets: AUC ≥ 0.85 on held-out repurposing pairs; pathway attribution enrichment p < 0.01 for known MoA pathways; clinician/biologist user study showing ≥ 70% of participants can correctly identify the predicted mechanism from the model's output without additional explanation.",
+      "risk_assessment": "Main risk: hard edge-type constraints may fragment information flow for drugs with targets spanning multiple pathway types, reducing generalization below the acceptable threshold. Mitigation: allow a small residual cross-type attention head with a sparsity penalty so cross-type mixing is possible but penalized and logged. Second risk: knowledge graph incompleteness (missing PPI or pathway edges) may cause systematic blind spots for certain drug classes; …",
+      "source_strategy": "C",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.5304,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "contradiction_resolved": {
+          "statement": "We want GNNs to generalize across unseen drug-disease pairs AND to be mechanistically interpretable, but deep message-passing that achieves generalization obscures which biological pathways are causally responsible.",
+          "forces_a": "Generalization requires stacking many aggregation layers, learning latent embeddings that blur node identities, and capturing long-range graph structure — all of which destroy correspondence to named ",
+          "forces_b": "Mechanistic interpretability requires that each computational step map onto a legible biological event (e.g., protein binding, pathway activation) so clinicians and regulators can audit and trust the ",
+          "why_it_matters": "Without breaking this contradiction, GNN-predicted repurposing candidates cannot be prioritized for trials because neither biologists nor regulators can distinguish a spurious correlation from a real mechanism, stalling translation entirely.",
+          "resolution_hint": "Design message-passing schemas where each layer is constrained to operate over a biologically typed edge class (e.g., layer 1 = protein–protein interactions, layer 2 = pathway membership, layer 3 = disease phenotype associations), so depth maps onto biological hierarchy rather than abstract aggregat",
+          "severity": 0.91
+        },
+        "resolution_mechanism": "By enforcing a strict one-edge-type-per-layer constraint, depth in the network is made isomorphic to the biological hierarchy (molecular → pathway → phenotype), so the same forward pass that achieves multi-hop generalization simultaneously produces a human-readable, layer-by-layer mechanistic audit trail — making both forces hold by construction rather than in tension.",
+        "regen_mode": "contradiction_driven",
+        "topic": "graph neural networks for drug repurposing",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 8,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+            "venue": "PMC/NIH",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "While “Generating explainable hypotheses for drug repurposing with graph neural networks” generates explainable hypotheses via GNNs, this idea enforces hard per-layer biological edge-type constraints so that network depth literally maps onto a named biological hierarchy (PPI → pathway → disease), wh",
+          "plain_one_liner": "A drug-repurposing AI that shows doctors exactly which biological pathways drove each prediction, making its reasoning checkable instead of a black box.",
+          "jargon": [
+            "GNN",
+            "stratified-layer",
+            "biologically typed message passing",
+            "AUC",
+            "link-prediction",
+            "PPI",
+            "MoA",
+            "bilinear scoring head"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "low",
+          "blocker": "Constructing a consistent, non-redundant heterogeneous knowledge graph by integrating STRING, Reactome, GWAS Catalog, DrugBank, ChEMBL, and OMIM with aligned entity identifiers is a substantial data-engineering effort that can easily consume months before any model training begins.",
+          "objection": "The core architectural constraint — one edge type per layer in a fixed biological hierarchy (PPI → pathway → disease) — is already implemented and evaluated in prior heterogeneous GNN work, and more critically, the interpretability claim is circular: pathway attribution scores derived from a structurally constrained aggregation simply reflect the graph topology you imposed, not discovered biologic",
+          "kill_test": "Build a random-walk baseline that, for each drug–disease prediction, simply enumerates shortest paths through the same typed KG layers (no learned embeddings, no GNN) and score pathway attribution by path frequency. If this baseline achieves comparable AUC and equivalent or better pathway enrichment",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.5304,
+            "consensus": 0.498,
+            "disagreement": 0.1846,
+            "surprise_bonus": 0.0324,
+            "seats": {
+              "novelty_judge": 0.4061,
+              "feasibility_judge": 0.7918,
+              "ux_critic": 0.5205,
+              "contrarian": 0.2691
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 8,
+          "parents": [],
+          "scores": {
+            "panel": 0.5304,
+            "consensus": 0.498,
+            "disagreement": 0.1846,
+            "surprise_bonus": 0.0324,
+            "seat_novelty_judge": 0.4061,
+            "seat_feasibility_judge": 0.7918,
+            "seat_ux_critic": 0.5205,
+            "seat_contrarian": 0.2691,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.72,
+            "clarity": 0.35,
+            "would_click": 0.55,
+            "robustness": 0.22,
+            "originality": 0.62,
+            "quality": 0.43
+          },
+          "composite": 0.5304,
+          "why_novel": "A drug-repurposing AI that shows doctors exactly which biological pathways drove each prediction, making its reasoning checkable instead of a black box. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Generating explainable hypotheses for drug repurposing with graph neural networks”). While “Generating explainable hypotheses for drug repurposing with graph neural networks” generates explainable hypotheses via GNNs, this idea enforces hard per-layer biological edge-type constraints so that network depth literally maps onto a named biological hierarchy (PPI → pathway → disease), wh Proposed by the Analogist. It partly survived the Contrarian's attack (The core architectural constraint — one edge type per layer in a fixed biological hierarchy (PPI → pathway → disease) — is already implement). The panel split on it; the Contrarian disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "contradiction",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A drug-repurposing AI that shows doctors exactly which biological pathways drove each prediction, making its reasoning checkable instead of a black box."
+    },
+    {
+      "title": "Rolling-Horizon GNN Updates Drug-Disease Links as Literature Grows",
+      "motivation": "Current drug-repurposing GNNs treat the knowledge graph as a frozen snapshot, so a newly published drug-target finding cannot influence predictions without expensive full retraining [P1][P5]. Supply-chain systems already solve an analogous problem by updating route scores incrementally as road conditions change, without rebuilding the entire routing model from scratch.",
+      "hypothesis": "A rolling-horizon continual-learning GNN that ingests monthly PubMed/preprint edge additions will recover at least 80% of the predictive performance of a fully retrained static GNN (measured by AUROC on held-out drug-disease pairs) while using less than 15% of the compute time required for full retraining.",
+      "method": "Build a temporal biomedical knowledge graph by timestamping every edge in Hetionet and DRKG with the publication date of its source paper, then split into 24 monthly snapshots covering 2002-2024. Adapt a supply-chain rolling-horizon scheduler: at each month boundary, only the subgraph of new or changed edges triggers localised message-passing updates using an elastic weight consolidation penalty to prevent catastrophic forgetting of earlier structure. Evaluate link-prediction AUROC on 500 drug-disease pairs whose ground-truth repurposing approval fell in the held-out final 6 months, comparing full-retrain GraphSAGE [P1] against the rolling-update model on identical hardware.",
+      "resources": "Data: Hetionet v1, DRKG (timestamped via source PMIDs), FDA Orange Book approval dates. Compute: 4x A100 GPUs for 3 months; full-retrain baseline needs ~10x more GPU-hours. People: one graph-ML engineer familiar with continual learning, one bioinformatician for edge provenance curation.",
+      "expected_outcome": "The rolling-horizon model matches or exceeds static GraphSAGE AUROC (target ≥0.82) on prospective drug-disease pairs while cutting monthly update compute from ~8 hours to under 70 minutes, making real-time repurposing surveillance feasible for pharmacovigilance teams.",
+      "risk_assessment": "Catastrophic forgetting may erode performance on older drug-disease pairs as the graph grows; controlled by tuning the elastic weight consolidation penalty λ on a validation split of pre-2020 edges, and by a quarterly full-retrain checkpoint used as a safety net if AUROC drops more than 3 points.",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "topic": "graph neural networks for drug repurposing",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Treat the drug-repurposing graph as a dynamic temporal network where edges appear and disappear as literature updates, and train models that predict future edge formation",
+      "novelty_label": "Unchecked",
+      "plain_summary": "Updates a drug-repurposing AI monthly as new research appears, instead of slow costly full retraining, keeping predictions fresh.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 9,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Graph Neural Networks for Predicting Side Effects and New Indications of Drugs Using Electronic Health Records",
+            "year": 2024,
+            "venue": "Springer",
+            "url": "https://link.springer.com/chapter/10.1007/978-3-031-83097-6_9",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "Applying continual/incremental learning with elastic weight consolidation to a temporally-stamped biomedical knowledge graph for drug repurposing is not done in the given papers, but the combination of continual GNN learning and knowledge graph updates is a known research direction in other domains,",
+          "plain_one_liner": "Updates a drug-repurposing AI monthly as new research appears, instead of slow costly full retraining, keeping predictions fresh.",
+          "jargon": [
+            "GNN",
+            "AUROC",
+            "Hetionet",
+            "DRKG",
+            "GraphSAGE",
+            "elastic weight consolidation",
+            "message-passing",
+            "pharmacovigilance"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Reconstructing reliable publication-date timestamps for every edge in Hetionet and DRKG to build the 24-month temporal split is a non-trivial data engineering task that could consume months of the project timeline before any modeling begins.",
+          "objection": "The 80%/15%-compute hypothesis conflates two independent claims that are both likely to fail simultaneously: continual-learning GNNs with EWC on heterogeneous biomedical graphs are well-documented to suffer severe plasticity-stability trade-offs (EWC's Fisher approximation degrades badly as graph topology changes structurally, not just edge-weight changes), AND the compute savings claim ignores th",
+          "kill_test": "Run a single controlled experiment: take 24 monthly DRKG snapshots, measure what fraction of new edges each month connect to nodes that are more than 2 hops from any new node (i.e., truly 'local' updates). If more than 40% of new edges require global neighborhood recomputation (new nodes, new relati",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.5273,
+            "consensus": 0.4982,
+            "disagreement": 0.1657,
+            "surprise_bonus": 0.0291,
+            "seats": {
+              "novelty_judge": 0.4061,
+              "feasibility_judge": 0.6055,
+              "ux_critic": 0.7545,
+              "contrarian": 0.2691
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 9,
+          "parents": [],
+          "scores": {
+            "panel": 0.5273,
+            "consensus": 0.4982,
+            "disagreement": 0.1657,
+            "surprise_bonus": 0.0291,
+            "seat_novelty_judge": 0.4061,
+            "seat_feasibility_judge": 0.6055,
+            "seat_ux_critic": 0.7545,
+            "seat_contrarian": 0.2691,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.62,
+            "clarity": 0.55,
+            "would_click": 0.65,
+            "robustness": 0.22,
+            "originality": 0.62,
+            "quality": 0.4633
+          },
+          "composite": 0.5273,
+          "why_novel": "Updates a drug-repurposing AI monthly as new research appears, instead of slow costly full retraining, keeping predictions fresh. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Graph Neural Networks for Predicting Side Effects and New Indications of Drugs Using Electronic Health Records”). Applying continual/incremental learning with elastic weight consolidation to a temporally-stamped biomedical knowledge graph for drug repurposing is not done in the given papers, but the combination of continual GNN learning and knowledge graph updates is a known research direction in other domains, Proposed by the Explorer. It partly survived the Contrarian's attack (The 80%/15%-compute hypothesis conflates two independent claims that are both likely to fail simultaneously: continual-learning GNNs with EW). The panel split on it; the Contrarian disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "Treat the drug-repurposing graph as a dynamic temporal network where edges appear and disappear as literature updates, and train models that predict future edge formation",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Graph Neural Networks for Predicting Side Effects and New Indications of Drugs Using Electronic Health Records",
+              "year": 2024,
+              "venue": "Springer",
+              "url": "https://link.springer.com/chapter/10.1007/978-3-031-83097-6_9",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.5273
+    },
+    {
+      "title": "Germline-EHR Fusion GNN for Multi-Disease Drug Repurposing",
+      "motivation": "Germline variants capture mechanistic disease etiology while EHR graphs capture real-world drug exposure and outcomes; combining both could surface repurposing candidates that neither source alone can find. This combination has only been attempted for Alzheimer's disease, leaving a large empty cell for other genetically complex diseases.",
+      "hypothesis": "A GNN trained on a germline-plus-EHR graph will achieve at least 10% higher recall@50 for known drug-disease associations in type 2 diabetes compared to an EHR-only GNN.",
+      "method": "Link UK Biobank germline variants (filtered to genome-wide significant loci for type 2 diabetes) as new node types into an EHR-derived knowledge graph, then train a heterogeneous GraphSAGE model with multimodal node embeddings. Compare recall@50, MRR, and hits@10 against an ablated EHR-only model on a held-out set of known T2D drug indications. Validate top novel candidates against independent clinical trial registries.",
+      "resources": "UK Biobank access (approved), EHR data from a partner hospital system, two A100 GPUs, three months, one geneticist and one GNN engineer.",
+      "expected_outcome": "Germline-augmented model surfaces at least three novel repurposing candidates with mechanistic pathway support not found by the EHR-only model.",
+      "risk_assessment": "Germline-to-EHR node alignment may be sparse for some diseases; mitigate by using gene-level aggregation of variants before graph construction.",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "topic": "graph neural networks for drug repurposing",
+      "source_strategy": "P",
+      "swarm_agent": "gap_miner",
+      "gap": {
+        "kind": "empty_cell",
+        "gap": "No paper combines germline genetic data with real-world EHR-derived knowledge graphs in a single GNN framework for diseases other than Alzheimer's disease.",
+        "status": "found",
+        "evidence": [
+          {
+            "claim": "Incorporates germline data into a heterogeneous biomedical graph validated by EHRs specifically for Alzheimer's disease drug repurposing.",
+            "paper": {
+              "title": "DeepDrug2: A Germline-focused Graph Neural Network Framework for Alzheimer's Drug Repurposing Validated by Electronic Health Records",
+              "year": 2025,
+              "venue": "medRxiv",
+              "url": "https://www.medrxiv.org/content/10.1101/2025.05.13.25327570.full.pdf",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          },
+          {
+            "claim": "Constructed a knowledge graph from EHR data and used GNNs to predict novel drug-disease links for repurposing and safety monitoring, without germline integration.",
+            "paper": {
+              "title": "Graph Neural Networks for Predicting Side Effects and New Indications of Drugs Using Electronic Health Records",
+              "year": 2024,
+              "venue": "Springer",
+              "url": "https://link.springer.com/chapter/10.1007/978-3-031-83097-6_9",
+              "source": "web_search",
+              "via": "web_search"
+            }
+          }
+        ],
+        "deciding_experiment": "Build a unified heterogeneous graph that merges germline variant nodes (from a large biobank) with EHR-derived drug-disease edges and train a GNN on this combined graph for a second complex disease (e.g., type 2 diabetes), measuring whether germline nodes improve repurposing recall over the EHR-only baseline.",
+        "idea_title": "Germline-EHR Fusion GNN for Multi-Disease Drug Repurposing"
+      },
+      "novelty_label": "Unchecked",
+      "plain_summary": "Combines DNA data and patient health records in one AI model to find existing drugs that could treat diabetes in new ways.",
+      "execution_meta": {
+        "agents": {
+          "agent": "gap_miner",
+          "round": 1,
+          "rank": 10,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": null,
+          "why_new": "None of the given papers integrate germline variant nodes from biobank-scale GWAS data directly into an EHR-derived knowledge graph for GNN-based drug repurposing, though the individual components (EHR graphs, GNNs for repurposing) are well-established separately.",
+          "plain_one_liner": "Combines DNA data and patient health records in one AI model to find existing drugs that could treat diabetes in new ways.",
+          "jargon": [
+            "Germline",
+            "EHR",
+            "GNN",
+            "GraphSAGE",
+            "recall@50",
+            "MRR",
+            "hits@10",
+            "heterogeneous"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "UK Biobank data access approval and the non-trivial engineering work of aligning germline variant nodes to EHR-derived knowledge graph entities at scale can easily consume most of the project timeline before any model training begins.",
+          "objection": "The core architectural contribution—heterogeneous GraphSAGE with multimodal node embeddings for drug repurposing—is already described in “Drug Repurposing Using Graph Neural Networks (GNN)”, and the genetic-plus-EHR fusion for a specific disease is a straightforward instantiation of that framework rather than a novel method. The 10% recall@50 improvement threshold is also arbitrary and may be triv",
+          "kill_test": "Train the heterogeneous GraphSAGE model three ways on the same T2D graph: (1) EHR-only, (2) EHR plus real germline variant nodes, and (3) EHR plus randomly permuted germline nodes that preserve degree distribution but destroy biological signal. If recall@50 for (2) and (3) are statistically indistin",
+          "survives": "maybe",
+          "severity": 0.72,
+          "panel": {
+            "panel": 0.4607,
+            "consensus": 0.4397,
+            "disagreement": 0.1196,
+            "surprise_bonus": 0.021,
+            "seats": {
+              "novelty_judge": 0.4061,
+              "feasibility_judge": 0.4191,
+              "ux_critic": 0.4148,
+              "contrarian": 0.5491
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "contrarian"
+          },
+          "method_routes": [],
+          "gap": {
+            "kind": "empty_cell",
+            "gap": "No paper combines germline genetic data with real-world EHR-derived knowledge graphs in a single GNN framework for diseases other than Alzheimer's disease.",
+            "status": "found",
+            "evidence": [
+              {
+                "claim": "Incorporates germline data into a heterogeneous biomedical graph validated by EHRs specifically for Alzheimer's disease drug repurposing.",
+                "paper": {
+                  "title": "DeepDrug2: A Germline-focused Graph Neural Network Framework for Alzheimer's Drug Repurposing Validated by Electronic Health Records",
+                  "year": 2025,
+                  "venue": "medRxiv",
+                  "url": "https://www.medrxiv.org/content/10.1101/2025.05.13.25327570.full.pdf",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              },
+              {
+                "claim": "Constructed a knowledge graph from EHR data and used GNNs to predict novel drug-disease links for repurposing and safety monitoring, without germline integration.",
+                "paper": {
+                  "title": "Graph Neural Networks for Predicting Side Effects and New Indications of Drugs Using Electronic Health Records",
+                  "year": 2024,
+                  "venue": "Springer",
+                  "url": "https://link.springer.com/chapter/10.1007/978-3-031-83097-6_9",
+                  "source": "web_search",
+                  "via": "web_search"
+                }
+              }
+            ],
+            "deciding_experiment": "Build a unified heterogeneous graph that merges germline variant nodes (from a large biobank) with EHR-derived drug-disease edges and train a GNN on this combined graph for a second complex disease (e.g., type 2 diabetes), measuring whether germline nodes improve repurposing recall over the EHR-only baseline.",
+            "idea_title": "Germline-EHR Fusion GNN for Multi-Disease Drug Repurposing"
+          }
+        },
+        "swarm": {
+          "skill": "gap_miner",
+          "round": 1,
+          "rank": 10,
+          "parents": [],
+          "scores": {
+            "panel": 0.4607,
+            "consensus": 0.4397,
+            "disagreement": 0.1196,
+            "surprise_bonus": 0.021,
+            "seat_novelty_judge": 0.4061,
+            "seat_feasibility_judge": 0.4191,
+            "seat_ux_critic": 0.4148,
+            "seat_contrarian": 0.5491,
+            "novelty": 0.62,
+            "surprise": 0.55,
+            "feasibility": 0.52,
+            "clarity": 0.3,
+            "would_click": 0.45,
+            "robustness": 0.28,
+            "originality": 0.62,
+            "quality": 0.3667
+          },
+          "composite": 0.4607,
+          "why_novel": "Combines DNA data and patient health records in one AI model to find existing drugs that could treat diabetes in new ways. Unchecked: no paper search answered, so the label is the judge's own view. None of the given papers integrate germline variant nodes from biobank-scale GWAS data directly into an EHR-derived knowledge graph for GNN-based drug repurposing, though the individual components (EHR graphs, GNNs for repurposing) are well-established separately. Proposed by the Gap Miner from the gap: No paper combines germline genetic data with real-world EHR-derived knowledge graphs in a single GNN framework for diseases other than Alzheimer's disease.. It partly survived the Contrarian's attack (The core architectural contribution—heterogeneous GraphSAGE with multimodal node embeddings for drug repurposing—is already described in “Dr).",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "TxGNN improves drug repurposing by predicting treatments for rare diseases",
+              "year": 2024,
+              "venue": "News Medical",
+              "url": "https://www.news-medical.net/news/20240927/TxGNN-improves-drug-repurposing-by-predicting-treatments-for-rare-diseases-with-no-approved-therapies.aspx",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.4607
+    },
+    {
+      "title": "Patient-Subgroup GNN: Who Benefits From Which Repurposed Drug",
+      "motivation": "Current GNN repurposing models like [P1] and [P6] assign a single drug-disease score that flattens patient heterogeneity, so a drug that works for 20% of patients with a distinct biomarker profile looks weak in aggregate. Precision agriculture solved exactly this problem by building sensor-node graphs that recommend interventions per micro-plot; the same architecture can assign drug candidates per patient subgroup rather than per disease label.",
+      "hypothesis": "A patient-subgroup-aware GNN trained on EHR-derived phenotype graphs will identify at least two statistically distinct responder subgroups (p < 0.01, Bonferroni-corrected) for at least 60% of top-20 repurposing candidates compared with a global drug-disease GNN baseline, as measured by differential treatment effect size (Cohen's d ≥ 0.4) in held-out retrospective EHR cohorts.",
+      "method": "First, construct a heterogeneous graph from a large EHR database (e.g., MIMIC-IV or All of Us) where nodes are patients, drugs, diagnoses, labs, and comorbidities, and edges encode co-occurrence and temporal sequences; apply graph clustering (spectral or METIS) to identify phenotypic micro-cohorts analogous to soil micro-plots. Second, train a heterogeneous GraphSAGE model that predicts drug response at the subgroup node level, using subgroup-stratified contrastive loss so the GNN must learn features that discriminate responders from non-responders within a disease label, not just across diseases. Third, validate predicted subgroup-specific repurposing hits using retrospective difference-in-differences analysis on actual prescription and outcome records, benchmarking subgroup treatment effects against a global-label GNN baseline [P1] and a random-subgroup control.",
+      "resources": "Data: MIMIC-IV (50k+ patients) plus All of Us Research Program EHR (500k+ participants) for external validation; drug-target-disease graph from [P6] as prior network scaffold. Compute: 4× A100 GPUs for 2–3 weeks of training. People: one clinical informaticist for EHR phenotyping, one GNN engineer, one biostatistician for causal effect estimation.",
+      "expected_outcome": "A validated subgroup-drug repurposing map showing that at least 12 of 20 top candidates have a clearly delineated responder subgroup (defined by ≥3 EHR-derived features), with subgroup-level treatment effect estimates that are 1.5× larger than population-average estimates, enabling actionable patient-stratification rules clinicians can query.",
+      "risk_assessment": "Main risk: EHR subgroup clusters may reflect documentation or coding biases rather than true biological heterogeneity, inflating apparent differential response. Control: apply causal sensitivity analysis (E-values) and validate top subgroup signatures against independent omics data (e.g., UK Biobank genotypes) to confirm biological plausibility before reporting any drug-subgroup pair.",
+      "methodology_type": "empirical_study",
+      "novelty_level": "substantial",
+      "topic": "graph neural networks for drug repurposing",
+      "source_strategy": "X",
+      "swarm_agent": "explorer",
+      "swarm_angle": "Build patient-subgroup graphs from real-world EHR data so the GNN learns which drug works for whom, not just which disease",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A tool that finds which specific patient groups benefit from repurposed drugs, instead of giving one score for everyone with a disease.",
+      "execution_meta": {
+        "agents": {
+          "agent": "explorer",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+            "venue": "ResearchGate",
+            "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "Existing GNN repurposing models assign single drug-disease scores, but this idea explicitly builds patient-phenotype subgroup nodes into the graph and uses subgroup-stratified contrastive loss to surface heterogeneous responder populations—a structural reframing no given paper attempts.",
+          "plain_one_liner": "A tool that finds which specific patient groups benefit from repurposed drugs, instead of giving one score for everyone with a disease.",
+          "jargon": [
+            "GNN",
+            "EHR",
+            "phenotype graphs",
+            "GraphSAGE",
+            "METIS",
+            "contrastive loss",
+            "difference-in-differences",
+            "E-values"
+          ],
+          "risk": "high",
+          "data_needs": "new",
+          "cost": "high",
+          "blocker": "Accessing and linking EHR data (MIMIC-IV or All of Us) with sufficient outcome granularity to run credible difference-in-differences causal analyses requires IRB approval, data use agreements, and substantial preprocessing that alone can consume most of a year's budget for a small team.",
+          "objection": "The core claim collapses on causal identification, not on the GNN architecture. EHR subgroups discovered by graph clustering are confounded by indication, physician prescribing habits, and documentation heterogeneity. A difference-in-differences analysis on observational EHR data cannot establish that the subgroup-specific treatment effect is real rather than a residual confound; the E-value sensi",
+          "kill_test": "Run the identical pipeline but replace true EHR outcome labels with randomly permuted outcomes within each disease label, then check whether graph clustering still produces subgroups with Cohen's d ≥ 0.4 differential response. If it does—which confounding theory predicts it will—the method is genera",
+          "survives": "maybe",
+          "severity": 0.82,
+          "panel": {
+            "panel": 0.4566,
+            "consensus": 0.4156,
+            "disagreement": 0.1993,
+            "surprise_bonus": 0.0409,
+            "seats": {
+              "novelty_judge": 0.638,
+              "feasibility_judge": 0.15,
+              "ux_critic": 0.6841,
+              "contrarian": 0.09
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "explorer",
+          "round": 1,
+          "rank": 11,
+          "parents": [],
+          "scores": {
+            "panel": 0.4566,
+            "consensus": 0.4156,
+            "disagreement": 0.1993,
+            "surprise_bonus": 0.0409,
+            "seat_novelty_judge": 0.638,
+            "seat_feasibility_judge": 0.15,
+            "seat_ux_critic": 0.6841,
+            "seat_contrarian": 0.09,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.3,
+            "clarity": 0.45,
+            "would_click": 0.65,
+            "robustness": 0.18,
+            "originality": 0.72,
+            "quality": 0.31
+          },
+          "composite": 0.4566,
+          "why_novel": "A tool that finds which specific patient groups benefit from repurposed drugs, instead of giving one score for everyone with a disease. Unchecked: no paper search answered, so the label is the judge's own view (closest: “Drug Repurposing Using Graph Neural Networks (GNN)”). Existing GNN repurposing models assign single drug-disease scores, but this idea explicitly builds patient-phenotype subgroup nodes into the graph and uses subgroup-stratified contrastive loss to surface heterogeneous responder populations—a structural reframing no given paper attempts. Proposed by the Explorer. It partly survived the Contrarian's attack (The core claim collapses on causal identification, not on the GNN architecture. EHR subgroups discovered by graph clustering are confounded ). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "Build patient-subgroup graphs from real-world EHR data so the GNN learns which drug works for whom, not just which disease",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "TxGNN improves drug repurposing by predicting treatments for rare diseases",
+              "year": 2024,
+              "venue": "News Medical",
+              "url": "https://www.news-medical.net/news/20240927/TxGNN-improves-drug-repurposing-by-predicting-treatments-for-rare-diseases-with-no-approved-therapies.aspx",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "DeepDrug2: A Germline-focused Graph Neural Network Framework for Alzheimer's Drug Repurposing Validated by Electronic Health Records",
+              "year": 2025,
+              "venue": "medRxiv",
+              "url": "https://www.medrxiv.org/content/10.1101/2025.05.13.25327570.full.pdf",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "quality_score": 0.4566
+    },
+    {
+      "title": "TOD-Zoning Aggregation: Context-Adaptive Tier Assignment for Hierarchical GNNs in Drug Repurposing",
+      "motivation": "Current relational GNNs assign fixed aggregation roles to node types (drug, protein, pathway, disease) across all prediction tasks, ignoring that a protein hub in one disease context is a peripheral node in another. Transit-oriented development solves an analogous problem: planners discovered that imposing rigid hub hierarchies on heterogeneous cities failed, and replaced fixed zoning with demand-responsive land-use re-classification — nodes earn hub status from observed flow density, not pre-assigned category. Porting this mechanism would let the GNN dynamically promote or demote a node's aggregation tier based on context-specific biological signal traffic, rather than hard-coding tier by ontological type.",
+      "method": "Imported mechanism: TOD demand-responsive re-zoning, operationalized as 'flow-density-triggered tier promotion.' In TOD, a local stop is reclassified as a district hub when observed passenger throughput exceeds a threshold, unlocking denser land-use rules (wider catchment radius, multi-modal connections). Transplant: at each GNN layer and for each target disease, compute a 'biological throughput score' per node — the weighted count of shortest paths in the knowledge graph that pass through that node and connect drug nodes to the disease node, discounted by edge-type specificity (rare relation types carry higher discount). Nodes whose throughput score exceeds a learned, disease-specific threshold are dynamically promoted to a higher aggregation tier for that forward pass: they receive a richer, relation-type-specific aggregation function (a full relation-specific weight matrix) rather than the default lightweight shared aggregator. Nodes below threshold use a compressed, parameter-efficient aggregator. Tier assignments are re-computed per disease query using a lightweight attention scorer over pre-cached path statistics, keeping inference tractable. The model is trained end-to-end; threshold parameters and tier-specific weight matrices are jointly learned. Concretely: (1) pre-compute top-K shortest-path betweenness per node per disease class on the static knowledge graph; (2) at runtime, a small MLP maps (node embedding, betweenness vector, disease query embedding) to a soft tier weight; (3) soft tier weight gates between two aggregation functions — shared-weight (local stop) vs. relation-specific full matrix (district hub); (4) loss includes a sparsity regularizer on tier promotion to prevent all nodes collapsing to hub status.",
+      "hypothesis": "A GNN with dynamic, throughput-triggered tier promotion will outperform a fixed-tier relational GNN (e.g., standard R-GCN with type-fixed aggregation) on drug-disease link prediction by at least 3 AUROC points on held-out disease classes, and the promoted nodes will be enriched for known disease-relevant pathways at a rate significantly above chance (p < 0.01 by Fisher's exact test), demonstrating that the mechanism recovers biologically meaningful hub structure rather than overfitting to graph topology.",
+      "resources": "Heterogeneous biological knowledge graph (e.g., Hetionet or DRKG); GPU cluster for GNN training (4–8 A100s sufficient); pre-computation of shortest-path betweenness (parallelizable on CPU cluster, ~1–2 days for graphs with ~50K nodes); standard drug repurposing benchmark splits (Gottlieb, PREDICT datasets); pathway annotation databases (Reactome, KEGG) for biological validation; 1–2 person-years of ML engineering and biology domain expertise.",
+      "expected_outcome": "A trained model with interpretable, disease-specific node tier maps; AUROC and AP scores on drug-disease prediction benchmarks; a biological validation showing that dynamically promoted pathway nodes are statistically enriched for disease-relevant pathways; an ablation table confirming that dynamic tier assignment outperforms both all-nodes-as-hubs and fixed-type-tier baselines.",
+      "risk_assessment": "Technical risk 1: pre-computed betweenness may be stale relative to the learned embedding space — mitigation: recompute betweenness on a periodically updated graph or use learned attention as a proxy. Technical risk 2: the sparsity regularizer may suppress hub promotion too aggressively, collapsing the model to the shared-weight baseline — mitigation: tune regularization strength via validation AUROC. …",
+      "source_strategy": "M",
+      "methodology_type": "system_design",
+      "novelty_level": "substantial",
+      "probe_scores": null,
+      "probe_passed": false,
+      "quality_score": 0.4136,
+      "debate_score": 0.0,
+      "debate_history": [],
+      "debate_rank": null,
+      "generation": 0,
+      "parent_title": null,
+      "probe_quality": null,
+      "execution_signal": null,
+      "execution_trust": null,
+      "execution_delta": null,
+      "execution_meta": {
+        "analogy_bridge": {
+          "source_domain": "urban planning and city design",
+          "source_structure": "Transit-oriented development (TOD) hub hierarchy: a tiered network of transit nodes (local stops, district hubs, regional terminals) where each tier aggregates and redistributes flows from lower tiers, with land-use zoning that concentrates high-density mixed-use activity at higher-order nodes",
+          "target_counterpart": "Hierarchical message-passing in a heterogeneous biological knowledge graph: drug, protein, pathway, and disease nodes form tiers where molecular-level interactions aggregate upward through biological pathway nodes to disease phenotype nodes, with GNN layers performing neighborhood aggregation at each tier",
+          "morphism": "Transit stop → molecular interaction node (drug/protein); district hub → biological pathway node; regional terminal → disease phenotype node; passenger flow between tiers → learned embedding propagation across node types; land-use zoning rules at hubs → type-specific aggregation functions (relation-specific weight matrices in a relational GNN) that determine which signal is amplified at each tier",
+          "invariant": "Reachability-weighted centrality: in TOD, a node's influence on urban activity is proportional to how many lower-tier flows pass through it, discounted by transfer cost. In the GNN, a node's contribution to a disease prediction is proportional to the number of shortest biological paths passing through it, discounted by edge-type specificity — both preserve the principle that intermediate hubs deri",
+          "risk_of_break": "In TOD, hub hierarchy is fixed by physical infrastructure and changes slowly; the zoning rules are exogenous constraints. In a GNN, the 'tier' a node belongs to is not fixed — a protein can act as a local node in one disease context and a hub in another, because biological graphs are context-dependent and the aggregation depth is a hyperparameter, not a physical fact. The analogy breaks when node ",
+          "confidence": 0.62
+        },
+        "transplanted_mechanism": "TOD demand-responsive re-zoning — where nodes earn hub status from observed passenger throughput rather than fixed category — is ported as a dynamic, disease-query-conditioned tier-promotion gate in the GNN that switches each node between a lightweight shared aggregator and a full relation-specific weight matrix based on its shortest-path betweenness score for the queried disease.",
+        "regen_mode": "analogy",
+        "topic": "graph neural networks for drug repurposing",
+        "agents": {
+          "agent": "analogist",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "novelty_label": "Unchecked",
+          "label_from_judge": "Adjacent",
+          "label_checked": false,
+          "closest_paper": {
+            "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+            "year": 2024,
+            "venue": "ScienceDirect",
+            "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+            "source": "web_search",
+            "via": "offline_index"
+          },
+          "why_new": "No existing paper dynamically reassigns node aggregation tiers per disease query based on betweenness-flow thresholds; the closest work uses static type-based aggregation in knowledge graphs for drug repurposing without context-adaptive hub promotion.",
+          "plain_one_liner": "A drug-discovery AI that dynamically promotes important network nodes per disease, inspired by city transit planning, instead of using fixed roles.",
+          "jargon": [
+            "TOD-Zoning",
+            "GNN",
+            "R-GCN",
+            "AUROC",
+            "aggregation tier",
+            "relational GNNs",
+            "betweenness",
+            "ontological type"
+          ],
+          "risk": "mid",
+          "data_needs": "public",
+          "cost": "mid",
+          "blocker": "Pre-computing disease-specific shortest-path betweenness scores for every node across all disease classes on a large biomedical knowledge graph is computationally expensive and must be re-run or approximated whenever the graph or embeddings change, making the pipeline brittle and slow to iterate on ",
+          "objection": "The core mechanism—using pre-computed shortest-path betweenness to gate between two aggregation functions—is a dressed-up version of attention-weighted message passing already present in standard graph attention networks (GAT) and heterogeneous attention networks (HAN). The 'dynamic tier promotion' reduces at runtime to a soft scalar gate between a shared-weight and a relation-specific weight matr",
+          "kill_test": "Train a standard R-GAT (or HAN) with a disease query vector concatenated to node embeddings before attention scoring—no betweenness, no tier logic—on the same drug-disease benchmark. If it matches or beats the proposed model's AUROC, the dynamic tier mechanism adds nothing and the idea is falsified.",
+          "survives": "maybe",
+          "severity": 0.78,
+          "panel": {
+            "panel": 0.4136,
+            "consensus": 0.3757,
+            "disagreement": 0.184,
+            "surprise_bonus": 0.0378,
+            "seats": {
+              "novelty_judge": 0.638,
+              "feasibility_judge": 0.2582,
+              "ux_critic": 0.1705,
+              "contrarian": 0.2691
+            },
+            "weights": {
+              "novelty_judge": 0.35,
+              "feasibility_judge": 0.25,
+              "ux_critic": 0.2,
+              "contrarian": 0.2
+            },
+            "dissent": "novelty_judge"
+          },
+          "method_routes": [],
+          "gap": null
+        },
+        "swarm": {
+          "skill": "analogist",
+          "round": 1,
+          "rank": 12,
+          "parents": [],
+          "scores": {
+            "panel": 0.4136,
+            "consensus": 0.3757,
+            "disagreement": 0.184,
+            "surprise_bonus": 0.0378,
+            "seat_novelty_judge": 0.638,
+            "seat_feasibility_judge": 0.2582,
+            "seat_ux_critic": 0.1705,
+            "seat_contrarian": 0.2691,
+            "novelty": 0.72,
+            "surprise": 0.65,
+            "feasibility": 0.38,
+            "clarity": 0.2,
+            "would_click": 0.3,
+            "robustness": 0.22,
+            "originality": 0.72,
+            "quality": 0.2667
+          },
+          "composite": 0.4136,
+          "why_novel": "A drug-discovery AI that dynamically promotes important network nodes per disease, inspired by city transit planning, instead of using fixed roles. Unchecked: no paper search answered, so the label is the judge's own view (closest: “The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks”). No existing paper dynamically reassigns node aggregation tiers per disease query based on betweenness-flow thresholds; the closest work uses static type-based aggregation in knowledge graphs for drug repurposing without context-adaptive hub promotion. Proposed by the Analogist. It partly survived the Contrarian's attack (The core mechanism—using pre-computed shortest-path betweenness to gate between two aggregation functions—is a dressed-up version of attenti). The panel split on it; the Novelty Judge disagreed most.",
+          "topic": "graph neural networks for drug repurposing",
+          "angle": "",
+          "review": {},
+          "revised": false,
+          "nearest_obvious": "",
+          "tournament": {},
+          "evolution": [],
+          "evidence": [],
+          "prior_work": [
+            {
+              "title": "Drug Repurposing Using Graph Neural Networks (GNN)",
+              "venue": "ResearchGate",
+              "url": "https://www.researchgate.net/publication/404233588_Drug_Repurposing_Using_Graph_Neural_Networks_GNN",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "KG-bench: benchmarking graph neural network algorithms for drug repurposing",
+              "year": 2024,
+              "venue": "Bioinformatics",
+              "url": "https://academic.oup.com/bioinformatics/article/42/5/btag159/8674706",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Generating explainable hypotheses for drug repurposing with graph neural networks",
+              "venue": "PMC/NIH",
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13272636/",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Graph Neural Network-Based Approaches to Drug Repurposing: A Comprehensive Survey",
+              "year": 2025,
+              "venue": "SSRN",
+              "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5154387",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "Drug repurposing for COVID-19 using graph neural network and harmonizing multiple evidence",
+              "year": 2021,
+              "venue": "Scientific Reports",
+              "url": "https://www.nature.com/articles/s41598-021-02353-5",
+              "source": "web_search",
+              "via": "offline_index"
+            },
+            {
+              "title": "The use of knowledge graphs for drug repurposing: From classical machine learning algorithms to graph neural networks",
+              "year": 2024,
+              "venue": "ScienceDirect",
+              "url": "https://www.sciencedirect.com/science/article/pii/S0010482525012247",
+              "source": "web_search",
+              "via": "offline_index"
+            }
+          ],
+          "baseline_paper": null,
+          "engine": "novelty_agents"
+        }
+      },
+      "provenance": null,
+      "swarm_agent": "analogist",
+      "operator": "analogy",
+      "novelty_label": "Unchecked",
+      "plain_summary": "A drug-discovery AI that dynamically promotes important network nodes per disease, inspired by city transit planning, instead of using fixed roles."
+    }
+  ],
+  "config": {
+    "n_angles": 4,
+    "n_gaps": 3,
+    "n_analogy": 2,
+    "n_triz": 2,
+    "rounds": 1,
+    "keep": 12,
+    "method_top_k": 3,
+    "synth_pairs": 2,
+    "seeds_kept": 6,
+    "lit_tool": true,
+    "lit_live": null,
+    "lit_web_budget": 3,
+    "papers_max": 10,
+    "seat_weights": null,
+    "surprise_weight": 0.15,
+    "kill_severity": 0.85,
+    "dedupe_threshold": 0.8,
+    "max_workers": 8,
+    "stage_timeout_s": 300.0,
+    "seed": null,
+    "skill_dir": null,
+    "output_language": ""
+  },
+  "llm_calls": 74,
+  "cost_usd": 0.697,
+  "elapsed_s": 228.4,
+  "pruned": [],
+  "literature": [],
+  "skill_stats": {
+    "explorer": {
+      "skill": "explorer",
+      "requested": 5,
+      "produced": 4,
+      "kept": 4,
+      "mean_composite": 0.5779,
+      "best_composite": 0.7582,
+      "elapsed_s": 12.07,
+      "error": null
+    },
+    "gap_miner": {
+      "skill": "gap_miner",
+      "requested": 3,
+      "produced": 3,
+      "kept": 3,
+      "mean_composite": 0.5823,
+      "best_composite": 0.749,
+      "elapsed_s": 38.73,
+      "error": null
+    },
+    "analogist": {
+      "skill": "analogist",
+      "requested": 4,
+      "produced": 4,
+      "kept": 4,
+      "mean_composite": 0.5455,
+      "best_composite": 0.669,
+      "elapsed_s": 166.42,
+      "error": null
+    },
+    "contrarian": {
+      "skill": "contrarian",
+      "requested": 13,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 12.68,
+      "error": null
+    },
+    "novelty_judge": {
+      "skill": "novelty_judge",
+      "requested": 13,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 12.68,
+      "error": null
+    },
+    "feasibility_judge": {
+      "skill": "feasibility_judge",
+      "requested": 13,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 12.68,
+      "error": null
+    },
+    "ux_critic": {
+      "skill": "ux_critic",
+      "requested": 13,
+      "produced": 12,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 12.68,
+      "error": null
+    },
+    "method_designer": {
+      "skill": "method_designer",
+      "requested": 3,
+      "produced": 2,
+      "kept": 0,
+      "mean_composite": 0.0,
+      "best_composite": 0.0,
+      "elapsed_s": 29.89,
+      "error": "no routes in the answer"
+    },
+    "synthesizer": {
+      "skill": "synthesizer",
+      "requested": 2,
+      "produced": 2,
+      "kept": 1,
+      "mean_composite": 0.4828,
+      "best_composite": 0.5577,
+      "elapsed_s": 24.88,
+      "error": null
+    }
+  },
+  "events": [
+    {
+      "t": 0.0,
+      "phase": "start",
+      "msg": "9 novelty agents on “graph neural networks for drug repurposing”",
+      "agents": [
+        "explorer",
+        "gap_miner",
+        "analogist",
+        "contrarian",
+        "novelty_judge",
+        "feasibility_judge",
+        "ux_critic",
+        "method_designer",
+        "synthesizer"
+      ],
+      "rounds": 1
+    },
+    {
+      "t": 0.0,
+      "phase": "explore",
+      "msg": "Round 1: Explorer mapping angles"
+    },
+    {
+      "t": 34.31,
+      "phase": "literature",
+      "msg": "Found 10 paper(s) for the scouts to read",
+      "n": 10
+    },
+    {
+      "t": 34.31,
+      "phase": "scout",
+      "msg": "Round 1: 7 scout task(s) running"
+    },
+    {
+      "t": 122.94,
+      "phase": "gaps",
+      "msg": "Gap Miner found 3 gap(s), 3 backed by papers"
+    },
+    {
+      "t": 122.94,
+      "phase": "scout",
+      "msg": "Round 1: 11 new idea(s)",
+      "n": 11
+    },
+    {
+      "t": 122.94,
+      "phase": "panel",
+      "msg": "Round 1: panel of 4 seats judging 11 idea(s)"
+    },
+    {
+      "t": 198.55,
+      "phase": "synthesize",
+      "msg": "Synthesizer crossed 2 winner(s) with losing ideas"
+    },
+    {
+      "t": 198.55,
+      "phase": "map",
+      "msg": "Round 1: map covers 14% of 21 cells; 5 losing idea(s) kept as seeds"
+    },
+    {
+      "t": 198.55,
+      "phase": "methods",
+      "msg": "Method Designer writing routes for the top 3"
+    },
+    {
+      "t": 228.43,
+      "phase": "done",
+      "msg": "12 ranked idea(s) from 9 agents in 228s",
+      "kept": 12,
+      "llm_calls": 74
+    }
+  ]
+}

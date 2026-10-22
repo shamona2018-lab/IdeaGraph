@@ -216,11 +216,13 @@ class _Voice(ns._ErrorRecorder):
     and every call is counted for the run."""
 
     def __init__(self, inner: Any, skill: AgentSkill, counter: _Counter,
-                 cancel: Optional[threading.Event] = None, prefix: bool = True) -> None:
+                 cancel: Optional[threading.Event] = None, prefix: bool = True,
+                 language: str = "") -> None:
         super().__init__(inner, cancel)
         self.skill = skill
         self.counter = counter
         self.prefix = prefix
+        self.language = language
 
     def call(self, *args: Any, **kwargs: Any) -> Any:
         if args:                                    # call(system, user, ...)
@@ -232,6 +234,11 @@ class _Voice(ns._ErrorRecorder):
             own = self.skill.system()
             sys_in = str(kwargs.get("system") or "")
             kwargs["system"] = own if not sys_in else f"{own}\n\n---\n\n{sys_in}"
+        note = ns.language_note(self.language)
+        if note:
+            # Same request the swarm's scouts get: write the content fields
+            # in the chosen language, keep keys and option values in English.
+            kwargs["system"] = f"{kwargs.get('system') or ''}\n\nLanguage{note}".strip()
         self.counter.add()
         return super().call(**kwargs)
 
@@ -261,6 +268,7 @@ class AgentsConfig:
     stage_timeout_s: float = 300.0
     seed: Optional[int] = None
     skill_dir: Optional[str] = None
+    output_language: str = ""         # "" = the model's choice; the UI sets "Arabic" for Arabic
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -554,7 +562,8 @@ class _Run:
                 pass
 
     def voice(self, name: str, prefix: bool = True) -> _Voice:
-        return _Voice(self.client, self.agents[name], self.counter, self.cancel, prefix=prefix)
+        return _Voice(self.client, self.agents[name], self.counter, self.cancel, prefix=prefix,
+                      language=self.cfg.output_language)
 
     def stat(self, name: str) -> SkillStats:
         return self.result.skill_stats[name]
