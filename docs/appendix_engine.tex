@@ -1,0 +1,99 @@
+% ---------------------------------------------------------------------------
+% Appendix H: idea-engine comparisons and a live novelty-label check.
+%
+% PASTE TARGET: after Appendix G (\label{app:crossprovider}), via
+% \input{appendix_engine}. Nothing in the body of main.tex needs to change for
+% this section to compile apart from the \sysname macro (see
+% paper_update_system.tex). No entry is added to custom.bib.
+%
+% Every number below is copied from the committed result files:
+%   benchmarks/results/real_sonnet46_2026-10-17.md   (C1)
+%   benchmarks/results/real_sonnet46_2026-10-18.md   (C2)
+%   benchmarks/results/real_sonnet46_2026-10-21.md   (C3, C4)
+%   benchmarks/results/real_sonnet46_2026-10-22.md   (C5)
+%   benchmarks/results/live_labels_2026-10-22/README.md (label check)
+%
+% Cross-references used: \S\ref{sec:disjoint}, \S\ref{sec:judging}.
+% Body text is about 520 words, excluding the table and its caption.
+% ---------------------------------------------------------------------------
+
+\providecommand{\sysname}{the system}
+
+\section{Idea-Engine Comparisons}
+\label{app:engine}
+
+After the CrossVal-100 release, the generator was rebuilt around twelve
+strategy scouts (the configuration called \emph{v2} below) and a series of
+heavier variants was tested against it. These comparisons are reported for
+completeness. They were not pre-registered, they are small, and generator and
+judge share a provider: the ideas come from \texttt{claude-sonnet-4-6} and
+the judge is \texttt{claude-opus-4-7} (or, in C3 and C4,
+\texttt{claude-sonnet-4-6} itself, to bound cost). They therefore violate the
+disjointness invariant of \S\ref{sec:disjoint} and are never pooled with the
+panel of \S\ref{sec:judging}.
+
+\paragraph{Protocol.}
+Each arm is run once per topic. The judge sees the eight top-ranked ideas of
+a set without arm names and rates each idea alone on novelty, testability and
+impact (1--10); the per-idea mean is the primary measure, because a single
+idea rated alone gives the judge no order to prefer. As a secondary measure
+the judge compares the two sets in one call, twice with the order swapped,
+and a topic counts as a win only when the order-averaged means differ by at
+least $0.5$. In C1 the side-by-side judge used a single win-both-orders rule;
+it preferred whichever set it saw second in 9 of 10 calls, which motivated
+the order-averaged design used from C2 on.
+
+\paragraph{Results.}
+No variant beat v2 on the primary measure (Table~\ref{tab:engine}). The
+largest deficit is the nine-agent panel ($-0.33$, SE $0.13$, higher on none
+of the four topics), which costs half as much but loses most on novelty
+($5.34$ against $6.22$). The only variant that moved novelty by more than
+$0.1$ is a stricter brief appended to every scout, planner and reviser prompt
+(C5: $6.53 \to 6.97$); it is also the only variant to win topics side by side
+(two wins, two ties), but it loses testability ($7.97 \to 7.47$) and impact
+($6.06 \to 5.66$), so the per-idea mean does not improve. The released default
+is v2; every other variant is available as an option.
+
+\paragraph{Live novelty labels.}
+Because the evaluation sandbox could not reach the paper indexes, the
+system's own label check returned Unchecked throughout. As a first look, the
+top four v2 ideas of each of four topics (16 ideas) were each searched once
+through a semantic paper search over Semantic Scholar, OpenAlex and PubMed
+(ten results per query) and labelled by an LLM assistant reading the results
+against the idea's mechanism: 3 Known, 11 Adjacent, 2 New. All three Known
+ideas collide with papers from 2025--2026; both New ideas are pre-registered
+null or debiasing designs. This is one unblinded annotator on 16 items, and it
+uses a reading of the results rather than the system's own similarity
+threshold, which would label more of these ideas New. It indicates that most
+top ideas are one step from existing work, consistent with the judge's
+written reasons in every comparison, and it does not validate the labels.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lcccc@{\hspace{4pt}}c@{}}
+\toprule
+Variant & $T$ & v2 & Var. & $\Delta$ (SE) & W/T/L \\
+\midrule
+C1 fence, evolve   & 5 & 6.87$^{\ast}$ & 6.40$^{\ast}$ & n/a & 1/4/0 \\
+C2 scout, ground   & 7 & 6.79 & 6.74 & $-0.04$ (0.06) & 0/3/4 \\
+C3 3 operators     & 4 & 6.66 & 6.53 & $-0.12$ (0.08) & 0/2/2 \\
+C4 9-agent panel   & 4 & 6.68 & 6.34 & $-0.33$ (0.13) & 0/1/3 \\
+C5 strict brief    & 4 & 6.85 & 6.70 & $-0.16$ (0.14) & 2/2/0 \\
+\bottomrule
+\end{tabular}
+\caption{Engine variants against the twelve-scout default (v2). C1: obvious-idea
+fence, tournament and evolution; C2: web-search paper scout and grounding
+check; C3: SCAMPER, option matrix and revive operators; C4: nine-agent panel
+with judge ensemble; C5: stricter idea brief. $T$: topics,
+one run per arm and topic. v2 / Var.: per-idea mean rating of the top eight
+ideas, each rated alone (1--10); $^{\ast}$C1 recorded only whole-set ratings.
+$\Delta$: variant minus v2, mean over topics with its standard error.
+W/T/L: the variant's side-by-side wins, ties and losses. Judge
+\texttt{claude-opus-4-7}, except \texttt{claude-sonnet-4-6} (the generator)
+in C3 and C4, so ratings compare only within a row. Cost per topic, v2 then
+variant (USD): C1 1.32/1.50, C2 1.33/1.60, C3 1.34/1.42, C4 1.34/0.70,
+C5 1.34/1.31.}
+\label{tab:engine}
+\end{table}
