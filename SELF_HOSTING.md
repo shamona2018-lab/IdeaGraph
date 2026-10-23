@@ -35,6 +35,8 @@ DEEPSEEK_API_KEY=sk-...
 
 `.env.example` lists every supported provider: DeepSeek, OpenAI, Groq, Gemini, Azure, Anthropic, Kimi and xAI. You pay the provider directly for what you use.
 
+For Claude, set `IDEAGRAPH_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, and `ANTHROPIC_BASE_URL=https://api.anthropic.com`. Pick the model with `IDEAGRAPH_MODEL` or the Claude model menu in the sidebar: `claude-fable-5-1` (Fable 5.1, the most capable, $10/$50 per million tokens), `claude-fable-5`, `claude-opus-4-7`, `claude-sonnet-4-6` (the default, about a third of Fable's price) or `claude-haiku-4-5`. Fable always thinks before it answers, so calls take longer and cost more; `IDEAGRAPH_CLAUDE_EFFORT` (`low`, `medium` by default, `high`, `xhigh`, `max`) sets how hard it thinks.
+
 ### Option B: a local model (no key, no cost per run)
 
 Run any OpenAI-compatible model server on your machine. With [Ollama](https://ollama.com):

@@ -1997,19 +1997,17 @@ with st.sidebar:
     # For Anthropic: show curated Claude model dropdown instead of free-text
     if provider_select == "anthropic":
         try:
-            from claude_provider import AVAILABLE_MODELS as _CLAUDE_MODELS, CLAUDE_PRICING
-            _model_labels = {
-                "claude-opus-4-7":   "Opus 4.7 — Premium ($5/$25 per M)",
-                "claude-sonnet-4-6": "Sonnet 4.6 — Balanced ($3/$15)",
-                "claude-haiku-4-5":  "Haiku 4.5 — Fast & Cheap ($1/$5)",
-            }
-            _idx = _CLAUDE_MODELS.index(default_model) if default_model in _CLAUDE_MODELS else 1
+            from claude_provider import (AVAILABLE_MODELS as _CLAUDE_MODELS,
+                                         CLAUDE_MODEL_LABELS as _model_labels)
+            _seed = default_model if default_model in _CLAUDE_MODELS else "claude-sonnet-4-6"
+            _idx = _CLAUDE_MODELS.index(_seed) if _seed in _CLAUDE_MODELS else 0
             model_input = st.selectbox(
                 "Claude Model",
                 options=_CLAUDE_MODELS,
                 index=_idx,
                 format_func=lambda m: _model_labels.get(m, m),
-                help="Pick the Claude tier. Sonnet is recommended for most ideation tasks.",
+                help="Pick the Claude model. Fable 5.1 is the most capable and gives the "
+                     "strongest ideas; Sonnet 4.6 costs about a third as much.",
                 disabled=st.session_state.running,
                 key=f"claude_model_{provider_select}",
             )
@@ -2265,6 +2263,7 @@ with st.sidebar:
         prediction = predict_run_cost(
             budget_usd=budget_slider, iterations=iterations_slider,
             debate_enabled=debate_checkbox, provider=provider_select,
+            model=model_input,
         )
         _est_cost = prediction['estimated_cost_usd']
         _est_min = prediction['estimated_minutes']

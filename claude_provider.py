@@ -12,6 +12,8 @@ Patterns ported from ChatApp's ClaudeArchitectService:
   * Token usage tracking (input, output, cache_read, cache_write)
 
 Models supported:
+  - claude-fable-5-1       (most capable, recommended top tier, $10/$50 per M tokens)
+  - claude-fable-5         (previous Fable release, $10/$50)
   - claude-opus-4-7        (premium, $5/$25 per M tokens)
   - claude-sonnet-4-6      (balanced, $3/$15)
   - claude-haiku-4-5       (fast/cheap, $1/$5)
@@ -42,7 +44,27 @@ PROMPT_CACHING_BETA = "prompt-caching-2024-07-31"
 
 # Models that reject the `temperature` parameter with a 400 ("temperature is
 # deprecated for this model"); the request omits it for these.
-NO_TEMPERATURE_MODELS = {"claude-opus-4-7"}
+NO_TEMPERATURE_MODELS = {"claude-opus-4-7", "claude-fable-5", "claude-fable-5-1"}
+
+# Fable models always think, and thinking tokens count toward max_tokens.
+# The per-call caps in this app were tuned for models that answer directly
+# (some are 300-1000 tokens), so on these models thinking alone could use the
+# whole cap and leave an empty answer. For them the request raises max_tokens
+# to a floor (a ceiling only: unused tokens cost nothing), sets the thinking
+# effort, and waits longer for the reply.
+ALWAYS_THINKING_MODELS = {"claude-fable-5", "claude-fable-5-1"}
+THINKING_MIN_MAX_TOKENS = 16000
+THINKING_TIMEOUT_S = 600.0
+# low | medium | high | xhigh | max. Medium keeps cost and wait reasonable
+# for ideation; override with IDEAGRAPH_CLAUDE_EFFORT.
+DEFAULT_THINKING_EFFORT = "medium"
+_EFFORT_LEVELS = {"low", "medium", "high", "xhigh", "max"}
+
+# Fable 5.1 can decline a request through its safety classifiers
+# (stop_reason "refusal"). With this beta the API re-runs a declined request
+# on a fallback model inside the same call, so the user still gets an answer.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+SERVER_FALLBACK_MODELS = {"claude-fable-5-1"}
 
 # JSON answers are useless when cut off, and Claude models write longer JSON
 # than the per-call caps were tuned for (a 900-token cap truncated most
@@ -61,12 +83,62 @@ TRANSIENT_STATUSES = {408, 425, 429, 500, 502, 503, 504}
 
 # Per-million-token pricing (USD) — kept in sync with config.COST_RATES.
 CLAUDE_PRICING = {
+    "claude-fable-5-1":  {"input": 10.0, "output": 50.0, "cache_read": 0.25, "cache_write": 12.50},
+    "claude-fable-5":    {"input": 10.0, "output": 50.0, "cache_read": 1.00, "cache_write": 12.50},
     "claude-opus-4-7":   {"input":  5.0, "output": 25.0, "cache_read": 0.50, "cache_write":  6.25},
     "claude-sonnet-4-6": {"input":  3.0, "output": 15.0, "cache_read": 0.30, "cache_write":  3.75},
     "claude-haiku-4-5":  {"input":  1.0, "output":  5.0, "cache_read": 0.10, "cache_write":  1.25},
 }
 
 AVAILABLE_MODELS = list(CLAUDE_PRICING.keys())
+
+# Models a Fable 5.1 refusal can fall back to. Not offered in the model
+# picker; only used to price a reply that a fallback model served.
+_FALLBACK_PRICING = {
+    "claude-opus-5":   {"input": 5.0, "output": 25.0, "cache_read": 0.50, "cache_write": 6.25},
+    "claude-opus-4-8": {"input": 5.0, "output": 25.0, "cache_read": 0.50, "cache_write": 6.25},
+}
+
+# Short labels for the model pickers in the app and the admin dashboard.
+CLAUDE_MODEL_LABELS = {
+    "claude-fable-5-1":  "Fable 5.1 (recommended) — Most capable ($10/$50 per M)",
+    "claude-fable-5":    "Fable 5 — Previous Fable ($10/$50 per M)",
+    "claude-opus-4-7":   "Opus 4.7 — Premium ($5/$25 per M)",
+    "claude-sonnet-4-6": "Sonnet 4.6 — Balanced ($3/$15)",
+    "claude-haiku-4-5":  "Haiku 4.5 — Fast & Cheap ($1/$5)",
+}
+RECOMMENDED_MODEL = "claude-fable-5-1"
+
+
+def thinking_effort() -> str:
+    """Effort level sent to always-thinking models (env IDEAGRAPH_CLAUDE_EFFORT)."""
+    import os
+    v = (os.getenv("IDEAGRAPH_CLAUDE_EFFORT") or "").strip().lower()
+    return v if v in _EFFORT_LEVELS else DEFAULT_THINKING_EFFORT
+
+
+def _served_model(data: Dict[str, Any], requested: str) -> str:
+    """Model that produced the reply (a fallback may differ), if we can price it."""
+    m = str(data.get("model") or "")
+    return m if (m in CLAUDE_PRICING or m in _FALLBACK_PRICING) else requested
+
+
+def _apply_model_rules(body: Dict[str, Any], model: str, temperature: Optional[float],
+                       direct_api: bool = True) -> List[str]:
+    """Add the per-model request fields to body; return extra beta names.
+
+    Server-side fallbacks are only requested from api.anthropic.com itself;
+    a proxy may not know the parameter."""
+    betas: List[str] = []
+    if temperature is not None and model not in NO_TEMPERATURE_MODELS:
+        body["temperature"] = max(0.0, min(1.0, temperature))
+    if model in ALWAYS_THINKING_MODELS:
+        body["max_tokens"] = max(int(body.get("max_tokens") or 0), THINKING_MIN_MAX_TOKENS)
+        body["output_config"] = {"effort": thinking_effort()}
+    if direct_api and model in SERVER_FALLBACK_MODELS:
+        body["fallbacks"] = "default"
+        betas.append(FALLBACK_BETA)
+    return betas
 
 # The process-wide client (get_claude_client) lives as long as the server, so
 # a small lifetime cap would brick every later run once it is spent. Callers
@@ -136,6 +208,10 @@ class ClaudeClient:
     @property
     def is_configured(self) -> bool:
         return bool(self.api_key) and not self.api_key.startswith("sk-xxx")
+
+    @property
+    def _is_direct_api(self) -> bool:
+        return self.base_url.startswith("https://api.anthropic.com")
 
     @property
     def remaining_budget(self) -> int:
@@ -220,13 +296,15 @@ class ClaudeClient:
             "system": system_blocks,
             "messages": [{"role": "user", "content": user}],
         }
-        if effective_model not in NO_TEMPERATURE_MODELS:
-            body["temperature"] = max(0.0, min(1.0, temperature))
+        extra_betas = _apply_model_rules(body, effective_model, temperature,
+                                         direct_api=self._is_direct_api)
+        timeout_s = (max(self.timeout_s, THINKING_TIMEOUT_S)
+                     if effective_model in ALWAYS_THINKING_MODELS else self.timeout_s)
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "anthropic-version": ANTHROPIC_VERSION,
-            "anthropic-beta": PROMPT_CACHING_BETA,
+            "anthropic-beta": ",".join([PROMPT_CACHING_BETA] + extra_betas),
             "Content-Type": "application/json",
         }
         url = f"{self.base_url}/v1/messages"
@@ -240,7 +318,7 @@ class ClaudeClient:
             resp = None
             try:
                 resp = self._session.post(
-                    url, headers=headers, json=body, timeout=self.timeout_s,
+                    url, headers=headers, json=body, timeout=timeout_s,
                 )
                 last_status = resp.status_code
 
@@ -260,8 +338,10 @@ class ClaudeClient:
                             if block.get("type") == "text":
                                 text += block.get("text", "")
 
+                    # A fallback model may have served the reply; price it as that model.
+                    served_by = _served_model(data, effective_model)
                     cost = self._compute_cost(
-                        effective_model, in_tok, out_tok, cache_r, cache_w,
+                        served_by, in_tok, out_tok, cache_r, cache_w,
                     )
                     with self._lock:
                         t = self.usage_totals
@@ -269,6 +349,17 @@ class ClaudeClient:
                         t["input_tokens"] += in_tok + cache_r + cache_w
                         t["output_tokens"] += out_tok
                         t["calls"] += 1
+
+                    stop_reason = str(data.get("stop_reason") or "")
+                    if stop_reason == "refusal" and not text.strip():
+                        cat = (data.get("stop_details") or {}).get("category")
+                        return ClaudeResponse(
+                            success=False, text="",
+                            error=f"Model declined the request (refusal{': ' + cat if cat else ''})",
+                            input_tokens=in_tok, output_tokens=out_tok,
+                            cost_usd=cost, model=effective_model,
+                            attempts=attempt, stop_reason=stop_reason,
+                        )
 
                     return ClaudeResponse(
                         success=True, text=text,
@@ -337,14 +428,19 @@ class ClaudeClient:
             "tools": [{"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": max(1, int(max_uses))}],
             "messages": [{"role": "user", "content": prompt}],
         }
+        extra_betas = _apply_model_rules(body, model, None, direct_api=self._is_direct_api)
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "anthropic-version": ANTHROPIC_VERSION,
             "Content-Type": "application/json",
         }
+        if extra_betas:
+            headers["anthropic-beta"] = ",".join(extra_betas)
+        timeout_s = (max(self.timeout_s, THINKING_TIMEOUT_S)
+                     if model in ALWAYS_THINKING_MODELS else self.timeout_s)
         try:
             resp = self._session.post(f"{self.base_url}/v1/messages", headers=headers, json=body,
-                                      timeout=self.timeout_s)
+                                      timeout=timeout_s)
         except requests.RequestException as e:
             self._refund_slot()
             out["error"] = str(e)[:200]
@@ -364,7 +460,7 @@ class ClaudeClient:
         cache_r = int(usage.get("cache_read_input_tokens", 0))
         cache_w = int(usage.get("cache_creation_input_tokens", 0))
         searches = int((usage.get("server_tool_use") or {}).get("web_search_requests", 0))
-        cost = self._compute_cost(model, in_tok, out_tok, cache_r, cache_w) + searches * WEB_SEARCH_USD_PER_SEARCH
+        cost = self._compute_cost(_served_model(data, model), in_tok, out_tok, cache_r, cache_w) + searches * WEB_SEARCH_USD_PER_SEARCH
         with self._lock:
             t = self.usage_totals
             t["cost_usd"] += cost
@@ -392,7 +488,8 @@ class ClaudeClient:
         cache_read_tok: int = 0, cache_write_tok: int = 0,
     ) -> float:
         """Compute USD cost based on per-token Claude pricing."""
-        rates = CLAUDE_PRICING.get(model, CLAUDE_PRICING["claude-sonnet-4-6"])
+        rates = (CLAUDE_PRICING.get(model) or _FALLBACK_PRICING.get(model)
+                 or CLAUDE_PRICING["claude-sonnet-4-6"])
         # Note: input_tokens excludes cache reads/writes per Anthropic API contract
         cost = (
             input_tok * rates["input"]
@@ -551,6 +648,17 @@ class OpenAICompatClient:
                     in_tok = int(usage.get("prompt_tokens", 0))
                     out_tok = int(usage.get("completion_tokens", 0))
                     cost = self._compute_cost(in_tok, out_tok)
+                    stop_reason = str(data.get("stop_reason") or "")
+                    if stop_reason == "refusal" and not text.strip():
+                        cat = (data.get("stop_details") or {}).get("category")
+                        return ClaudeResponse(
+                            success=False, text="",
+                            error=f"Model declined the request (refusal{': ' + cat if cat else ''})",
+                            input_tokens=in_tok, output_tokens=out_tok,
+                            cost_usd=cost, model=effective_model,
+                            attempts=attempt, stop_reason=stop_reason,
+                        )
+
                     return ClaudeResponse(
                         success=True, text=text,
                         input_tokens=in_tok, output_tokens=out_tok,

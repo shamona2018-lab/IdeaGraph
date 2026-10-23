@@ -951,7 +951,7 @@ def _render_llm_provider_panel(st) -> None:
     _name = _PROVIDER_META.get(active_provider, (active_provider.title(), ""))[0]
     a1.metric("Active provider", f"{_emoji} {_name}")
     a2.metric("Active model", active_model or "—")
-    rates = cfg.COST_RATES.get(active_provider, {"input": 0.0, "output": 0.0})
+    rates = cfg.cost_rates(active_provider, active_model)
     a3.metric(
         "Rate (in/out / M-tok)",
         f"${rates.get('input', 0):.2f} / ${rates.get('output', 0):.2f}",
@@ -1009,16 +1009,13 @@ def _render_llm_provider_panel(st) -> None:
 
     if new_provider == "anthropic":
         try:
-            from claude_provider import AVAILABLE_MODELS as CLAUDE_MODELS
-            labels = {
-                "claude-opus-4-7":   "Opus 4.7 — Premium ($5/$25 per M)",
-                "claude-sonnet-4-6": "Sonnet 4.6 — Balanced ($3/$15)",
-                "claude-haiku-4-5":  "Haiku 4.5 — Fast & Cheap ($1/$5)",
-            }
+            from claude_provider import (AVAILABLE_MODELS as CLAUDE_MODELS,
+                                         CLAUDE_MODEL_LABELS as labels)
             seed = active_model if (active_provider == "anthropic"
                                        and active_model in CLAUDE_MODELS) \
                 else default_model
-            cidx = CLAUDE_MODELS.index(seed) if seed in CLAUDE_MODELS else 1
+            cidx = (CLAUDE_MODELS.index(seed) if seed in CLAUDE_MODELS
+                    else CLAUDE_MODELS.index("claude-sonnet-4-6"))
             new_model = st.selectbox(
                 "Claude model",
                 options=CLAUDE_MODELS,

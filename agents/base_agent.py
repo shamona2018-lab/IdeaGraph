@@ -137,7 +137,7 @@ def get_call_metrics() -> Dict[str, int]:
 def estimate_cost_usd(usage: Optional[Dict[str, int]] = None) -> float:
     """Approximate USD cost from cumulative token counts."""
     u = usage if usage is not None else get_token_usage()
-    rates = config.COST_RATES.get(config.PROVIDER, {"input": 0.27, "output": 1.10})
+    rates = config.cost_rates()
     return (u["prompt"] * rates["input"] + u["completion"] * rates["output"]) / 1_000_000
 
 
