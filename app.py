@@ -11760,6 +11760,17 @@ if results_ready:
 
     _topic_slug = results.get("topic", "results")[:30].replace(" ", "_")
 
+    # One id per result, so each export below is built once and reused on reruns.
+    import download_cache as _dl_cache
+    json_str = json.dumps(results, indent=2, ensure_ascii=False, default=str)
+    try:
+        _dl_td = json.dumps(tournament_data, sort_keys=True, default=str)
+    except Exception:
+        _dl_td = repr(tournament_data)
+    _dl_fp = _dl_cache.fingerprint(
+        json_str, _dl_td, st.session_state.get("username", "Researcher"),
+    )
+
     row1_c1, row1_c2, row1_c3 = st.columns(3)
     with row1_c1:
         if st.session_state.get("result_saved"):
@@ -11779,7 +11790,6 @@ if results_ready:
                     st.session_state.result_saved = True
                     st.rerun()
     with row1_c2:
-        json_str = json.dumps(results, indent=2, ensure_ascii=False, default=str)
         st.download_button(
             label="Download JSON",
             data=json_str,
@@ -11791,9 +11801,12 @@ if results_ready:
         try:
             from report_exporter import generate_report, HAS_DOCX
             if HAS_DOCX:
-                docx_bytes = generate_report(
-                    results, tournament_data,
-                    username=st.session_state.get("username", "Researcher"),
+                docx_bytes = _dl_cache.cached(
+                    st.session_state, _dl_fp, "docx",
+                    lambda: generate_report(
+                        results, tournament_data,
+                        username=st.session_state.get("username", "Researcher"),
+                    ),
                 )
                 st.download_button(
                     "Export Report (.docx)", docx_bytes,
@@ -11819,6 +11832,8 @@ if results_ready:
             _wm = _wm_billing.watermarked(st.session_state.get("user_id"))
         except Exception:
             _wm = False
+        # Exports are built once per result and reused on reruns (see download_cache).
+        _dl_fp_wm = _dl_cache.fingerprint(_dl_fp, _wm)
 
         # Row 1: PDF exports (primary)
         if HAS_REPORTLAB and ideas:
@@ -11828,7 +11843,9 @@ if results_ready:
 
             with pdf1:
                 try:
-                    ideas_pdf = generate_ideas_pdf(ideas, _topic_name, stats, watermark=_wm)
+                    ideas_pdf = _dl_cache.cached(
+                        st.session_state, _dl_fp_wm, "ideas_pdf",
+                        lambda: generate_ideas_pdf(ideas, _topic_name, stats, watermark=_wm))
                     st.download_button(
                         "Ideas Report (.pdf)",
                         data=ideas_pdf,
@@ -11843,7 +11860,9 @@ if results_ready:
                 final_paper_exp = results.get("final_paper")
                 if final_paper_exp and final_paper_exp.get("markdown"):
                     try:
-                        paper_pdf = generate_paper_pdf(final_paper_exp, _topic_name, watermark=_wm)
+                        paper_pdf = _dl_cache.cached(
+                            st.session_state, _dl_fp_wm, "paper_pdf",
+                            lambda: generate_paper_pdf(final_paper_exp, _topic_name, watermark=_wm))
                         st.download_button(
                             "Paper (.pdf)",
                             data=paper_pdf,
@@ -11861,7 +11880,9 @@ if results_ready:
         row2_c1, row2_c2, row2_c3, row2_c4 = st.columns(4)
 
         with row2_c1:
-            html_report = export_ideas_html(ideas, _topic_name, stats, watermark=_wm)
+            html_report = _dl_cache.cached(
+                st.session_state, _dl_fp_wm, "ideas_html",
+                lambda: export_ideas_html(ideas, _topic_name, stats, watermark=_wm))
             st.download_button(
                 "Ideas (.html)",
                 data=html_report,
@@ -11871,7 +11892,9 @@ if results_ready:
             )
 
         with row2_c2:
-            md_report = export_ideas_markdown(ideas, _topic_name, stats, watermark=_wm)
+            md_report = _dl_cache.cached(
+                st.session_state, _dl_fp_wm, "ideas_md",
+                lambda: export_ideas_markdown(ideas, _topic_name, stats, watermark=_wm))
             st.download_button(
                 "Ideas (.md)",
                 data=md_report,
@@ -11881,7 +11904,9 @@ if results_ready:
             )
 
         with row2_c3:
-            zip_data = export_full_zip(results, _topic_name, watermark=_wm)
+            zip_data = _dl_cache.cached(
+                st.session_state, _dl_fp_wm, "full_zip",
+                lambda: export_full_zip(results, _topic_name, watermark=_wm))
             st.download_button(
                 "Full Export (.zip)",
                 data=zip_data,
@@ -11893,7 +11918,9 @@ if results_ready:
         with row2_c4:
             final_paper_html = results.get("final_paper")
             if final_paper_html and final_paper_html.get("markdown"):
-                paper_html = export_paper_html(final_paper_html, _topic_name, watermark=_wm)
+                paper_html = _dl_cache.cached(
+                    st.session_state, _dl_fp_wm, "paper_html",
+                    lambda: export_paper_html(final_paper_html, _topic_name, watermark=_wm))
                 st.download_button(
                     "Paper (.html)",
                     data=paper_html,
@@ -11929,7 +11956,9 @@ if results_ready:
                     )
 
                 with row3_c2:
-                    notion_md = export_ideas_notion(ideas, _topic_name, stats)
+                    notion_md = _dl_cache.cached(
+                    st.session_state, _dl_fp, "notion_md",
+                    lambda: export_ideas_notion(ideas, _topic_name, stats))
                     st.download_button(
                         "📝 Notion (.md)",
                         data=notion_md,
@@ -11951,8 +11980,11 @@ if results_ready:
                 _ds = results.get("dag_summary", {})
                 if isinstance(_ds, dict):
                     _dag_papers_export = _ds.get("papers", [])
-                latex_src = export_ideas_latex(
-                    ideas, _topic_name, stats, dag_papers=_dag_papers_export,
+                latex_src = _dl_cache.cached(
+                    st.session_state, _dl_fp, "latex",
+                    lambda: export_ideas_latex(
+                        ideas, _topic_name, stats, dag_papers=_dag_papers_export,
+                    ),
                 )
                 st.download_button(
                     "LaTeX (.tex)",

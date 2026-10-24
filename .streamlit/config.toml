@@ -22,3 +22,8 @@ gatherUsageStats = false
 [theme]
 base = "light"
 primaryColor = "#0284c7"        # the brand blue; Streamlit's default red made primary buttons look like errors
+
+# Streamlit 1.65 logs "Invalid color passed for textColor in theme.sidebar" in
+# the browser console on every render unless this is set explicitly.
+[theme.sidebar]
+textColor = "#31333f"           # Streamlit's default light-theme text color
