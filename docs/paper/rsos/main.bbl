@@ -1,0 +1,254 @@
+\begin{thebibliography}{99}
+
+\bibitem{hu2025nova}
+Hu X, Fu H, Wang J, Wang Y, Li Z, Xu R, Lu Y, Jin Y, Pan L, Lan Z. 2025
+  {NOVA}: An iterative planning framework for enhancing scientific innovation
+  with large language models. In {\em Findings of the Association for
+  Computational Linguistics: ACL 2025} pp. 21330--21359 Vienna, Austria.
+  Association for Computational Linguistics.
+\doi{10.18653/v1/2025.findings-acl.1099}.
+
+\bibitem{li2025chain}
+Li L, Xu W, Guo J, Zhao R, Li X, Yuan Y, Zhang B, Jiang Y, Xin Y, Dang R, Rong
+  Y, Zhao D, Feng T, Bing L. 2025  Chain of ideas: Revolutionizing research via
+  novel idea development with {LLM} agents. In {\em Findings of the Association
+  for Computational Linguistics: EMNLP 2025} pp. 8971--9004 Suzhou, China.
+  Association for Computational Linguistics.
+\doi{10.18653/v1/2025.findings-emnlp.477}.
+
+\bibitem{si2025can}
+Si C, Yang D, Hashimoto T. 2025  Can {LLMs} generate novel research ideas? {A}
+  large-scale human study with 100+ {NLP} researchers. In {\em The Thirteenth
+  International Conference on Learning Representations (ICLR)}.
+
+\bibitem{si2026gap}
+Si C, Hashimoto T, Yang D. 2026a  The ideation-execution gap: Execution
+  outcomes of {LLM}-generated versus human research ideas. In {\em The
+  Fourteenth International Conference on Learning Representations (ICLR)}.
+
+\bibitem{si2026towards}
+Si C, Yang Z, Choi Y, Cand{\`e}s E, Yang D, Hashimoto T. 2026b  Towards
+  execution-grounded automated {AI} research. In {\em Forty-third International
+  Conference on Machine Learning (ICML)}.
+
+\bibitem{lee2024empirical}
+Lee BC, Chung J. 2024  An empirical investigation of the impact of {ChatGPT} on
+  creativity. {\em Nature Human Behaviour} \textbf{8}, 1906--1914.
+\doi{10.1038/s41562-024-01953-1}.
+
+\bibitem{meincke2025chatgpt}
+Meincke L, Nave G, Terwiesch C. 2025  {ChatGPT} decreases idea diversity in
+  brainstorming. {\em Nature Human Behaviour} \textbf{9}, 1107--1109.
+\doi{10.1038/s41562-025-02173-x}.
+
+\bibitem{anderson2024homogenization}
+Anderson BR, Shah JH, Kreminski M. 2024  Homogenization effects of large
+  language models on human creative ideation. In {\em Proceedings of the 16th
+  Conference on Creativity \& Cognition (C\&C)} pp. 413--425. Association for
+  Computing Machinery.
+\doi{10.1145/3635636.3656204}.
+
+\bibitem{padmakumar2024does}
+Padmakumar V, He H. 2024  Does writing with language models reduce content
+  diversity?. In {\em The Twelfth International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem{reuel2024betterbench}
+Reuel A, Hardy A, Smith C, Lamparth M, Hardy M, Kochenderfer MJ. 2024
+  {BetterBench}: Assessing {AI} benchmarks, uncovering issues, and establishing
+  best practices. In {\em Advances in Neural Information Processing Systems 37
+  (Datasets and Benchmarks Track)} pp. 21763--21813.
+\doi{10.52202/079017-0685}.
+
+\bibitem{wang2024scimon}
+Wang Q, Downey D, Ji H, Hope T. 2024  {SciMON}: Scientific inspiration machines
+  optimized for novelty. In {\em Proceedings of the 62nd Annual Meeting of the
+  Association for Computational Linguistics (Volume 1: Long Papers)} pp.
+  279--299 Bangkok, Thailand. Association for Computational Linguistics.
+\doi{10.18653/v1/2024.acl-long.18}.
+
+\bibitem{baek2025researchagent}
+Baek J, Jauhar SK, Cucerzan S, Hwang SJ. 2025  {ResearchAgent}: Iterative
+  research idea generation over scientific literature with large language
+  models. In {\em Proceedings of the 2025 Conference of the Nations of the
+  Americas Chapter of the Association for Computational Linguistics: Human
+  Language Technologies (Volume 1: Long Papers)} pp. 6709--6738 Albuquerque,
+  New Mexico. Association for Computational Linguistics.
+\doi{10.18653/v1/2025.naacl-long.342}.
+
+\bibitem{gu2024interesting}
+Gu X, Krenn M. 2026  Generating interesting scientific ideas using knowledge
+  graphs and {LLMs}: Evaluations with 100 research group leaders. {\em arXiv
+  preprint arXiv:2405.17044v4}.
+
+\bibitem{zhao2025deep}
+Zhao K, Lin W, Zheng Q, Xu F, Li Y. 2025  Deep ideation: Designing {LLM} agents
+  to generate novel research ideas on scientific concept network. {\em arXiv
+  preprint arXiv:2511.02238}.
+
+\bibitem{gao2025goai}
+Gao X, Zhang Z, Liu T, Fu Y. 2025  {GoAI}: Enhancing {AI} students' learning
+  paths and idea generation via graph of {AI} ideas. {\em arXiv preprint
+  arXiv:2503.08549v2}.
+
+\bibitem{bradley2024qdaif}
+Bradley H, Dai A, Teufel H, Zhang J, Oostermeijer K, Bellagente M, Clune J,
+  Stanley K, Schott G, Lehman J. 2024  Quality-diversity through {AI} feedback.
+  In {\em The Twelfth International Conference on Learning Representations
+  (ICLR)}.
+
+\bibitem{lu2024aiscientist}
+Lu C, Lu C, Lange RT, Foerster J, Clune J, Ha D. 2024  The {AI Scientist}:
+  Towards fully automated open-ended scientific discovery. {\em arXiv preprint
+  arXiv:2408.06292}.
+
+\bibitem{beel2025evaluating}
+Beel J, Kan MY, Baumgart M. 2025  Evaluating {Sakana}'s {AI Scientist}: Bold
+  claims, mixed results, and a promising future?. {\em ACM SIGIR Forum}
+  \textbf{59}, 1--20.
+\doi{10.1145/3769733.3769747}.
+
+\bibitem{yamada2025aiscientistv2}
+Yamada Y, Lange RT, Lu C, Hu S, Lu C, Foerster J, Clune J, Ha D. 2025  The {AI
+  Scientist-v2}: Workshop-level automated scientific discovery via agentic tree
+  search. {\em arXiv preprint arXiv:2504.08066}.
+
+\bibitem{gottweis2026accelerating}
+Gottweis J, Weng WH, Daryin A, Tu T, Sirkovic P, Myaskovsky A, Glowaty G,
+  Weissenberger F, Orlandi A, Popovici D et~al.. 2026  Accelerating scientific
+  discovery with {Co-Scientist}. {\em Nature} \textbf{655}, 487--496.
+\doi{10.1038/s41586-026-10644-y}.
+
+\bibitem{lu2026endtoend}
+Lu C, Lu C, Lange RT, Yamada Y, Hu S, Foerster J, Ha D, Clune J. 2026  Towards
+  end-to-end automation of {AI} research. {\em Nature} \textbf{651}, 914--919.
+\doi{10.1038/s41586-026-10265-5}.
+
+\bibitem{guo2025ideabench}
+Guo S, Shariatmadari AH, Xiong G, Huang A, Kim M, Williams CM, Bekiranov S,
+  Zhang A. 2025  {IdeaBench}: Benchmarking large language models for research
+  idea generation. In {\em Proceedings of the 31st ACM SIGKDD Conference on
+  Knowledge Discovery and Data Mining V.2 (KDD '25)} pp. 5888--5899 Toronto,
+  ON, Canada.
+\doi{10.1145/3711896.3737419}.
+
+\bibitem{qiu2025aiideabench}
+Qiu Y, Zhang H, Xu Z, Li M, Song D, Wang Z, Zhang K. 2025  {AI Idea Bench}
+  2025: {AI} research idea generation benchmark. {\em arXiv preprint
+  arXiv:2504.14191}.
+
+\bibitem{schopf2026novel}
+Schopf T, F{\"a}rber M. 2026  Is this idea novel? {An} automated benchmark for
+  judgment of research ideas. In {\em Proceedings of the Fifteenth Language
+  Resources and Evaluation Conference (LREC 2026)} pp. 4716--4727 Palma de
+  Mallorca, Spain. European Language Resources Association (ELRA).
+\doi{10.63317/4c3gy3f7epnj}.
+
+\bibitem{panickssery2024llm}
+Panickssery A, Bowman SR, Feng S. 2024  {LLM} evaluators recognize and favor
+  their own generations. In {\em Advances in Neural Information Processing
+  Systems 37} pp. 68772--68802.
+\doi{10.52202/079017-2197}.
+
+\bibitem{li2026preference}
+Li D, Sun R, Huang Y, Zhong M, Jiang B, Han J, Zhang X, Wang W, Liu H. 2026
+  Preference leakage: A contamination problem in {LLM}-as-a-judge. In {\em The
+  Fourteenth International Conference on Learning Representations (ICLR)}.
+
+\bibitem{zheng2023judging}
+Zheng L, Chiang WL, Sheng Y, Zhuang S, Wu Z, Zhuang Y, Lin Z, Li Z, Li D, Xing
+  EP, Zhang H, Gonzalez JE, Stoica I. 2023  Judging {LLM}-as-a-judge with
+  {MT-Bench} and {Chatbot Arena}. In {\em Advances in Neural Information
+  Processing Systems 36 (Datasets and Benchmarks Track)} pp. 46595--46623.
+\doi{10.52202/075280-2020}.
+
+\bibitem{feuer2025style}
+Feuer B, Goldblum M, Datta T, Nambiar S, Besaleli R, Dooley S, Cembalest M,
+  Dickerson JP. 2025  Style outweighs substance: Failure modes of {LLM} judges
+  in alignment benchmarking. In {\em The Thirteenth International Conference on
+  Learning Representations (ICLR)}.
+
+\bibitem{ho2026soundnessbench}
+Ho ST, Liu M, Nghiem H, Huang F. 2026  {SoundnessBench}: Can your {AI}
+  scientist really tell good research ideas from bad ones?. {\em arXiv preprint
+  arXiv:2605.30329}.
+
+\bibitem{mohammadi2026experiments}
+Mohammadi S, Gaur M, Ferraro F. 2026  Experiments or outcomes? {Probing}
+  scientific feasibility in large language models. In {\em Proceedings of the
+  64th Annual Meeting of the Association for Computational Linguistics (Volume
+  2: Short Papers)} pp. 605--614 San Diego, California, United States.
+  Association for Computational Linguistics.
+\doi{10.18653/v1/2026.acl-short.50}.
+
+\bibitem{ruan2026evaluating}
+Ruan K, Wang X, Hong J, Wang P, Liu Y, Sun H. 2026  Evaluating {LLMs}'
+  divergent thinking capabilities for scientific idea generation with minimal
+  context. {\em Nature Communications} \textbf{17}, 3625.
+\doi{10.1038/s41467-026-70245-1}.
+
+\bibitem{zhang2026budgeted}
+Zhang M. 2026  Budgeted subset refinement for execution-aware {LLM} research
+  ideation. {\em arXiv preprint arXiv:2607.14118}.
+
+\bibitem{alobed2026commons}
+Alobed M. 2026  The {Ideation Commons}: Content-blind federated coordination
+  against population-scale homogenization of {AI}-generated research ideas.
+  Manuscript under review.
+Provided as supplementary material.
+
+\bibitem{blondel2008louvain}
+Blondel VD, Guillaume JL, Lambiotte R, Lefebvre E. 2008  Fast unfolding of
+  communities in large networks. {\em Journal of Statistical Mechanics: Theory
+  and Experiment} \textbf{2008}, P10008.
+\doi{10.1088/1742-5468/2008/10/P10008}.
+
+\bibitem{mouret2015}
+Mouret JB, Clune J. 2015  Illuminating search spaces by mapping elites. {\em
+  arXiv preprint arXiv:1504.04909}.
+
+\bibitem{reimers2019sbert}
+Reimers N, Gurevych I. 2019  {Sentence-BERT}: Sentence embeddings using
+  {Siamese} {BERT}-networks. In {\em Proceedings of the 2019 Conference on
+  Empirical Methods in Natural Language Processing and the 9th International
+  Joint Conference on Natural Language Processing (EMNLP-IJCNLP)} pp.
+  3982--3992 Hong Kong, China. Association for Computational Linguistics.
+\doi{10.18653/v1/D19-1410}.
+
+\bibitem{wang2020minilm}
+Wang W, Wei F, Dong L, Bao H, Yang N, Zhou M. 2020  {MiniLM}: Deep
+  self-attention distillation for task-agnostic compression of pre-trained
+  transformers. In {\em Advances in Neural Information Processing Systems 33}
+  pp. 5776--5788.
+
+\bibitem{piaggio2012}
+Piaggio G, Elbourne DR, Pocock SJ, Evans SJW, Altman DG, {CONSORT Group}. 2012
+  Reporting of noninferiority and equivalence randomized trials: Extension of
+  the {CONSORT} 2010 statement. {\em JAMA} \textbf{308}, 2594--2604.
+\doi{10.1001/jama.2012.87802}.
+
+\bibitem{mcgraw1996}
+McGraw KO, Wong SP. 1996  Forming inferences about some intraclass correlation
+  coefficients. {\em Psychological Methods} \textbf{1}, 30--46.
+\doi{10.1037/1082-989X.1.1.30}.
+
+\bibitem{chen2024drift}
+Chen L, Zaharia M, Zou J. 2024  How is {ChatGPT}'s behavior changing over
+  time?. {\em Harvard Data Science Review} \textbf{6}.
+\doi{10.1162/99608f92.5317da47}.
+
+\bibitem{saito2023}
+Saito K, Wachi A, Wataoka K, Akimoto Y. 2023  Verbosity bias in preference
+  labeling by large language models. {\em arXiv preprint arXiv:2310.10076}.
+
+\bibitem{dubois2024}
+Dubois Y, Galambosi B, Liang P, Hashimoto TB. 2024  Length-controlled
+  {AlpacaEval}: A simple way to debias automatic evaluators. {\em arXiv
+  preprint arXiv:2404.04475}.
+
+\bibitem{alobed2026crossvaldata}
+Alobed M. 2026  {CrossVal-100}: dataset, evaluation harness and judge ratings,
+  release v3. Zenodo.
+Dataset. \url{https://doi.org/\zenodoDOI}.
+
+\end{thebibliography}

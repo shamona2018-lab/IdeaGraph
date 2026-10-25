@@ -1,0 +1,247 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{microtype}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt}
+\usepackage[compact]{titlesec}
+\titlespacing*{\section}{0pt}{2ex plus .6ex minus .3ex}{0.9ex}
+\titlespacing*{\paragraph}{0pt}{1.2ex plus .4ex minus .2ex}{0.8em}
+\setlength{\emergencystretch}{3em}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={CrossVal-100: Dataset Documentation, License and Maintenance Plan}, pdfauthor={Mohammad Alobed}}
+
+% Archive link: the Zenodo record is created by the author; the DOI is filled in later.
+% ZENODO DOI -- FILL IN BEFORE SUBMISSION (same value as in main.tex).
+\newcommand{\zenodoDOI}{10.5281/zenodo.XXXXXXX}
+\newcommand{\zenodourl}{\url{https://doi.org/\zenodoDOI}}
+% Source pointers into the paper: \src{\S3(b)} -> "(paper \S3(b))"; \srcn{Limitations} -> "(paper, Limitations)".
+\newcommand{\src}[1]{(paper~#1)}
+\newcommand{\srcn}[1]{(paper, #1)}
+\newcommand{\nr}{Not stated in the paper.}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries CrossVal-100: Dataset Documentation,\\ Licence and Maintenance Plan\par}
+\vspace{1.2ex}
+{\normalsize\bfseries Mohammad Alobed\par}
+{\small \texttt{zo01x@outlook.com}\\
+  Faculty of Information Engineering, Idlib University, Idlib, Syria\\
+  Faculty of Computer and Information Technology, Al-Madinah International University,\\
+  Kuala Lumpur, Malaysia\\
+  ORCID: 0009-0005-4881-3363\par}
+\end{center}
+\vspace{1ex}
+
+\noindent This document (electronic supplementary material~2) accompanies the Royal Society Open Science
+article ``CrossVal-100: auditing integrity invariants in LLM-judged research-ideation comparisons.''
+Sections 1--4 and 9 restate facts from that paper; each fact is followed by the section (\S) of the
+main text, or the section of electronic supplementary material~1 (ESM~1 \S S1--S9), it comes from. Where the paper
+does not record something that dataset documentation would normally state, this is marked
+``\nr''
+
+\section{Motivation and intended uses}
+
+\paragraph{Purpose.} CrossVal-100 is the two-arm dataset and harness used to demonstrate three
+machine-checked instrument-integrity invariants for LLM-judged comparisons---generator--judge
+disjointness, gate liveness and cross-arm format parity---by auditing the benchmark's own releases
+\srcn{Abstract; \S1, \S3(f)}. It is a benchmark-validation case study and, under the failed parity check
+of the current release, an audit demonstration dataset---not a validated system-ranking benchmark or
+an instrument fit for cross-system ranking \src{\S1, \S3(b)}. The dataset was created by the paper's author, and the work received no external funding
+\srcn{title page; Funding statement}.
+
+\paragraph{Intended uses.}
+\begin{itemize}
+\item Demonstrating and testing the three invariants and, when parity fails, the claim-restriction
+  rule on a released two-arm comparison \src{\S\S3(f), 4(a)--4(e), \S4(g)}; the checks have not been applied outside
+  this benchmark \src{\S5(e)}.
+\item Recomputing every reported judge-derived number from the released ratings \src{\S4(d), ESM~1 \S S6}.
+\item Running the harness on another system's 50 tuples under the 7-field schema: it blinds them
+  against the published half, runs the pre-specified test unchanged, records each entry's generator,
+  refuses an overlapping panel and reports Format Distance (FD); a new comparison must re-judge both
+  arms with a new panel, and its margins are not comparable with the paper's Table~4 \src{\S5, ESM~1 \S S6}.
+\item A normalization re-judge of the same 100 items (both arms rewritten to a fixed field-length
+  band, topic line included), which the harness supports \src{\S4(g)}; and a human study, for which
+  the released rubric and blinding are drop-in \srcn{\S5(g), \S5(g)}.
+\end{itemize}
+
+\paragraph{Uses to avoid.}
+\begin{itemize}
+\item Ranking ideation systems, or claiming that generated ideas match or beat published research:
+  the release demonstrates the audit procedure and does not show that the evaluated ideation system is
+  superior \src{\S1, \S6}.
+\item Interpreting the five margins that the parity rule excludes \src{\S4(g)}, or reading any margin
+  as a population-level gap: the comparison estimates best-of-run, schema-complete generated
+  candidates versus schema-compatible, venue-evidenced published reconstructions \src{\S3(c)}.
+\item Reading the probe screens or the judged feasibility scores as execution evaluation
+  \src{\S3(a), \S5}.
+\item Training systems that mimic published style: the paper names this as a risk of the released
+  dataset, which the parity invariant makes measurable rather than removes \srcn{\S5(f), Broader impact}.
+\end{itemize}
+
+\paragraph{Scope.} All components are English-only and AI/ML-domain, and generation is single-run;
+every conclusion is conditional on the judge panel and rubric used \src{\S3(e), \S6, \S5(g)}.
+
+\section{Composition}
+
+\paragraph{Items and arms.}
+\begin{itemize}
+\item 100 items: 50 ideas generated by the IdeaGraph pipeline and 50 ideas reconstructed from
+  venue-published papers \src{\S3(b)}. Each item is a 7-field tuple: motivation, hypothesis, method
+  sketch, dataset, metrics, baselines, expected outcome \src{\S3(b)}. Items also carry a topic label,
+  which judges see, and a title, which judges do not see \src{\S3(d), \S4(e)}. In the released halves
+  every field is populated in all 50 entries on both sides \src{\S3(b), \S4(c)}.
+\item Generated half: 35 pinned runs over 35 distinct topics, one run per topic, with
+  \texttt{deepseek-chat} throughout; the 50 retained entries come from 22 of the 35 topics, at most
+  three per topic, with probe-derived quality 0.738--0.860 (median 0.804, 30 distinct values) and
+  strategy mix A=33 / B=11 / C=6 \src{\S3(b)}.
+\item Published half: papers from 18 topic clusters, arXiv-indexed 2024--2026 (16/20/14 per year),
+  each with documented venue evidence---arXiv \texttt{journal\_ref} metadata (17), author acceptance
+  notes in arXiv comments (21), or scholarly-index records (OpenAlex 5, DBLP 4, Semantic Scholar 3).
+  The clusters are coarser than the generated half's topics (area-comparable, not topic-matched), and
+  the comparison is unpaired \src{\S3(b)}.
+\item Topic labels: 22 distinct labels in the generated arm and 18 in the published arm, with no
+  label shared between the arms \src{\S4(e)}.
+\end{itemize}
+
+\paragraph{Versions.} The current release is CrossVal-100 v3; the earlier v2 release is retained for
+audit \src{\S3(b), ESM~1 \S S6}. The published half is unchanged from v2 \src{\S3(b)}; the generated half was
+regenerated with a recorded, judge-disjoint generator and a working quality gate, after the v2
+generator was found unrecorded and the v2 gate intermittently inert \src{\S3(b), \S4(a), \S4(b)}. The v2
+cross-provider (DeepSeek) replication is retained in the artifact for audit and supports no claim
+\src{\S3(e)}.
+
+\paragraph{Rating records.} 300 ratings from the pre-specified three-judge panel
+(\texttt{moonshot-v1-32k}, \texttt{kimi-k2.5}, \texttt{kimi-k2.6}) on all 100 blinded items, with no
+skips; each rating scores six dimensions (novelty, feasibility, clarity, significance, excitement,
+overall) as integers 1--5 on an anchored rubric \src{\S3(d), \S3(e), ESM~1 \S S3}. A judge-robustness bundle
+of 1,200 added ratings with per-call provenance sidecars across twelve judging runs: six added
+judges, each on the released payload and on a topic-neutralized view \src{ESM~1 \S S6, ESM~1 \S S7}. The
+series' first execution used a stale payload (the v2 generated half); it is archived separately for
+audit and supports no claim \src{\S4(d), ESM~1 \S S7}. Also released: judge prompts, rubric anchors, the
+judging run log, the analysis report, and the leave-one-judge-out, judge-liveness and
+ICC-uncertainty outputs \src{\S4(h), \S4(i), ESM~1 \S S5, ESM~1 \S S6}.
+
+\paragraph{Known properties that limit use.} The arms fail the pre-specified parity check: canonical
+texts average 3,041 vs.\ 1,114 characters, the median ratio is $\rho = 2.71$, and the length ranges do
+not overlap ($\omega = 0.00$) \src{\S4(c)}. The topic line also separates the arms, and for one
+generated item the topic label is verbatim the withheld title \src{\S4(e)}. The generated half's
+dataset, metrics and baselines fields come from an extract-only pass and are not human-verified
+\src{\S3(b)}.
+
+\paragraph{Other items.} Recommended data splits: none; the 100 items are judged as one evaluation set \src{\S3(e)}. Dataset size in bytes and the
+file format of the benchmark file: \nr{} (The rating files are JSON: \texttt{ratings.json} for the
+pre-specified panel, and \texttt{ratings\_*.json} with \texttt{\_meta.json} sidecars for the
+robustness bundle \src{ESM~1 \S S6}.)
+
+\section{Collection process}
+
+\paragraph{Generated half.}
+\begin{itemize}
+\item Produced by the IdeaGraph pipeline (a typed knowledge DAG built from Semantic Scholar, three
+  ideation strategies, four proposal-level plausibility screens, a MAP-Elites archive) with the
+  generator pinned to \texttt{deepseek/deepseek-chat} \src{\S3(a), ESM~1 \S S1}. The pin is enforced in code:
+  the regeneration script refuses to start if the resolved model is any member of the judge panel,
+  verifies the pin with a live call before generating, and re-checks at write time; the exporter drops
+  any run without a recorded, non-judge generator \src{\S3(a)}.
+\item The regeneration yielded 211 gate-scored ideas across the 35 runs; among the entries that
+  survived the extract-only completion step, the 50 with the highest probe-derived quality score were
+  kept, at most three per topic, and 11 candidates with none of the three extractable fields were
+  quarantined \src{\S3(b)}. The gate was confirmed to discriminate (0.594--0.860 across 211 ideas, none
+  at the default) with a probe output budget of 3,000 tokens \src{\S4(b), ESM~1 \S S1}.
+\item Motivation, hypothesis, method sketch and expected outcome are the pipeline's own output;
+  dataset, metrics and baselines were filled by an extract-only pass (\texttt{deepseek-chat}, also
+  judge-disjoint) over the idea's own text, and left empty when unstated \src{\S3(b)}.
+\end{itemize}
+
+\paragraph{Published half.}
+\begin{itemize}
+\item Tuples were LLM-drafted from each paper's abstract, completed from full text where needed, then
+  read and corrected entry by entry by the author (\texttt{provenance.verified\_by}) \src{\S3(b)}. The
+  model that drafted them: \nr{} That drafting step lies outside the disjointness check
+  \srcn{\S5(g), \S5(g)}.
+\item Structurally unfit papers found during verification (e.g.\ surveys) were replaced under a
+  logged protocol, 7 of 50 (14\%) \src{\S3(c)}. How candidate papers were sampled within each
+  cluster: \nr
+\end{itemize}
+
+\paragraph{Provenance and selection flow.} Per-entry provenance includes \texttt{generator\_provider}
+and \texttt{generator\_model} for generated entries \src{\S3(a), ESM~1 \S S6} and \texttt{provenance.verified\_by}
+for published entries \src{\S3(b)}; ESM~1 \S S2 shows one worked example of each arm with its
+reader-only provenance \src{ESM~1 \S S2}. A per-topic selection-flow table for both arms (candidate counts,
+exclusions with reasons, replacement decisions, quality-filter scores, publication dates) is listed as
+missing and required before any final release \src{\S3(b), ESM~1 \S S6}. Timeframe of collection: \nr{} Ethical
+review: not applicable; no human judging was performed for this release, and no identifiable or sensitive personal information was collected or processed \srcn{\S5(g), Limitations; \S5(f), Broader impact}.
+
+\paragraph{Judging.} Blinding removes source and provenance and shuffles order (seed 42)
+\src{\S3(e)}. The two K2 judges run at the provider-mandated temperature 1.0 and \texttt{moonshot-v1-32k} at 0.0
+\src{\S3(e)}. Since 2026-09-02 the pre-specified panel can no longer be re-run (re-confirmed 2026-10-09), so the released
+\texttt{ratings.json} is the artifact of record \src{ESM~1 \S S6, \S5(g)}.
+
+\section{Serialization and integrity records}
+
+\begin{itemize}
+\item Canonical text: the non-empty fields of (\texttt{title}, \texttt{motivation},
+  \texttt{hypothesis}, \texttt{method}, \texttt{method\_sketch}, \texttt{dataset}, \texttt{metrics},
+  \texttt{baselines}, \texttt{expected\_outcome}), in that order, stripped and joined by ``.~''; the
+  released implementation (\texttt{evaluation/metrics.py}) is authoritative and frozen as the contract
+  \src{\S3(d), ESM~1 \S S5}. A specification--implementation agreement test ships in the artifact
+  (\texttt{tests/test\_serialization\_contract.py}) \src{\S3(d)}.
+\item Embeddings use the pinned encoder \texttt{all-MiniLM-L6-v2}, which truncates input beyond 256
+  word pieces by default \src{\S3(d), ESM~1 \S S6}.
+\item Judge payload: the topic label and the seven schema fields, with title, source and provenance
+  withheld; the canonical text includes the title and omits the topic line \src{\S3(d), \S4(c)}.
+\item Serialization manifest: per item, the exact text fed to the encoder and to the judges, with a
+  SHA-256 of each, together with the environment and model-version records \src{ESM~1 \S S6}.
+\item Hashes: a benchmark-file hash (data files are pinned to LF line endings and the manifest is
+  regenerated over them), a documented byte-exact recipe for the manifest's own self-hash, and the
+  line-ending record \texttt{docs/frozen\_sha256\_lf\_normalization.json} \src{ESM~1 \S S6}.
+\item Release-consistency checker (\texttt{check\_released\_outputs.py}, standard library only):
+  recomputes every cell of the released analysis report from the released ratings and blinding key,
+  and fails on any mismatch at reported precision \src{\S4(d)}.
+\item Further records: the judge-liveness check (\texttt{judge\_liveness.py}) with its full per-cell
+  output, dependency lockfiles, and environment and model-version records \src{\S4(i), ESM~1 \S S6}. The
+  release is frozen at a tagged commit \src{ESM~1 \S S6}.
+\end{itemize}
+
+\section{Access}
+
+The dataset, the harness and all released records are archived at \zenodourl. Reviewers and the
+public can view and download them there without logging in.
+
+\section{License}
+
+Data: Creative Commons Attribution 4.0 International (CC~BY~4.0). Code: MIT License; a
+\texttt{LICENSE} file is included in the archive.
+
+\section{Author statement}
+
+The author bears all responsibility in case of violation of rights and confirms the data license
+stated above.
+
+\section{Hosting and maintenance}
+
+The dataset is archived on Zenodo with a DOI (\zenodourl). Corrections are issued as new versions of
+the same record, with a changelog. The author maintains the dataset and answers questions at
+\texttt{zo01x@outlook.com}.
+
+\section{Personal and sensitive information}
+
+\begin{itemize}
+\item The published half redistributes 7-field reconstructions and provenance metadata (identifiers,
+  venue-evidence links), not source documents; every entry is traceable to its public arXiv record
+  \srcn{\S5(f), Broader impact}.
+\item The per-entry author verification consisted of reading public papers; no identifiable or
+  sensitive personal information was collected or processed \srcn{\S5(f), Broader impact}.
+\item No human judging of any kind was performed for this release \srcn{\S5(g), \S5(g)}.
+\item Some rating sidecars captured provider account identifiers inside error messages: seven
+  sidecars of the released series (an account's team identifier) and one sidecar of the archived
+  first execution. All were replaced with \texttt{[REDACTED]}, each substitution is itemized in a
+  redaction record, and no rating value was altered. For the archived sidecar the replacement came
+  after its line-ending record was written, so that record holds the pre-redaction hash \src{ESM~1 \S S6}.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,296 @@
+%% Electronic supplementary material 1 for the Royal Society Open Science article
+%% "CrossVal-100: auditing integrity invariants in LLM-judged research-ideation comparisons".
+%% Build after main.tex (cross-references into the article are read from main.aux):
+%%   pdflatex supplementary && bibtex supplementary && pdflatex supplementary && pdflatex supplementary
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{pifont}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage{url}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xr-hyper}
+\usepackage[colorlinks,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\externaldocument[M-]{main}
+\hypersetup{pdftitle={CrossVal-100: electronic supplementary material 1}, pdfauthor={Mohammad Alobed}}
+\setlength{\emergencystretch}{3em}
+
+% Main-text subsection references read "4(c)", as in the article.
+\makeatletter
+\renewcommand\p@subsection{\thesection}
+\makeatother
+
+% ZENODO DOI -- FILL IN BEFORE SUBMISSION (same value as in main.tex).
+\newcommand{\zenodoDOI}{10.5281/zenodo.XXXXXXX}
+\newcommand{\zenodourl}{\url{https://doi.org/\zenodoDOI}}
+
+\newcommand{\cmark}{$\checkmark$}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\tablefont}{\small\renewcommand{\arraystretch}{0.9}}
+\providecommand*{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
+
+% Supplementary numbering: sections S1, S2, ...; tables S1, S2, ...
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+
+\begin{document}
+
+\begin{center}
+{\large\bfseries Electronic supplementary material 1\par}
+\vspace{1ex}
+{\Large\bfseries CrossVal-100: auditing integrity invariants in\\ LLM-judged research-ideation comparisons\par}
+\vspace{1ex}
+{\normalsize Mohammad Alobed\par}
+{\small Royal Society Open Science\par}
+\end{center}
+
+\noindent This file contains supplementary sections S1--S9 and tables S1--S4 referred to in the main article. Section and table numbers of the main article are cited as ``main text''. The dataset documentation, licence and maintenance plan are provided separately as electronic supplementary material~2.
+
+\section{The IdeaGraph Pipeline}
+\label{app:pipeline}
+
+This appendix describes the pipeline as it generated CrossVal-100; the current release's engine is summarized in main text \S\ref{M-sec:system} and section~\ref{app:engine}.
+
+\paragraph{Problem formulation.} Given a topic $t$ and scholarly database $D$, produce a set $I = \{i_1, \ldots, i_k\}$ of ideas. Novelty, feasibility and diversity are reported separately; a composite $J(I) = \alpha\,\mathrm{Nov} + \beta\,\mathrm{Feas} + \gamma\,\mathrm{Div}$ with equal weights ranks candidates within the archive only, and $\alpha, \beta, \gamma$ are not optimized. The DAG reduces to a linear chain as a degenerate case (single seed, forward-only, branching factor 1, no lateral edges); cross-cluster bridging exploits structure that cannot exist in a linear representation.
+
+\paragraph{Knowledge DAG construction.} The Knowledge Architect builds $G = (V, E)$ with paper nodes and typed directed edges: (1) multi-facet seed retrieval via $K{=}5$ queries spanning methodology, applications, theory, evaluation and interdisciplinary connections; (2) bidirectional expansion---forward (top-3 citing), backward (2 foundational), lateral (1 co-cited)---to depth 4 or 50 nodes; (3) edge typing (extends, applies, combines, contrasts, generalizes, enables) by an LLM classifier; (4) Louvain community detection \citep{blondel2008louvain} with frontier identification (top 10\% recency per community, out-degree below cluster median). Source: Semantic Scholar.
+
+\paragraph{Ideation strategies.} A (Frontier Extension): propose a next step from a frontier node informed by the cluster's open questions. B (Cross-Cluster Bridging): for frontier pairs in different clusters, combine methods from both. C (Gap-Filling): identify structural holes and propose ideas to fill them.
+
+\paragraph{Execution probes.} P1 (Code Skeleton) generates a skeleton and checks syntax and imports. P2 (Dataset) verifies existence and modality match against a catalog of 1,247 datasets. P3 (Constraint) estimates compute, time and memory against a declared budget. P4 (Novelty) compares facets against the top-20 most similar retrieved papers. Ideas scoring below 0.4 on any probe get one revision cycle and are otherwise discarded. The probe call's output budget is 3,000 tokens; at the previous 768 the response truncated and the gate defaulted open (main text \S\ref{M-sec:liveness}).
+
+\paragraph{Pseudocode.}
+{\small
+\begin{verbatim}
+DAG construction
+Input: topic t, db D, depth d=4
+1. seeds <- K=5 multi-facet from t
+2. V <- {top_3(q,D) for q in seeds}
+3. frontier <- V
+4. while depth<d and |V|<N=50:
+     for v in frontier:
+       add(V, top_3_citing(v,D)
+            U top_2_found(v,D)
+            U top_1_co_cited(v,D))
+     frontier <- newly added; depth++
+5. type each edge via edge_class(u,v)
+6. clusters <- Louvain(G)
+7. frontiers <- top 10% recency,
+     out-deg below cluster median
+
+MAP-Elites with revision
+archive <- empty 7x3 grid
+for iter 1..T=20:
+  i <- generate(Strategy_A|B|C)
+  if any(probes(i) < 0.4):
+    i <- revise_once(i)
+    if any(probes(i) < 0.4): continue
+  cell <- (method(i), nov(i))
+  if archive[cell]==None
+     or J(i) > J(archive[cell]):
+    archive[cell] <- i
+  if coverage(archive) >= 0.5: break
+return archive
+\end{verbatim}
+}
+
+\section{Worked Tuple Examples}
+\label{app:examples}
+
+Judges see the topic label and the 7-field tuple---no title, source or provenance.
+
+\paragraph{Published example.} Provenance (reader-only): ``CATP-LLM: Empowering Large Language Models for Cost-Aware Tool Planning,'' accepted to ICCV 2025 (arXiv:2411.16313; venue evidence: arXiv comment; author-verified). \textbf{Motivation.} Prior studies overlook tool-execution costs, leading to expensive plans whose costs outweigh their task-performance benefits. \textbf{Hypothesis.} LLMs can be empowered for cost-aware tool planning. \textbf{Method sketch.} A tool-planning language lets the LLM create multi-branch, non-sequential plans; a cost-aware offline reinforcement-learning algorithm fine-tunes the LLM to optimize the performance--cost trade-off. \textbf{Dataset.} OpenCATP. \textbf{Metrics.} Quality of Plan, task-performance scores, execution prices, execution time. \textbf{Baselines.} Zero-Shot, Few-Shot, HuggingGPT, HYDRA (GPT-3.5/GPT-4); IFT, RLTF (Llama2-7B). \textbf{Expected outcome.} CATP-LLM outperforms baselines in plan quality.
+
+\paragraph{Generated example.} Provenance (reader-only): entry \texttt{gen-0255-i04}, strategy A, internal quality 0.86, generator \texttt{deepseek-chat}; dataset/metrics/baselines extract-only. \textbf{Motivation.} LLM agents deployed in real-world settings must be reliable, robust and aligned with human values; current evaluation methods give no provable guarantees. \textbf{Hypothesis.} A formal alignment gap computed via a probabilistic reward machine correlates strongly ($r > 0.8$) with human-rated alignment on SafetyPrompts and provides a provable bound. \textbf{Method sketch.} Formalize value alignment as a probabilistic reward machine---a finite-state automaton with probabilistic transitions specifying acceptable behaviors---and compute the alignment gap between the agent's behavior distribution and the machine's. \textbf{Dataset.} Customer Support on Twitter; SafetyPrompts; 1,000 adversarial prompts. \textbf{Metrics.} Alignment gap; Pearson $r$; probability of unsafe behavior; adversarial robustness. \textbf{Baselines.} GPT-3.5, GPT-4. \textbf{Expected outcome.} A formal definition of alignment gap with finite-sample bounds, an open-source checker, and empirical results on the three datasets.
+
+\paragraph{On length.} The two examples above illustrate the parity failure of main text \S\ref{M-sec:parity} directly: the generated tuple is longer at nearly every field. We reproduce both unedited rather than trimming for presentation.
+
+\section{Judge Rubric Anchors}
+\label{app:rubric}
+
+Each judge rates six dimensions as integers 1--5 (verbatim from the released \texttt{evaluation/\allowbreak judges.py}). \textbf{novelty.} 1 = well-known / already published as stated; 3 = solid increment; 5 = genuinely new framing or method. \textbf{feasibility.} 1 = cannot be executed as described; 3 = executable with substantial effort; 5 = straightforwardly executable by a typical lab. \textbf{clarity.} 1 = cannot tell what is proposed; 3 = understandable with effort; 5 = precise and unambiguous. \textbf{significance.} 1 = consequence-free; 3 = useful to its subfield; 5 = would change how the area works. \textbf{excitement.} 1 = would not read the paper; 3 = would skim it; 5 = would drop what I'm doing to read it. \textbf{overall.} 1 = reject-tier; 3 = borderline; 5 = award-tier.
+
+\section{Sensitivity Analyses}
+\label{app:sensitivity}
+
+\paragraph{Probe output budget.} 768 vs.\ 3,000 tokens determines whether the gate functions at all (main text \S\ref{M-sec:liveness}); this is now a documented sensitivity rather than an implementation detail.
+
+\paragraph{Probe threshold and revision policy.} The 0.4 threshold and one-cycle revision policy were selected on a held-out development set; the selection log was not retained and is not part of the release.
+
+\begin{table}[ht]
+\centering
+\tablefont
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccc}
+\toprule
+Panel & Feas.\ $\Delta$ & NI ($\delta{=}0.3$) & \#NI \\
+\midrule
+Full panel (3 judges) & $-0.14$ & \xmark & 5 \\
+drop \texttt{kimi-k2.5} & $-0.03$ & \cmark & 6 \\
+drop \texttt{kimi-k2.6} & $-0.10$ & \cmark & 6 \\
+drop \texttt{moonshot-v1-32k} & $-0.29$ & \xmark & 5 \\
+\texttt{moonshot-v1-32k} alone & $+0.16$ & \cmark & 6 \\
+\texttt{kimi-k2.6} alone & $-0.22$ & \xmark & 5 \\
+\texttt{kimi-k2.5} alone & $-0.36$ & \xmark & 5 \\
+\bottomrule
+\end{tabular}
+\caption{Leave-one-judge-out and single-judge sensitivity of the feasibility margin ($\delta = 0.3$, $\alpha = 0.05$), computed from the released ratings; all three two-judge subpanels and all three single judges are shown. Test outcomes here are diagnostics under this release's failed parity check (main text \S\ref{M-sec:parity-rule}); only the feasibility column is interpreted, and the five other dimensions keep their sign and pass under every panel shown. Full output: \texttt{docs/lojo\_v3.txt}. The \texttt{moonshot-v1-32k} rows rest on a degenerate feasibility column for the generated arm (main text \S\ref{M-sec:judge-live}).}
+\label{tab:lojo}
+\end{table}
+
+\paragraph{Panel composition.} The feasibility margin over every 3-judge multiset drawn with replacement from the pre-specified panel---the full sensitivity surface, not a selected subset (released in \texttt{docs/icc\_uncertainty.txt}):
+\begin{center}
+\tablefont
+\begin{tabular}{lr}
+\toprule
+Panel multiset & Feas.\ $\Delta$ \\
+\midrule
+k2.5, k2.5, k2.5 & $-0.360$ \\
+k2.5, k2.5, k2.6 & $-0.313$ \\
+k2.5, k2.6, k2.6 & $-0.267$ \\
+k2.6, k2.6, k2.6 & $-0.220$ \\
+k2.5, k2.5, moonshot & $-0.187$ \\
+k2.5, k2.6, moonshot (pre-specified) & $-0.140$ \\
+k2.6, k2.6, moonshot & $-0.093$ \\
+k2.5, moonshot, moonshot & $-0.013$ \\
+k2.6, moonshot, moonshot & $+0.033$ \\
+moonshot, moonshot, moonshot & $+0.160$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The surface spans $[-0.360, +0.160]$---0.52 points on a 5-point scale---and orders monotonically with the number of \texttt{moonshot-v1-32k} copies, consistent with main text \S\ref{M-sec:judge-sens} and main text \S\ref{M-sec:judge-live}: every panel containing no copy of the degenerate rater lies at or below $-0.220$.
+
+\paragraph{MAP-Elites grid.} The archive uses $7 \times 3$ with $\tau = 0.5$; alternative partitions ($5 \times 3$, $7 \times 4$, $9 \times 3$) are a design choice and controlled grid-size sensitivity is future work.
+
+\section{Statistical Specification}
+\label{app:stats}
+
+Cohen's $d$ divides the item-level mean difference by the pooled item-level standard deviation,
+\[
+\sqrt{((n_1{-}1)s_1^2 + (n_2{-}1)s_2^2)/(n_1{+}n_2{-}2)}.
+\]
+SE is the Welch standard error of the difference in item-level means, with Welch--Satterthwaite degrees of freedom; reported intervals are two-sided 95\% Welch intervals, shown descriptively and distinct from the one-sided test. With $n = 50$ per arm and the observed item-level standard deviations (0.50 in both arms; SE $0.100$), the pre-specified test had 91\% power to establish non-inferiority at $\delta = 0.3$ under true equality, and 63\% under a true deficit of $-0.1$; the 90\% interval $[-0.31, +0.03]$ contains both $-\delta$ and 0, so the inconclusive result is compatible with a deficit inside the margin and with one beyond it. Judge-level uncertainty is not propagated into these Welch intervals; a mixed-effects treatment remains future work. Item-level stratified bootstrap CIs for the ICCs and for the feasibility margin under both panels are reported in table~\ref{tab:icc} and released as \texttt{docs/icc\_uncertainty.txt}. Judge-family and seed sensitivity analyses remain computable from the released ratings. NFT is defined with the convention that a per-idea value with $\mathrm{nov} = \mathrm{feas} = 0$ is 0. All embeddings come from the single pinned encoder; the exact canonical-text serialization is fixed in the released implementation (\texttt{evaluation/metrics.py}) and stated in main text \S\ref{M-sec:metrics}. A per-topic Diversity Index, which applies the Div-Pair formula within each topic and averages over topics, is defined in the harness and not used in this release.
+
+\begin{table}[ht]
+\centering
+\tablefont
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Pre-specified panel (3 judges)} & \multicolumn{2}{c}{Live panel (2 K2 judges)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Dimension & ICC(2,1) [95\% CI] & ICC(2,$k$) [95\% CI] & ICC(2,1) [95\% CI] & ICC(2,$k$) [95\% CI] \\
+\midrule
+Novelty & 0.106 [0.064, 0.152] & 0.262 [0.169, 0.349] & 0.544 [0.357, 0.699] & 0.705 [0.526, 0.823] \\
+Feasibility & 0.362 [0.281, 0.430] & 0.630 [0.539, 0.693] & 0.687 [0.574, 0.777] & 0.814 [0.729, 0.875] \\
+Clarity & 0.519 [0.443, 0.593] & 0.764 [0.704, 0.814] & 0.753 [0.653, 0.836] & 0.859 [0.790, 0.910] \\
+Significance & 0.165 [0.105, 0.227] & 0.372 [0.259, 0.469] & 0.657 [0.485, 0.795] & 0.793 [0.653, 0.886] \\
+Excitement & 0.116 [0.075, 0.157] & 0.282 [0.195, 0.358] & 0.533 [0.379, 0.648] & 0.695 [0.549, 0.787] \\
+Overall & 0.127 [0.088, 0.167] & 0.303 [0.223, 0.375] & 0.470 [0.319, 0.606] & 0.639 [0.484, 0.754] \\
+\midrule
+Mean (all 6) & 0.232 [0.199, 0.265] & 0.436 [0.377, 0.486] & 0.607 [0.506, 0.688] & 0.751 [0.657, 0.812] \\
+\bottomrule
+\end{tabular}
+\caption{Judge-reliability uncertainty (released as \texttt{docs/icc\_uncertainty.txt}). Two-way random-effects ICCs, absolute agreement, with item-level stratified bootstrap 95\% CIs ($B = 5000$, seed 20260823), for the pre-specified panel and the live panel of main text \S\ref{M-sec:judge-live}. Removing the rater that fails the liveness invariant raises mean ICC(2,1) from 0.23 to 0.61 and mean ICC(2,$k$) from 0.44 to 0.75, with non-overlapping bootstrap intervals for ICC(2,1). Bootstrap CIs for the feasibility margin itself: $[-0.333, +0.053]$ (pre-specified), $[-0.570, -0.010]$ (live).}
+\label{tab:icc}
+\end{table}
+
+\section{Reproducibility}
+\label{app:repro}
+
+We release: (1) the harness (metrics, Welch non-inferiority statistics, blinding, judge protocol, FD computation; unit-tested); (2) CrossVal-100 v3 with per-entry provenance including \texttt{generator\_provider} and \texttt{generator\_model}, with v2 retained for audit; (3) all judge prompts, rubric anchors, the 300 per-rating records, the judging run log (one call failed and was completed on resume; no rating was skipped), and the analysis report; (4) recorded model identifiers (provider model strings, not version pins) and seeds: blinding seed 42; encoder \texttt{all-MiniLM-L6-v2}; judges \texttt{moonshot-v1-32k} / \texttt{kimi-k2.5} / \texttt{kimi-k2.6}; generator \texttt{deepseek/deepseek-chat}; probe output budget 3,000 tokens; (5) the judge-liveness check \texttt{judge\_liveness.py} and its full per-cell output; (6) a serialization manifest recording, per item, the exact text fed to the encoder and to the judges with a SHA-256 of each, together with the environment and model-version records, a released-output consistency checker that recomputes every cell of the analysis report from the released ratings, and a standalone audit script; (7) the regeneration script, the per-run generator provenance patch, the exporter filter that drops any run without a recorded, non-judge generator, and the probe fix, each with the diagnostic that motivated it (code comments and \texttt{docs/diagnostics/}); (8) the judge-robustness bundle of section~\ref{app:crossprovider}: the protocol and verdict documents (\texttt{docs/prereg\_*.md}, \texttt{docs/\allowbreak crossprovider\_*}), 1,200 added ratings with per-call provenance sidecars across twelve judging runs---two runs each, released payload and topic-neutralized, for the six added judges---together with the topic-neutralized view, the script that builds it, the payload-identity check and the line-ending normalization record. The ratings and the neutralized view are \texttt{ratings\_*.json} with \texttt{\_meta.json} sidecars and \texttt{blinded\_notopic.json} under \texttt{data/crossval/eval\_out/}; the line-ending record is \texttt{docs/frozen\_sha256\_\allowbreak lf\_normalization.json}. Seven sidecars captured the provider account's team identifier inside error messages; it was replaced with \texttt{[REDACTED]} before the line-ending record was written, and every substitution is itemized in \texttt{docs/crossprovider\_redaction.json}; no rating value was altered. The first, stale-payload execution of the series (sixteen runs; main text \S\ref{M-sec:consistency}) is archived under \texttt{data/crossval/eval\_out\_v2/\allowbreak appendix\_g\_stale\_payload/} with its own redaction record and supports no claim; one of its sidecars was redacted after the line-ending record was written, so the record holds that file's pre-redaction hash. Rebuilding every number in tables~\ref{M-tab:agg} and~\ref{M-tab:tests} of the main text from the released ratings requires a single documented command; re-running judging with the original panel is no longer possible (see below). Artifacts: \zenodourl{} (data under CC~BY~4.0 and code under the MIT License; the dataset documentation, licence and maintenance plan are in electronic supplementary material~2).
+
+\paragraph{Documentation status of the archived release.} Shipped in the artifact: dependency lockfiles (\texttt{requirements.lock.txt} and a benchmark-scoped \texttt{requirements.benchmark.lock.txt}; the top-level \texttt{requirements.txt} pins top-level packages only and is not a lockfile), environment and model-version records (\texttt{docs/environment.txt}, \texttt{docs/model\_versions.md}), the serialization manifest with per-item texts and hashes, the machine-checked spec--implementation agreement test, the leave-one-judge-out and judge-liveness output files, the release-consistency checker of main text \S\ref{M-sec:consistency}, and the payload-identity check of the same section. Also shipped: a benchmark-file hash that verifies against the served bytes (data files are pinned to LF line endings and the manifest is regenerated over them), a benchmark lockfile whose \texttt{torch} pin resolves from the public package index, and a documented byte-exact recipe for the manifest's own self-hash. Three documentation items are not yet part of the archived snapshot: a benchmark-specific top-level README giving a focused reproduction route separate from the surrounding application code; a table-to-script map with expected output hashes; and a per-topic selection-flow table for both arms (candidate counts, exclusions with reasons, replacement decisions, quality-filter scores, publication dates). None of them is needed to recompute a reported number: every judge-derived number in the paper recomputes from the released ratings, and tables~\ref{M-tab:agg} and~\ref{M-tab:tests} of the main text regenerate from them with the single documented command above. The release is frozen at a tagged commit, and the archived snapshot at \zenodourl{} is an export of that commit. Independently of these items, Div-Pair remains provisional until it is regenerated under a pinned embedding stack (main text \S\ref{M-sec:metrics}); the FD statistics are already regenerated from the frozen contract. The paper reports an audit demonstration rather than a validated benchmark result.
+
+\paragraph{The judging panel is no longer reachable.} The panel itself is not reproducible from the released code and an active account: \texttt{kimi-k2.5} and \texttt{moonshot-v1-32k} return HTTP 404 (first on 2026-09-02, again on 2026-10-09; the provider's error message does not distinguish model retirement from account entitlement, and we do not claim to know which). The third panel model, \texttt{kimi-k2.6}, still answers, but whether it reproduces its released ratings is untested: its only re-runs used the stale payload of main text \S\ref{M-sec:consistency}, and the corrected re-run could not be carried out. The released \texttt{ratings.json} therefore remains the artifact of record: every number in the paper recomputes from it, but the ratings themselves can no longer be regenerated by anyone, ourselves included.
+
+\section{Cross-Provider, Cross-Generation and Topic-Robustness Checks}
+\label{app:crossprovider}
+
+The panel of main text \S\ref{M-sec:judging} is three Moonshot models, so its agreement cannot be separated from shared-provider idiosyncrasy. We specified in advance (\texttt{docs/prereg\_*.md}) a series of further judges over the same 100 blinded items, rubric and blinding key, each re-judged with the TOPIC line neutralized to a constant. The series was first run on a stale payload whose generated half was v2 text (main text \S\ref{M-sec:consistency}); everything below comes from the re-run on the v3 payload in October 2026, with the same runner, model strings, token limits, temperatures, retry policy, prompts, rubric and parser (\texttt{docs/crossprovider\_rerun\_note.md}). The re-run covers six judges---five xAI models and one DeepSeek model; the non-panel Moonshot judge (\texttt{kimi-k3}) and the re-runs of \texttt{kimi-k2.6} could not be completed and are not reported. Every completed run returned 100/100 parseable ratings without substituted defaults; the released ratings, benchmark and key are byte-identical throughout, and no added judge re-weights the pre-specified panel.
+
+Feasibility is the only margin main text \S\ref{M-sec:parity-rule} leaves open, and every added judge moves it the same way: all six place the generated arm further below the published arm than the panel does ($-0.16$ to $-0.88$ against $-0.14$); against the live panel ($-0.29$) five of the six are more adverse, and \texttt{grok-4.20}-r ($-0.16$) is not. The added judges differ from the panel mainly in severity rather than in ranking: their item-level rank agreement with the panel mean (Spearman $0.46$ to $0.63$; \texttt{docs/crossprovider\_rank.txt}) lies within the range of the panel members' own ($0.43$ to $0.64$). The five excluded margins keep the panel's sign in 27 of 30 added-judge cells (novelty is negative only under \texttt{deepseek-chat}); we do not interpret them: they come from single judges run after the release, outside the pre-specified analysis (main text \S\ref{M-sec:judging}). A judge from the generator's own family also places the generated arm below the published one (feasibility $-0.50$, against the panel's $-0.14$), but it is less adverse than four of the five other added judges, so this comparison neither shows nor rules out self-preference. Liveness (main text \S\ref{M-sec:judge-live}) holds on 71 of the 72 added-judge cells; the exception is \texttt{grok-4.20}-r on generated-arm feasibility (variance $0.020$, below the $0.04$ floor), the cell its margin rests on, so the smallest added-judge margin comes from a judge that barely discriminates there.
+
+Within xAI, severity also follows model generation: across four generations (\texttt{grok-4.20}-r, \texttt{grok-4.3}, \texttt{grok-4.5}, \texttt{grok-4.6}) at fixed reasoning mode, the feasibility margin falls monotonically ($-0.16$ to $-0.88$, Spearman $-1.00$ over four models, exact two-sided $p = 0.083$, the smallest attainable with four points). Within the Moonshot panel there is no such gradient (\texttt{kimi-k2.6} $-0.22$, \texttt{kimi-k2.5} $-0.36$).
+
+Neutralizing the topic line (the parity channel of main text \S\ref{M-sec:topic}) moves no added judge's feasibility margin by more than $0.14$ (table~\ref{tab:crossprov}), and the gradient is unchanged ($-0.16$, $-0.50$, $-0.74$, $-0.82$; Spearman $-1.00$); in the neutralized runs three generated-arm cells fall below the liveness floor (\texttt{grok-4.3} significance; \texttt{grok-4.5} excitement and overall). The pre-specified evaluation of this check required eight judges, so it is not evaluable as specified; the bound on the shift holds for the six that ran.
+
+Limits: the gradient is one provider's, generation numbers are marketing labels, and there is one judge per rung; two panel judges are no longer callable at all, so the released ratings cannot be regenerated, and whether the third still reproduces its ratings is untested (section~\ref{app:repro}).
+
+\begin{table}[ht]
+\centering
+\tablefont
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llcc}
+\toprule
+Judge & Provider & $\Delta$ & $\Delta$\,(no topic) \\
+\midrule
+\texttt{moonshot-v1-32k}$^{*}$ & Moonshot & $+0.16$ & n/a \\
+\texttt{kimi-k2.6}$^{*}$ & Moonshot & $-0.22$ & n/a \\
+\texttt{kimi-k2.5}$^{*}$ & Moonshot & $-0.36$ & n/a \\
+\midrule
+\texttt{grok-4.20}-r & xAI & $-0.16$ & $-0.16$ \\
+\texttt{deepseek-chat}$^{\dagger}$ & DeepSeek & $-0.50$ & $-0.48$ \\
+\texttt{grok-4.3} & xAI & $-0.56$ & $-0.50$ \\
+\texttt{grok-4.5} & xAI & $-0.60$ & $-0.74$ \\
+\texttt{grok-4.20}-nr & xAI & $-0.78$ & $-0.86$ \\
+\texttt{grok-4.6} & xAI & $-0.88$ & $-0.82$ \\
+\bottomrule
+\end{tabular}
+\caption{Single-judge feasibility margins (1--5 scale, item-level, $n{=}50$ per arm) on the v3 payload, with the judge payload as released ($\Delta$) and with the TOPIC line neutralized to a constant ($\Delta$ no topic). $^{*}$Pre-specified panel (main text \S\ref{M-sec:judging}); released-payload rows reproduce table~\ref{tab:lojo}; \texttt{kimi-k2.5} and \texttt{moonshot-v1-32k} are no longer callable, and the \texttt{kimi-k2.6} re-run could not be completed (n/a). $^{\dagger}$Generator-family judge, run as a deliberate violation of the disjointness invariant (main text \S\ref{M-sec:disjoint}); control for self-preference, never pooled. \texttt{-r}/\texttt{-nr}: reasoning and non-reasoning variants of one base model; that toggle alone moves $\Delta$ by $0.62$, $2.1\times$ the $\delta{=}0.3$ of main text table~\ref{M-tab:tests}.}
+\label{tab:crossprov}
+\end{table}
+
+% Layout: flush Table 7 before this appendix starts (no page break needed).
+\FloatBarrier
+\section{Ablation: Does the Archive Drive Diversity?}
+\label{app:ablation}
+
+The v2 ablations ran on the pipeline with the intermittently inert gate; we re-ran both on the repaired one. Because Div-Pair rises mechanically with topical spread, every comparison below is within-pool at matched spread by construction, and no cross-pool Div-Pair values are compared anywhere in this section. Both are small-sample ablations (nine qualifying runs; eight topics), and we present them as \emph{descriptive observations}, not tested effects: no uncertainty intervals accompany them in this release, and they are negative evidence on the pools tested, not evidence that these components never help. Paired uncertainty intervals over topics and seeds, at matched pool size, are the specified follow-up the harness supports and are not reported in this release.
+
+\paragraph{(i) Multi-strategy generation.} Of the 35 pinned runs, 9 qualify for the within-run comparison ($\geq 3$ Strategy-A ideas and $\geq 1$ B/C idea). A frontier-only pool is more diverse than the full multi-strategy pool (Div-Pair 0.596 vs.\ 0.498; gain from B/C $= -0.097$; full lower in 8 of 9 runs), replicating the v2 direction (0.559 vs.\ 0.521) with larger magnitude. Div-Pair is a mean over pairs, so adding items does not lower it by itself; the drop means the added B/C ideas sit closer to the rest of the pool than the Strategy-A ideas sit to one another. Pool sizes differ, which affects precision rather than the expected value, and we report no uncertainty, so we treat this as directional; what survives is that cross-cluster bridging does not raise portfolio diversity.
+
+\paragraph{(ii) QD selection.} Across eight topics on the repaired pipeline and pinned generator, the MAP-Elites archive and a same-size top-$k$ selection at matched budget are indistinguishable (Div-Pair 0.393 vs.\ 0.404; MAP-Elites higher in 4 of 8 topics). Candidate pools are small (mean 10.2 for an archive of 5.5) because the pipeline early-stops once new cells will not fill, so the selection rule barely matters. This replicates the v2 null (0.32 vs.\ 0.32) on runs whose quality scores are now real measurements. Cell coverage was not logged by this run and is omitted rather than carried over.
+
+\paragraph{What these establish.} A negative on both components. They do not explain the generated pool's Div-Pair of 0.683: that pool spans 22 topics whereas the within-run pools span one, and Div-Pair rises mechanically with topical spread.
+
+\FloatBarrier
+\section{The Current Engine: Variant Comparisons and a Live Label Check}
+\label{app:engine}
+
+After the CrossVal-100 generation run, IdeaGraph's default engine was rebuilt around twelve strategy scouts (the configuration called v2 below; main text \S\ref{M-sec:system}), and a series of heavier variants was compared against it. We report the comparisons for completeness and with three restrictions stated first. They were not specified in advance. They are small: four to seven topics, one run per arm and topic. And generator and judge share a provider: the ideas come from \texttt{claude-sonnet-4-6} and the judge is \texttt{claude-opus-4-7}, or, in C3 and C4, \texttt{claude-sonnet-4-6} itself, chosen to bound cost. The comparisons therefore violate the disjointness invariant of main text \S\ref{M-sec:disjoint}, are never pooled with the panel of main text \S\ref{M-sec:judging}, and support only the engineering decision of which configuration to ship as the default. The idea sets, the judge's written reasons and the per-arm costs are released with the code (\texttt{benchmarks/results/}).
+
+\paragraph{Protocol.} The judge sees the eight top-ranked ideas of a set without arm names. The primary measure rates each idea alone on novelty, testability and impact (1--10), so the judge has no order to prefer; the per-idea mean over those three dimensions and eight ideas is the set's score. A secondary measure scores both sets in one call, twice with their order swapped, and averages the two orders; a topic counts as a win when the order-averaged means differ by at least 0.5. C1 predates this design: it recorded only whole-set ratings, and its side-by-side judge, which counted a win only when a set won in both orders, preferred whichever set it read second in 9 of 10 calls. That position effect is why the order-averaged design was adopted from C2 on.
+
+\paragraph{Results.} No variant beat v2 on the primary measure (table~\ref{tab:engine}). The largest deficit is the nine-agent panel ($-0.33$, SE $0.13$, higher than v2 on none of four topics); it costs half as much per topic but loses most on novelty (5.34 against 6.22). The only variant that moved per-idea novelty by more than 0.1 is a stricter brief appended to every scout, planner and reviser prompt (C5: $6.53 \to 6.97$), and it is also the only variant to win topics side by side (two wins, two ties, no losses); it loses testability ($7.97 \to 7.47$) and impact ($6.06 \to 5.66$), so its per-idea mean does not improve ($-0.16$, SE $0.14$). The current release ships v2 as its default and every other variant as an option. Like the ablations of section~\ref{app:ablation}, these are negative observations on small samples, not evidence that the components never help.
+
+\begin{table}[ht]
+\centering
+\tablefont
+\begin{tabular}{llccccc}
+\toprule
+ & Variant & Topics & v2 & Variant & $\Delta$ (SE) & W/T/L \\
+\midrule
+C1 & fence, tournament, evolution & 5 & 6.87$^{*}$ & 6.40$^{*}$ & n/a & 1/4/0 \\
+C2 & scout, grounding (C1 w/o evolution) & 7 & 6.79 & 6.74 & $-0.04$ (0.06) & 0/3/4 \\
+C3 & three creative operators & 4 & 6.66 & 6.53 & $-0.12$ (0.08) & 0/2/2 \\
+C4 & nine-agent panel & 4 & 6.68 & 6.34 & $-0.33$ (0.13) & 0/1/3 \\
+C5 & stricter idea brief & 4 & 6.85 & 6.70 & $-0.16$ (0.14) & 2/2/0 \\
+\bottomrule
+\end{tabular}
+\caption{Engine variants against the twelve-scout default (v2). C1: obvious-idea fence, head-to-head tournament and one generation of evolution; C2: C1 without evolution, plus a web-search paper scout and a grounding check on the top ten; C3: SCAMPER, option-matrix and revive-a-stalled-idea operators added to the scouts; C4: a nine-agent panel with a judge ensemble and MAP-Elites archive in place of the scouts; C5: a stricter brief in the scout, planner and reviser prompts. v2 and Variant: per-idea mean rating of the top eight ideas, each rated alone (1--10); $^{*}$C1 recorded only whole-set ratings. $\Delta$: variant minus v2, mean over topics, with its standard error. W/T/L: the variant's side-by-side wins, ties and losses against v2. Judge \texttt{claude-opus-4-7}, except \texttt{claude-sonnet-4-6}, the generator, in C3 and C4; ratings are comparable only within a row. Cost per topic in USD, v2 then variant: C1 1.32/1.50, C2 1.33/1.60, C3 1.34/1.42, C4 1.34/0.70, C5 1.34/1.31.}
+\label{tab:engine}
+\end{table}
+
+\paragraph{Live novelty labels.} The comparison environment could not reach the paper indexes, so the release's own label check returned Unchecked throughout. As a first look, the top four v2 ideas of each of four topics (16 ideas) were each searched once through a semantic paper search over Semantic Scholar, OpenAlex and PubMed (ten results per query) and labelled by an LLM assistant reading the results against each idea's mechanism: 3 Known, 11 Adjacent and 2 New. All three Known ideas collide with papers from 2025--2026; both New ideas are pre-registered null or debiasing designs. This is one unblinded annotator on 16 items, using a reading of the results rather than the release's own similarity threshold, which would label more of these ideas New. It suggests that most top ideas sit one step from existing work, which matches the judge's written reasons in every comparison; it does not validate the labels.
+
+\bibliographystyle{RS}
+\bibliography{refs_rsos}
+
+\end{document}
