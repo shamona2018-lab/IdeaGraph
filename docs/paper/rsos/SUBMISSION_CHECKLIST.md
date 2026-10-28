@@ -31,7 +31,7 @@ Supplementary files are published under CC BY on figshare, so give each a clear 
 - **Data accessibility:** copy the statement at the end of the paper, with the real Zenodo DOI. RSOS does not accept "available on request".
 - **Declaration of AI use:** copy the statement at the end of the paper. It will be published.
 - **Author contributions (CRediT):** tick Conceptualization, Data curation, Formal analysis, Investigation, Methodology, Software, Validation, Visualization, Writing – original draft, Writing – review & editing.
-- **Competing interests:** none. **Funding:** none.
+- **Competing interests:** declare one (you develop IdeaGraph and plan a paid version); paste the statement from the end of the paper. **Funding:** none.
 - **Suggested reviewers:** RSOS asks for some. Good candidates are authors of work the paper builds on, with no conflict with you, for example: Chenglei Si (Stanford; ideation and execution studies), Tim Schopf or Michael Färber (TU Dresden; RINoBench novelty judgment), Lingjiao Chen (LLM behaviour drift), Arjun Panickssery (LLM self-preference). Find current e-mails on their recent papers or homepages.
 - **Open peer review:** RSOS publishes reviews with the article; nothing to choose.
 - **Media summary:** not needed now; it is asked for at acceptance (up to 100 words for a general audience).
