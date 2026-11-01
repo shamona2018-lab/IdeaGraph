@@ -4,8 +4,8 @@ Article type: **Research article**. Submission is through ScholarOne (Royal Soci
 
 ## Before you start (one-time, about 30 minutes)
 
-1. **Zenodo record: done.** DOI 10.5281/zenodo.23270565 (CC BY 4.0) is now in all three PDFs and the reference list.
-   **Still to do:** the record currently holds only `DRAFT_CrossVal-100_DMLR_source.zip` (the paper's LaTeX). The paper says the dataset, harness, ratings and scripts are there. Click **New version** on the record, upload the release files, publish, and send the new DOI so it can be swapped in (a new version gets its own DOI).
+1. **Zenodo record: done.** DOI 10.5281/zenodo.23865699 (CC BY 4.0) is now in all three PDFs and the reference list.
+   The record (v17) holds `CrossVal-100_v17_release.zip`, the export of tag crossval-100-v17 (checked 1 Nov 2026, md5 matches).
 2. **Have your ORCID ready** (0009-0005-4881-3363). The submitting author must give one.
 
 ## Files to upload

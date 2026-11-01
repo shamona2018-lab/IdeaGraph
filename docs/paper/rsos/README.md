@@ -10,6 +10,6 @@ Three documents, built with pdfLaTeX (TeX Live 2024 or 2025, as the Royal Societ
 
 `refs_rsos.bib` is `refs.bib` with each DOI moved into the `note` field (RS.bst prints no DOI field) plus the Zenodo dataset entry. `main.bbl` and `supplementary.bbl` are included, as the Royal Society asks for LaTeX submissions.
 
-The Zenodo DOI of the release (10.5281/zenodo.23270565) is set by `\zenodoDOI` at the top of each .tex file.
+The Zenodo DOI of the release (10.5281/zenodo.23865699) is set by `\zenodoDOI` at the top of each .tex file.
 
 The template's own title page produces a few overfull-box warnings (logo and sidebar) and one overfull-vbox warning per page (running head). They come from `rsos.cls` itself and appear with its sample file too.
