@@ -248,7 +248,7 @@ Dubois Y, Galambosi B, Liang P, Hashimoto TB. 2024  Length-controlled
 
 \bibitem{alobed2026crossvaldata}
 Alobed M. 2026  {CrossVal-100}: benchmark, evaluation harness and judge
-  ratings. Zenodo.
+  ratings, version v17. Zenodo.
 Dataset. \url{https://doi.org/\zenodoDOI}.
 
 \end{thebibliography}
