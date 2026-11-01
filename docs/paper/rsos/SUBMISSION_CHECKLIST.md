@@ -4,11 +4,9 @@ Article type: **Research article**. Submission is through ScholarOne (Royal Soci
 
 ## Before you start (one-time, about 30 minutes)
 
-1. **Create the Zenodo record** for the CrossVal-100 release (dataset + harness + ratings, the tagged commit). Copy the DOI number.
-   Optional but good: before you freeze it, add the three documentation items listed in supplementary section S6 (benchmark README, table-to-script map, per-topic selection table). Then that paragraph can be shortened.
-2. **Put the DOI into the source.** In `main.tex`, `supplementary.tex` and `datasheet.tex`, replace `XXXXXXX` in
-   `\newcommand{\zenodoDOI}{10.5281/zenodo.XXXXXXX}`. Rebuild (see README in the zip), or ask me to do it.
-3. **Have your ORCID ready** (0009-0005-4881-3363). The submitting author must give one.
+1. **Zenodo record: done.** DOI 10.5281/zenodo.23270565 (CC BY 4.0) is now in all three PDFs and the reference list.
+   **Still to do:** the record currently holds only `DRAFT_CrossVal-100_DMLR_source.zip` (the paper's LaTeX). The paper says the dataset, harness, ratings and scripts are there. Click **New version** on the record, upload the release files, publish, and send the new DOI so it can be swapped in (a new version gets its own DOI).
+2. **Have your ORCID ready** (0009-0005-4881-3363). The submitting author must give one.
 
 ## Files to upload
 
