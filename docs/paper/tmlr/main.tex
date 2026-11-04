@@ -1,0 +1,57 @@
+%% CrossVal-100 -- anonymous submission to Transactions on Machine Learning Research (TMLR).
+%% Template: tmlr.sty / tmlr.bst (github.com/JmlrOrg/tmlr-style-file).
+%% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main
+\documentclass[10pt]{article}
+\usepackage{tmlr}
+% Camera-ready: \usepackage[accepted]{tmlr}. Preprint (named, no TMLR mention): \usepackage[preprint]{tmlr}.
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{pifont}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage[colorlinks,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\cmark}{$\checkmark$}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\tablefont}{\small\renewcommand{\arraystretch}{0.95}}
+
+\title{CrossVal-100: Auditing Integrity Invariants in LLM-Judged Research-Ideation Comparisons}
+
+% Author block: hidden in the anonymous submission (tmlr.sty without [accepted]/[preprint]).
+\author{\name Anonymous authors \email anonymous@anonymous.org\\
+      \addr Paper under double-blind review}
+
+\def\month{MM}
+\def\year{YYYY}
+\def\openreview{\url{https://openreview.net/forum?id=XXXX}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\input{_abstract.tex}
+\end{abstract}
+
+% AI-use disclosure (TMLR): footnote on page 1, attached to the first sentence of the introduction.
+\newcommand{\aiusenote}{\footnote{Use of AI assistants: apart from the language models that are part of this paper's methods, AI assistants were used to help draft and edit the text, prepare the \LaTeX{} source, write analysis code, and run pre-submission consistency checks. The authors take full responsibility for all content, including every claim, number and reference.}}
+\input{_main_body.tex}
+
+\section*{Reproducibility statement}
+An anonymised archive in the supplementary material contains the dataset (v3, with v2 retained for audit), the evaluation harness, all 300 panel ratings and 1,200 robustness-series ratings with per-call provenance, the serialization manifest, a datasheet, and the analysis and checking scripts (data CC~BY~4.0, code MIT). Tables~\ref{tab:agg} and~\ref{tab:tests} regenerate from the ratings with one documented command (Appendix~\ref{app:repro}). A public archive with a DOI will be linked on acceptance.
+
+% Camera-ready only (removed for anonymity): author contributions, funding (none), and the
+% competing-interest statement: the author develops IdeaGraph and is preparing a commercial version.
+
+\bibliography{refs}
+\bibliographystyle{tmlr}
+
+\appendix
+\input{_supp_body.tex}
+\input{_extra_app.tex}
+
+\end{document}
