@@ -1,0 +1,80 @@
+\section{Release consistency: outputs must recompute from inputs}
+\label{sec:consistency}
+
+A release that ships raw outputs and derived outputs side by side makes an implicit claim: the derived recompute from the raw. We make the claim explicit and machine-checked. The released checker (\texttt{check\_released\_outputs.py}, standard library only; its Student-$t$ CDF validated against an independent implementation to $10^{-13}$) recomputes every cell of the released analysis report---aggregate unit-scale scores and all six non-inferiority rows---directly from the released ratings and blinding key, and fails on any mismatch at reported precision.
+
+It failed on first contact with our own artifact. The v3 data push replaced the ratings, benchmark and blinding key but left the previous release's analysis report beside them, so the artifact briefly served a report claiming a $-0.54$ feasibility deficit ($p = 0.98$) next to ratings that produce $-0.14$ ($p = 0.056$)---every cell diverged. The report was regenerated and the checker now exits 0 against the published artifact, but we disclose the interval because it is the failure mode this paper is about, produced by us, during the release that accompanies the paper: files that travel together are not thereby consistent, and nothing but a check makes them so.
+
+The judge payload had the same fault, and no check covered it. The released \texttt{blinded.json} was still the previous release's, whose generated half is v2 text, and the robustness series of Appendix~\ref{app:crossprovider} was first run on it. Every robustness-series rating records the SHA-256 of the payload it was given; during release packaging those hashes matched the v2 payload, not the v3 payload the panel had judged. We replaced the payload, re-ran the series with nothing else changed, and added a payload-identity check (\texttt{check\_payload\_identity.py}, standard library only) that compares every recorded hash with the released payload files. The first execution is archived for audit and supports no claim.
+
+\section{Later releases of the system}
+\label{app:later}
+
+ The current release of IdeaGraph has a different default engine, which CrossVal-100 has not judged. Twelve prompted scouts, each built around one creative strategy (among them analogy transfer, falsifying a settled belief, inversion, resolving a trade-off, an abandoned research thread and a pre-registered null result), are assigned distinct angles by a planner; the top three ideas are reviewed for novelty and revised, and the list is ordered for diversity. Each top idea is then searched against arXiv, Semantic Scholar, OpenAlex and Crossref and labelled Known, Adjacent or New with its closest paper; when no index answers, the label is Unchecked, never New. Heavier variants---an obvious-idea fence with a tournament and evolution, a paper scout with a grounding check, three further creative operators, a stricter idea brief, and a nine-agent panel with a judge ensemble and a MAP-Elites archive---are optional. None improved the per-idea rating in five small comparisons whose generator and judge share a provider (Appendix~\ref{app:engine}); that design breaks the disjointness invariant of \S\ref{sec:disjoint}, so those comparisons guided engineering choices and are not evidence of the kind \S\ref{sec:results} reports.
+
+\section{Ideation systems compared}
+\label{app:relatedsystems}
+
+\paragraph{Knowledge-graph-based ideation.} SciMON \citep{wang2024scimon} introduced iterative novelty boosting via semantic-similarity graphs; ResearchAgent \citep{baek2025researchagent} employs entity-centric knowledge stores; \citet{gu2024interesting} build SciMuse over 58M papers; \citet{zhao2025deep} explore a concept-network variant. \citet{gao2025goai} construct a typed citation-based knowledge graph for GoAI---the closest prior work---giving formative feedback on novelty, clarity and feasibility, but we find in it no community-detection frontier steering, no proposal-level execution-feasibility probing and no quality-diversity archive. Among the systems surveyed in this section---collected through August 2026---we did not identify one combining a typed DAG with community detection, proposal-level execution screens and a formal QD archive; the claim is scoped to these surveyed systems as documented in their published descriptions, not to an exhaustive search. No systematic search protocol (databases, query strings, inclusion criteria) was followed; the observation is a design-coverage note over the cited systems, not a field-level novelty claim. Table~\ref{tab:coverage} records design coverage, not measured benefit, and Appendix~\ref{app:ablation} reports that these elements produce no measurable diversity gain on the pools tested.
+
+\begin{table}[t]
+\centering
+\tablefont
+\begin{tabular}{llll}
+\toprule
+System & Knowledge & Probes & QD \\
+\midrule
+SciMON & sim.\ graph & no & no \\
+ResearchAgent & entity KG & no & no \\
+CoI & linear chain & no & no \\
+Nova & retrieval & no & heur.$^{\dagger}$ \\
+GoAI & typed KG & no & no \\
+Deep Ideation & concept net & no & no \\
+IdeaGraph & typed DAG & 4 probes & MAP-Elites \\
+\bottomrule
+\end{tabular}
+\caption{LLM-based ideation systems on three design axes; an axis is counted present only when the system's published description documents a live mechanism for it. KG, knowledge graph; DAG, directed acyclic graph; QD, quality-diversity archive. $^{\dagger}$Heuristic strategies without a QD archive. Design coverage, not measured benefit (Appendix~\ref{app:ablation}).}
+\label{tab:coverage}
+\end{table}
+
+\paragraph{Chain-based and diversity-focused systems.} CoI \citep{li2025chain} constructs a linear chain via citation traversal, Nova \citep{hu2025nova} applies heuristic diversity strategies, and QDAIF \citep{bradley2024qdaif} applies QD to creative text.
+
+\paragraph{End-to-end discovery.} The AI Scientist \citep{lu2024aiscientist} demonstrated end-to-end ideation-to-paper writing; an independent evaluation \citep{beel2025evaluating} reported a substantial experiment-failure rate. AI Scientist-v2 \citep{yamada2025aiscientistv2} and the AI Co-Scientist \citep{gottweis2026accelerating} extend this line; a peer-reviewed account of both AI Scientist systems has since appeared \citep{lu2026endtoend}. \citet{si2026towards} use automated execution feedback to guide an evolutionary search that finds methods outperforming GRPO and nanoGPT baselines.
+
+\section{Further discussion}
+\label{app:discussion}
+
+\subsection{Diversity is not a component effect in the ablations reported here}
+
+On the small repaired ablations (Appendix~\ref{app:ablation}), adding the B/C strategies lowers Div-Pair, MAP-Elites matches top-$k$, and the benchmark pool's 0.683 is consistent with topical spread; none of this establishes that the components are ineffective in general. The archive's role is an auditable partition, consistent with the weak label--semantics coupling of \S\ref{sec:system}.
+
+\subsection{How to use the harness}
+
+A competing system emits 50 tuples under the 7-field schema; the harness blinds them against the published half and runs the pre-specified test unchanged, records each entry's generator, refuses an overlapping panel, and reports FD---so longer tuples cannot win invisibly. Because two panel models now return HTTP 404 and the third has not been shown to reproduce its ratings (Appendix~\ref{app:repro}), a new comparison must re-judge both arms with a new panel, and its margins are not comparable with table~\ref{tab:tests}. No independent system is evaluated in this release; this paragraph specifies the intended protocol, not a demonstrated separation between systems.
+
+\subsection{Using the invariants elsewhere}
+\label{sec:elsewhere}
+
+Nothing about the three checks is specific to ideation, and each is cheap: disjointness is a set-membership test at export (arena-style preference evaluations, in which judges and competitors may come from related models \citep{li2026preference}, are an obvious target, with the test applied at the level of model family); liveness is a distributional assertion on any filter that can silently pass everything---retrieval gates, safety classifiers, validators whose tests error out; parity is two summary statistics over any arms differing in provenance and hence form. A failed invariant restricts the claim set rather than voiding the run: voiding gives authors a reason to avoid the check, restriction a reason to run and report it; our own case is the intended demonstration. We have not applied these checks outside this benchmark.
+
+\section{Further limitations}
+\label{app:limitations}
+
+\paragraph{Judge non-determinism and judge dependence.} Two of three judges run at the provider-mandated temperature 1.0; the effect on ICC is not measured. The judge-liveness check (\S\ref{sec:judge-live}) finds the remaining judge, \texttt{moonshot-v1-32k} (temperature 0.0), degenerate on two dimensions of the generated arm, so the panel contains one rater that does not discriminate there. The leave-one-judge-out analysis (\S\ref{sec:judge-sens}) shows the feasibility verdict is carried by that same judge: it flips to non-inferior under the two subpanels that retain \texttt{moonshot-v1-32k} and widens to $-0.29$ under the live-judge panel that drops it, on which \S\ref{sec:judge-live} reports an invariant-triggered corrective sensitivity analysis; the five excluded margins are stable under every subpanel of the pre-specified panel (full surface: Appendix~\ref{app:sensitivity}) and mostly keep their sign under the added judges of Appendix~\ref{app:crossprovider}. A cross-provider replication is the stronger check, and because the natural third provider is now the generator it required a fourth vendor; Appendix~\ref{app:crossprovider} reports that series, in which every added judge is more adverse to the generated arm than the pre-specified panel.
+
+\paragraph{Artifact--manuscript implementation alignment.} External inspection of the public artifact found divergences that our own checks had missed; the substantive one was that the released \texttt{metrics.py} serialized nine fields where the accompanying specification listed four (the nine-field list is now the frozen contract of \S\ref{sec:metrics}). Spec--implementation agreement is itself an integrity condition, and this release now machine-checks it: the agreement test ships in the artifact, and the FD statistics of \S\ref{sec:parity} are regenerated from the frozen contract. Div-Pair remains provisional until regenerated under a pinned embedding stack, and three documentation items listed in Appendix~\ref{app:repro} are not yet in the archived snapshot; none of them is needed to recompute a reported number.
+
+\paragraph{The pre-specified panel can no longer be re-run.} Two of the three panel models return HTTP 404 (first on 2026-09-02, again on 2026-10-09); the third, \texttt{kimi-k2.6}, still answers, but whether it reproduces its released ratings is untested (Appendix~\ref{app:repro}). Every judge-derived number in this paper recomputes from the released ratings, but the ratings themselves cannot be regenerated by anyone, ourselves included. A hosted judge behind a stable model string is not a fixed instrument (compare the behaviour changes \citet{chen2024drift} found between the March and June 2023 versions of GPT-3.5 and GPT-4), which bounds what any LLM-as-judge benchmark, this one included, can promise about reproducibility, and is an argument for releasing ratings rather than only the code that would produce them.
+
+\paragraph{Disjointness covers one arm.} The check covers the generator of the generated arm. The published-arm tuples, unchanged from v2, were drafted by an LLM and then corrected entry by entry by the authors; that drafting step is outside the check, so disjointness is established for the generated arm only; if that drafter was a panel model, self-preference would favour the published arm.
+
+\paragraph{Three things changed at once.} Generator, gate and topic pool all differ between releases, so the change in the feasibility number cannot be attributed to any one of them.
+
+\paragraph{Selection asymmetry in both directions.} Only the published half carries per-entry verification; the generated half's three back-filled fields are extract-only and 11 candidates lacking them were excluded. Published tuples come from peer-reviewed survivors and a schema-completeness filter; the generated half is quality-filtered. Because the two filters push the arms in opposite directions, the design supports no simple bound on the feasibility difference in either direction (\S\ref{sec:selection}); we report the difference without a bound claim. The published tuples also describe executed, peer-reviewed work and so carry hindsight that proposals cannot.
+
+\paragraph{FD thresholds are conventions.} The $\rho \leq 1.5$, $\omega \geq 0.5$ thresholds are proposed, not derived; we fix them in advance and report FD regardless, but a principled calibration against judge behaviour is future work.
+
+\paragraph{Generator version.} CrossVal-100 measures one pipeline, at one date, with one generator model. The current release differs from it in its default engine, its novelty labels and its supported models, and none of these changes has been evaluated under the pre-specified protocol of \S\ref{sec:judging}. The engine comparisons of Appendix~\ref{app:engine} use a generator and a judge from the same provider, were not specified in advance and cover four to seven topics with one run per arm; they say nothing about the current release's standing against published work.
+
+\paragraph{Descriptor validity; single language, domain and budget.} The $7 \times 3$ grid is an auditable partition, not a demonstrated semantic one; all components are English-only and AI/ML-domain; generation is single-run.
+
