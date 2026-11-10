@@ -6,7 +6,7 @@ reviewer named a "nearest competitor" from the model's memory, and the
 "baseline to beat" was whatever the model thought of. Both could be wrong
 or invented. This tool lets an agent look papers up while it works:
 
-  search(query)   arXiv, Semantic Scholar, OpenAlex and Crossref in parallel
+  search(query)   arXiv, Semantic Scholar, OpenAlex, Crossref and PubMed in parallel
                   (all free, no key), deduplicated and ranked by how close
                   each paper is to the query. Results are cached on disk, so
                   a repeated query costs nothing and survives restarts.
@@ -46,7 +46,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
-DEFAULT_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex", "crossref")
+DEFAULT_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex", "crossref", "pubmed")
 DEFAULT_WEB_BUDGET = 3          # Anthropic web searches one run may spend when the APIs are down
 WEB_MODEL = "claude-haiku-4-5"  # cheap model reads the web results
 MAX_ABSTRACT = 400

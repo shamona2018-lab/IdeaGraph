@@ -20,6 +20,7 @@ from tools import arxiv as ax
 from tools import circuit_breaker as cb
 from tools import crossref as cr
 from tools import openalex as oa
+from tools import pubmed as pm
 from tools import semantic_scholar as s2
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures", "literature")
@@ -50,10 +51,24 @@ class _Counter:
         return _HTTP(self.status, self.body)
 
 
+class _PubMedHTTP:
+    """esearch answers with the recorded PMIDs, efetch with the recorded records."""
+
+    def __init__(self, status=200):
+        self.calls, self.status, self.urls, self.params = 0, status, [], []
+
+    def __call__(self, url, params=None, **k):
+        self.calls += 1
+        self.urls.append(url)
+        self.params.append(dict(params or {}))
+        body = _fixture("pubmed_esearch.json") if "esearch" in url else _fixture("pubmed_efetch.xml")
+        return _HTTP(self.status, body)
+
+
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch, tmp_path):
     cb.reset_all()
-    for mod in (ax, oa, s2, cr):
+    for mod in (ax, oa, s2, cr, pm):
         mod.clear_cache()
         monkeypatch.setattr(mod, "_MIN_GAP", 0.0)
         monkeypatch.setattr(mod.time, "sleep", lambda s: None)
@@ -73,11 +88,13 @@ def recorded(monkeypatch):
         "semantic_scholar": _Counter(_fixture("s2.json")),
         "openalex": _Counter(_fixture("openalex.json")),
         "crossref": _Counter(_fixture("crossref.json")),
+        "pubmed": _PubMedHTTP(),
     }
     monkeypatch.setattr(ax._SESSION, "get", http["arxiv"])
     monkeypatch.setattr(s2._SESSION, "get", http["semantic_scholar"])
     monkeypatch.setattr(oa._SESSION, "get", http["openalex"])
     monkeypatch.setattr(cr._SESSION, "get", http["crossref"])
+    monkeypatch.setattr(pm._SESSION, "get", http["pubmed"])
     return http
 
 
@@ -125,6 +142,62 @@ def test_crossref_failure_reports_reason(monkeypatch):
     assert cr.last_error()["kind"] == "network"
     with pytest.raises(pa.SourceDown):
         pa._from_crossref(QUERY, 3)
+
+
+def test_pubmed_parses_recorded_records():
+    ids = pm.parse_esearch(_fixture("pubmed_esearch.json"))
+    assert ids == ["41477345", "38799167", "39322717"]
+    works = pm.parse_efetch(_fixture("pubmed_efetch.xml"))
+    assert [w["pmid"] for w in works] == ids
+    tx = works[2]
+    assert tx["title"] == "A foundation model for clinician-centered drug repurposing"
+    assert tx["doi"] == "10.1038/s41591-024-03233-x" and tx["year"] == 2024
+    assert tx["venue"] == "Nature medicine" and "TxGNN" in tx["abstract"]
+    assert tx["url"] == "https://pubmed.ncbi.nlm.nih.gov/39322717/"
+    assert "Marinka Zitnik" in tx["authors"]
+    # Structured abstracts keep their section label.
+    assert works[1]["abstract"].startswith("Background: ")
+
+
+def test_pubmed_search_sends_two_polite_requests(monkeypatch):
+    http = _PubMedHTTP()
+    monkeypatch.setattr(pm._SESSION, "get", http)
+    monkeypatch.setenv("NCBI_EMAIL", "dev@example.org")
+    works = pm.search_works("graph neural networks drug repurposing", limit=3)
+    assert len(works) == 3 and http.calls == 2
+    assert http.urls[0].endswith("esearch.fcgi") and http.urls[1].endswith("efetch.fcgi")
+    assert http.params[0]["db"] == "pubmed" and http.params[0]["retmax"] == 3
+    assert http.params[0]["tool"] == "ideagraph" and http.params[0]["email"] == "dev@example.org"
+    assert http.params[1]["id"] == "41477345,38799167,39322717"
+    # Second call is served from memory.
+    pm.search_works("graph neural networks drug repurposing", limit=3)
+    assert http.calls == 2
+
+
+def test_pubmed_no_match_is_an_answer_not_a_failure(monkeypatch):
+    monkeypatch.setattr(pm._SESSION, "get",
+                        lambda *a, **k: _HTTP(200, '{"esearchresult": {"idlist": []}}'))
+    assert pa._from_pubmed("zzzz nothing", 3) == []
+    assert pm.last_error() is None
+
+
+def test_pubmed_failure_reports_reason(monkeypatch):
+    def boom(*a, **k):
+        raise ConnectionError("proxy refused")
+    monkeypatch.setattr(pm._SESSION, "get", boom)
+    with pytest.raises(pa.SourceDown):
+        pa._from_pubmed("graph neural networks drug repurposing", 3)
+
+
+def test_pubmed_is_a_default_source():
+    assert "pubmed" in pa.ALL_SOURCES and pa._ADAPTERS["pubmed"] is pa._from_pubmed
+    assert "pubmed" in lit.DEFAULT_SOURCES
+
+
+def test_biomedical_query_reaches_pubmed_papers(recorded):
+    papers = lit.LiteratureTool(live=True).search("graph neural networks drug repurposing", limit=8)
+    pub = [p for p in papers if p["source"] == "pubmed"]
+    assert pub and any("drug repurposing" in p["title"].lower() for p in pub)
 
 
 def test_crossref_is_a_prior_art_source():

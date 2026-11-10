@@ -1,0 +1,61 @@
+# Use IdeaGraph inside Claude, Cursor and other AI apps (MCP)
+
+IdeaGraph runs as an MCP server, so you can ask for ideas, novelty checks and
+research gaps from the AI app you already use, without opening the web app.
+
+## Tools
+
+| Tool | What it does | Needs an AI key? |
+|---|---|---|
+| `generate_ideas` | Runs the idea swarm (Quick, Balanced or Deep) on a topic. Each top idea comes back with a Known / Adjacent / New label against real papers, the closest paper, and ways to carry it out | Yes for real ideas; without one it runs the stand-in model and says `"demo": true` |
+| `check_novelty` | Searches arXiv, Semantic Scholar, OpenAlex, Crossref and PubMed and labels one idea Known, Adjacent, New or Unchecked. Cites only papers the search returned | No (a key lets the AI refine the label with one short call) |
+| `search_papers` | The same five-database paper search on its own | No |
+| `find_gaps` | Findings in real papers that contradict each other, and method-by-domain combinations nobody has tried, each with its papers | No |
+| `creative_move` | One creativity method on a topic: SCAMPER, an option matrix, or reviving an idea the field dropped | Yes for real ideas |
+
+"Unchecked" means no paper database answered (offline or blocked). It never means new.
+
+## Set it up
+
+You need the IdeaGraph folder and its Python environment (the same one
+`run_local.bat` / `run_local.sh` uses). Put your AI key in `.env` as for the
+web app; for Claude also set `ANTHROPIC_BASE_URL=https://api.anthropic.com`.
+
+**Claude Code** (in this folder): the repo's `.mcp.json` registers the server.
+Start Claude Code here and approve the `ideagraph` server when asked. The
+skills in `.claude/skills/` (`/ideate`, `/novelty-check`, `/gap-mine`,
+`/creative-ops`) call these tools.
+
+**Claude Desktop**: Settings → Developer → Edit config, then add (Windows paths shown):
+
+```json
+{
+  "mcpServers": {
+    "ideagraph": {
+      "command": "D:\\Claude\\IdeaGraph\\.venv\\Scripts\\python.exe",
+      "args": ["D:\\Claude\\IdeaGraph\\mcp_server.py"]
+    }
+  }
+}
+```
+
+Use the python inside the IdeaGraph environment, so the packages are found.
+Restart Claude Desktop; the tools appear under the connector icon.
+
+**Cursor / VS Code**: add the same `command` and `args` as an MCP server of type `stdio`.
+
+Check it works without any client:
+
+```
+python mcp_server.py --list-tools
+```
+
+## Notes
+
+- Paper searches are cached for 7 days (`data/cache/literature`), so asking
+  twice costs nothing.
+- `generate_ideas` with `effort: "balanced"` or `"deep"` makes many AI calls on
+  your key (Balanced costs about $1.30 a topic on Sonnet 4.6 in our
+  benchmarks). Quick is the cheap default.
+- Plan limits of the web app do not apply here: the server runs on your own
+  machine with your own key.

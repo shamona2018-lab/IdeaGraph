@@ -101,7 +101,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "blurb": "A strategist spreads all 12 agents across distinct angles, the top 3 get a "
                  "novelty review and a revision, and the list is ordered for variety. Each idea "
                  "is checked against real papers the agents look up on arXiv, Semantic Scholar, "
-                 "OpenAlex and Crossref. The default: in a 7-topic test with a blind "
+                 "OpenAlex, Crossref and PubMed. The default: in a 7-topic test with a blind "
                  "judge it matched the heavier settings at lower cost.",
         "skills": DEFAULT_SKILLS,
         "n_per_skill": 2, "rounds": 1, "judge": True, "critic": False,
@@ -821,8 +821,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                  "top across runs on this app and earn 👍 votes. Every agent always keeps at least one idea.")
         overrides["lit_tool"] = st.toggle(
             "Agents search real papers", value=bool(base.get("lit_tool", False)), key=k("_swarm_littool"),
-            help="Scouts, the critic and the reviewer look up papers on arXiv, Semantic Scholar, OpenAlex "
-                 "and Crossref while they work (free, cached). Each top idea shows its nearest real papers "
+            help="Scouts, the critic and the reviewer look up papers on arXiv, Semantic Scholar, OpenAlex, "
+                 "Crossref and PubMed while they work (free, cached). Each top idea shows its nearest real papers "
                  "and, when one fits, a real paper as the baseline to beat. No extra AI calls unless the "
                  "reviewer asks for a second search.")
         overrides["evidence"] = st.toggle(
@@ -1143,7 +1143,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                 with st.expander(f"🔎 Nearest real papers ({len(pw)})"
                                  + (" · offline index" if offline else " · from a literature search"),
                                  expanded=False):
-                    st.caption("Found by searching arXiv, Semantic Scholar, OpenAlex and Crossref for this idea. "
+                    st.caption("Found by searching arXiv, Semantic Scholar, OpenAlex, Crossref and PubMed for this idea. "
                                "Closest first; read the top one before investing."
                                if not offline else
                                "The paper APIs were unreachable, so these come from the offline index.")
