@@ -128,17 +128,26 @@ def tool_generate_ideas(args: Dict[str, Any]) -> Dict[str, Any]:
     if not topic:
         raise ValueError("topic is required")
     effort = str(args.get("effort") or "quick").lower()
-    if effort not in ui.PRESETS:
-        raise ValueError(f"effort must be one of {', '.join(ui.PRESETS)}")
+    if effort not in ui.PRESETS and effort != "arena":
+        raise ValueError(f"effort must be one of {', '.join(list(ui.PRESETS) + ['arena'])}")
     n = max(1, min(20, int(args.get("max_ideas") or 6)))
     client, demo = _client()
-    res = ns.run_swarm(topic, ui.config_for(effort), claude_client=client)
+    if effort == "arena":
+        import arena
+        acfg = arena.ArenaConfig(n_agents=max(10, min(1000, int(args.get("agents") or 1000))),
+                                 cost_cap_usd=max(0.5, min(50.0, float(args.get("cost_cap_usd") or 5.0))))
+        res = arena.run_arena(topic, acfg, claude_client=client)
+    else:
+        res = ns.run_swarm(topic, ui.config_for(effort), claude_client=client)
     ideas = [_idea_out(c) for c in res.candidates[:n]]
     labels: Dict[str, int] = {}
     for i in ideas:
         labels[i["novelty_label"]] = labels.get(i["novelty_label"], 0) + 1
     out = {"topic": topic, "effort": effort, "demo": demo, "ideas": ideas, "labels": labels,
            "cost_usd": round(float(getattr(res, "cost_usd", 0.0) or 0.0), 4)}
+    if effort == "arena":
+        import novelty_swarm_ui as _ui
+        out["arena"] = _ui.arena_funnel(res.to_dict())
     if demo:
         out["note"] = ("No AI provider is set, so these ideas come from IdeaGraph's stand-in model and are "
                        "placeholders. Set IDEAGRAPH_PROVIDER and its API key in .env for real ideas.")
@@ -233,8 +242,14 @@ TOOLS: List[Dict[str, Any]] = [
                         "papers, the closest paper, and ways to carry it out. Quick takes about a minute."),
         "inputSchema": {"type": "object", "required": ["topic"], "properties": {
             "topic": {**_STR, "description": "The field, problem or question, in plain words"},
-            "effort": {"type": "string", "enum": ["quick", "balanced", "deep"], "default": "quick"},
+            "effort": {"type": "string", "enum": ["quick", "balanced", "deep", "arena"], "default": "quick",
+                       "description": "arena = up to 1000 small agents and a head-to-head arena (quote the "
+                                      "cost first: about $2 on Haiku 4.5 for 1000 agents)"},
             "max_ideas": {"type": "integer", "minimum": 1, "maximum": 20, "default": 6},
+            "agents": {"type": "integer", "minimum": 10, "maximum": 1000, "default": 1000,
+                       "description": "arena only: how many agents"},
+            "cost_cap_usd": {"type": "number", "minimum": 0.5, "maximum": 50, "default": 5,
+                             "description": "arena only: stop spending at this many dollars"},
         }},
         "annotations": {"title": "Generate ideas", "readOnlyHint": True, "openWorldHint": True},
     },

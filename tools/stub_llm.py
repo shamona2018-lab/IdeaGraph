@@ -217,6 +217,31 @@ def fill_template(prompt_text: str) -> str:
             "rigor": round(_seeded(seed + "r"), 2),
             "one_line_verdict": f"[{TAG}] plausible but needs a stronger baseline",
         })
+    if "Agents on this panel:" in prompt_text:
+        # arena.py panels: one idea per listed agent, worded from that
+        # agent's brief so 1000 stand-in ideas are not 1000 copies.
+        rows = re.findall(r"^- (a\d+): (.+)$", prompt_text, flags=re.M)
+        ideas = []
+        for aid, brief in rows:
+            m = re.search(r"think like an? ([^(]+?) \(([^)]+)\)\. (.+)", brief)
+            role, field, how = (m.group(1), m.group(2), m.group(3)) if m else ("agent", "its field", brief)
+            h = hashlib.md5((prompt_text + aid).encode("utf-8", "ignore"), usedforsecurity=False).hexdigest()
+            flav = " ".join(_FLAVOUR[int(h[j:j + 2], 16) % len(_FLAVOUR)] for j in (0, 2, 4))
+            ideas.append({
+                "agent": aid,
+                "title": f"[{TAG}] {role} {flav} idea for {topic} #{h[:4]}",
+                "mechanism": f"[{TAG}] borrowed from {field}: {how[:90]} ({flav})",
+                "hypothesis": f"[{TAG}] the {field} mechanism improves the main metric by 10% ({flav})",
+                "method": f"[{TAG}] compare against the cheapest strong baseline on public data ({flav})",
+                "why_novel": f"[{TAG}] nobody has applied {field} this way to {topic}",
+            })
+        return json.dumps({"ideas": ideas})
+    if "screening judge" in prompt_text:
+        titles = re.findall(r"^\[(\d+)\] (.+)$", prompt_text, flags=re.M)
+        return json.dumps({"ratings": [
+            {"n": n, "novelty": round(1 + 9 * (_seeded(t + "n") - 0.35) / 0.6, 1),
+             "testability": round(1 + 9 * (_seeded(t + "t") - 0.35) / 0.6, 1),
+             "impact": round(1 + 9 * (_seeded(t + "i") - 0.35) / 0.6, 1)} for n, t in titles]})
     if "tournament judge" in prompt_text:
         # Pick by a per-title seed, so the stub has a stable preference that
         # does not depend on which idea it reads first (the swarm replays each
