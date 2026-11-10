@@ -19,8 +19,15 @@ def demo():
 
 
 @pytest.fixture(scope="module")
-def run_1000(demo):
-    return arena.run_arena("faster diagnosis of sepsis in emergency rooms", arena.ArenaConfig(), demo)
+def run_1000(demo, tmp_path_factory):
+    # Module-scoped, so conftest's per-test "no network" settings are not in
+    # place yet: set them here, or a CI runner with internet searches live.
+    tmp = tmp_path_factory.mktemp("arena")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("IDEAGRAPH_LIT_LIVE", "0")
+        mp.setenv("IDEAGRAPH_LIT_CACHE_DIR", str(tmp / "lit_cache"))
+        mp.setenv("IDEAGRAPH_PAPER_INDEX", str(tmp / "paper_index.jsonl"))
+        return arena.run_arena("faster diagnosis of sepsis in emergency rooms", arena.ArenaConfig(), demo)
 
 
 # ── pool ────────────────────────────────────────────────────────────────────
