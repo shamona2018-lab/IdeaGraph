@@ -178,7 +178,7 @@ def summarize(d: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "ideas": len(d.get("candidates") or []),
         "duplicates": len(d.get("duplicates") or []),
-        "agents_ok": len(ok),
+        "agents_ok": int(d.get("agents_used") or 0) if d.get("engine") == "arena" else len(ok),
         "agents_failed": len(failed),
         "failed": failed,
         "llm_calls": int(d.get("llm_calls") or 0),
@@ -760,6 +760,22 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
              "contradictions and untried combinations, four judges score each idea and an idea that "
              "splits them but looks new is kept, and losing ideas are kept as seeds. Not yet the "
              "default: it has not beaten the standard swarm in a fair test.")
+    engine_arena = st.toggle(
+        "🏟️ Arena: up to 1000 agents (experimental)", value=False, key="_swarm_engine_arena",
+        help="Hundreds of small agents, each a different mix of a far field (ecology, game design, "
+             "law…), a creative move (invert, revive, push to an extreme…) and a goal (bold, cheap, "
+             "people-first). A quick judge screens every idea, the best 32 from different fields meet "
+             "head to head for 5 rounds, and the winners are checked against real papers. Not yet the "
+             "default: it still needs a fair test against the standard swarm.")
+    arena_n, arena_cap = 1000, 5.0
+    if engine_arena:
+        import arena as _arena
+        ac1, ac2 = st.columns(2)
+        arena_n = ac1.select_slider("Agents", options=[100, 250, 500, 750, 1000], value=1000,
+                                    key="_swarm_arena_n")
+        arena_cap = float(ac2.number_input("Stop spending at ($)", min_value=0.5, max_value=50.0,
+                                           value=5.0, step=0.5, key="_swarm_arena_cap",
+                                           help="Generation stops at 70% of this; the rest pays for judging."))
 
     # The Advanced widgets are keyed per preset. A changed key is a new widget
     # to Streamlit, so switching presets always shows that preset's defaults;
@@ -860,7 +876,13 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             cfg.diversity_lambda = None
         elif cfg.diversity_lambda is None:
             cfg.diversity_lambda = 0.75
-    if engine_agents:
+    if engine_arena:
+        acfg_arena = _arena.ArenaConfig(n_agents=int(arena_n), cost_cap_usd=arena_cap)
+        e_h = _arena.estimate(acfg_arena, "claude-haiku-4-5")
+        e_s = _arena.estimate(acfg_arena, "claude-sonnet-4-6")
+        st.caption(f"{arena_n} agents · ≈ {e_h['calls']} AI calls · about ${e_h['usd']:.2f} on Haiku 4.5, "
+                   f"${e_s['usd']:.2f} on Sonnet 4.6 · free in demo mode")
+    elif engine_agents:
         import novelty_agents as _na
         acfg = agents_config_for(preset)
         st.caption(f"9 named agents · {acfg.rounds} round(s) · ≈ {_na.estimate_calls(acfg)} AI calls")
@@ -956,7 +978,15 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                 client = demo_client() if demo else _AUTOLOAD
                 uid_run = st.session_state.get("user_id")
                 from i18n import lang as _lang_run
-                if engine_agents:
+                if engine_arena:
+                    import arena as _arena
+                    arena_cfg = _arena.ArenaConfig(n_agents=int(arena_n), cost_cap_usd=arena_cap)
+                    if _lang_run(st) == "ar" and not demo:
+                        arena_cfg.output_language = "Arabic"
+                    result = _arena.run_arena(topic.strip(), arena_cfg, claude_client=client,
+                                              on_event=on_event)
+                    d_out = result.to_dict()
+                elif engine_agents:
                     import novelty_agents as _na
                     acfg_run = agents_config_for(preset)
                     if _lang_run(st) == "ar" and not demo:
@@ -1012,6 +1042,42 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
     _render_result(st, d, ideas, allow_add=allow_add)
 
 
+def arena_funnel(d: Dict[str, Any]) -> str:
+    """One plain line: how many agents and ideas, how the winner got there."""
+    if (d or {}).get("engine") != "arena":
+        return ""
+    st_ = d.get("standings") or []
+    seats = len(st_)
+    rounds = max([m.get("round", 0) for m in d.get("matches") or []] or [0])
+    line = (f"{d.get('agents_used', 0)} agents wrote {d.get('ideas_generated', 0)} ideas → "
+            f"{d.get('after_dedupe', 0)} after removing near-copies → {seats} from "
+            f"{len({(s.get('agent') or '').split(' · ')[0] for s in st_})} fields met head to head")
+    if st_ and rounds:
+        w = st_[0]
+        line += (f" for {rounds} rounds. The winner scored {w.get('points', 0):g} of {w.get('games', 0)}"
+                 f" ({w.get('agent', '')}).")
+    else:
+        line += "."
+    if d.get("stopped_for_cost"):
+        line += " Stopped early at your spending limit."
+    return line
+
+
+def _render_arena(st: Any, d: Dict[str, Any]) -> None:
+    line = arena_funnel(d)
+    if not line:
+        return
+    st.info("🏟️ " + line)
+    with st.expander("Arena standings", expanded=False):
+        rows = [{"#": s["rank"], "Idea": s["title"][:90], "Agent": s.get("agent", ""),
+                 "Points": s.get("points", 0), "Duels": s.get("games", 0)} for s in d.get("standings") or []]
+        if rows:
+            st.dataframe(rows, use_container_width=True, hide_index=True)
+        for m in (d.get("matches") or [])[-5:]:
+            if m.get("reason"):
+                st.caption(f"Round {m['round']}: {m['winner'][:60]} — {m['reason'][:160]}")
+
+
 def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                    allow_add: bool = True) -> None:
     s = summarize(d)
@@ -1035,6 +1101,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
         with st.expander(_t("map_title", _lang(st)), expanded=True):
             st.markdown(idea_map_html(d["candidates"], _lang(st)), unsafe_allow_html=True)
     _render_gaps(st, d)
+    _render_arena(st, d)
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric(_tl(st, "m_ideas"), s["ideas"])
     m2.metric(_tl(st, "m_agents"), f"{s['agents_ok']} ok", delta=(f"-{s['agents_failed']} failed" if s["agents_failed"] else None),

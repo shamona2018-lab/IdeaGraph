@@ -44,6 +44,10 @@ Arms (--arms): compare swarm configurations on the same topics.
             that rewards surprise, a 7x3 MAP-Elites map, losers kept as seeds
   agents2   the same with two rounds (round 2 revives round 1's losers and
             aims the Explorer at empty map cells)
+  arena     arena.py: 1000 agents (field x creative move x goal) in panels,
+            dedupe, a batch screening judge, 32 ideas from different fields
+            in 5 Swiss rounds of order-balanced duels; top 12 kept
+  arena250  the same with 250 agents and a 16-idea arena (cheaper)
   baseline  one agent asked for the same number of ideas
 
 LLM judges (--pairwise A B, needs a real provider key). The 2026-10-17 run
@@ -299,7 +303,19 @@ def arm_config(arm: str) -> SwarmConfig:
 
 
 AGENT_ARMS = ("agents", "agents2")
-ARMS = ("v1", "v2", "v2ops", "v2p", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS
+ARENA_ARMS = ("arena", "arena250")
+ARMS = ("v1", "v2", "v2ops", "v2p", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS + ARENA_ARMS
+
+
+def arena_config(arm: str) -> Any:
+    """arena.py configuration for a named arm: 12 ideas kept, like v2."""
+    from arena import ArenaConfig
+    if arm == "arena":
+        return ArenaConfig(n_agents=1000, keep=12, final_k=8, cost_cap_usd=8.0)
+    if arm == "arena250":
+        return ArenaConfig(n_agents=250, keep=12, final_k=8, arena_size=16, swiss_rounds=4,
+                           cost_cap_usd=4.0)
+    raise ValueError(f"unknown arena arm {arm!r}")
 
 
 def agents_config(arm: str) -> Any:
@@ -360,16 +376,27 @@ def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
                 elif arm in AGENT_ARMS:
                     from novelty_agents import run_novelty_agents
                     cfg = agents_config(arm)
+                elif arm in ARENA_ARMS:
+                    cfg = arena_config(arm)
                 else:
                     cfg = arm_config(arm)
                 if arm in AGENT_ARMS:
                     res = run_novelty_agents(topic, cfg, claude_client=client)
+                elif arm in ARENA_ARMS:
+                    from arena import run_arena
+                    res = run_arena(topic, cfg, claude_client=client)
                 else:
                     res = run_swarm(topic, cfg, claude_client=client)
             except Exception as e:  # noqa: BLE001
                 rows.append({"set": arm, "topic": topic, "error": str(e)[:120]})
                 continue
             ideas = [c.idea for c in res.candidates]
+            if arm in ARENA_ARMS:
+                ideas = ideas[:n_target]
+                for c, i in zip(res.candidates, ideas):     # cards the judge and map read
+                    i.setdefault("novelty_label", ((c.novelty or {}).get("label") or "unchecked").title())
+                    if c.routes:
+                        i.setdefault("method_routes", list(c.routes))
             sets[topic][arm] = ideas
             row = {"set": arm, "topic": topic, **score_idea_set(ideas, topic, prior_art),
                    "agents_ok": _agents_ok(res.skill_stats),
@@ -383,7 +410,7 @@ def run_arms(topics: List[str], arms: List[str], client: Any = _AUTOLOAD,
                 row["map_coverage"] = float(getattr(res, "map", {}).get("coverage", 0.0))
             row["verified_new"] = round(labels.count("New") / len(labels), 3) if labels else 0.0
             row["with_routes"] = sum(1 for i in ideas if i.get("method_routes"))
-            if arm not in AGENT_ARMS:
+            if arm not in AGENT_ARMS + ARENA_ARMS:
                 ops = {}
                 for c in res.candidates:
                     ops[c.skill] = ops.get(c.skill, 0) + 1
