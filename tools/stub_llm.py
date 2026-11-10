@@ -220,7 +220,7 @@ def fill_template(prompt_text: str) -> str:
     if "Agents on this panel:" in prompt_text:
         # arena.py panels: one idea per listed agent, worded from that
         # agent's brief so 1000 stand-in ideas are not 1000 copies.
-        rows = re.findall(r"^- (a\d+): (.+)$", prompt_text, flags=re.M)
+        rows = re.findall(r"^- (a[0-9c]+): (.+)$", prompt_text, flags=re.M)
         ideas = []
         for aid, brief in rows:
             m = re.search(r"think like an? ([^(]+?) \(([^)]+)\)\. (.+)", brief)
@@ -249,7 +249,11 @@ def fill_template(prompt_text: str) -> str:
         ta = re.search(r"Idea A\s*\nTitle:\s*(.+)", prompt_text)
         tb = re.search(r"Idea B\s*\nTitle:\s*(.+)", prompt_text)
         a_t, b_t = (ta.group(1) if ta else "A"), (tb.group(1) if tb else "B")
-        win = "A" if _seeded(a_t) >= _seeded(b_t) else "B"
+        # A named juror (arena.JURORS) gets its own stable taste, so a
+        # three-judge jury can disagree on the stand-in too.
+        jm = re.search(r"^Juror:\s*(.+)$", prompt_text, flags=re.M)
+        salt = jm.group(1).strip() if jm else ""
+        win = "A" if _seeded(salt + a_t) >= _seeded(salt + b_t) else "B"
         return json.dumps({"winner": win,
                            "reason": f"[{TAG}] stand-in preference for idea {win}; not a research judgement"})
     skel = _extract_skeleton(prompt_text)
