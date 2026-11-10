@@ -23,6 +23,7 @@ Public API
   LABELS, LABEL_STYLE, label_key(value)
   lexical_label(papers, status)             -> label dict (no model)
   check_novelty(idea, papers, status, client, topic="") -> label dict
+  idea_queries(idea, n) / search_idea(tool, idea, n)  -> several searches per idea
   design_routes(idea, topic, client)        -> {"routes": [...], "plain_summary": str} | None
   one_line_why(cand_dict)                   -> str
   first_sentence(text, max_words)           -> str
@@ -112,6 +113,82 @@ def is_checked(papers: List[Dict[str, Any]], status: Optional[Dict[str, Any]]) -
     if st.get("via") in ("cache", "web_search"):
         return True
     return any(p.get("via") in CHECKED_VIA for p in papers or [])
+
+
+# ── several searches per idea ────────────────────────────────────────────────
+
+_QSTOP = {"the", "a", "an", "of", "and", "or", "to", "in", "on", "for", "by", "with", "from", "that",
+          "this", "is", "are", "be", "it", "its", "as", "at", "into", "than", "then", "will", "can",
+          "we", "our", "their", "they", "which", "when", "how", "use", "using", "uses", "used"}
+
+
+def _content_words(text: Any, n: int) -> str:
+    words = re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", re.sub(r"\[[^\]]*\]", " ", str(text or "")))
+    out: List[str] = []
+    for w in words:
+        if w.lower() in _QSTOP or w.lower() in (x.lower() for x in out):
+            continue
+        out.append(w)
+        if len(out) >= n:
+            break
+    return " ".join(out)
+
+
+def idea_queries(idea: Dict[str, Any], n: int = 3) -> List[str]:
+    """Up to `n` different queries for one idea: its title query, then its
+    mechanism, then its hypothesis. One title search misses papers that
+    describe the same mechanism in other words, which is how an idea gets
+    wrongly called New."""
+    try:
+        import literature
+        qs = [literature.idea_query(idea)]
+    except Exception:  # noqa: BLE001
+        qs = [_content_words(idea.get("title"), 14)]
+    for k in ("mechanism", "hypothesis", "method"):
+        qs.append(_content_words(idea.get(k), 12))
+    out: List[str] = []
+    for q in qs:
+        q = q.strip()
+        if len(q.split()) >= 3 and q.lower() not in (x.lower() for x in out):
+            out.append(q)
+        if len(out) >= max(1, n):
+            break
+    return out
+
+
+def search_idea(tool: Any, idea: Dict[str, Any], n: int = 3, limit: int = 5,
+                agent: str = "") -> "tuple[List[Dict[str, Any]], Dict[str, Any]]":
+    """Run idea_queries(idea, n) through a LiteratureTool and merge the hits.
+    A paper found by several queries keeps its highest similarity; the
+    sources that answered any query count as answered."""
+    if tool is None:
+        return [], {}
+    merged: Dict[str, Dict[str, Any]] = {}
+    answered: List[str] = []
+    vias: List[str] = []
+    queries = idea_queries(idea, n)
+    for q in queries:
+        try:
+            papers, st = tool.search_with_status(q, limit=limit, agent=agent, purpose="novelty label")
+        except Exception:  # noqa: BLE001
+            continue
+        vias.append(str(st.get("via") or "none"))
+        for s in st.get("answered") or []:
+            if s not in answered:
+                answered.append(s)
+        for p in papers:
+            key = (str(p.get("doi") or "").lower() or re.sub(r"\W+", " ", str(p.get("title") or "").lower()).strip())
+            if not key:
+                continue
+            old = merged.get(key)
+            if old is None or float(p.get("similarity") or 0) > float(old.get("similarity") or 0):
+                merged[key] = dict(p)
+    papers = sorted(merged.values(), key=lambda p: float(p.get("similarity") or 0), reverse=True)[:limit]
+    via = next((v for v in ("live", "web_search", "cache", "offline_index") if v in vias), "none")
+    status: Dict[str, Any] = {"via": via, "queries": queries, "n": len(papers)}
+    if answered:
+        status["answered"] = answered
+    return papers, status
 
 
 # ── novelty label ────────────────────────────────────────────────────────────

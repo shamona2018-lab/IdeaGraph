@@ -303,15 +303,17 @@ def arm_config(arm: str) -> SwarmConfig:
 
 
 AGENT_ARMS = ("agents", "agents2")
-ARENA_ARMS = ("arena", "arena250")
+ARENA_ARMS = ("arena", "arena_plain", "arena250")
 ARMS = ("v1", "v2", "v2ops", "v2p", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS + ARENA_ARMS
 
 
 def arena_config(arm: str) -> Any:
     """arena.py configuration for a named arm: 12 ideas kept, like v2."""
-    from arena import ArenaConfig
+    from arena import PLAIN, ArenaConfig
     if arm == "arena":
         return ArenaConfig(n_agents=1000, keep=12, final_k=8, cost_cap_usd=8.0)
+    if arm == "arena_plain":            # round seven: no clones, no jury, one search
+        return ArenaConfig(n_agents=1000, keep=12, final_k=8, cost_cap_usd=8.0, **PLAIN)
     if arm == "arena250":
         return ArenaConfig(n_agents=250, keep=12, final_k=8, arena_size=16, swiss_rounds=4,
                            cost_cap_usd=4.0)

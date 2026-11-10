@@ -765,9 +765,10 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         help="Hundreds of small agents, each a different mix of a far field (ecology, game design, "
              "law…), a creative move (invert, revive, push to an extreme…) and a goal (bold, cheap, "
              "people-first). A quick judge screens every idea, the best 32 from different fields meet "
-             "head to head for 5 rounds, and the winners are checked against real papers. Not yet the "
-             "default: it still needs a fair test against the standard swarm.")
-    arena_n, arena_cap = 1000, 5.0
+             "head to head for 5 rounds, and the winners are checked against real papers. The best "
+             "agents are also cloned (each clone changes one trait) and three judges replay the top 4. "
+             "Not yet the default: it still needs a fair test against the standard swarm.")
+    arena_n, arena_cap, arena_smart = 1000, 5.0, True
     if engine_arena:
         import arena as _arena
         ac1, ac2 = st.columns(2)
@@ -776,6 +777,11 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         arena_cap = float(ac2.number_input("Stop spending at ($)", min_value=0.5, max_value=50.0,
                                            value=5.0, step=0.5, key="_swarm_arena_cap",
                                            help="Generation stops at 70% of this; the rest pays for judging."))
+        arena_smart = st.checkbox(
+            "Clone the best agents and use a 3-judge jury", value=True, key="_swarm_arena_smart",
+            help="The 12 best agents get 3 clones each, every clone changing one trait (field, move or "
+                 "goal). Three judges who care about novelty, rigor and impact then replay the top 4, "
+                 "and each finalist is searched three ways before it can be called New.")
 
     # The Advanced widgets are keyed per preset. A changed key is a new widget
     # to Streamlit, so switching presets always shows that preset's defaults;
@@ -877,7 +883,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         elif cfg.diversity_lambda is None:
             cfg.diversity_lambda = 0.75
     if engine_arena:
-        acfg_arena = _arena.ArenaConfig(n_agents=int(arena_n), cost_cap_usd=arena_cap)
+        acfg_arena = _arena.ArenaConfig(n_agents=int(arena_n), cost_cap_usd=arena_cap,
+                                        **({} if arena_smart else _arena.PLAIN))
         e_h = _arena.estimate(acfg_arena, "claude-haiku-4-5")
         e_s = _arena.estimate(acfg_arena, "claude-sonnet-4-6")
         st.caption(f"{arena_n} agents · ≈ {e_h['calls']} AI calls · about ${e_h['usd']:.2f} on Haiku 4.5, "
@@ -980,7 +987,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                 from i18n import lang as _lang_run
                 if engine_arena:
                     import arena as _arena
-                    arena_cfg = _arena.ArenaConfig(n_agents=int(arena_n), cost_cap_usd=arena_cap)
+                    arena_cfg = _arena.ArenaConfig(n_agents=int(arena_n), cost_cap_usd=arena_cap,
+                                        **({} if arena_smart else _arena.PLAIN))
                     if _lang_run(st) == "ar" and not demo:
                         arena_cfg.output_language = "Arabic"
                     result = _arena.run_arena(topic.strip(), arena_cfg, claude_client=client,
@@ -1049,7 +1057,10 @@ def arena_funnel(d: Dict[str, Any]) -> str:
     st_ = d.get("standings") or []
     seats = len(st_)
     rounds = max([m.get("round", 0) for m in d.get("matches") or []] or [0])
-    line = (f"{d.get('agents_used', 0)} agents wrote {d.get('ideas_generated', 0)} ideas → "
+    n_cl = int(((d.get("clone_gain") or {}).get("clones_written")) or 0)
+    who = (f"{d.get('agents_used', 0) - n_cl} agents and {n_cl} clones" if n_cl
+           else f"{d.get('agents_used', 0)} agents")
+    line = (f"{who} wrote {d.get('ideas_generated', 0)} ideas → "
             f"{d.get('after_dedupe', 0)} after removing near-copies → {seats} from "
             f"{len({(s.get('agent') or '').split(' · ')[0] for s in st_})} fields met head to head")
     if st_ and rounds:
@@ -1063,14 +1074,42 @@ def arena_funnel(d: Dict[str, Any]) -> str:
     return line
 
 
+def arena_notes(d: Dict[str, Any]) -> List[str]:
+    """Plain lines on the clones and the jury, under the funnel line."""
+    out: List[str] = []
+    g = (d or {}).get("clone_gain") or {}
+    if g.get("clones_written"):
+        cm, fm = g.get("clone_mean"), g.get("first_wave_mean")
+        better = ""
+        if cm is not None and fm is not None:
+            better = (" Clones scored higher on average than the first wave." if cm > fm
+                      else " Clones did not score higher than the first wave.")
+        out.append(f"🧬 The {g.get('parents', 0)} "
+                   f"best agents were cloned {g['clones_written']} times, each clone changing one trait. "
+                   f"{g.get('clones_in_arena', 0)} clones won an arena seat and {g.get('beat_parent', 0)} "
+                   f"beat their parent.{better}")
+    j = (d or {}).get("jury") or {}
+    if j.get("pairs"):
+        pct = round(100 * float(j.get("agreement") or 0))
+        sure = "a clear verdict" if pct >= 80 else "a split verdict, so treat the top order as close" \
+            if pct < 65 else "a fairly clear verdict"
+        out.append(f"⚖️ {len(j.get('jurors') or [])} judges (novelty, rigor, impact) replayed the top "
+                   f"{j.get('ideas', 0)}: they agreed on {pct}% of votes, {sure}."
+                   + (" The jury changed the top order." if j.get("order_changed") else ""))
+    return out
+
+
 def _render_arena(st: Any, d: Dict[str, Any]) -> None:
     line = arena_funnel(d)
     if not line:
         return
     st.info("🏟️ " + line)
+    for note in arena_notes(d):
+        st.caption(note)
     with st.expander("Arena standings", expanded=False):
         rows = [{"#": s["rank"], "Idea": s["title"][:90], "Agent": s.get("agent", ""),
-                 "Points": s.get("points", 0), "Duels": s.get("games", 0)} for s in d.get("standings") or []]
+                 "Points": s.get("points", 0), "Duels": s.get("games", 0),
+                 "Jury": "" if s.get("jury") is None else s.get("jury")} for s in d.get("standings") or []]
         if rows:
             st.dataframe(rows, use_container_width=True, hide_index=True)
         for m in (d.get("matches") or [])[-5:]:
