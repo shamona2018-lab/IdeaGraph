@@ -302,12 +302,13 @@ def test_partial_outage_is_reported_but_not_offline(monkeypatch):
     monkeypatch.setitem(pa._ADAPTERS, "arxiv", _down)
     monkeypatch.setitem(pa._ADAPTERS, "semantic_scholar", lambda q, n: [])
     monkeypatch.setitem(pa._ADAPTERS, "crossref", lambda q, n: [])
+    monkeypatch.setitem(pa._ADAPTERS, "pubmed", lambda q, n: [])
     monkeypatch.setitem(pa._ADAPTERS, "openalex", lambda q, n: [PriorArtHit(
         source="openalex", id="W1", title="Contrastive tabular anomaly detection",
         doi="10.1/x")])
     r = pa.generate_prior_art_report(IDEA, stamp=False)
     assert r.offline is False
-    assert r.sources_answered == ["semantic_scholar", "openalex", "crossref"]
+    assert r.sources_answered == ["semantic_scholar", "openalex", "crossref", "pubmed"]
     assert list(r.sources_down) == ["arxiv"]
     assert r.sources_failed["arxiv"].startswith("offline:")
     assert r.hits and r.error is None

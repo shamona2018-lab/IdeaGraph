@@ -9,6 +9,9 @@ Usage: called from app.py when user is not logged in or visits ?landing=1
 
 from __future__ import annotations
 
+import random
+from typing import List, Optional
+
 import streamlit as st
 
 import db
@@ -44,6 +47,45 @@ def resume_pending_upgrade(st_module, user_id) -> None:
 
     st_module.markdown(f"**Finishing your {billing.PLANS[tier_key].label} upgrade**")
     billing.show_checkout_link(st_module, billing.start_upgrade_flow(int(user_id), tier_key))
+
+
+# Starter topics for people who arrive without one. Mixed on purpose: a
+# student, a founder, a clinician, a policy person and a hobbyist should each
+# see something that is theirs. Short enough to read on a phone button.
+STARTER_TOPICS = (
+    "early wildfire detection from satellite images",
+    "cheaper insulin delivery in low-income countries",
+    "AI tutors that adapt to a student's mood",
+    "reducing food waste in restaurants",
+    "drug repurposing for rare diseases",
+    "carbon-negative concrete",
+    "fair credit scoring without bank history",
+    "detecting fake product reviews",
+    "water-saving irrigation for small farms",
+    "loneliness in older adults living alone",
+    "battery recycling at city scale",
+    "faster diagnosis of sepsis in emergency rooms",
+    "making open-source software maintainers sustainable",
+    "teaching Arabic reading to children with dyslexia",
+    "urban heat islands and street trees",
+    "privacy-preserving medical data sharing",
+    "microplastics in drinking water",
+    "remote work and team creativity",
+    "early warning for crop disease from phone photos",
+    "small language models on cheap phones",
+)
+
+
+def starter_topics(n: int = 3, seed: Optional[int] = None) -> List[str]:
+    """`n` different starter topics; the first is always the box's own
+    placeholder example so the page reads as one story."""
+    rest = list(STARTER_TOPICS[1:])
+    random.Random(seed).shuffle(rest)
+    return [STARTER_TOPICS[0]] + rest[:max(0, n - 1)]
+
+
+def surprise_topic(seed: Optional[int] = None) -> str:
+    return random.Random(seed).choice(STARTER_TOPICS)
 
 
 def render_landing_page() -> None:
@@ -164,6 +206,25 @@ def render_landing_page() -> None:
         try_go = tc2.button("✨ Generate ideas", type="primary", use_container_width=True,
                             key="_landing_go")
         st.caption("Free account, no card. Your ideas start the moment you sign up.")
+        # A blank box is the hardest screen for a first-time visitor: one
+        # click on an example (or "Surprise me") starts a run without typing.
+        st.caption("Not sure what to type? Try one:")
+        # Kept in the session: a fresh shuffle on the click's rerun would
+        # give the pressed button a different topic.
+        if "_landing_examples" not in st.session_state:
+            st.session_state["_landing_examples"] = starter_topics(3)
+        ex = list(st.session_state["_landing_examples"])
+        ecols = st.columns(len(ex) + 1)
+        picked = None
+        for i, t in enumerate(ex):
+            if ecols[i].button(t, key=f"_landing_ex_{i}", use_container_width=True):
+                picked = t
+        if ecols[-1].button("🎲 Surprise me", key="_landing_surprise", use_container_width=True):
+            picked = surprise_topic()
+        if picked:
+            st.session_state["_pending_topic"] = picked
+            st.session_state["_show_auth"] = True
+            st.rerun()
         if try_go:
             if str(try_topic or "").strip():
                 st.session_state["_pending_topic"] = str(try_topic).strip()[:300]

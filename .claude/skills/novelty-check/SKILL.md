@@ -13,11 +13,14 @@ An idea with at least a title and a one-paragraph method. Optional: topic, field
 ## Steps
 1. **Write 2–3 queries.** One from the title, one from the core mechanism
    ("X applied to Y via Z"), one from the claimed outcome. Drop filler words.
-2. **Search real sources.** In the app: `literature.LiteratureTool` (PR #21: arXiv,
-   Semantic Scholar, OpenAlex, Crossref, 7-day cache) or
-   `prior_art.generate_prior_art_report()`. In a Claude session: any literature
-   MCP that is connected (PubMed, bioRxiv, alphaXiv, Consensus) or web search.
-   Record which sources answered and which were down.
+2. **Search real sources.** First choice: the `check_novelty` tool of the
+   IdeaGraph MCP server (`mcp__ideagraph__check_novelty`, registered in
+   `.mcp.json`). It searches arXiv, Semantic Scholar, OpenAlex, Crossref and
+   PubMed in one call and returns a first label. Run `search_papers` for the
+   other 1–2 queries. Also use any literature connector the session has
+   (PubMed, alphaXiv, Consensus) for a second opinion, and web search last.
+   Without the MCP server, call `literature.LiteratureTool().search_with_status()`
+   from Python. Record which sources answered and which were down.
 3. **Compare.** For the 5 closest hits, say in one line each what they share
    with the idea and what they lack. Use the abstract, not the title alone.
 4. **Label.**

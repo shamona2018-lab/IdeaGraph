@@ -13,3 +13,11 @@ hallucination", used by `tests/test_literature_tool.py`.
 Re-record with any HTTP client and keep the query the same; the tests only
 rely on the response shape and on at least one RAG/hallucination paper being
 present.
+
+PubMed fixtures use their own query, "graph neural networks drug repurposing",
+because PubMed only indexes biomedical work:
+
+| File | Source | How it was made |
+|---|---|---|
+| `pubmed_esearch.json` | eutils.ncbi.nlm.nih.gov `esearch.fcgi?db=pubmed&retmode=json` | Written in the documented esearch JSON shape; the PMIDs are the real top 3 PubMed returned for the query on 2026-11-10 |
+| `pubmed_efetch.xml` | eutils.ncbi.nlm.nih.gov `efetch.fcgi?db=pubmed&retmode=xml` | Written in the documented PubmedArticleSet XML shape from those three real records (titles, DOIs, years, journals; abstracts shortened) |

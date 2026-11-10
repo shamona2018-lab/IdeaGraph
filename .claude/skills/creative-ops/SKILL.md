@@ -21,6 +21,11 @@ already in the map, so new ones land somewhere else.
 | `option_matrix` | Cross 2 design axes into a grid and fill the unusual cells | the two axes, the chosen cell, why it is unusual |
 | `revive` | Pick an idea that failed or stalled and say what has changed since | the old work (a real paper only), why it failed, what changed, the new attempt |
 
+`scamper`, `option_matrix` and `revive` run in the app's engine through the
+IdeaGraph MCP server (`mcp__ideagraph__creative_move`, with `move` set to the
+operator); use it so the ideas carry the same fields the app's lineage
+learning reads. Apply the other operators by following the table.
+
 The app already has analogy, TRIZ (contradiction), heretic, inversion,
 extremum, future-back and others in `novelty_swarm.SKILLS`; this skill adds
 SCAMPER, constraint inversion, option matrix and revive, and gives every
@@ -36,6 +41,6 @@ operator the same output shape.
 
 ## Rules
 - The `n` ideas must land in different map cells when the map is given.
-- `revive` cites the old work only if a search returned it; otherwise it says
+- `revive` cites the old work only if a search returned it (`search_papers`); otherwise it says
   "no source found" and is not used.
 - Each idea carries its operator and parents so lineage learning can credit them.

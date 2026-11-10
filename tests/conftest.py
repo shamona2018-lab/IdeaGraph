@@ -41,3 +41,22 @@ def _isolated_swarm_ledger(tmp_path, monkeypatch):
     # turns it on (with recorded fixtures), and never writes the real cache.
     monkeypatch.setenv("IDEAGRAPH_LIT_LIVE", "0")
     monkeypatch.setenv("IDEAGRAPH_LIT_CACHE_DIR", str(tmp_path / "lit_cache"))
+
+
+@pytest.fixture(autouse=True)
+def _pubmed_offline(monkeypatch):
+    """PubMed joined the paper sources after many tests were written; those
+    tests patch the other four adapters only. Keep PubMed off the network
+    (answers 'network error') unless a test patches it itself."""
+    try:
+        from tools import pubmed as _pm
+    except Exception:
+        yield
+        return
+
+    def _no_network(*a, **k):
+        raise ConnectionError("network disabled in tests")
+    _pm.clear_cache()
+    monkeypatch.setattr(_pm._SESSION, "get", _no_network)
+    yield
+    _pm.clear_cache()

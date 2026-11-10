@@ -60,6 +60,14 @@ streamlit run app.py                 # → http://localhost:8510
 python main.py --topic "few-shot learning for medical NLP" --budget 0.10 --iterations 3
 ```
 
+## Use it inside Claude, Cursor or VS Code (MCP)
+
+`python mcp_server.py` runs IdeaGraph as an MCP server with five tools:
+`generate_ideas`, `check_novelty`, `search_papers`, `find_gaps` and
+`creative_move`. Claude Code picks it up from `.mcp.json`, and the skills in
+`.claude/skills/` (`/ideate`, `/novelty-check`, `/gap-mine`, `/creative-ops`)
+call it. Setup for Claude Desktop and Cursor: [docs/MCP.md](docs/MCP.md).
+
 ## Architecture
 
 ```

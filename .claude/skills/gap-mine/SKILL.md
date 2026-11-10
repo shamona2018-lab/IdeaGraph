@@ -12,8 +12,12 @@ A topic, and either a list of papers (title, abstract, year, url) or permission
 to search for 20–40 of them with the literature tool.
 
 ## Steps
-1. **Collect papers.** Prefer recent (last 5 years) plus the 5 most cited.
-   Keep the source and URL of each.
+1. **Collect papers.** Call `find_gaps` on the IdeaGraph MCP server
+   (`mcp__ideagraph__find_gaps`) for a first pass: it searches five paper
+   databases and returns contradiction and empty-cell gaps with their papers.
+   Then widen with `search_papers` (2–3 more queries) or a literature connector.
+   Prefer recent (last 5 years) plus the 5 most cited. Keep the source and URL
+   of each.
 2. **Extract claims.** For each abstract, 1–3 claims in the form
    *subject → effect → object, under condition* (e.g. "data augmentation →
    improves → F1, in low-resource clinical NER"). Keep the paper id on each.
