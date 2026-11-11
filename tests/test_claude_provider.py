@@ -34,9 +34,13 @@ class TestClaudeClientConfig:
         c = ClaudeClient(api_key="k", base_url="https://aiprimetech.io/")
         assert c.base_url == "https://aiprimetech.io"
 
-    def test_default_base_url_is_aiprimetech(self):
-        # Matches ChatApp PhD project default
+    def test_default_base_url_is_direct_anthropic(self):
+        # The key goes to Anthropic unless a proxy is named explicitly.
         c = ClaudeClient(api_key="k")
+        assert c.base_url == "https://api.anthropic.com"
+
+    def test_can_still_use_aiprimetech_proxy(self):
+        c = ClaudeClient(api_key="k", base_url="https://aiprimetech.io")
         assert c.base_url == "https://aiprimetech.io"
 
     def test_can_override_to_direct_anthropic(self):

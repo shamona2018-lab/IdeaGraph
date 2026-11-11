@@ -426,7 +426,7 @@ def _classify_api_error(err: str) -> str:
             "provider in Admin → 🔌 LLM Provider."
         )
 
-    # ── Upstream / proxy errors (aiprimetech proxy is known-flaky) ────────
+    # ── Upstream / proxy errors ───────────────────────────────────────────
     if (
         "502" in e or "503" in e or "504" in e
         or "bad gateway" in e or "gateway timeout" in e
@@ -435,7 +435,8 @@ def _classify_api_error(err: str) -> str:
         return (
             "🌐 Upstream provider returned a transient error. Retry in "
             "~10s. If it persists, switch providers (Admin → 🔌 LLM "
-            "Provider) — the aiprimetech.io proxy is known to be flaky."
+            "Provider). If ANTHROPIC_BASE_URL points at a proxy, try "
+            "https://api.anthropic.com."
         )
 
     # ── Context length exceeded ────────────────────────────────────────────

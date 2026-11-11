@@ -37,9 +37,10 @@ import requests
 
 
 ANTHROPIC_VERSION = "2023-06-01"
-# aiprimetech.io is the proxy used by ChatApp (PhD thesis project).
-# It accepts the same Anthropic API contract — Bearer auth + /v1/messages.
-DEFAULT_BASE_URL = "https://aiprimetech.io"
+# Direct to Anthropic by default. A proxy that speaks the same API (such as
+# https://aiprimetech.io, Bearer auth + /v1/messages) is used only when
+# ANTHROPIC_BASE_URL names it explicitly.
+DEFAULT_BASE_URL = "https://api.anthropic.com"
 PROMPT_CACHING_BETA = "prompt-caching-2024-07-31"
 
 # Models that reject the `temperature` parameter with a 400 ("temperature is
@@ -806,7 +807,7 @@ def get_claude_client(reload: bool = False) -> Optional[Any]:
                     or os.getenv("ANTHROPIC_AUTH_TOKEN")
                     or ""
                 )
-                base_url = os.getenv("ANTHROPIC_BASE_URL", DEFAULT_BASE_URL).strip()
+                base_url = (os.getenv("ANTHROPIC_BASE_URL") or "").strip() or DEFAULT_BASE_URL
                 if cfg and not api_key:
                     api_key = getattr(cfg, "ANTHROPIC_API_KEY", "") or ""
                 model = (getattr(cfg, "MODEL", "claude-sonnet-4-6")
