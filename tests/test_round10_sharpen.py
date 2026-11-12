@@ -190,7 +190,7 @@ def test_presets_turn_it_on_and_the_estimate_counts_it():
     import novelty_swarm_ui as ui
     for p in ("quick", "balanced", "deep"):
         cfg = ui.config_for(p)
-        assert cfg.novelty_queries == 3 and cfg.sharpen_top_k > 0
+        assert cfg.novelty_queries == 3 and (cfg.sharpen_top_k > 0) == (p != "quick")
     on = ui.config_for("balanced")
     off = ui.config_for("balanced", {"sharpen_top_k": 0})
     assert ui.estimate_calls(on) - ui.estimate_calls(off) == 3 * on.sharpen_top_k
@@ -246,3 +246,33 @@ def test_label_bench_counts_with_a_fake_tool():
     assert r["one_search"] == "new" and r["three_searches"] == "known"
     assert out["caught_1"] == 0 and out["caught_3"] == 1 and out["target_found_3"] == 1
     assert len(lb.PROBES) >= 12
+
+
+def test_queries_skip_method_words_and_run_side_by_side():
+    import threading
+    import time
+    idea = {"title": "Lactate sweat patch for sepsis wards",
+            "mechanism": "Provenance ablation of lactate electrode readings streamed to nurses",
+            "hypothesis": "Falsification: alerts arrive two hours before qSOFA in emergency patients"}
+    qs = idea_cards.idea_queries(idea, 3)
+    joined = " ".join(qs).lower()
+    assert "provenance" not in joined and "ablation" not in joined and "falsification" not in joined
+
+    class _Slow:
+        def __init__(self):
+            self.active = 0
+            self.peak = 0
+            self.lock = threading.Lock()
+
+        def search_with_status(self, q, limit=5, agent="", purpose=""):
+            with self.lock:
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+            time.sleep(0.2)
+            with self.lock:
+                self.active -= 1
+            return [], {"via": "live", "answered": ["arxiv"]}
+    t = _Slow()
+    t0 = time.time()
+    idea_cards.search_idea(t, idea, 3)
+    assert t.peak == len(qs) == 3 and time.time() - t0 < 0.5

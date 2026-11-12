@@ -95,7 +95,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "prior_art": False, "crossover_pairs": 1, "evidence": True,
         "lit_tool": True, "lit_scouts": False, "lit_prior_work_k": 6,
         "novelty_label_k": 6, "routes_top_k": 3,
-        "novelty_queries": 3, "sharpen_top_k": 2,
+        "novelty_queries": 3, "sharpen_top_k": 0,   # Quick promises ideas in about a minute
     },
     "balanced": {
         "label": "⚖️ Balanced",

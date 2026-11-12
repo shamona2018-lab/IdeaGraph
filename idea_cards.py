@@ -120,13 +120,20 @@ def is_checked(papers: List[Dict[str, Any]], status: Optional[Dict[str, Any]]) -
 _QSTOP = {"the", "a", "an", "of", "and", "or", "to", "in", "on", "for", "by", "with", "from", "that",
           "this", "is", "are", "be", "it", "its", "as", "at", "into", "than", "then", "will", "can",
           "we", "our", "their", "they", "which", "when", "how", "use", "using", "uses", "used"}
+# Research-method words describe how an idea is tested, not what it is about.
+# They pull in unrelated methods papers and read as jargon in the search log.
+_QMETHOD = {"provenance", "ablation", "ablations", "falsification", "falsify", "falsified", "baseline",
+            "baselines", "hypothesis", "hypothesise", "hypothesize", "novel", "novelty", "mechanism",
+            "mechanisms", "experiment", "experiments", "pilot", "study", "approach", "framework",
+            "method", "methods", "results", "result", "significant", "significantly", "measure",
+            "measured", "outcome", "outcomes", "propose", "proposed", "test", "tested", "testing"}
 
 
 def _content_words(text: Any, n: int) -> str:
     words = re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", re.sub(r"\[[^\]]*\]", " ", str(text or "")))
     out: List[str] = []
     for w in words:
-        if w.lower() in _QSTOP or w.lower() in (x.lower() for x in out):
+        if w.lower() in _QSTOP or w.lower() in _QMETHOD or w.lower() in (x.lower() for x in out):
             continue
         out.append(w)
         if len(out) >= n:
@@ -167,11 +174,24 @@ def search_idea(tool: Any, idea: Dict[str, Any], n: int = 3, limit: int = 5,
     answered: List[str] = []
     vias: List[str] = []
     queries = idea_queries(idea, n)
-    for q in queries:
+
+    def _one(q: str):
         try:
-            papers, st = tool.search_with_status(q, limit=limit, agent=agent, purpose="novelty label")
+            return tool.search_with_status(q, limit=limit, agent=agent, purpose="novelty label")
         except Exception:  # noqa: BLE001
+            return None
+    # The queries run side by side: each waits up to the literature deadline,
+    # so three in a row would triple the wait (round ten, measured on a PC).
+    if len(queries) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=len(queries)) as ex:
+            answers = list(ex.map(_one, queries))
+    else:
+        answers = [_one(q) for q in queries]
+    for res in answers:
+        if not res:
             continue
+        papers, st = res
         vias.append(str(st.get("via") or "none"))
         for s in st.get("answered") or []:
             if s not in answered:
