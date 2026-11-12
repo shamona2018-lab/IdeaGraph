@@ -599,27 +599,44 @@ def generate_prior_art_report(
     return report
 
 
-def _run_sources(runnable, query: str, limit: int):
-    """[(src, hits | exception)] in input order. Never raises."""
+class SourceTooSlow(TimeoutError):
+    """A paper source gave no answer within the search's deadline."""
+
+
+def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] = None):
+    """[(src, hits | exception)] in input order. Never raises.
+
+    With `deadline_s`, the search waits at most that long in total: a
+    source still working then is reported as SourceTooSlow and left to
+    finish in the background, so one slow or rate-limited source can't hold
+    up every other answer."""
     if not runnable:
         return []
-    if len(runnable) == 1:
+    if len(runnable) == 1 and not deadline_s:
         src, fn = runnable[0]
         try:
             return [(src, fn(query, limit))]
         except Exception as e:
             return [(src, e)]
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=len(runnable),
-                            thread_name_prefix="prior-art") as pool:
+    from concurrent.futures import ThreadPoolExecutor, wait
+    pool = ThreadPoolExecutor(max_workers=len(runnable), thread_name_prefix="prior-art")
+    try:
         futs = [(src, pool.submit(fn, query, limit)) for src, fn in runnable]
+        if deadline_s:
+            wait([f for _, f in futs], timeout=max(0.1, float(deadline_s)))
         out = []
         for src, fut in futs:
+            if deadline_s and not fut.done():
+                out.append((src, SourceTooSlow(f"no answer within {float(deadline_s):g}s")))
+                continue
             try:
                 out.append((src, fut.result()))
             except Exception as e:  # adapters already swallow most errors
                 out.append((src, e))
         return out
+    finally:
+        # Don't wait for a source that ran past the deadline.
+        pool.shutdown(wait=not deadline_s, cancel_futures=bool(deadline_s))
 
 
 def source_status() -> Dict[str, Dict[str, Any]]:

@@ -68,6 +68,17 @@ _RATE_LOCK = threading.Lock()
 _LAST_REQUEST_TIME: float = 0.0
 _MIN_GAP = 0.5 if _HAS_API_KEY else 1.2  # seconds between requests
 
+# After a 429 that survived its retry, every call answers "rate-limited" at
+# once for this long instead of queueing behind the semaphore and sleeping
+# again. Without it one swarm run, with dozens of searches, spent minutes
+# here: each search waited 5-7 s for an answer that was always a 429.
+_RL_COOLDOWN_S = float(os.getenv("SEMANTIC_SCHOLAR_RL_COOLDOWN_S", "60") or 60)
+_RL_UNTIL: float = 0.0
+
+
+def _rate_limited_now() -> bool:
+    return time.time() < _RL_UNTIL
+
 # ── Response cache (true LRU via OrderedDict) ────────────────────────────────
 # Previously a plain dict — evicted FIFO (insertion order) instead of LRU,
 # so frequently-accessed entries got evicted just like stale ones. Now uses
@@ -83,9 +94,12 @@ def _cache_key(url: str, params: Dict[str, Any]) -> str:
 
 
 def clear_cache() -> None:
-    """Clear the Semantic Scholar response cache between pipeline runs."""
+    """Clear the Semantic Scholar response cache (and the rate-limit pause)
+    between pipeline runs."""
+    global _RL_UNTIL
     with _CACHE_LOCK:
         _CACHE.clear()
+    _RL_UNTIL = 0.0
 
 
 def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
@@ -99,7 +113,7 @@ def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
     - While the breaker is open, returns None immediately.
     Every None return records why via `last_error()` (same thread).
     """
-    global _LAST_REQUEST_TIME
+    global _LAST_REQUEST_TIME, _RL_UNTIL
     _clear_last_error()
 
     ck = _cache_key(url, params)
@@ -107,6 +121,15 @@ def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
         if ck in _CACHE:
             _CACHE.move_to_end(ck)  # mark as recently used (LRU)
             return _CACHE[ck]
+
+    def _rate_limited() -> None:
+        _set_last_error("rate_limited", 429,
+                        "Semantic Scholar rate-limit hit. Set "
+                        "SEMANTIC_SCHOLAR_API_KEY in .env or wait a minute.")
+
+    if _rate_limited_now():
+        _rate_limited()
+        return None
 
     if not _BREAKER.allow():
         _set_last_error("circuit_open", None, _BREAKER.skip_message())
@@ -118,6 +141,9 @@ def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
 
     attempts = 1 if _BREAKER.has_recent_failure() else 2
     with _API_SEMAPHORE:
+        if _rate_limited_now():      # set while this call waited its turn
+            _rate_limited()
+            return None
         # Enforce minimum inter-request gap
         with _RATE_LOCK:
             now = time.time()
@@ -167,9 +193,8 @@ def _get(url: str, params: Dict[str, Any], api_key: str) -> Optional[Dict]:
                 if not last:
                     time.sleep(5)  # wait 5 s then try once more
                     continue
-                _set_last_error("rate_limited", 429,
-                                "Semantic Scholar rate-limit hit. Set "
-                                "SEMANTIC_SCHOLAR_API_KEY in .env or wait a minute.")
+                _RL_UNTIL = time.time() + _RL_COOLDOWN_S
+                _rate_limited()
                 return None
             _set_last_error("http", status, f"Semantic Scholar returned HTTP {status}")
             return None

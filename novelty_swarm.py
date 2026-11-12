@@ -125,7 +125,7 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
     SwarmSkill("analogy", "Analogy bridge", "🌉", "analogy_ideation", "analogy_batch", "M",
                "transplants a working mechanism from a far domain"),
     SwarmSkill("heretic", "Heretic", "🪖", "heretic_ideation", "generate_heretic_batch", "H",
-               "targets a belief the field treats as settled and designs its falsification"),
+               "targets a belief the field treats as settled and designs the test that could prove it wrong"),
     SwarmSkill("inversion", "Inversion", "🔄", "inversion_ideation", "inversion_batch", "I",
                "starts from a surprising answer and derives the question that would produce it"),
     SwarmSkill("extremum", "Extremum", "🚀", "extremum_ideation", "extremum_batch", "T",
@@ -1588,7 +1588,7 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
         bits.append(f"Produced by the {skill.label} agent, which {skill.operator}.")
     elif cand.skill == CROSSOVER_SKILL_ID and cand.parents:
         bits.append(
-            "Cross-bred from two top ideas that came from different operators: "
+            "Combined from two top ideas that came from different agents: "
             + " × ".join(cand.parents[:2]) + "."
         )
     if critique is not None:
@@ -2096,7 +2096,7 @@ def run_swarm(
                         break
                 if len(pairs) >= cfg.crossover_pairs:
                     break
-            emit("crossover", f"Cross-breeding {len(pairs)} pair(s) of top ideas from different skills")
+            emit("crossover", f"Combining {len(pairs)} pair(s) of top ideas from different agents")
             for a, b in pairs:
                 try:
                     child = _crossover(a.idea, b.idea, claude_client=client, rng=rng)
@@ -2117,7 +2117,7 @@ def run_swarm(
                 # Children go through exactly the same checks as scouted ideas.
                 offset = len(all_cands)
                 all_cands.extend(children)
-                _score_batch(children, "Cross-breeds")
+                _score_batch(children, "Combined ideas")
                 if cfg.critic:
                     _run_critic(children, offset)
                 if cfg.prior_art:
@@ -2245,7 +2245,7 @@ def run_swarm(
                 survivors.append(c)
                 surv_vecs.append(v)
         if len(survivors) < len(kept):
-            emit("dedupe", f"Folded {len(kept) - len(survivors)} cross-breed(s) or revision(s) "
+            emit("dedupe", f"Folded {len(kept) - len(survivors)} combined idea(s) or revision(s) "
                            "that converged on another idea")
         kept = survivors
 

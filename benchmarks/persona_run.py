@@ -107,6 +107,23 @@ def jargon_hits(text: str) -> Dict[str, int]:
     return out
 
 
+_LATIN_WORD = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])")
+
+
+def english_lines(text: str, labels: List[str] = ()) -> List[str]:
+    """Lines an Arabic reader would meet in English: four or more English
+    words and no Arabic letter. Idea prose and paper titles are stripped
+    before this is called, so what is left is the app's own wording."""
+    out: List[str] = []
+    for line in list(re.split(r"[\n]+", text)) + list(labels):
+        line = re.sub(r"`[^`]*`|https?://\S+|\.env|API|[A-Z]{2,}", " ", line).strip()
+        if not line or ARABIC.search(line):
+            continue
+        if len(_LATIN_WORD.findall(line)) >= 4:
+            out.append(re.sub(r"\s+", " ", line)[:120])
+    return out
+
+
 def _labels(at) -> List[str]:
     labels = []
     for kind in ("button", "selectbox", "radio", "toggle", "checkbox", "text_input", "text_area",
@@ -138,21 +155,23 @@ def _force_demo() -> None:
     novelty_swarm._resolve_client = lambda c: None if c is novelty_swarm._AUTOLOAD else c
 
 
-def run_persona(p: Persona) -> Dict[str, Any]:
+def run_persona(p: Persona, pick_lang: bool = False) -> Dict[str, Any]:
     """Run one persona; module state it patches (database path, provider
-    lookup) is restored afterwards so callers such as tests are unaffected."""
+    lookup) is restored afterwards so callers such as tests are unaffected.
+    pick_lang=True switches the app to the persona's language first (the
+    scored run leaves it on English, as earlier rounds measured it)."""
     import db as _db
     import novelty_swarm
     saved = (_db._DB_DIR, _db._DB_PATH, novelty_swarm._resolve_client)
     try:
-        return _run_persona(p)
+        return _run_persona(p, pick_lang)
     finally:
         _db._DB_DIR, _db._DB_PATH, novelty_swarm._resolve_client = saved
         if hasattr(_db._conn_local, "wrapped"):
             del _db._conn_local.wrapped
 
 
-def _run_persona(p: Persona) -> Dict[str, Any]:
+def _run_persona(p: Persona, pick_lang: bool = False) -> Dict[str, Any]:
     from streamlit.testing.v1 import AppTest
     _force_demo()
     uid = _setup_db()
@@ -160,6 +179,10 @@ def _run_persona(p: Persona) -> Dict[str, Any]:
     at.session_state["logged_in"] = True
     at.session_state["user_id"] = uid
     at.session_state["username"] = "persona"
+    if pick_lang and p.lang != "en":
+        # The persona picks its language first, as a newcomer would.
+        from i18n import LANG_KEY
+        at.session_state[LANG_KEY] = p.lang
     at.run()
     first_errors = [str(e.value) for e in at.exception]
     topic_boxes = [w for w in list(at.text_input) + list(at.text_area)
@@ -228,6 +251,8 @@ def _run_persona(p: Persona) -> Dict[str, Any]:
         "needs": list(p.needs),
         "needs_met": met,
         "needs_score": round(len(met) / len(p.needs), 2),
+        "english_lines_first_screen": english_lines(first_text, first_labels),
+        "english_lines": english_lines(text, labels),
         "errors": errors[:5],
     }
 
@@ -255,10 +280,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--out", default="")
     ap.add_argument("--json", default="")
     ap.add_argument("--only", default="", help="comma list of persona keys")
+    ap.add_argument("--arabic", action="store_true",
+                    help="also run the Arabic persona with the app switched to Arabic and list "
+                         "the English lines still on screen")
     a = ap.parse_args(argv)
     keys = {k for k in a.only.split(",") if k}
     rows = [run_persona(p) for p in PERSONAS if not keys or p.key in keys]
     md = to_markdown(rows)
+    if a.arabic:
+        ar = run_persona(next(p for p in PERSONAS if p.lang == "ar"), pick_lang=True)
+        rows.append({**ar, "persona": "ar_student_in_arabic"})
+        md += ("\n\nArabic persona with the app in Arabic: "
+               f"{len(ar['english_lines_first_screen'])} English line(s) on the first screen, "
+               f"{len(ar['english_lines'])} after the ideas arrive, {ar['ideas_shown']} ideas, "
+               f"errors: {len(ar['errors'])}.\n"
+               + "\n".join(f"- {x}" for x in ar["english_lines"][:40]))
     print(md)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as fh:
