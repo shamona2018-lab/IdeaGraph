@@ -375,3 +375,131 @@ def one_line_why(cand: Dict[str, Any]) -> str:
         move = m.group(1)
         return first_sentence(f"It {move}.")
     return first_sentence(why)
+
+
+# ── sharpen past the closest paper (round ten) ───────────────────────────────
+# Round five's live check found 14 of the top 16 ideas Known or Adjacent: the
+# agents write good ideas that sit next to a paper they never saw. The label
+# check already knows that paper. Sharpening shows it to one rewrite call and
+# asks for the smallest change that makes the idea clearly different from it,
+# then searches the rewrite again (three ways) and labels it again. The rewrite
+# is only kept when the fresh check says it moved away from the literature
+# (see sharpen_gain); the caller also re-judges it, so a vaguer idea that
+# escapes the search by saying less does not replace a sharper one.
+
+SHARPEN_FIELDS = ("title", "hypothesis", "mechanism", "method", "falsification_criterion")
+SHARPEN_MIN_DROP = 0.05      # same label: the nearest paper must get at least this much further away
+_LABEL_RANK = {"known": 0, "adjacent": 1, "new": 2}
+
+_SHARPEN_SYSTEM = (
+    "You improve research ideas that turned out to be close to published work. You see the idea and "
+    "the papers a search found next to it. You keep the idea's goal and its topic, and you make the "
+    "smallest change that makes it clearly different from the closest paper: a different mechanism, "
+    "a different problem or population, a different kind of data, or a test the paper never ran. "
+    "The result must stay concrete and testable; never make it vaguer to avoid the papers. "
+    "Plain language. Reply with JSON only."
+)
+
+
+def _sharpen_prompt(idea: Dict[str, Any], papers: List[Dict[str, Any]], label: str, topic: str) -> str:
+    plist = "\n".join(
+        f"[P{i}] {p.get('title', '')}" + (f" ({p['year']})" if p.get("year") else "")
+        + (f"\n     {str(p.get('abstract') or '')[:500]}" if p.get("abstract") else "")
+        for i, p in enumerate(papers, 1))
+    fields = "\n".join(f"{k.replace('_', ' ').capitalize()}: {str(idea.get(k) or '')[:700]}"
+                       for k in SHARPEN_FIELDS if idea.get(k))
+    return (
+        f"Topic: {topic}\n\n"
+        f"Idea (a novelty check labelled it {label.upper()}):\n{fields}\n\n"
+        f"Papers a literature search returned next to this idea, closest first:\n{plist}\n\n"
+        "Rewrite the idea so it is clearly different from the closest paper while still answering the "
+        "same goal on the same topic. Change what is needed (mechanism, problem, data or test) and keep "
+        "the rest. Every field must stay specific: name the variable, the data and the expected result. "
+        "Then write one plain sentence (at most 25 words) saying what is now different from the "
+        "closest paper, naming it by [P#] only.\n\n"
+        'Return JSON: {"title": "<new title>", "hypothesis": "<testable hypothesis>", '
+        '"mechanism": "<why it should work>", "method": "<what you would do>", '
+        '"falsification_criterion": "<the result that would prove it wrong>", '
+        '"closest": "<P1, P2 ... the paper you moved away from>", '
+        '"difference": "<one plain sentence, at most 25 words>"}'
+    )
+
+
+def sharpen_idea(idea: Dict[str, Any], novelty: Dict[str, Any], papers: List[Dict[str, Any]],
+                 topic: str, client: Any, model_override: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """A rewrite of a Known or Adjacent idea that moves away from its closest
+    paper, or None (no model, nothing to move away from, unusable answer).
+
+    The returned idea is a copy of `idea` with the rewritten fields and
+    idea["sharpened"] = {"from_label", "from_title", "away_from", "difference"}.
+    It has not been checked yet: run search_idea + check_novelty on it and keep
+    it only when sharpen_gain(old_label, new_label) is true."""
+    label = label_key(novelty)
+    shown = [p for p in papers or [] if p.get("via") != "offline_index"][:3]
+    if label not in ("known", "adjacent") or not shown or client is None:
+        return None
+    if not getattr(client, "is_configured", True):
+        return None
+    try:
+        kw: Dict[str, Any] = dict(max_tokens=900, temperature=0.6, json_mode=True)
+        if model_override:
+            kw["model_override"] = model_override
+        resp = client.call(system=_SHARPEN_SYSTEM, user=_sharpen_prompt(idea, shown, label, topic), **kw)
+    except Exception:  # noqa: BLE001
+        return None
+    obj = _parse_json(getattr(resp, "text", "") or "") if getattr(resp, "success", False) else None
+    if not obj:
+        return None
+    new = dict(idea)
+    changed = 0
+    for k in SHARPEN_FIELDS:
+        v = re.sub(r"\s+", " ", str(obj.get(k) or "")).strip()
+        if k in ("title", "hypothesis", "method") and len(v.split()) < 3:
+            return None                     # a rewrite that drops a core field is not an idea
+        if v:
+            new[k] = v[:1200]
+            changed += int(v != str(idea.get(k) or "").strip())
+    if not changed:
+        return None
+    away = shown[0]
+    m = re.search(r"P(\d+)", str(obj.get("closest") or ""))
+    if m and 1 <= int(m.group(1)) <= len(shown):
+        away = shown[int(m.group(1)) - 1]
+
+    def _sub(mm: re.Match) -> str:
+        k = int(mm.group(1))
+        return f"“{shown[k - 1]['title']}”" if 1 <= k <= len(shown) else ""
+    diff = first_sentence(re.sub(r"\[?P(\d+)\]?", _sub, str(obj.get("difference") or "")))
+    new["sharpened"] = {"from_label": label, "from_title": str(idea.get("title") or ""),
+                        "away_from": _cite(away), "difference": diff}
+    return new
+
+
+def sharpen_gain(old: Dict[str, Any], new: Dict[str, Any]) -> bool:
+    """True when a fresh check of the rewrite is further from the literature:
+    a better label (Known → Adjacent → New), or the same label with the
+    nearest paper at least SHARPEN_MIN_DROP less similar. An Unchecked
+    re-check never counts: a dead search is not evidence of novelty."""
+    a, b = label_key(old), label_key(new)
+    if a not in _LABEL_RANK or b not in _LABEL_RANK:
+        return False
+    if _LABEL_RANK[b] != _LABEL_RANK[a]:
+        return _LABEL_RANK[b] > _LABEL_RANK[a]
+    sa, sb = old.get("max_similarity"), new.get("max_similarity")
+    if isinstance(sa, (int, float)) and isinstance(sb, (int, float)):
+        return float(sb) <= float(sa) - SHARPEN_MIN_DROP
+    return False
+
+
+def sharpen_line(sharpened: Optional[Dict[str, Any]], lang: str = "en") -> str:
+    """One plain line for a card whose idea was sharpened."""
+    if not isinstance(sharpened, dict) or not sharpened:
+        return ""
+    title = str((sharpened.get("away_from") or {}).get("title") or "").strip()
+    diff = str(sharpened.get("difference") or "").strip()
+    try:
+        from i18n import t
+        head = t("sharpened_from", lang, paper=title) if title else t("sharpened", lang)
+    except Exception:  # noqa: BLE001
+        head = f"Sharpened: moved away from “{title}”." if title else "Sharpened."
+    return f"{head} {diff}".strip()

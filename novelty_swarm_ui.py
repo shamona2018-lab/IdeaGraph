@@ -95,6 +95,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "prior_art": False, "crossover_pairs": 1, "evidence": True,
         "lit_tool": True, "lit_scouts": False, "lit_prior_work_k": 6,
         "novelty_label_k": 6, "routes_top_k": 3,
+        "novelty_queries": 3, "sharpen_top_k": 2,
     },
     "balanced": {
         "label": "⚖️ Balanced",
@@ -109,6 +110,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
         "evidence": True, "lit_tool": True,
         "novelty_label_k": 12, "routes_top_k": 5,
+        "novelty_queries": 3, "sharpen_top_k": 3,
     },
     "deep": {
         "label": "🔬 Deep",
@@ -123,6 +125,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "fence": True, "tournament_top_k": 6, "evolve_generations": 3, "evidence": True,
         "lit_tool": True, "lit_prior_work_k": 30,
         "novelty_label_k": 30, "routes_top_k": 10,
+        "novelty_queries": 3, "sharpen_top_k": 6,
     },
 }
 DEFAULT_PRESET = "balanced"
@@ -168,6 +171,9 @@ def estimate_calls(cfg: SwarmConfig) -> int:
     calls += int(getattr(cfg, "ground_top_k", 0) or 0)   # at most one grounding call each
     calls += int(getattr(cfg, "novelty_label_k", 0) or 0)  # one short label call each (cheap model)
     calls += int(getattr(cfg, "routes_top_k", 0) or 0)     # one method-routes call each
+    # Sharpening: at most one rewrite, one label and one judge call for each
+    # of the top k that came back Known or Adjacent.
+    calls += 3 * min(int(getattr(cfg, "sharpen_top_k", 0) or 0), int(getattr(cfg, "novelty_label_k", 0) or 0))
     return int(calls)
 
 
@@ -628,6 +634,11 @@ def _render_card_top(st: Any, d: Dict[str, Any], c: Dict[str, Any], i: int) -> N
     if why:
         st.markdown(f'<div style="font-size:14px;margin:2px 0 6px 0;color:#0f172a"><b>{t("why_new", L)}</b> '
                     f'{html.escape(str(why))}</div>', unsafe_allow_html=True)
+    sharp = c.get("sharpened") or idea.get("sharpened")
+    if sharp:
+        from idea_cards import sharpen_line
+        st.markdown(f'<div style="font-size:13px;margin:0 0 6px 0;color:#065f46">✂️ '
+                    f'{html.escape(sharpen_line(sharp, L))}</div>', unsafe_allow_html=True)
     summary = c.get("plain_summary") or idea.get("plain_summary")
     if summary:
         st.markdown(str(summary))
@@ -879,6 +890,14 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                  "matters, what would refute it, one-year scope, no repeated theme. In a 4-topic test "
                  "it raised judged novelty (+0.4 of 10) and won 2 of 4 topics side by side, but "
                  "testability and impact per idea dipped, so it is off by default.")
+        _sharp_on = st.toggle(
+            "Sharpen ideas that sit next to a paper", value=int(base.get("sharpen_top_k", 0) or 0) > 0,
+            key=k("_swarm_sharpen"),
+            help="When a top idea comes back Known or Adjacent, one rewrite sees its closest papers and "
+                 "changes the mechanism, problem, data or test so it is clearly different. The rewrite "
+                 "is searched and labelled again and judged again; it only replaces the idea when it is "
+                 "further from the papers and scores no worse. About 3 extra AI calls per idea sharpened.")
+        overrides["sharpen_top_k"] = int(base.get("sharpen_top_k", 0) or 3) if _sharp_on else 0
         overrides["evolve_generations"] = st.slider(
             "Evolve the winner (generations)", 0, 5, int(base.get("evolve_generations", 0)),
             key=k("_swarm_evolve"),

@@ -55,6 +55,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
                           "فتحصل على أفضل الأفكار أولًا مع سبب جِدّة كل منها."},
     # cards
     "why_new": {"en": "Why this is new.", "ar": "لماذا هي جديدة."},
+    "sharpened": {"en": "Sharpened after the novelty check.", "ar": "حُسّنت بعد فحص الجدّة."},
+    "sharpened_from": {"en": "Sharpened: moved away from “{paper}”.", "ar": "حُسّنت لتبتعد عن «{paper}»."},
+    "sharpen_toggle": {"en": "Sharpen Known or Adjacent ideas past their closest paper", "ar": "حسّن الأفكار المعروفة أو القريبة لتبتعد عن أقرب ورقة"},
     "the_idea": {"en": "The idea.", "ar": "الفكرة."},
     "ways": {"en": "Ways to do it", "ar": "طرق التنفيذ"},
     "download": {"en": "📥 Download", "ar": "📥 تنزيل"},

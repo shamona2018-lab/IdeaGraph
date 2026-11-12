@@ -14,6 +14,8 @@ Tools
   check_novelty    label one idea Known / Adjacent / New / Unchecked against a
                    live paper search (arXiv, Semantic Scholar, OpenAlex,
                    Crossref, PubMed); never invents a reference
+  sharpen_idea     check an idea and, when it is Known or Adjacent, rewrite it
+                   away from its closest paper and check the rewrite again
   search_papers    the literature tool the agents use, on its own
   find_gaps        gap mining: claims in real papers that contradict each
                    other, and method × domain cells nobody has tried
@@ -161,11 +163,12 @@ def tool_check_novelty(args: Dict[str, Any]) -> Dict[str, Any]:
     desc = _text(args.get("description"), 2000)
     if not title and not desc:
         raise ValueError("title or description is required")
-    idea = {"title": title or desc[:120], "description": desc}
+    idea = {"title": title or desc[:120], "description": desc, "hypothesis": desc}
     client = _real_client() if args.get("use_model", True) else None
     tool = _lit_tool(None)
-    papers, status = tool.search_with_status(literature.idea_query(idea), limit=6,
-                                             agent="mcp", purpose="novelty check")
+    # Three searches (title, then the description's key words), merged: one
+    # title search misses papers that say the same thing in other words.
+    papers, status = idea_cards.search_idea(tool, idea, 3, limit=6, agent="mcp")
     lab = idea_cards.check_novelty(idea, papers, status, client=client, topic=_text(args.get("topic")))
     return {
         "label": lab.get("label", "unchecked").title(),
@@ -177,6 +180,48 @@ def tool_check_novelty(args: Dict[str, Any]) -> Dict[str, Any]:
                  if lab.get("label") == "unchecked" else
                  "Only papers a search returned are cited. Lexical labels are a first pass; read the closest paper."),
     }
+
+
+def tool_sharpen_idea(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Check an idea; when it is Known or Adjacent, rewrite it away from its
+    closest paper and check the rewrite. The rewrite is returned as kept only
+    when the fresh check is further from the literature."""
+    import idea_cards
+    title = _text(args.get("title"), 300)
+    desc = _text(args.get("description"), 2000)
+    if not title and not desc:
+        raise ValueError("title or description is required")
+    topic = _text(args.get("topic"))
+    idea = {"title": title or desc[:120], "hypothesis": desc, "method": _text(args.get("method"), 1500)}
+    client = _real_client()
+    tool = _lit_tool(None)
+    papers, status = idea_cards.search_idea(tool, idea, 3, limit=5, agent="mcp")
+    before = idea_cards.check_novelty(idea, papers, status, client=client, topic=topic)
+    out: Dict[str, Any] = {"before": {"label": before.get("label", "unchecked").title(), "why": before.get("why", ""),
+                                      "closest_papers": [_cite(p) for p in before.get("closest") or []]}}
+    if idea_cards.label_key(before) not in ("known", "adjacent"):
+        out.update(kept=False, note=("Unchecked: no paper source answered, so there is nothing to sharpen against."
+                                     if before.get("label") == "unchecked" else
+                                     "Already New against the papers searched; nothing to sharpen."))
+        return out
+    if client is None:
+        out.update(kept=False, note="Sharpening needs an AI provider: set IDEAGRAPH_PROVIDER and its key in .env.")
+        return out
+    new = idea_cards.sharpen_idea(idea, before, papers, topic, client)
+    if not new:
+        out.update(kept=False, note="The AI did not return a usable rewrite.")
+        return out
+    p2, s2 = idea_cards.search_idea(tool, new, 3, limit=5, agent="mcp")
+    after = idea_cards.check_novelty(new, p2, s2, client=client, topic=topic)
+    kept = idea_cards.sharpen_gain(before, after)
+    out.update(kept=kept,
+               sharpened={k: new.get(k, "") for k in idea_cards.SHARPEN_FIELDS},
+               difference=(new.get("sharpened") or {}).get("difference", ""),
+               after={"label": after.get("label", "unchecked").title(), "why": after.get("why", ""),
+                      "closest_papers": [_cite(p) for p in after.get("closest") or []]},
+               note=("The rewrite is further from the papers searched." if kept else
+                     "The rewrite was not further from the papers; keep the original or try another angle."))
+    return out
 
 
 def tool_search_papers(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -268,6 +313,19 @@ TOOLS: List[Dict[str, Any]] = [
         "annotations": {"title": "Check novelty", "readOnlyHint": True, "openWorldHint": True},
     },
     {
+        "name": "sharpen_idea",
+        "description": ("Check an idea against real papers and, when it is Known or Adjacent, rewrite it so it "
+                        "is clearly different from the closest paper, then check the rewrite. Says whether the "
+                        "rewrite is further from the literature. Needs an AI provider."),
+        "inputSchema": {"type": "object", "properties": {
+            "title": {**_STR, "description": "The idea in one line"},
+            "description": {**_STR, "description": "The hypothesis or a few sentences on the idea"},
+            "method": {**_STR, "description": "How it would be done (optional)"},
+            "topic": _STR,
+        }},
+        "annotations": {"title": "Sharpen idea", "readOnlyHint": True, "openWorldHint": True},
+    },
+    {
         "name": "search_papers",
         "description": "Search five free paper databases at once (arXiv, Semantic Scholar, OpenAlex, Crossref, PubMed), deduplicated and ranked by closeness to the query.",
         "inputSchema": {"type": "object", "required": ["query"], "properties": {
@@ -299,6 +357,7 @@ TOOLS: List[Dict[str, Any]] = [
 HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "generate_ideas": tool_generate_ideas,
     "check_novelty": tool_check_novelty,
+    "sharpen_idea": tool_sharpen_idea,
     "search_papers": tool_search_papers,
     "find_gaps": tool_find_gaps,
     "creative_move": tool_creative_move,
