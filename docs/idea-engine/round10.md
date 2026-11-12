@@ -59,7 +59,7 @@ stand-in because the Balanced first-run card now checks three ways and
 sharpens up to three ideas; the "Get my first idea" button with a real key
 uses Quick, which does the three searches but no sharpening.
 
-Tests: 2569 pass, 0 fail in the sandbox (Python 3.13); 23 new in
+Tests: 2569 pass, 0 fail in the sandbox (Python 3.13); 24 new in
 `tests/test_round10_sharpen.py`.
 
 ## Not proven, and the paid test
