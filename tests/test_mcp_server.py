@@ -57,10 +57,10 @@ def test_notifications_get_no_reply_and_ping_works():
     assert ms.handle(_rpc("ping"))["result"] == {}
 
 
-def test_tools_list_has_five_tools_with_valid_schemas():
+def test_tools_list_has_six_tools_with_valid_schemas():
     tools = ms.handle(_rpc("tools/list"))["result"]["tools"]
     names = [t["name"] for t in tools]
-    assert names == ["generate_ideas", "check_novelty", "search_papers", "find_gaps", "creative_move"]
+    assert names == ["generate_ideas", "check_novelty", "sharpen_idea", "search_papers", "find_gaps", "creative_move"]
     for t in tools:
         assert t["description"] and t["inputSchema"]["type"] == "object"
         assert set(t["inputSchema"].get("required", [])) <= set(t["inputSchema"]["properties"])
@@ -194,7 +194,7 @@ def test_server_process_speaks_mcp_over_stdio(tmp_path):
                        capture_output=True, text=True, timeout=120, cwd=str(tmp_path), env=env)
     lines = [json.loads(x) for x in p.stdout.splitlines() if x.strip()]
     assert [r["id"] for r in lines] == [1, 2], p.stderr[-2000:]
-    assert len(lines[1]["result"]["tools"]) == 5
+    assert len(lines[1]["result"]["tools"]) == 6
 
 
 def test_repo_registers_the_server_for_claude_code():
