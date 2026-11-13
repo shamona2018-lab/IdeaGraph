@@ -95,6 +95,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "prior_art": False, "crossover_pairs": 1, "evidence": True,
         "lit_tool": True, "lit_scouts": False, "lit_prior_work_k": 6,
         "novelty_label_k": 6, "routes_top_k": 3,
+        "novelty_queries": 3, "sharpen_top_k": 0,   # Quick promises ideas in about a minute
     },
     "balanced": {
         "label": "⚖️ Balanced",
@@ -109,11 +110,12 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "plan": True, "review_top_k": 3, "revise": True, "diversity_lambda": 0.75,
         "evidence": True, "lit_tool": True,
         "novelty_label_k": 12, "routes_top_k": 5,
+        "novelty_queries": 3, "sharpen_top_k": 3,
     },
     "deep": {
         "label": "🔬 Deep",
         "blurb": "Strategist and obvious-idea fence, two rounds with adaptive re-allocation, "
-                 "adversarial critic, prior-art check, 3 cross-breeds, review plus revision of the "
+                 "adversarial critic, prior-art check, 3 combined ideas, review plus revision of the "
                  "top 6, a 6-idea tournament and 3 generations of evolution for the winner. "
                  "Slow and thorough.",
         "skills": DEFAULT_SKILLS,
@@ -123,6 +125,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "fence": True, "tournament_top_k": 6, "evolve_generations": 3, "evidence": True,
         "lit_tool": True, "lit_prior_work_k": 30,
         "novelty_label_k": 30, "routes_top_k": 10,
+        "novelty_queries": 3, "sharpen_top_k": 6,
     },
 }
 DEFAULT_PRESET = "balanced"
@@ -168,6 +171,9 @@ def estimate_calls(cfg: SwarmConfig) -> int:
     calls += int(getattr(cfg, "ground_top_k", 0) or 0)   # at most one grounding call each
     calls += int(getattr(cfg, "novelty_label_k", 0) or 0)  # one short label call each (cheap model)
     calls += int(getattr(cfg, "routes_top_k", 0) or 0)     # one method-routes call each
+    # Sharpening: at most one rewrite, one label and one judge call for each
+    # of the top k that came back Known or Adjacent.
+    calls += 3 * min(int(getattr(cfg, "sharpen_top_k", 0) or 0), int(getattr(cfg, "novelty_label_k", 0) or 0))
     return int(calls)
 
 
@@ -214,6 +220,12 @@ def _tl(st: Any, key: str, **fmt: Any) -> str:
     return t(key, lang(st), **fmt)
 
 
+def _axis_label(st: Any, ax: str) -> str:
+    key = "c_" + ax
+    s = _tl(st, key)
+    return AXIS_LABELS.get(ax, ax) if s == key else s
+
+
 def _score_chip(label: str, value: float, color: str) -> str:
     return (
         f'<span style="display:inline-block;background:{color}14;border:1px solid {color}55;'
@@ -232,7 +244,7 @@ _STAGES: Tuple[Tuple[Tuple[str, ...], float, str], ...] = (
     (("fence",), 0.13, "Writing down the obvious ideas, to steer away from them"),
     (("learn", "allocate", "scout", "skill"), 0.18, "Idea agents are writing, each with a different creative move"),
     (("judge", "critic", "prior_art"), 0.55, "Scoring every idea: how new, how useful, how solid"),
-    (("dedupe", "crossover"), 0.65, "Merging look-alikes and cross-breeding the best ideas"),
+    (("dedupe", "crossover"), 0.65, "Merging look-alikes and combining the best ideas"),
     (("review", "revise"), 0.72, "A reviewer is challenging the top ideas; a reviser fixes them"),
     (("ground",), 0.80, "Checking each top idea names a baseline to beat and a way to prove it wrong"),
     (("tournament", "evolve"), 0.88, "The best ideas compete head to head"),
@@ -246,7 +258,7 @@ _VIA_LABEL = {"live": "live search", "cache": "cache", "web_search": "web search
               "offline_index": "offline index", "none": "nothing found"}
 
 
-def lit_searches_summary(d: Dict[str, Any]) -> str:
+def lit_searches_summary(d: Dict[str, Any], lang: str = "en") -> str:
     """One line on the searches the agents ran, or "" when the tool was off."""
     log = d.get("lit_searches") or []
     if not log:
@@ -259,15 +271,19 @@ def lit_searches_summary(d: Dict[str, Any]) -> str:
     extra = ""
     if summ.get("baselines_linked"):
         extra = f"; {summ['baselines_linked']} idea(s) name a real paper as the baseline to beat"
-    return f"Agents ran {len(log)} literature search(es) ({parts}){extra}."
+    from i18n import t as _t
+    if lang != "en":
+        extra = ""          # the per-source detail below stays in English
+    return _t("searches_line", lang, n=len(log), parts=parts, extra=extra)
 
 
 def _render_lit_searches(st: Any, d: Dict[str, Any]) -> None:
     line = lit_searches_summary(d)
     if not line:
         return
-    with st.expander("🔎 Searches the agents ran", expanded=False):
-        st.caption(line)
+    with st.expander(_tl(st, "searches_title"), expanded=False):
+        from i18n import lang as _lang
+        st.caption(lit_searches_summary(d, _lang(st)))
         for e in (d.get("lit_searches") or [])[:60]:
             st.markdown(f"- **{e.get('agent') or 'agent'}** ({e.get('purpose', '')}): `{e.get('query', '')}` "
                         f"→ {e.get('n', 0)} paper(s) via {_VIA_LABEL.get(e.get('via', ''), e.get('via', ''))}"
@@ -618,6 +634,11 @@ def _render_card_top(st: Any, d: Dict[str, Any], c: Dict[str, Any], i: int) -> N
     if why:
         st.markdown(f'<div style="font-size:14px;margin:2px 0 6px 0;color:#0f172a"><b>{t("why_new", L)}</b> '
                     f'{html.escape(str(why))}</div>', unsafe_allow_html=True)
+    sharp = c.get("sharpened") or idea.get("sharpened")
+    if sharp:
+        from idea_cards import sharpen_line
+        st.markdown(f'<div style="font-size:13px;margin:0 0 6px 0;color:#065f46">✂️ '
+                    f'{html.escape(sharpen_line(sharp, L))}</div>', unsafe_allow_html=True)
     summary = c.get("plain_summary") or idea.get("plain_summary")
     if summary:
         st.markdown(str(summary))
@@ -869,6 +890,14 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                  "matters, what would refute it, one-year scope, no repeated theme. In a 4-topic test "
                  "it raised judged novelty (+0.4 of 10) and won 2 of 4 topics side by side, but "
                  "testability and impact per idea dipped, so it is off by default.")
+        _sharp_on = st.toggle(
+            "Sharpen ideas that sit next to a paper", value=int(base.get("sharpen_top_k", 0) or 0) > 0,
+            key=k("_swarm_sharpen"),
+            help="When a top idea comes back Known or Adjacent, one rewrite sees its closest papers and "
+                 "changes the mechanism, problem, data or test so it is clearly different. The rewrite "
+                 "is searched and labelled again and judged again; it only replaces the idea when it is "
+                 "further from the papers and scores no worse. About 3 extra AI calls per idea sharpened.")
+        overrides["sharpen_top_k"] = int(base.get("sharpen_top_k", 0) or 3) if _sharp_on else 0
         overrides["evolve_generations"] = st.slider(
             "Evolve the winner (generations)", 0, 5, int(base.get("evolve_generations", 0)),
             key=k("_swarm_evolve"),
@@ -1219,14 +1248,14 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             _render_card_top(st, d, c, i)
             details = st.expander(_tl(st, "details"), expanded=False)
             details.__enter__()
-            chips = _score_chip("overall", comp, color)
+            chips = _score_chip(_tl(st, "c_overall"), comp, color)
             for ax in JUDGE_AXES:
                 if ax in sc:
-                    chips += _score_chip(AXIS_LABELS.get(ax, ax), float(sc[ax]), "#0ea5e9")
+                    chips += _score_chip(_axis_label(st, ax), float(sc[ax]), "#0ea5e9")
             if "prior_art" in sc:
-                chips += _score_chip("new vs papers", float(sc["prior_art"]), "#8b5cf6")
+                chips += _score_chip(_tl(st, "c_prior_art"), float(sc["prior_art"]), "#8b5cf6")
             if "beyond_obvious" in sc:
-                chips += _score_chip("beyond obvious", float(sc["beyond_obvious"]), "#ea580c")
+                chips += _score_chip(_tl(st, "c_beyond_obvious"), float(sc["beyond_obvious"]), "#ea580c")
             tr = c.get("tournament") or {}
             if tr.get("games"):
                 chips += (f'<span style="display:inline-block;background:#fef9c314;border:1px solid #ca8a0455;'
@@ -1238,38 +1267,34 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                 st.markdown(
                     f'<div style="background:#f0fdf4;border-left:4px solid #10b981;border-radius:6px;'
                     f'padding:8px 12px;font-size:13px;color:#14532d;margin:6px 0 10px 0">'
-                    f'<b>How this idea was made.</b> {html.escape(str(c["why_novel"]))}</div>',
+                    f'<b>{_tl(st, "how_made")}</b> {html.escape(str(c["why_novel"]))}</div>',
                     unsafe_allow_html=True,
                 )
             if c.get("parents"):
-                st.caption("Parents: " + " × ".join(c["parents"]))
+                st.caption(_tl(st, "parents") + " × ".join(c["parents"]))
             pw = c.get("prior_work") or []
             if pw:
                 offline = all(p_.get("via") == "offline_index" for p_ in pw)
-                with st.expander(f"🔎 Nearest real papers ({len(pw)})"
-                                 + (" · offline index" if offline else " · from a literature search"),
+                with st.expander(_tl(st, "near_real", n=len(pw))
+                                 + _tl(st, "via_offline" if offline else "via_search"),
                                  expanded=False):
-                    st.caption("Found by searching arXiv, Semantic Scholar, OpenAlex, Crossref and PubMed for this idea. "
-                               "Closest first; read the top one before investing."
-                               if not offline else
-                               "The paper APIs were unreachable, so these come from the offline index.")
+                    st.caption(_tl(st, "apis_down" if offline else "found_by"))
                     for p_ in pw:
                         name = f"[{p_.get('title', '')}]({p_['url']})" if p_.get("url") else p_.get("title", "")
                         st.markdown(f"- {name}" + (f" · {p_['year']}" if p_.get("year") else "")
                                     + (f" · {str(p_['venue'])[:60]}" if p_.get("venue") else "")
-                                    + (f" · similarity {float(p_['similarity']):.2f}"
+                                    + (f" · {_tl(st, 'similarity')} {float(p_['similarity']):.2f}"
                                        if isinstance(p_.get("similarity"), (int, float)) else ""))
             ev_papers = [] if pw else (c.get("evidence") or [])
             if ev_papers:
-                with st.expander(f"📚 Nearest papers ({len(ev_papers)}) from the offline index of "
-                                 f"{int(d.get('evidence_index_size') or 0)} papers", expanded=False):
-                    st.caption("Lexical neighbours, not a novelty verdict: the offline index is small. "
-                               "Turn on Check existing papers for a live search.")
+                with st.expander(_tl(st, "near_offline", n=len(ev_papers),
+                                     size=int(d.get('evidence_index_size') or 0)), expanded=False):
+                    st.caption(_tl(st, "lexical_note"))
                     for p_ in ev_papers:
                         name = f"[{p_['title']}]({p_['url']})" if p_.get("url") else p_["title"]
                         st.markdown(f"- {name}" + (f" · {p_['year']}" if p_.get("year") else "")
                                     + (f" · {p_['venue'][:60]}" if p_.get("venue") else "")
-                                    + f" · similarity {float(p_['similarity']):.2f}")
+                                    + f" · {_tl(st, 'similarity')} {float(p_['similarity']):.2f}")
             evo = c.get("evolution") or []
             if evo:
                 n_ok = sum(1 for e in evo if e.get("accepted"))
@@ -1279,43 +1304,43 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                         st.markdown(f"**Gen {e['generation']} · {e.get('operator','')}** · {mark}"
                                     + (f"  \n{e['title']}" if e.get("title") else "")
                                     + (f"  \n_{e['note']}_" if e.get("note") else ""))
-            for k, lbl in (("motivation", "Motivation"), ("hypothesis", "Hypothesis"),
-                           ("method", "Method"), ("expected_outcome", "Expected outcome"),
-                           ("risk_assessment", "Risks"),
-                           ("falsification_criterion", "What would prove it wrong"),
-                           ("baseline_to_beat", "Baseline to beat"),
-                           ("impact_claim", "Why it matters")):
+            for k, lbl in (("motivation", _tl(st, "f_motivation")), ("hypothesis", _tl(st, "hypothesis")),
+                           ("method", _tl(st, "f_method")), ("expected_outcome", _tl(st, "f_expected")),
+                           ("risk_assessment", _tl(st, "f_risks")),
+                           ("falsification_criterion", _tl(st, "prove_wrong")),
+                           ("baseline_to_beat", _tl(st, "baseline")),
+                           ("impact_claim", _tl(st, "why_matters"))):
                 if idea.get(k):
                     st.markdown(f"**{lbl}.** {idea[k]}")
                     bp = idea.get("baseline_paper") or {}
                     if k == "baseline_to_beat" and bp.get("title"):
                         link = f"[{bp['title']}]({bp['url']})" if bp.get("url") else bp["title"]
-                        st.caption(f"📄 Baseline paper: {link}" + (f" ({bp['year']})" if bp.get("year") else ""))
+                        st.caption(_tl(st, "baseline_paper") + link + (f" ({bp['year']})" if bp.get("year") else ""))
             rv = c.get("review") or {}
             if rv:
-                badge = {"proceed": "🟢 proceed", "revise": "🟡 revise", "stop": "🔴 stop"}.get(
-                    rv.get("verdict"), rv.get("verdict", ""))
-                with st.expander(f"Novelty review: {badge}" + (" · revised" if c.get("revised") else ""),
+                badge = (_tl(st, "v_" + str(rv.get("verdict"))) if rv.get("verdict") in ("proceed", "revise", "stop")
+                         else rv.get("verdict", ""))
+                with st.expander(_tl(st, "review_title", badge=badge) + (_tl(st, "revised") if c.get("revised") else ""),
                                  expanded=False):
                     rchips = ""
-                    for ax, lbl in (("problem_novelty", "problem novelty"), ("method_novelty", "method novelty"),
-                                    ("artifact_novelty", "artifact novelty"), ("feasibility_risk", "feasibility risk")):
+                    for ax in ("problem_novelty", "method_novelty", "artifact_novelty", "feasibility_risk"):
+                        lbl = _tl(st, "c_" + ax)
                         if ax in rv:
                             rchips += _score_chip(lbl, float(rv[ax]), "#f59e0b" if ax == "feasibility_risk" else "#6366f1")
                     if rchips:
                         st.markdown(rchips, unsafe_allow_html=True)
                     if rv.get("nearest_competitor"):
-                        st.markdown(f"**Nearest competitor.** {rv['nearest_competitor']}")
+                        st.markdown(f"**{_tl(st, 'nearest_comp')}** {rv['nearest_competitor']}")
                         ncp = rv.get("nearest_competitor_paper") or {}
                         if ncp.get("url"):
                             st.caption(f"📄 [{ncp.get('title', 'paper')}]({ncp['url']})")
                     if rv.get("strongest_contribution"):
-                        st.markdown(f"**Where the novelty lives.** {rv['strongest_contribution']}")
+                        st.markdown(f"**{_tl(st, 'novelty_lives')}** {rv['strongest_contribution']}")
                     for t in rv.get("threats") or []:
-                        st.markdown(f"- **Threat:** {t.get('threat','')}"
-                                    + (f"  \n  **Fix:** {t['fix']}" if t.get("fix") else ""))
+                        st.markdown(f"- **{_tl(st, 'threat')}** {t.get('threat','')}"
+                                    + (f"  \n  **{_tl(st, 'fix')}** {t['fix']}" if t.get("fix") else ""))
                     if c.get("revised") and idea.get("revision_note"):
-                        st.caption(f"Revision: {idea['revision_note']}")
+                        st.caption(_tl(st, "revision") + str(idea['revision_note']))
             details.__exit__(None, None, None)
             b_add, b_up, b_down = st.columns([4, 1, 1])
             # On the home screen there is no Ideas tab yet; the caller offers
@@ -1324,7 +1349,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                                           use_container_width=True):
                 ideas.append(dict(idea))
                 lineage_track(st, d, c, "keep")
-                st.success("Added. It now shows in the Ideas tab with its swarm metadata.")
+                st.success(_tl(st, "added_one"))
             if b_up.button("👍", key=f"_swarm_up_{i}", use_container_width=True, help=_tl(st, "useful")):
                 lineage_track(st, d, c, "upvote")
                 _record_feedback(st, d, idea.get("title", ""), "useful", skill=c.get("skill", ""))
@@ -1337,7 +1362,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
     a1, a2, a3, a4 = st.columns(4)
     if allow_add and a1.button(_tl(st, "add_all"), use_container_width=True, key="_swarm_add_all"):
         ideas.extend(dict(c.get("idea") or {}) for c in cands)
-        st.success(f"Added {len(cands)} idea(s) to the session.")
+        st.success(_tl(st, "added_all", n=len(cands)))
         st.rerun()
     if a2.button(_tl(st, "save_run"), use_container_width=True, key="_swarm_save"):
         try:
@@ -1509,13 +1534,13 @@ def _record_feedback(st: Any, d: Dict[str, Any], title: str, verdict: str, comme
 def _render_run_feedback(st: Any, d: Dict[str, Any]) -> None:
     with st.expander(_tl(st, "rate_run"), expanded=False):
         c1, c2 = st.columns([1, 3])
-        stars = c1.radio("Rating", options=[5, 4, 3, 2, 1], index=0, horizontal=True,
+        stars = c1.radio(_tl(st, "rating"), options=[5, 4, 3, 2, 1], index=0, horizontal=True,
                          format_func=lambda n: "⭐" * n, key="_swarm_rating")
-        note = c2.text_input("What should be better? (optional)", key="_swarm_rating_note",
-                             placeholder="e.g. ideas too similar, judge too generous, took too long")
-        if st.button("Send feedback", key="_swarm_rating_send"):
+        note = c2.text_input(_tl(st, "better_q"), key="_swarm_rating_note",
+                             placeholder=_tl(st, "better_ph"))
+        if st.button(_tl(st, "send_fb"), key="_swarm_rating_send"):
             if _record_feedback(st, d, f"{RUN_FEEDBACK_PREFIX} {d.get('topic','')}", f"rating:{stars}", note):
-                st.success("Recorded. Thank you.")
+                st.success(_tl(st, "thanks"))
 
 
 # ── First-run onboarding + "no AI provider" banner ───────────────────────────
@@ -1686,9 +1711,7 @@ def render_start_here(st: Any, *, provider_ok: bool) -> Optional[str]:
         go = st.button(
             _tr("generate", L) + ("" if provider_ok else _tr("generate_demo", L)),
             type="primary", use_container_width=True, key="_ob_go_btn",
-            help=("About a minute. Uses one run of your plan." if provider_ok else
-                  "No AI provider is connected, so a built-in stand-in model answers with placeholder "
-                  "text. Free and instant; shows exactly how it works."),
+            help=_tr("go_help", L) if provider_ok else _tr("go_help_demo", L),
         )
         if go and not str(topic or "").strip():
             st.warning(_tr("type_first", L))
@@ -1714,15 +1737,7 @@ def render_start_here(st: Any, *, provider_ok: bool) -> Optional[str]:
                 unsafe_allow_html=True,
             )
         with st.expander(_tr("more_ways", L), expanded=False):
-            st.markdown(
-                "- **Full pipeline.** The *Research topic* box in the sidebar (on a phone, tap **»** at the "
-                "top left) and **Run Automated Scientist** run the full research pipeline: literature, "
-                "gaps, ideas, reviews. A few minutes.\n"
-                "- **Deeper swarm.** After the quick run, open **Options** above the results to pick "
-                "Balanced or Deep effort.\n"
-                "- **Keep or share.** Every result can be downloaded, copied, saved to your history or "
-                "shared as a link."
-            )
+            st.markdown(_tr("more_ways_body", L))
             if st.button(_tr("hide_guide", L), key="_ob_hide"):
                 st.session_state[ONBOARD_DISMISSED_KEY] = True
                 st.rerun()

@@ -33,6 +33,9 @@ Environment:
   IDEAGRAPH_LIT_LIVE=0        never call the paper APIs (tests, air-gapped)
   IDEAGRAPH_LIT_CACHE_DIR     disk cache folder (default data/cache/literature)
   IDEAGRAPH_LIT_CACHE_TTL_H   cache lifetime in hours (default 168 = 7 days)
+  IDEAGRAPH_LIT_DEADLINE_S    longest one search waits for its slowest source
+                              (default 8; 0 = wait for all). Sources that answered
+                              in time are used; a late one is logged as failed.
 """
 from __future__ import annotations
 
@@ -56,6 +59,18 @@ CITE_MIN_TITLE_SIM = 0.7        # share of a title's words a free-text mention m
 
 def live_enabled() -> bool:
     return (os.getenv("IDEAGRAPH_LIT_LIVE", "1").strip().lower() not in ("0", "false", "no", "off"))
+
+
+DEFAULT_DEADLINE_S = 8.0         # one search waits at most this long for the slowest source
+
+
+def deadline_s() -> float:
+    """Seconds one search waits for its sources (IDEAGRAPH_LIT_DEADLINE_S;
+    0 = wait for every source, the behaviour before round nine)."""
+    try:
+        return max(0.0, float(os.getenv("IDEAGRAPH_LIT_DEADLINE_S", str(DEFAULT_DEADLINE_S))))
+    except ValueError:
+        return DEFAULT_DEADLINE_S
 
 
 def cache_dir() -> str:
@@ -146,8 +161,10 @@ class LiteratureTool:
 
     def __init__(self, client: Any = None, *, sources: Sequence[str] = DEFAULT_SOURCES,
                  per_source: int = 5, web_budget: int = DEFAULT_WEB_BUDGET,
-                 use_disk_cache: bool = True, live: Optional[bool] = None) -> None:
+                 use_disk_cache: bool = True, live: Optional[bool] = None,
+                 deadline: Optional[float] = None) -> None:
         self.client = client
+        self.deadline_s = deadline_s() if deadline is None else max(0.0, float(deadline))
         self.sources = tuple(sources)
         self.per_source = max(1, int(per_source))
         self.web_left = max(0, int(web_budget))
@@ -195,7 +212,8 @@ class LiteratureTool:
         hits: List[Any] = []
         answered: List[str] = []
         failed: Dict[str, str] = {}
-        for src, outcome in prior_art._run_sources(runnable, query, self.per_source):
+        for src, outcome in prior_art._run_sources(runnable, query, self.per_source,
+                                                   deadline_s=self.deadline_s or None):
             if isinstance(outcome, Exception):
                 failed[src] = f"{type(outcome).__name__}: {str(outcome)[:120]}"
             else:

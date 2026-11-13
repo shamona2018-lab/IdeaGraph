@@ -125,7 +125,7 @@ SKILLS: Dict[str, SwarmSkill] = {s.id: s for s in [
     SwarmSkill("analogy", "Analogy bridge", "🌉", "analogy_ideation", "analogy_batch", "M",
                "transplants a working mechanism from a far domain"),
     SwarmSkill("heretic", "Heretic", "🪖", "heretic_ideation", "generate_heretic_batch", "H",
-               "targets a belief the field treats as settled and designs its falsification"),
+               "targets a belief the field treats as settled and designs the test that could prove it wrong"),
     SwarmSkill("inversion", "Inversion", "🔄", "inversion_ideation", "inversion_batch", "I",
                "starts from a surprising answer and derives the question that would produce it"),
     SwarmSkill("extremum", "Extremum", "🚀", "extremum_ideation", "extremum_batch", "T",
@@ -227,6 +227,15 @@ class SwarmConfig:
     # get the bar the blind judges rewarded over three paid rounds. Off by
     # default until the v2p benchmark arm shows it beats v2.
     quality_bar: bool = False
+    # Round ten. novelty_queries: searches per labelled idea (title, mechanism,
+    # hypothesis; merged), as the arena's finalists have had since round eight.
+    # sharpen_top_k: the top k labelled ideas that came back Known or Adjacent
+    # get one rewrite that sees their closest papers; the rewrite is searched
+    # and labelled again, re-judged, and kept only when it is further from the
+    # literature and scores no worse (idea_cards.sharpen_idea / sharpen_gain).
+    novelty_queries: int = 1
+    sharpen_top_k: int = 0
+    sharpen_max_quality_drop: float = 0.05
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -255,6 +264,7 @@ class SwarmCandidate:
     why_new: str = ""                    # one plain line for the card
     routes: List[Dict[str, str]] = field(default_factory=list)   # method routes (idea_cards.design_routes)
     plain_summary: str = ""
+    sharpened: Dict[str, Any] = field(default_factory=dict)      # set when a sharpened rewrite was kept
 
     @property
     def title(self) -> str:
@@ -298,6 +308,7 @@ class SwarmResult:
     literature_source: str = ""          # "web_search" | "paper_search" | ""
     pruned: List[SwarmCandidate] = field(default_factory=list)       # failed the grounding gate
     lit_searches: List[Dict[str, Any]] = field(default_factory=list) # every search an agent ran
+    sharpen: Dict[str, int] = field(default_factory=dict)           # round ten: {"tried", "kept"}
     lit_summary: Dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -326,6 +337,7 @@ class SwarmResult:
             "pruned": [c.to_dict() for c in self.pruned],
             "lit_searches": list(self.lit_searches),
             "lit_summary": dict(self.lit_summary),
+            "sharpen": dict(self.sharpen),
         }
 
 
@@ -1588,7 +1600,7 @@ def _why_novel(cand: SwarmCandidate, critique: Optional[Any], prior: Optional[Di
         bits.append(f"Produced by the {skill.label} agent, which {skill.operator}.")
     elif cand.skill == CROSSOVER_SKILL_ID and cand.parents:
         bits.append(
-            "Cross-bred from two top ideas that came from different operators: "
+            "Combined from two top ideas that came from different agents: "
             + " × ".join(cand.parents[:2]) + "."
         )
     if critique is not None:
@@ -2096,7 +2108,7 @@ def run_swarm(
                         break
                 if len(pairs) >= cfg.crossover_pairs:
                     break
-            emit("crossover", f"Cross-breeding {len(pairs)} pair(s) of top ideas from different skills")
+            emit("crossover", f"Combining {len(pairs)} pair(s) of top ideas from different agents")
             for a, b in pairs:
                 try:
                     child = _crossover(a.idea, b.idea, claude_client=client, rng=rng)
@@ -2117,7 +2129,7 @@ def run_swarm(
                 # Children go through exactly the same checks as scouted ideas.
                 offset = len(all_cands)
                 all_cands.extend(children)
-                _score_batch(children, "Cross-breeds")
+                _score_batch(children, "Combined ideas")
                 if cfg.critic:
                     _run_critic(children, offset)
                 if cfg.prior_art:
@@ -2245,7 +2257,7 @@ def run_swarm(
                 survivors.append(c)
                 surv_vecs.append(v)
         if len(survivors) < len(kept):
-            emit("dedupe", f"Folded {len(kept) - len(survivors)} cross-breed(s) or revision(s) "
+            emit("dedupe", f"Folded {len(kept) - len(survivors)} combined idea(s) or revision(s) "
                            "that converged on another idea")
         kept = survivors
 
@@ -2430,6 +2442,97 @@ def run_swarm(
                            f"{result.lit_summary['ideas_with_prior_work']} idea(s) cite a nearest paper, "
                            f"{linked} name a real paper as the baseline to beat")
 
+    # ── Round ten helpers: several searches per idea, sharpening ────────
+    def _search_many(idea: Dict[str, Any], papers: List[Dict[str, Any]],
+                     status: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        """idea_cards.search_idea merged with the papers already found."""
+        import idea_cards
+        more, st2 = idea_cards.search_idea(lit_tool, idea, max(1, int(cfg.novelty_queries or 1)),
+                                           limit=5, agent="novelty-check")
+        seen: Dict[str, Dict[str, Any]] = {}
+        for p in list(more) + list(papers or []):
+            key = str(p.get("title") or "").strip().lower()
+            if key and (key not in seen or float(p.get("similarity") or 0) > float(seen[key].get("similarity") or 0)):
+                seen[key] = p
+        merged = sorted(seen.values(), key=lambda p: float(p.get("similarity") or 0), reverse=True)[:5]
+        st = dict(st2)
+        ans = list(st2.get("answered") or [])
+        for s_ in (status or {}).get("answered") or []:
+            if s_ not in ans:
+                ans.append(s_)
+        if ans:
+            st["answered"] = ans
+        return merged, st
+
+    def _sharpen(labelled: List[SwarmCandidate], k: int, card_kw: Dict[str, Any]) -> None:
+        """Rewrite the top k Known / Adjacent ideas away from their closest
+        paper; keep a rewrite only when a fresh check says it moved away and
+        the judge scores it no worse (cfg.sharpen_max_quality_drop)."""
+        import idea_cards
+        if lit_tool is None:
+            return
+        todo = [c for c in labelled if idea_cards.label_key(c.novelty) in ("known", "adjacent")][:k]
+        if not todo:
+            emit("sharpen", "No top idea came back Known or Adjacent, so none needed sharpening")
+            return
+        emit("sharpen", f"Sharpening {len(todo)} idea(s) that sit next to a paper, "
+                        "then checking them again")
+        lang_topic = topic + language_note(cfg.output_language)
+
+        def _one(c: SwarmCandidate) -> Optional[Tuple[Dict[str, Any], Dict[str, Any], Any]]:
+            papers, _status = pw_raw.get(id(c), ([], {}))
+            new = idea_cards.sharpen_idea(c.idea, c.novelty, papers, lang_topic, client)
+            if not new:
+                return None
+            p2, s2 = idea_cards.search_idea(lit_tool, new, max(1, int(cfg.novelty_queries or 1)),
+                                            limit=5, agent="sharpen")
+            lab = idea_cards.check_novelty(new, p2, s2, client, lang_topic, **card_kw)
+            return new, lab, (p2, s2)
+
+        outs = _pmap(_one, todo, min(workers, 6), timeout_s=stage_timeout)
+        kept_n = 0
+        for c, out in zip(todo, outs):
+            if isinstance(out, Exception) or not out:
+                c.notes.append("sharpen: no usable rewrite")
+                continue
+            new, lab, raw = out
+            with lock:
+                result.llm_calls += 1 + (1 if lab.get("method") == "model" else 0)
+            if not idea_cards.sharpen_gain(c.novelty, lab):
+                c.notes.append("sharpen: the rewrite was no further from the papers; original kept")
+                continue
+            trial = SwarmCandidate(idea=new, skill=c.skill, round=c.round, parents=list(c.parents),
+                                   angle=c.angle)
+            _score_batch([trial], "Sharpened")
+            q_old = float(c.scores.get("quality", 0.0) or 0.0)
+            q_new = float(trial.scores.get("quality", 0.0) or 0.0)
+            if q_new + 1e-9 < q_old - float(cfg.sharpen_max_quality_drop):
+                c.notes.append(f"sharpen: rewrite moved away but scored lower ({q_new:.2f} < {q_old:.2f}); original kept")
+                continue
+            info = dict(new.get("sharpened") or {})
+            info.update(to_label=lab.get("label"), from_similarity=c.novelty.get("max_similarity"),
+                        to_similarity=lab.get("max_similarity"))
+            new["sharpened"] = info
+            for k2, v in trial.scores.items():
+                if k2 not in ("coverage_bonus", "tournament", "pre_tournament"):
+                    c.scores[k2] = v
+            c.composite = round(max(c.composite, composite_score(c.scores, cfg.weights)), 4)
+            c.idea = new
+            c.novelty = lab
+            c.sharpened = info
+            pw_raw[id(c)] = raw
+            pw_title[id(c)] = c.title
+            c.prior_work = [_cite_pw(p) for p in raw[0] if float(p.get("similarity") or 0.0) >= PRIOR_WORK_MIN_SIM][:3]
+            c.notes.append(f"sharpened from: {info.get('from_title', '')}")
+            kept_n += 1
+        emit("sharpen", f"{kept_n} of {len(todo)} sharpened idea(s) moved away from the papers "
+                        "and kept their score", ok=True, kept=kept_n, tried=len(todo))
+        result.sharpen = {"tried": len(todo), "kept": kept_n}
+
+    def _cite_pw(p: Dict[str, Any]) -> Dict[str, Any]:
+        import literature
+        return literature.citation(p) | {"similarity": p.get("similarity", 0.0)}
+
     # ── Idea cards: novelty label, method routes, one-line why ──────────
     if kept and (cfg.novelty_label_k > 0 or cfg.routes_top_k > 0):
         import idea_cards
@@ -2452,8 +2555,16 @@ def run_swarm(
                     _attach_prior_work(missing, "novelty label")
             emit("novelty", f"Labelling the top {k_lab} idea(s) Known, Adjacent or New from the papers found")
 
+            n_q = max(1, int(cfg.novelty_queries or 1))
+            if lit_tool is not None and n_q > 1:
+                emit("novelty", f"Searching {n_q} ways per idea (title, mechanism, hypothesis) "
+                                "so a paper that uses other words is not missed")
+
             def _label(c: SwarmCandidate) -> Dict[str, Any]:
                 papers, status = pw_raw.get(id(c), ([], {}))
+                if lit_tool is not None and n_q > 1:
+                    papers, status = _search_many(c.idea, papers, status)
+                    pw_raw[id(c)] = (papers, status)
                 return idea_cards.check_novelty(c.idea, papers, status, client,
                                                 topic + language_note(cfg.output_language), **card_kw)
             labels = _pmap(_label, to_label, min(workers, 6), timeout_s=stage_timeout)
@@ -2466,6 +2577,9 @@ def run_swarm(
             emit("novelty", ", ".join(f"{v} {idea_cards.LABEL_STYLE[k]['text'].lower()}"
                                       for k, v in counts.items() if v) or "no labels",
                  ok=counts["unchecked"] < k_lab, counts=counts)
+        k_sh = min(max(0, int(cfg.sharpen_top_k or 0)), k_lab)
+        if k_sh:
+            _sharpen(kept[:k_lab], k_sh, card_kw)
         for c in kept:
             if not c.novelty:
                 c.novelty = {"label": "unchecked", "why": "", "closest": [], "method": "not_searched", "sources": []}
@@ -2484,6 +2598,9 @@ def run_swarm(
                     n_ok += 1
             result.llm_calls += len(to_route)
             emit("routes", f"{n_ok} of {k_rt} idea(s) have method routes", ok=bool(n_ok))
+
+    if lit_tool is not None and result.lit_searches:
+        result.lit_searches = list(lit_tool.log)    # include the label and sharpen searches
 
     # ── Offline evidence: nearest papers (optional, no LLM calls) ───────
     evidence: Dict[int, List[Dict[str, Any]]] = {}
@@ -2520,6 +2637,8 @@ def run_swarm(
             c.idea["method_routes"] = list(c.routes)
         if c.plain_summary:
             c.idea["plain_summary"] = c.plain_summary
+        if c.sharpened:
+            c.idea["sharpened"] = dict(c.sharpened)
         if c.novelty:
             # Display string under the same key novelty_agents (PR #23) uses;
             # the full check (closest papers, sources, why) sits next to it.
@@ -2538,6 +2657,7 @@ def run_swarm(
             "prior_work": list(c.prior_work),
             "baseline_paper": c.idea.get("baseline_paper"),
             "novelty": dict(c.novelty), "why_new": c.why_new,
+            "sharpened": dict(c.sharpened),
         }
         c.idea["execution_meta"] = meta
         # Surface the composite where the rest of the app looks for quality.
