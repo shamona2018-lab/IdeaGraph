@@ -222,9 +222,10 @@ EXECUTION_REVISION_N_SEEDS: int = int(os.getenv("EXECUTION_REVISION_N_SEEDS", "1
 # RuntimeController to feed call results into. Lives at module scope so
 # we don't have to plumb the controller through every agent constructor.
 _current_runtime_controller: Optional[Any] = None
-# Use aiprimetech.io proxy by default (same as ChatApp PhD project).
-# Override with ANTHROPIC_BASE_URL=https://api.anthropic.com for direct Anthropic.
-ANTHROPIC_BASE_URL: str = os.getenv("ANTHROPIC_BASE_URL", "https://aiprimetech.io")
+# Claude requests go straight to Anthropic by default. To use a proxy that
+# speaks the Anthropic API (for example https://aiprimetech.io), set
+# ANTHROPIC_BASE_URL to it explicitly; the key is then sent to that proxy.
+ANTHROPIC_BASE_URL: str = (os.getenv("ANTHROPIC_BASE_URL") or "").strip() or "https://api.anthropic.com"
 
 SEMANTIC_SCHOLAR_API_KEY: str = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "")
 
@@ -434,9 +435,11 @@ ENABLE_INFRA_OPTIMIZATION: bool = os.getenv("ENABLE_INFRA_OPTIMIZATION", "true")
 # and is NOT cleared by reset_caches() (see agents/base_agent.py). Set to
 # "false" in .env if you need strictly fresh responses every run.
 ENABLE_DISK_CACHE: bool = os.getenv("ENABLE_DISK_CACHE", "true").lower() == "true"
-# Semantic cache matches near-duplicate prompts via n-gram Jaccard similarity.
-# Safer than exact-match for prompts with small wording variations.
-ENABLE_SEMANTIC_CACHE: bool = os.getenv("ENABLE_SEMANTIC_CACHE", "true").lower() == "true"
+# Semantic cache reuses the answer to a *similar* earlier prompt (n-gram
+# Jaccard >= SEMANTIC_CACHE_THRESHOLD). It is shared by everyone on the server,
+# so one user could get an answer written for another user's prompt. Off by
+# default; only turn it on for single-user benchmark loops.
+ENABLE_SEMANTIC_CACHE: bool = os.getenv("ENABLE_SEMANTIC_CACHE", "false").lower() == "true"
 ENABLE_PROVIDER_ROUTER: bool = os.getenv("ENABLE_PROVIDER_ROUTER", "true").lower() == "true"
 ENABLE_ERROR_CLASSIFIER: bool = os.getenv("ENABLE_ERROR_CLASSIFIER", "true").lower() == "true"
 ENABLE_COST_ATTRIBUTION: bool = os.getenv("ENABLE_COST_ATTRIBUTION", "true").lower() == "true"

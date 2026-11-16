@@ -38,7 +38,7 @@ def render_shared_idea_page(token: str) -> bool:
     """
     data = db.get_shared_idea(token)
     if not data:
-        st.error("Shared idea not found or has been removed.")
+        st.error("This share link was not found, has expired, or was turned off by its owner.")
         return False
 
     idea = data.get("idea", {})

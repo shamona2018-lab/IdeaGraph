@@ -303,11 +303,12 @@ def get_trending_ideas(limit: int = 20) -> List[Dict[str, Any]]:
         with db._lock:
             conn = db._get_conn()
             try:
-                rows = conn.execute("""
+                rows = conn.execute(f"""
                     SELECT s.token, s.idea_json, s.topic, s.views, s.likes,
                            s.created_at, u.username
                     FROM share_tokens s
                     JOIN users u ON s.user_id = u.id
+                    WHERE {db.share_live_sql("s")}
                     ORDER BY s.created_at DESC
                     LIMIT 200
                 """).fetchall()

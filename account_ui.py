@@ -130,6 +130,7 @@ def render_account_page(st_module, user_id: Optional[int]) -> None:
             show_error(st_module, "Lab unavailable", e)
     with tab_data:
         _render_data_export(st_module, user_id)
+        _render_share_links(st_module, user_id)
     with tab_danger:
         _render_danger_zone(st_module, user_id)
 
@@ -433,6 +434,42 @@ def _render_data_export(st_module, user_id: int) -> None:
             mime="application/json",
             key="acct_export_dl",
         )
+
+
+# ── Section: Share links (see and turn off public links) ───────────────────
+
+def _render_share_links(st_module, user_id: int) -> None:
+    if not _HAS_DB:
+        return
+    st_module.divider()
+    st_module.markdown("### 🔗 Your share links")
+    ttl = db.share_link_ttl_days()
+    st_module.caption(
+        (f"Anyone with a share link can see that idea. Links stop working "
+         f"{ttl} days after you make them, and you can turn one off here at any time.")
+        if ttl > 0 else
+        "Anyone with a share link can see that idea. Turn a link off here at any time."
+    )
+    try:
+        links = db.list_share_links(user_id)
+    except Exception:
+        links = []
+    if not links:
+        st_module.caption("You have no live share links.")
+        return
+    for link in links:
+        c1, c2 = st_module.columns([5, 1])
+        until = (link.get("expires_at") or "")[:10]
+        c1.markdown(
+            f"**{(link.get('topic') or 'Idea')[:80]}** · {link.get('views', 0)} views"
+            + (f" · works until {until}" if until else "")
+        )
+        if c2.button("Turn off", key=f"share_revoke_{link['token']}"):
+            db.revoke_share_token(user_id, link["token"])
+            st_module.rerun()
+    if len(links) > 1 and st_module.button("Turn off all share links", key="share_revoke_all"):
+        db.revoke_all_share_tokens(user_id)
+        st_module.rerun()
 
 
 # ── Section: Danger zone (delete account) ──────────────────────────────────

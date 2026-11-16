@@ -12,6 +12,7 @@ Tables:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import sqlite3
@@ -530,6 +531,11 @@ def migrate_db() -> None:
             # runs_this_month starts over each calendar month.
             _try_exec(conn, "ALTER TABLE subscriptions ADD COLUMN runs_period TEXT;")
 
+            # Migration: share links can expire and be revoked. Old rows keep
+            # expires_at NULL and expire SHARE_LINK_TTL_DAYS after created_at.
+            _try_exec(conn, "ALTER TABLE share_tokens ADD COLUMN expires_at TEXT;")
+            _try_exec(conn, "ALTER TABLE share_tokens ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0;")
+
             # Migration 11: Scoop watch — saved ideas re-searched for new
             # nearby papers, and the alerts those searches raise.
             _try_exec(conn, """
@@ -725,6 +731,13 @@ def _hash_password(password: str, salt: bytes) -> str:
     return dk.hex()
 
 
+def _hash_matches(candidate: str, stored: str) -> bool:
+    """Constant-time comparison, so response timing can't leak the hash."""
+    return hmac.compare_digest(
+        (candidate or "").encode("utf-8"), (stored or "").encode("utf-8")
+    )
+
+
 # ── User operations ──────────────────────────────────────────────────────────
 
 def register_user(username: str, password: str) -> Optional[int]:
@@ -771,7 +784,7 @@ def login_user(username: str, password: str) -> Optional[int]:
             if row is None:
                 return None
             pw_hash = _hash_password(password, bytes.fromhex(row["salt"]))
-            if pw_hash == row["password_hash"]:
+            if _hash_matches(pw_hash, row["password_hash"]):
                 return row["id"]
             return None
         finally:
@@ -814,7 +827,7 @@ def change_password(
             if row is None:
                 return {"ok": False, "error": "User not found."}
             old_hash = _hash_password(old_password, bytes.fromhex(row["salt"]))
-            if old_hash != row["password_hash"]:
+            if not _hash_matches(old_hash, row["password_hash"]):
                 return {"ok": False, "error": "Current password is incorrect."}
             new_salt = os.urandom(32)
             new_hash = _hash_password(new_password, new_salt)
@@ -845,7 +858,7 @@ def delete_user(user_id: int, password_confirm: str) -> Dict[str, Any]:
             if row is None:
                 return {"ok": False, "error": "User not found."}
             pw_hash = _hash_password(password_confirm, bytes.fromhex(row["salt"]))
-            if pw_hash != row["password_hash"]:
+            if not _hash_matches(pw_hash, row["password_hash"]):
                 return {"ok": False, "error": "Password is incorrect."}
 
             # Manual cleanup for tables that may not have ON DELETE CASCADE
@@ -1727,20 +1740,92 @@ def get_bookmark_collections(user_id: int) -> List[str]:
 
 # ── Share token operations ───────────────────────────────────────────────────
 
+SHARE_LINK_TTL_DAYS_DEFAULT = 90
+
+
+def share_link_ttl_days() -> int:
+    """Days a share link stays live (env SHARE_LINK_TTL_DAYS, default 90).
+    0 or less means links never expire."""
+    try:
+        return int(os.getenv("SHARE_LINK_TTL_DAYS", str(SHARE_LINK_TTL_DAYS_DEFAULT)))
+    except ValueError:
+        return SHARE_LINK_TTL_DAYS_DEFAULT
+
+
+def share_live_sql(alias: str = "") -> str:
+    """SQL condition that is true only for share links that are not revoked
+    and not expired. Links made before expiry existed (expires_at NULL)
+    expire SHARE_LINK_TTL_DAYS after they were created."""
+    p = f"{alias}." if alias else ""
+    ttl = share_link_ttl_days()
+    legacy = f"datetime({p}created_at, '+{ttl} days')" if ttl > 0 else "'9999-12-31 23:59:59'"
+    return (f"COALESCE({p}revoked, 0) = 0 "
+            f"AND COALESCE({p}expires_at, {legacy}) > datetime('now')")
+
+
 def create_share_token(user_id: int, idea_dict: Dict[str, Any], topic: str = "") -> str:
-    """Create a public share token for an idea. Returns the token string."""
+    """Create a public share token for an idea. Returns the token string.
+    The link expires after share_link_ttl_days() and can be revoked."""
     import secrets
-    token = secrets.token_urlsafe(12)
+    token = secrets.token_urlsafe(16)
+    ttl = share_link_ttl_days()
     with _lock:
         conn = _get_conn()
         try:
             conn.execute(
-                """INSERT INTO share_tokens (token, user_id, idea_json, topic)
-                   VALUES (?, ?, ?, ?)""",
-                (token, user_id, json.dumps(idea_dict, default=str), topic),
+                """INSERT INTO share_tokens (token, user_id, idea_json, topic, expires_at)
+                   VALUES (?, ?, ?, ?,
+                           CASE WHEN ? > 0 THEN datetime('now', '+' || ? || ' days') END)""",
+                (token, user_id, json.dumps(idea_dict, default=str), topic, ttl, ttl),
             )
             conn.commit()
             return token
+        finally:
+            conn.close()
+
+
+def revoke_share_token(user_id: int, token: str) -> bool:
+    """Turn off one of the user's share links. True if a link was revoked."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE share_tokens SET revoked = 1 WHERE token = ? AND user_id = ? AND revoked = 0",
+                (token, user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def revoke_all_share_tokens(user_id: int) -> int:
+    """Turn off every share link the user made. Returns how many."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "UPDATE share_tokens SET revoked = 1 WHERE user_id = ? AND revoked = 0",
+                (user_id,),
+            )
+            conn.commit()
+            return cur.rowcount
+        finally:
+            conn.close()
+
+
+def list_share_links(user_id: int, limit: int = 50) -> List[Dict[str, Any]]:
+    """The user's live share links, newest first (no idea body)."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                f"""SELECT token, topic, views, likes, created_at, expires_at
+                    FROM share_tokens WHERE user_id = ? AND {share_live_sql()}
+                    ORDER BY created_at DESC LIMIT ?""",
+                (user_id, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
         finally:
             conn.close()
 
@@ -1751,8 +1836,8 @@ def get_shared_idea(token: str) -> Optional[Dict[str, Any]]:
         conn = _get_conn()
         try:
             row = conn.execute(
-                """SELECT id, token, user_id, idea_json, topic, views, likes, created_at
-                   FROM share_tokens WHERE token = ?""",
+                f"""SELECT id, token, user_id, idea_json, topic, views, likes, created_at
+                   FROM share_tokens WHERE token = ? AND {share_live_sql()}""",
                 (token,),
             ).fetchone()
             if not row:
@@ -1774,7 +1859,8 @@ def like_shared_idea(token: str) -> int:
         conn = _get_conn()
         try:
             conn.execute(
-                "UPDATE share_tokens SET likes = likes + 1 WHERE token = ?", (token,),
+                f"UPDATE share_tokens SET likes = likes + 1 WHERE token = ? AND {share_live_sql()}",
+                (token,),
             )
             conn.commit()
             row = conn.execute(
@@ -1791,8 +1877,9 @@ def get_top_shared_ideas(limit: int = 20) -> List[Dict[str, Any]]:
         conn = _get_conn()
         try:
             rows = conn.execute(
-                """SELECT token, idea_json, topic, views, likes, created_at
-                   FROM share_tokens ORDER BY (views + likes * 3) DESC LIMIT ?""",
+                f"""SELECT token, idea_json, topic, views, likes, created_at
+                   FROM share_tokens WHERE {share_live_sql()}
+                   ORDER BY (views + likes * 3) DESC LIMIT ?""",
                 (limit,),
             ).fetchall()
             result = []
@@ -1818,8 +1905,9 @@ def get_top_shared_metadata(limit: int = 20) -> List[Dict[str, Any]]:
         conn = _get_conn()
         try:
             rows = conn.execute(
-                """SELECT token, topic, views, likes, created_at
-                   FROM share_tokens ORDER BY (views + likes * 3) DESC LIMIT ?""",
+                f"""SELECT token, topic, views, likes, created_at
+                   FROM share_tokens WHERE {share_live_sql()}
+                   ORDER BY (views + likes * 3) DESC LIMIT ?""",
                 (limit,),
             ).fetchall()
             return [dict(r) for r in rows]
