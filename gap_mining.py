@@ -1195,6 +1195,11 @@ _OWN_NEXT = re.compile(r"(?i)\bfuture\s+(?:research|work|studies|efforts)\s+will
 SECTION_NAMES = {"limitations": "Limitations section", "future": "Future-work section",
                  "conclusion": "Conclusion", "discussion": "Discussion"}
 FULLTEXT_PER_PAPER = 2
+_ASKS_RESEARCH = re.compile(r"(?i)\b(?:research|stud(?:y|ies)|investigat\w+|explor\w+|examin\w+|understand\w*|understood|"
+                            r"unknown|unclear|evidence|data|trials?|experiments?|gaps?|test(?:ed|ing)?|validat\w+|"
+                            r"work\s+(?:should|is|could|must|will|may))\b")
+FULLTEXT_INHERIT_SIM = 0.65     # at or above this, a sentence need not name a topic word itself
+FULLTEXT_PAPER_SIM = 0.6        # cosine of topic with title + abstract start, for a paper the word rule turns away
 
 
 def section_cue(sentence: str, kind: str) -> "Optional[re.Match[str]]":
@@ -1231,12 +1236,28 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
     something an earlier sentence named, and everything stated_gaps drops."""
     wts = wts if wts is not None else _topic_weights(topic, docs)
     found: List[Tuple[float, Gap]] = []
+    paper_sims = None
+    if docs:
+        try:
+            import relevance
+            paper_sims = relevance.similarities(topic, [
+                str(p.get("title") or "") + ". " + " ".join(
+                    str(p.get("abstract_long") or p.get("abstract") or "").split()[:80]) for p in docs])
+        except Exception:  # noqa: BLE001 - no model: the word rules decide
+            paper_sims = None
     for di, p in enumerate(docs):
         if source_trust(p) == "implausible" or not p.get("licence"):
             continue
         keep, missing = paper_topic_fit(p, topic, wts, n_papers or len(docs))
+        by_meaning = False
         if not keep or missing:
-            continue                      # a full text is read only when its paper is squarely on the topic
+            # Word rule: a full text is read only when its paper names every
+            # topic word. With a local model (Round 6) a paper that is close
+            # to the topic by meaning is read too; the ranking then judges
+            # each sentence ("stewardship in neonatal units" need not say "care").
+            if paper_sims is None or paper_sims[di] < FULLTEXT_PAPER_SIM:
+                continue
+            by_meaning = True
         review = is_review(p)
         paper_rel = _weighted_rel(str(p.get("title") or "") + " "
                                   + str(p.get("abstract_long") or p.get("abstract") or ""), wts)
@@ -1268,8 +1289,18 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                 # use at least one of the topic's words.
                 full = expand_abbr(sent, abbr)
                 rel = _weighted_rel(full + " " + str(p.get("title") or ""), wts)
-                if paper_rel < max(min_topic, 0.6) or rel < 0.4 or not _mentions_topic(full, wts):
-                    continue
+                # With a model: every sentence of a paper that is on the topic
+                # by meaning inherits that, even when it names no topic word
+                # ("their effect on biofilm detachment" in a membrane-fouling paper).
+                inherits = paper_sims is not None and paper_sims[di] >= FULLTEXT_INHERIT_SIM \
+                    and bool(_ASKS_RESEARCH.search(sent))        # a call for action names no research
+                if by_meaning:
+                    if not inherits and not _mentions_topic(full, wts):
+                        continue
+                elif paper_rel < max(min_topic, 0.6) or rel < 0.4 or not _mentions_topic(full, wts):
+                    if not inherits and (paper_sims is None or paper_sims[di] < FULLTEXT_PAPER_SIM
+                                         or not _mentions_topic(full, wts)):
+                        continue
                 fresh = new_words(sent, topic)
                 if len(set(fresh)) < 2:
                     continue                  # only restates the topic
@@ -1278,7 +1309,7 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                 where = SECTION_NAMES[kind]
                 yr = f" ({p['year']})" if p.get("year") else ""
                 caveat = f"Stated in the {where} of this paper's full text{yr}. Later work may have filled it."
-                if missing:
+                if missing and not by_meaning:
                     caveat += " The source paper does not mention “" + "”, “".join(missing) + "”."
                 score = 0.5 + 0.25 * rel + (0.2 if kind in ("limitations", "future") else 0.15) \
                     - (0.2 if missing else 0.0) - (0.1 if len(set(fresh)) < 3 else 0.0)

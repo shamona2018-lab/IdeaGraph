@@ -103,6 +103,8 @@ _ADVICE = re.compile(r"(?i)\b(?:policy\s?makers?|governments?|authorities|regula
                     r"\bthere\s+is\s+(?:a|an)\s+(?:urgent\s+|pressing\s+|clear\s+)?need\s+(?:to|for)\s+(?:integrat\w+|implement\w*|strengthen\w*|invest\w*|adopt\w*|promot\w+|provid\w+|rais\w+|train\w*|educat\w+|regulat\w+|enforc\w+|fund\w*|scal\w+|expand\w*|support\w*|polic\w+|awareness|legislation|guidelines)\b|"
                     r"\b(?:financial|political|institutional|government|policy)\s+support\b[^.]{0,60}\b(?:is|are)\s+(?:needed|required|essential|necessary)\b|"
                     r"\b(?:should|must)\s+be\s+(?:implemented|adopted|encouraged|promoted|strengthened|enforced|prioriti[sz]ed|made\s+available|provided|offered|integrated\s+into)\b|"
+                    r"\b(?:quick|urgent|immediate|effective|new|coordinated|collective|greater|more)\s+(?:and\s+\w+\s+)?(?:actions?|efforts|measures)\s+(?:are|is)\s+(?:urgently\s+)?(?:needed|required|necessary|essential)\b|"
+                    r"\b(?:it\s+is\s+)?(?:necessary|essential|important|crucial)\s+to\s+strengthen\b|"
                     r"\b(?:acting|act)\s+now\b|\burgent\s+action\b|\bcall\s+(?:to|for)\s+action\b")
 _OWN_LIMIT = re.compile(r"(?i)\b(?:another|a(?:n)?\s+(?:further|second|third|main|major|key|potential|important)?|one|the\s+(?:main|major|first|second|primary))\s*limitation\s+(?:is|was|of)\b|"
                        r"\blimitations?\s+of\s+(?:this|our|the\s+(?:present|current))\b|"

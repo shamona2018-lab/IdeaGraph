@@ -225,3 +225,25 @@ def test_the_why_text_has_no_ranking_jargon():
         detail = ui.gap_details(x)
         assert "Order:" not in detail and "things beyond the topic" not in detail
     assert "A general call for more research; it names little." in ui.gap_details(out[1])
+
+
+# ── a sentence inherits its paper's topic ────────────────────────────────────
+
+def _doc(title, text):
+    return {"title": title, "year": 2025, "doi": "10.1/x", "licence": "cc", "licence_name": "CC BY 4.0",
+            "abstract": "Microplastics in freshwater fish were sampled.", "pmcid": "1234567",
+            "sections": [{"kind": "future", "title": "Future work", "text": text}]}
+
+
+def test_with_a_model_a_sentence_of_an_on_topic_paper_need_not_name_the_topic():
+    text = ("Future research should test whether particle shape changes uptake across the gill epithelium "
+            "under chronic exposure in carp and roach. Quick and effective actions are needed by all regulators "
+            "to protect rivers from this threat today.")
+    doc = _doc("Microplastics in freshwater fish of a lowland river", text)
+    assert gap_mining.fulltext_gaps([doc], TOPIC) == []                  # word rules: no topic word, no gap
+    relevance._set_backend(_fake)
+    got = [g.statement for g in gap_mining.fulltext_gaps([doc], TOPIC)]
+    assert got == ["Future research should test whether particle shape changes uptake across the gill epithelium "
+                   "under chronic exposure in carp and roach."]          # the call for action names no research
+    off = _doc("Teacher wage and gamified education", text)
+    assert gap_mining.fulltext_gaps([off], TOPIC) == []
