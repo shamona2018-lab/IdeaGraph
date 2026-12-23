@@ -26,12 +26,11 @@ LABEL_TEXT = {
 
 TEXT = {
     "en": {
-        "head": "#### 🔎 Gaps in the literature, and titles that fill them",
+        "head": "#### 🔎 Gaps authors state in the literature",
         "searching": "Searching real papers on “{topic}”…",
         "found_papers": "Read {n} papers. Looking for gaps their authors name…",
         "no_papers": "No paper site answered for this topic right now. Try again in a minute, or use different words.",
-        "no_gaps": "None of the {n} papers read names a gap in its abstract. Try the topic in other words, or "
-                   "narrow it to a population, a place or a method.",
+        "no_gaps": "None of the {n} papers read names a gap. Try the topic in other or broader words.",
         "gap": "Gap {i}",
         "said_by": "Stated in",
         "later": "May already be addressed by",
@@ -65,9 +64,9 @@ TEXT = {
         "later_unchecked": "Later work: not checked (no citation record for this paper).",
         "missing_word": "⚠️ The source paper does not mention {words}, so it may be off your topic.",
         "review": "review",
-        "model_none": "No titles yet: the connected AI model returned nothing usable. The built-in demo model cannot "
-                      "write titles; connect a real model (Claude, DeepSeek or a local one) in the settings to get "
-                      "titles, each checked against the literature. The gaps and their papers above are real.",
+        "model_none": "Titles need a real AI model. The built-in demo model cannot write them; connect Claude, "
+                      "DeepSeek or a local model in the sidebar settings to get titles, each checked against the "
+                      "literature. The gaps and their papers above are real.",
         "other_script": "Gap finding reads English abstracts for now. Type the topic in English (its usual English "
                         "term) and try again.",
         "off_topic": "The paper sites returned nothing that matches “{topic}”. Check the spelling, or use the "
@@ -78,7 +77,35 @@ TEXT = {
         "degraded": "⚠️ No paper site answered just now. These papers come from the small built-in index and may be "
                     "off topic; try again in a minute.",
         "sent_to": "Your topic is sent as a search query to OpenAlex, PubMed, arXiv, Crossref and Semantic Scholar"
-                   "{model}. Nothing else about you is sent.",
+                   "{model}; open-access full texts are fetched from PubMed Central. Nothing else about you is sent.",
+        # Round 5 card
+        "w_limitations": "Limitations section", "w_future": "Future-work section", "w_conclusion": "Conclusion",
+        "w_discussion": "Discussion", "w_abstract": "Abstract",
+        "t_open": "Stated as open", "t_background": "Paper's own starting point", "t_review": "Named by a review",
+        "t_old": "Old gap: {year}", "t_many": "Stated by {n} papers",
+        "fulltext": "full text, {lic}", "fulltext_nolic": "full text",
+        "age_this": "Stated this year", "age_one": "Stated last year", "age_n": "Stated {n} years ago",
+        "cite_n": "{n} later papers cite it", "cite_one": "1 later paper cites it",
+        "cite_zero": "no later paper cites it yet", "cite_unknown": "later papers not checked",
+        "s_read": "🟠 Read first: {link}, a later paper that cites this one.",
+        "s_read_kw": "🟠 Read first: {link}, a newer paper with similar wording.",
+        "s_none": "🟢 No later paper on this among the {n} checked that cite it.",
+        "s_zero": "🟢 Nothing cites this paper yet, so nobody has built on it.",
+        "s_background": "🟡 This paper itself may fill part of it.",
+        "s_old": "🟠 Old and much cited: look for newer work before building on it.",
+        "s_timeout": "⚪ Later work not checked: the paper site was slow. Search again in a minute.",
+        "s_norecord": "⚪ Later work not checked: no citation record for this paper.",
+        "why": "Why this status",
+        "why_shared": "The later paper shares these words with the gap: {words}.",
+        "why_section": "Found in the paper's full text, section “{title}”.",
+        "why_rank": "Order: {reasons}.",
+        "summary": "{g} from {p} · most specific first",
+        "summary_ft": " · {n} from full texts",
+        "one_gap": "1 gap", "n_gaps": "{n} gaps",
+        "more_gaps": "{n} broader or less certain gaps",
+        "one_more_gap": "1 broader or less certain gap",
+        "fold_why_vague": "broad", "fold_why_topic": "source may be off your topic",
+        "reading_ft": "Reading the Limitations and Future-work sections of open-access full texts…",
         "sent_model": ", and to the connected AI model to write titles",
         "another": "Search gaps for another topic",
         "another_go": "🔎 Find gaps",
@@ -114,6 +141,34 @@ TEXT = {
         "trust": "كل فجوة تقتبس جملة من بحث حقيقي؛ افتح الرابط للتحقق.",
         "again": "ابحث مجدداً",
         "about": "عن",
+        "w_limitations": "قسم القيود", "w_future": "قسم العمل المستقبلي", "w_conclusion": "الخاتمة",
+        "w_discussion": "المناقشة", "w_abstract": "الملخّص",
+        "t_open": "مذكورة كفجوة مفتوحة", "t_background": "نقطة انطلاق الورقة نفسها", "t_review": "ذكرتها مراجعة",
+        "t_old": "فجوة قديمة: {year}", "t_many": "ذكرتها {n} أوراق",
+        "fulltext": "النص الكامل، {lic}", "fulltext_nolic": "النص الكامل",
+        "age_this": "ذُكرت هذا العام", "age_one": "ذُكرت العام الماضي", "age_n": "ذُكرت قبل {n} سنوات",
+        "cite_n": "تستشهد بها {n} أوراق لاحقة", "cite_one": "تستشهد بها ورقة لاحقة واحدة",
+        "cite_zero": "لا تستشهد بها أي ورقة لاحقة بعد", "cite_unknown": "لم تُفحص الأوراق اللاحقة",
+        "s_read": "🟠 اقرأ أولاً: {link}، ورقة لاحقة تستشهد بهذه الورقة.",
+        "s_read_kw": "🟠 اقرأ أولاً: {link}، ورقة أحدث بصياغة مشابهة.",
+        "s_none": "🟢 لا توجد ورقة لاحقة عن هذا بين {n} ورقة مستشهِدة فُحصت.",
+        "s_zero": "🟢 لم يستشهد أحد بهذه الورقة بعد، فلم يَبنِ عليها أحد.",
+        "s_background": "🟡 قد تسدّ هذه الورقة نفسها جزءاً منها.",
+        "s_old": "🟠 قديمة وكثيرة الاستشهاد: ابحث عن أعمال أحدث قبل البناء عليها.",
+        "s_timeout": "⚪ لم تُفحص الأعمال اللاحقة: موقع الأبحاث كان بطيئاً. أعد البحث بعد دقيقة.",
+        "s_norecord": "⚪ لم تُفحص الأعمال اللاحقة: لا يوجد سجل استشهادات لهذه الورقة.",
+        "why": "لماذا هذه الحالة",
+        "why_shared": "تشترك الورقة اللاحقة مع الفجوة في هذه الكلمات: {words}.",
+        "why_section": "وُجدت في النص الكامل للورقة، قسم «{title}».",
+        "why_rank": "الترتيب: {reasons}.",
+        "summary": "{g} من {p} · الأكثر تحديداً أولاً",
+        "summary_ft": " · {n} من النصوص الكاملة",
+        "one_gap": "فجوة واحدة", "n_gaps": "{n} فجوات",
+        "more_gaps": "{n} فجوات أعمّ أو أقل يقيناً",
+        "one_more_gap": "فجوة واحدة أعمّ أو أقل يقيناً",
+        "fold_why_vague": "عامة", "fold_why_topic": "قد يكون المصدر خارج موضوعك",
+        "reading_ft": "نقرأ قسمَي القيود والعمل المستقبلي في النصوص الكاملة المفتوحة…",
+        "review": "مراجعة",
         "st_open": "🟢 يصفها المؤلفون بأنها ما زالت مفتوحة",
         "st_background": "🟡 ذُكرت كنقطة انطلاق للبحث؛ قد يعالج البحث جزءاً منها",
         "st_later": "🟠 ربما عالجها بحث أحدث",
@@ -164,7 +219,8 @@ def _tx(lang: str, key: str, **fmt: Any) -> str:
 
 
 _MD = re.compile(r"([\\`*_{}\[\]()#+\-!|>~<$:&@])")
-_BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f]")
+_BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b-\u200d\ufeff\u00ad\u180e\U000e0000-\U000e007f]")
+_WJ = "\u2060"        # word joiner: invisible, and it stops Markdown reading "a@b.c" or ":icon:" as markup
 
 
 def md(text: Any) -> str:
@@ -175,7 +231,11 @@ def md(text: Any) -> str:
     # the last two still rendered as links in Round 3).
     text = re.sub(r"(?i)\bwww\.", "www\u200b.", text)
     text = text.replace("://", ":\u200b//")
-    return _MD.sub(r"\\\1", text)
+    out = _MD.sub(r"\\\1", text)
+    # Escaping alone left emails as live mailto: links and ":material/x:"
+    # as icons in the browser (Round 5 security audit).
+    out = out.replace("\\@", "\\@" + _WJ)
+    return re.sub(r"\\:(?=[A-Za-z])", "\\:" + _WJ, out)
 
 
 def _short(title: Any, n: int = 90) -> str:
@@ -188,7 +248,14 @@ def safe_link(p: Dict[str, Any], cap: int = 0) -> str:
     if not url and p.get("doi"):
         url = "https://doi.org/" + str(p["doi"]).split("doi.org/")[-1]
     title = md(_short(p.get("title"), cap) if cap else (p.get("title") or "untitled")) or "untitled"
-    yr = f" ({p['year']})" if p.get("year") else ""
+    try:
+        yr = f" ({int(p['year'])})" if p.get("year") else ""
+    except (TypeError, ValueError):
+        yr = ""
+    # brackets in a DOI ("10.1016/S0140-6736(05)67670-9") would end the Markdown link
+    url = url.replace("(", "%28").replace(")", "%29")
+    if _BIDI.search(url) or re.search(r"[\x00-\x1f\x7f]", url):
+        url = ""
     # http(s) only, no spaces or brackets, and no "user:password@host" part
     if re.match(r"^https?://[^\s()<>@]+$", url.split("?")[0].split("#")[0]) and re.match(r"^https?://[^\s()<>]+$", url):
         return f"[{title}]({url}){yr}"
@@ -197,65 +264,144 @@ def safe_link(p: Dict[str, Any], cap: int = 0) -> str:
 
 def _src(sx: Dict[str, Any], lang: str, cap: int = 0) -> str:
     out = safe_link(sx, cap)
-    if sx.get("review"):
-        out += f" · {_tx(lang, 'review')}"
-    if isinstance(sx.get("citations"), int) and sx["citations"] > 0:
-        out += f" · {sx['citations']} citations"
+    if sx.get("fulltext"):
+        lic = md(sx.get("licence_name") or "")
+        lic_url = str(sx.get("licence_url") or "")
+        if lic and re.match(r"^https://creativecommons\.org/[a-z0-9./-]{1,60}$", lic_url):
+            lic = f"[{lic}]({lic_url})"
+        out += " · " + (_tx(lang, "fulltext", lic=lic) if lic else _tx(lang, "fulltext_nolic"))
     if sx.get("trust") == "repository":
         out += f" · {_tx(lang, 'repo')}"
     return out
 
 
+def _badges_ok() -> bool:
+    try:
+        import streamlit
+        v = tuple(int(x) for x in str(streamlit.__version__).split(".")[:2])
+        return v >= (1, 46)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _tag(text: str, colour: str) -> str:
+    """A small coloured label. `text` is our own wording, never a paper's."""
+    return f":{colour}-badge[{text}]" if _badges_ok() else f":{colour}[{text}]"
+
+
+def _gap_year(g: Dict[str, Any]) -> Optional[int]:
+    yrs = [sx.get("year") for sx in g.get("sources") or [] if isinstance(sx.get("year"), int)]
+    return max(yrs) if yrs else None
+
+
+def gap_tags(g: Dict[str, Any], lang: str = "en") -> str:
+    """Where the sentence was found, how the paper states it, and warnings."""
+    srcs = g.get("sources") or []
+    first = srcs[0] if srcs else {}
+    kind = str(first.get("section_kind") or "")
+    out = [_tag(_tx(lang, "w_" + kind), "blue") if kind in ("limitations", "future", "conclusion", "discussion")
+           else _tag(_tx(lang, "w_abstract"), "gray")]
+    review = any(sx.get("review") for sx in srcs)
+    if g.get("status") == "background":
+        out.append(_tag(_tx(lang, "t_background"), "orange"))
+    elif g.get("status") == "open":
+        out.append(_tag(_tx(lang, "t_review" if review and "review" in str(g.get("caveat") or "").lower()
+                            else "t_open"), "green"))
+    if len(srcs) > 1:
+        out.append(_tag(_tx(lang, "t_many", n=len(srcs)), "violet"))
+    if g.get("stale") and _gap_year(g):
+        out.append(_tag(_tx(lang, "t_old", year=_gap_year(g)), "red"))
+    return " ".join(out)
+
+
+def gap_age(g: Dict[str, Any], lang: str = "en") -> str:
+    """"Stated 3 years ago · 41 later papers cite it"."""
+    yr = _gap_year(g)
+    parts = []
+    if yr:
+        age = max(0, time.gmtime().tm_year - yr)
+        parts.append(_tx(lang, "age_this") if age == 0 else _tx(lang, "age_one") if age == 1
+                     else _tx(lang, "age_n", n=age))
+    n = g.get("citing_count")
+    if isinstance(n, int) and not isinstance(n, bool):
+        parts.append(_tx(lang, "cite_zero") if n == 0 else _tx(lang, "cite_one") if n == 1
+                     else _tx(lang, "cite_n", n=n))
+    elif "later_checked" in g and g.get("later_state") != "pending":
+        parts.append(_tx(lang, "cite_unknown"))
+    return " · ".join(parts)
+
+
 def gap_status(g: Dict[str, Any], lang: str = "en") -> str:
-    """One plain verdict line per gap."""
+    """One short verdict line per gap: what to do before building on it."""
     lw = g.get("later_work")
     if lw:
-        words = ", ".join(md(w) for w in (lw.get("shared") or [])[:5])
-        if words:
-            key = "st_later_full" if lw.get("cites_source") else "st_later_kw"
-            return _tx(lang, key, link=safe_link(lw, 90), words=words)
-        return f"{_tx(lang, 'st_later')}: {safe_link(lw, 90)}"
-    if g.get("status") == "open":
-        if any(sx.get("review") for sx in g.get("sources") or []) and "review" in str(g.get("caveat") or "").lower():
-            return _tx(lang, "st_review")
-        return _tx(lang, "st_open")
+        return _tx(lang, "s_read" if lw.get("cites_source") else "s_read_kw", link=safe_link(lw, 90))
+    if g.get("stale"):
+        return _tx(lang, "s_old")
     if g.get("status") == "background":
-        return _tx(lang, "st_background")
+        return _tx(lang, "s_background")
+    state = str(g.get("later_state") or "")
+    if state == "timeout":
+        return _tx(lang, "s_timeout")
+    n = g.get("citing_count")
+    if g.get("later_checked") and isinstance(n, int):
+        return _tx(lang, "s_zero") if n == 0 else _tx(lang, "s_none", n=min(n, 50))
+    if state == "no_record" or ("later_checked" in g and not g.get("later_checked") and not state):
+        return _tx(lang, "s_norecord")
     return ""
 
 
 def later_note(g: Dict[str, Any], lang: str = "en") -> str:
-    """What the later-work check found when it found no paper to name."""
-    if g.get("later_work") or "later_checked" not in g:
-        return ""
-    if not g.get("later_checked"):
-        return _tx(lang, "later_unchecked")
-    n = g.get("citing_count")
-    if isinstance(n, int):
-        return _tx(lang, "cited_zero") if n == 0 else _tx(lang, "cited_none", n=n)
-    return ""
+    """Kept for callers of the Round 4 card: the age and citing line."""
+    return gap_age(g, lang)
+
+
+def gap_details(g: Dict[str, Any], lang: str = "en") -> str:
+    """What sits behind the status: shared words, section, order, warnings."""
+    lines = []
+    lw = g.get("later_work") or {}
+    words = ", ".join(md(w) for w in (lw.get("shared") or [])[:5])
+    if words:
+        lines.append(_tx(lang, "why_shared", words=words))
+    first = (g.get("sources") or [{}])[0]
+    if first.get("fulltext") and first.get("section_title"):
+        lines.append(_tx(lang, "why_section", title=md(first["section_title"])))
+    miss = re.search(r"does not mention (.+?)\.(?:\s|$)", str(g.get("caveat") or ""))
+    if miss:
+        lines.append(_tx(lang, "missing_word", words=md(miss.group(1))))
+    if g.get("why_rank") and lang == "en":
+        lines.append(_tx(lang, "why_rank", reasons="; ".join(md(r) for r in g["why_rank"][:3])))
+    if g.get("caveat"):
+        lines.append(f"_{md(re.sub(r' The source paper does not mention .*$', '', str(g['caveat'])))}_")
+    return "\n\n".join(lines)
 
 
 def gap_markdown(g: Dict[str, Any], i: int, lang: str = "en") -> str:
-    """The quoted sentence is the headline: it is the evidence, word for
-    word, in full-strength bold text (a Markdown blockquote renders at 60%
-    opacity, the faintest text on the card: Round 4 design audit)."""
-    lines = [f"{_tx(lang, 'gap', i=i)}", f"**“{md(g.get('statement'))}”**"]
-    srcs = "; ".join(_src(sx, lang, 90) for sx in g.get("sources") or [])
+    """A card to scan: labels, the quoted sentence as the headline (word
+    for word, in bold: it is the evidence), one source line, how old it is,
+    and one short line on what to do before building on it. The Round 4
+    card took a whole phone screen per gap, mostly its 40-word status
+    sentence (Round 5 design audit); the detail now sits in an expander."""
+    lines = [f"{_tx(lang, 'gap', i=i)} {gap_tags(g, lang)}", f"**“{md(g.get('statement'))}”**"]
+    srcs = "; ".join(_src(sx, lang, 90) for sx in (g.get("sources") or [])[:3])
     if srcs:
         lines.append(f"{_tx(lang, 'said_by')}: {srcs}")
+    age = gap_age(g, lang)
+    if age:
+        lines.append(f"_{age}_")
     status = gap_status(g, lang)
     if status:
         lines.append(status)
     elif g.get("caveat") and not g.get("status"):
         lines.append(f"_{md(g['caveat'])}_")
-    note = later_note(g, lang)
-    if note:
-        lines.append(f"_{note}_")
-    miss = re.search(r"does not mention (.+?)\.(?:\s|$)", str(g.get("caveat") or ""))
-    if miss:
-        lines.append(_tx(lang, "missing_word", words=md(miss.group(1))))
     return "\n\n".join(lines)
+
+
+def folded_line(g: Dict[str, Any], lang: str = "en") -> str:
+    """A broader gap, in one compact entry."""
+    why = _tx(lang, "fold_why_topic") if "does not mention" in str(g.get("caveat") or "") else _tx(lang, "fold_why_vague")
+    srcs = "; ".join(_src(sx, lang, 70) for sx in (g.get("sources") or [])[:1])
+    return f"- “{md(g.get('statement'))}” · {srcs} · _{why}_"
 
 
 def title_markdown(t: Dict[str, Any], lang: str = "en", draft: bool = False) -> str:
@@ -318,15 +464,34 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str) -> None:
         return
     draft = res.get("title_source") == "template"
     by_model = res.get("title_source") == "model"
-    for i, g in enumerate(gaps, 1):
+    main = [(i, g) for i, g in enumerate(gaps) if not g.get("fold")]
+    folded = [g for g in gaps if g.get("fold")]
+    n_ft = sum(1 for _, g in main if any(sx.get("fulltext") for sx in g.get("sources") or []))
+    summary = _tx(lang, "summary", g=_tx(lang, "one_gap") if len(main) == 1 else _tx(lang, "n_gaps", n=len(main)),
+                  p=_count(lang, len(papers)))
+    if n_ft:
+        summary += _tx(lang, "summary_ft", n=n_ft)
+    st.caption(summary)
+    for shown_i, (i, g) in enumerate(main, 1):
         with st.container(border=True):
-            st.markdown(gap_markdown(g, i, lang))
-            mine = [t for t in titles if t.get("gap_index") == i - 1]
+            st.markdown(gap_markdown(g, shown_i, lang))
+            detail = gap_details(g, lang)
+            if detail:
+                try:
+                    with st.expander(_tx(lang, "why"), expanded=False):
+                        st.markdown(detail)
+                except Exception:  # noqa: BLE001 — an expander inside an expander is refused by Streamlit
+                    st.caption(detail)
+            mine = [t for t in titles if t.get("gap_index") == i]
             if mine:
                 st.caption(_tx(lang, "titles"))
                 st.markdown("\n".join(title_markdown(t, lang, draft) for t in mine))
             elif by_model and titles:
                 st.caption(_tx(lang, "no_title"))
+    if folded:
+        label = _tx(lang, "one_more_gap") if len(folded) == 1 else _tx(lang, "more_gaps", n=len(folded))
+        with st.expander(label, expanded=False):
+            st.markdown("\n".join(folded_line(g, lang) for g in folded))
     # One notice for the whole list, not one per card.
     if by_model and not titles:
         st.info(_tx(lang, "model_none"))
@@ -385,7 +550,12 @@ def allow_run(user_key: Any, now: Optional[float] = None) -> bool:
     key = str(user_key or "anon")
     with _RUNS_LOCK:
         if len(_RUNS) > 50_000:
-            _RUNS.clear()
+            # drop only users with no run in the last hour (a full wipe let a blocked user run again)
+            for k in [k for k, v in _RUNS.items() if not v or now - v[-1] >= 3600.0]:
+                _RUNS.pop(k, None)
+            if len(_RUNS) > 50_000:
+                for k in sorted(_RUNS, key=lambda k: _RUNS[k][-1] if _RUNS[k] else 0)[: len(_RUNS) // 2]:
+                    _RUNS.pop(k, None)
         recent = [t for t in _RUNS.get(key, []) if now - t < 3600.0]
         if len(recent) >= runs_per_hour():
             _RUNS[key] = recent
@@ -416,17 +586,24 @@ def _user_key(st: Any) -> str:
 
 
 def _allow(st: Any) -> bool:
+    """The session's own allowance is checked first; only a run that is
+    allowed counts against the pool all signed-out sessions share. Round 4
+    counted every attempt, so one blocked visitor who kept clicking filled
+    the pool and locked out every signed-out visitor (Round 5 audit)."""
     key = _user_key(st)
-    if key.startswith("anon"):
-        now = time.time()
-        with _RUNS_LOCK:
-            pool = [t for t in _RUNS.get("anon:*", []) if now - t < 3600.0]
-            if len(pool) >= ANON_RUNS_PER_HOUR:
-                _RUNS["anon:*"] = pool
-                return False
-            pool.append(now)
-            _RUNS["anon:*"] = pool
-    return allow_run(key)
+    if not key.startswith("anon"):
+        return allow_run(key)
+    now = time.time()
+    with _RUNS_LOCK:
+        pool = [t for t in _RUNS.get("anon:*", []) if now - t < 3600.0]
+        _RUNS["anon:*"] = pool
+        if len(pool) >= ANON_RUNS_PER_HOUR:
+            return False
+    if not allow_run(key):
+        return False
+    with _RUNS_LOCK:
+        _RUNS.setdefault("anon:*", []).append(now)
+    return True
 
 
 _OVERRIDE = "_gapflow_topic_run"
@@ -496,9 +673,12 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
             shown["papers"] = payload or []
             status.caption(_tx(lang, "found_papers", n=len(payload or [])))
         elif kind == "gaps":
+            first = not shown["gaps"]
             shown["gaps"] = payload or []
             if payload:
                 redraw()
+            if first and gap_flow.fulltext_on():
+                status.caption(_tx(lang, "reading_ft"))
         elif kind == "titles":
             shown["titles"] = payload or []
             shown["title_source"] = "pending"

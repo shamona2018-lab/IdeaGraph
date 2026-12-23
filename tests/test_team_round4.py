@@ -171,7 +171,7 @@ _GAP = {"kind": "stated", "outcome": "",
 
 
 def test_later_work_names_a_citing_paper_that_shares_the_gaps_own_words():
-    close = _p("Particle shape drives gill damage in carp under chronic exposure", "Fibres harmed gill function most.",
+    close = _p("Particle shape drives gill damage in carp under chronic exposure", "Fibres harmed gill function most in freshwater fish.",
                year=2025, doi="10.1/close")
     far = _p("Microplastics in freshwater fish of two rivers", "We counted particles in fish guts.", year=2025,
              doi="10.1/far")
@@ -306,14 +306,14 @@ def test_the_quote_is_bold_text_and_the_later_paper_is_one_line():
                          "cites_source": True, "shared": ["shape", "gill"]})
     text = ui.gap_markdown(g, 1)
     assert "**“The effect of particle shape" in text and "\n> " not in text
-    assert text.count("Particle shape drives gill damage") == 1 and "cites this paper" in text
+    assert text.count("Particle shape drives gill damage") == 1 and "cites this one" in text
 
 
 def test_one_notice_when_the_model_gives_no_titles_not_one_per_gap():
     res = {"topic": "t", "papers": _FISH, "gaps": [dict(_GAP, status="open"), dict(_GAP, status="open")],
            "titles": [], "title_source": "model"}
     text = _text(res)
-    assert text.count("connect a real model") == 1 and "gave no usable title" not in text
+    assert text.count("Titles need a real AI model") == 1 and "gave no usable title" not in text
 
 
 def test_paper_text_cannot_become_a_link_and_userinfo_urls_are_not_linked():
