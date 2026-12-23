@@ -250,7 +250,20 @@ class BaseAgent:
         self.agent_id = agent_id or f"{self.__class__.__name__}_{id(self) % 10000:04d}"
         self.role = role or self.__class__.__name__
         self.capabilities = capabilities or []
-        self.client = self._build_client()
+        self._client: Optional[openai.OpenAI] = None
+
+    # The client is built on first use: building it eagerly crashed every
+    # agent (and the Mentor tab) when the default provider had no key, because
+    # openai>=3 refuses an empty api_key at construction time.
+    @property
+    def client(self) -> openai.OpenAI:
+        if self._client is None:
+            self._client = self._build_client()
+        return self._client
+
+    @client.setter
+    def client(self, value: openai.OpenAI) -> None:
+        self._client = value
 
     # ── Client factory ─────────────────────────────────────────────────────────
     @staticmethod
@@ -258,15 +271,19 @@ class BaseAgent:
         """Build an OpenAI client for a specific provider.
         For 'anthropic', returns a stub OpenAI client (real calls go through
         claude_provider.ClaudeClient via the native /v1/messages branch in _call)."""
+        def _k(v: Optional[str]) -> str:
+            # A missing key fails at request time (handled by failover/retry)
+            # instead of at construction time.
+            return v or "missing-key"
         if provider == "openai":
-            return openai.OpenAI(api_key=config.OPENAI_API_KEY)
+            return openai.OpenAI(api_key=_k(config.OPENAI_API_KEY))
         if provider == "groq":
-            return openai.OpenAI(api_key=config.GROQ_API_KEY, base_url=config.GROQ_BASE_URL)
+            return openai.OpenAI(api_key=_k(config.GROQ_API_KEY), base_url=config.GROQ_BASE_URL)
         if provider == "gemini":
-            return openai.OpenAI(api_key=config.GEMINI_API_KEY, base_url=config.GEMINI_BASE_URL)
+            return openai.OpenAI(api_key=_k(config.GEMINI_API_KEY), base_url=config.GEMINI_BASE_URL)
         if provider == "azure":
             return openai.OpenAI(
-                api_key=config.AZURE_API_KEY, base_url=config.AZURE_BASE_URL,
+                api_key=_k(config.AZURE_API_KEY), base_url=config.AZURE_BASE_URL,
                 default_headers={"api-key": config.AZURE_API_KEY},
                 default_query={"api-version": "2024-05-01-preview"},
             )
@@ -277,7 +294,7 @@ class BaseAgent:
         if provider == "kimi":
             # Moonshot AI — OpenAI-compatible chat completions API.
             return openai.OpenAI(
-                api_key=config.KIMI_API_KEY,
+                api_key=_k(config.KIMI_API_KEY),
                 base_url=config.KIMI_BASE_URL,
             )
         if provider == "local":
@@ -287,7 +304,7 @@ class BaseAgent:
                 base_url=getattr(config, "LOCAL_LLM_BASE_URL", "http://localhost:11434/v1"),
             )
         # Default: deepseek
-        return openai.OpenAI(api_key=config.DEEPSEEK_API_KEY, base_url=config.DEEPSEEK_BASE_URL)
+        return openai.OpenAI(api_key=_k(config.DEEPSEEK_API_KEY), base_url=config.DEEPSEEK_BASE_URL)
 
     def _build_client(self) -> openai.OpenAI:
         return self._build_client_for_provider(config.PROVIDER)

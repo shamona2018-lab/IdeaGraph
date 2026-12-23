@@ -1,4 +1,4 @@
-openai>=1.30.0
+openai>=1.30.0,<4
 python-dotenv>=1.0.0
 networkx>=3.0
 python-louvain>=0.16
