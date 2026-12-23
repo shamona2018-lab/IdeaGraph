@@ -145,6 +145,12 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
         "closest_median": round(statistics.median(sims), 3) if sims else None,
         "title_source": res.get("title_source", ""),
         "notes": res.get("notes") or [],
+        "gap_list": [{"statement": g.get("statement"), "status": g.get("status"),
+                      "source": (g.get("sources") or [{}])[0].get("title"),
+                      "doi": (g.get("sources") or [{}])[0].get("doi"),
+                      "later_work": (g.get("later_work") or {}).get("title")} for g in gaps],
+        "title_list": [{"title": t.get("title"), "label": t.get("label"),
+                        "closest": (t.get("closest") or {}).get("title")} for t in titles],
         "sample_gap": (gaps[0].get("statement") if gaps else ""),
         "sample_titles": [t.get("title") for t in titles[:3]],
     }
