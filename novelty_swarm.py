@@ -1206,7 +1206,14 @@ def _lit_from_paper_apis(topic: str, n: int) -> List[Dict[str, Any]]:
         import prior_art
         runnable = [("arxiv", prior_art._from_arxiv), ("semantic_scholar", prior_art._from_semantic_scholar),
                     ("openalex", prior_art._from_openalex)]
-        results = prior_art._run_sources(runnable, topic, max(3, n))
+        try:
+            import literature
+            dl = literature.deadline_s() or 8.0
+        except Exception:  # noqa: BLE001
+            dl = 8.0
+        # A deadline here too: without one the topic scout waited for the
+        # slowest (often rate-limited) source.
+        results = prior_art._run_sources(runnable, topic, max(3, n), deadline_s=dl)
     except Exception:  # noqa: BLE001
         return []
     hits = []

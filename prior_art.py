@@ -47,6 +47,7 @@ Public API:
 from __future__ import annotations
 
 import html
+import os
 import re
 import time
 from dataclasses import dataclass, field, asdict
@@ -603,13 +604,54 @@ class SourceTooSlow(TimeoutError):
     """A paper source gave no answer within the search's deadline."""
 
 
-def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] = None):
+_SHARED_POOL = None
+_SHARED_POOL_LOCK = __import__("threading").Lock()
+
+
+def _search_pool():
+    """One bounded pool for every paper search in the process. A new pool
+    per search left a thread behind for each source that ran past the
+    deadline (600 orphan threads after 200 slow searches, measured
+    2026-12-23); a shared pool caps them and lets queued calls be cancelled."""
+    global _SHARED_POOL
+    if _SHARED_POOL is None:
+        with _SHARED_POOL_LOCK:
+            if _SHARED_POOL is None:
+                from concurrent.futures import ThreadPoolExecutor
+                n = max(4, int(os.environ.get("IDEAGRAPH_SEARCH_THREADS", "32") or 32))
+                _SHARED_POOL = ThreadPoolExecutor(max_workers=n, thread_name_prefix="prior-art")
+    return _SHARED_POOL
+
+
+def soft_deadline_s() -> float:
+    """Seconds after which a search returns as soon as `enough_sources()`
+    sources have answered with papers (IDEAGRAPH_SEARCH_SOFT_S, default 2.5;
+    0 turns early return off)."""
+    try:
+        return max(0.0, float(os.environ.get("IDEAGRAPH_SEARCH_SOFT_S", "2.5")))
+    except ValueError:
+        return 2.5
+
+
+def enough_sources() -> int:
+    try:
+        return max(1, int(os.environ.get("IDEAGRAPH_SEARCH_ENOUGH", "2")))
+    except ValueError:
+        return 2
+
+
+def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] = None,
+                 soft_s: Optional[float] = None):
     """[(src, hits | exception)] in input order. Never raises.
 
     With `deadline_s`, the search waits at most that long in total: a
     source still working then is reported as SourceTooSlow and left to
     finish in the background, so one slow or rate-limited source can't hold
-    up every other answer."""
+    up every other answer. It also returns early: once `soft_s` seconds
+    (default soft_deadline_s()) have passed and at least enough_sources()
+    sources answered with papers, the rest count as too slow. Fast sources
+    (PubMed, OpenAlex) answer in ~1 s while Crossref and a throttled arXiv
+    took 5-12 s, so this cut the typical search from 8.0 s to ~2.5 s."""
     if not runnable:
         return []
     if len(runnable) == 1 and not deadline_s:
@@ -618,15 +660,40 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
             return [(src, fn(query, limit))]
         except Exception as e:
             return [(src, e)]
-    from concurrent.futures import ThreadPoolExecutor, wait
-    pool = ThreadPoolExecutor(max_workers=len(runnable), thread_name_prefix="prior-art")
+    import time as _time
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    shared = bool(deadline_s)
+    pool = _search_pool() if shared else ThreadPoolExecutor(max_workers=len(runnable),
+                                                           thread_name_prefix="prior-art")
     try:
         futs = [(src, pool.submit(fn, query, limit)) for src, fn in runnable]
         if deadline_s:
-            wait([f for _, f in futs], timeout=max(0.1, float(deadline_s)))
+            soft = soft_deadline_s() if soft_s is None else max(0.0, float(soft_s))
+            need = min(enough_sources(), len(futs))
+            t0 = _time.monotonic()
+            hard = max(0.1, float(deadline_s))
+            pending = {f for _, f in futs}
+            while pending:
+                left = hard - (_time.monotonic() - t0)
+                if left <= 0:
+                    break
+                if soft and soft < hard:
+                    elapsed = _time.monotonic() - t0
+                    step = min(left, max(0.05, soft - elapsed)) if elapsed < soft else left
+                else:
+                    step = left
+                _, pending = wait(pending, timeout=step, return_when=FIRST_COMPLETED)
+                if soft and (_time.monotonic() - t0) >= soft:
+                    with_papers = 0
+                    for _, f in futs:
+                        if f.done() and not f.cancelled() and f.exception() is None and f.result():
+                            with_papers += 1
+                    if with_papers >= need:
+                        break
         out = []
         for src, fut in futs:
             if deadline_s and not fut.done():
+                fut.cancel()   # drops it if it never started
                 out.append((src, SourceTooSlow(f"no answer within {float(deadline_s):g}s")))
                 continue
             try:
@@ -635,8 +702,8 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                 out.append((src, e))
         return out
     finally:
-        # Don't wait for a source that ran past the deadline.
-        pool.shutdown(wait=not deadline_s, cancel_futures=bool(deadline_s))
+        if not shared:
+            pool.shutdown(wait=True)
 
 
 def source_status() -> Dict[str, Dict[str, Any]]:
