@@ -178,3 +178,15 @@ def test_ensemble_makes_no_request_without_a_key(monkeypatch):
     monkeypatch.setattr(BaseAgent, "_build_client_for_provider", staticmethod(lambda p: called.append(p)))
     r = _ProviderClient("deepseek", "deepseek-chat").call("s", "u", max_tokens=5)
     assert r.success is False and "no API key" in (r.error or "") and not called
+
+
+def test_title_is_not_called_new_when_its_own_search_got_no_answer():
+    pool = [_p("Soil salinity and wheat yield", "We grew wheat.")]
+
+    class Dead:
+        def search_with_status(self, q, limit=6, **kw):
+            return [{"title": "Unrelated offline neighbour", "via": "offline_index", "similarity": 0.4}], {"via": "offline_index"}
+
+    r = gap_flow.check_title(Dead(), "Oral feedback and motivation in rural secondary schools", pool=pool)
+    assert r["label"] == "unchecked" and r["live_search"] is False
+    assert r["closest"].get("title") != "Unrelated offline neighbour"

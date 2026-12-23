@@ -172,6 +172,8 @@ def check_title(tool: Any, title: str, topic: str = "",
     import literature
     idea = {"title": title}
     papers, status = idea_cards.search_idea(tool, idea, n=1, limit=5) if tool is not None else ([], {})
+    # Offline-index neighbours are not evidence (often unrelated): drop them.
+    papers = [p for p in papers if p.get("via") in idea_cards.CHECKED_VIA]
     q = literature.idea_query(idea) if hasattr(literature, "idea_query") else title
     real_pool = [dict(p) for p in pool or [] if p.get("via") in idea_cards.CHECKED_VIA]
     if real_pool:
@@ -188,10 +190,15 @@ def check_title(tool: Any, title: str, topic: str = "",
     checked = idea_cards.is_checked(papers, status)
     lab = idea_cards.lexical_label(papers, status)
     top = papers[0] if papers else {}
+    label = lab.get("label", "unchecked")
+    if label == "new" and not live_ok:
+        # "No close paper" needs a search for the title itself; the topic's
+        # papers alone cannot show that.
+        label, checked = "unchecked", False
     return {
         "title": title,
         "checked": checked,
-        "label": lab.get("label", "unchecked"),
+        "label": label,
         "why": lab.get("why", ""),
         "closest_similarity": round(float(top.get("similarity") or 0.0), 3) if top else 0.0,
         "closest": _cite(top) if top else {},
