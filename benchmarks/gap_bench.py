@@ -196,6 +196,21 @@ def to_markdown(rows: List[Dict[str, Any]], summ: Dict[str, Any]) -> str:
     return "\n".join(out)
 
 
+# Eight topics the rules were NOT written on (chosen by the Round 4 critic
+# before any Round 4 change). `--heldout` runs these instead of TOPICS, to
+# show how far the fixed-topic numbers carry over. Do not tune on them.
+HELDOUT: List[str] = [
+    "antibiotic resistance in aquaculture",
+    "social media use and adolescent sleep",
+    "lithium-sulfur battery cathodes",
+    "machine translation for low-resource languages",
+    "urban heat islands and green roofs",
+    "microfinance and women's empowerment",
+    "gut microbiome and depression",
+    "concrete with recycled aggregates",
+]
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="gap → titles scorecard on 10 fixed topics")
     ap.add_argument("--out", default="")
@@ -206,7 +221,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="reuse the literature disk cache (default: a fresh empty cache, so timings are cold)")
     ap.add_argument("--pause", type=float, default=3.0, help="seconds between topics (paper-site rate limits)")
     ap.add_argument("--provider", action="store_true", help="use the configured provider (costs money)")
+    ap.add_argument("--heldout", action="store_true", help="run the 8 held-out topics instead of the fixed 10")
     a = ap.parse_args(argv)
+    topics = HELDOUT if a.heldout else TOPICS
     if not a.use_cache:
         import tempfile
         os.environ["IDEAGRAPH_LIT_CACHE_DIR"] = tempfile.mkdtemp(prefix="gapbench-cache-")
@@ -214,12 +231,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.provider:
         import novelty_swarm as ns
         client = ns._resolve_client(ns._AUTOLOAD)
-    pick = [int(x) for x in a.only.split(",") if x.strip()] if a.only else list(range(1, len(TOPICS) + 1))
+    pick = [int(x) for x in a.only.split(",") if x.strip()] if a.only else list(range(1, len(topics) + 1))
     rows = []
     for n, i in enumerate(pick):
         if n and a.pause > 0:
             time.sleep(a.pause)
-        r = run_topic(TOPICS[i - 1], client=client, verify_doi=a.verify_doi)
+        r = run_topic(topics[i - 1], client=client, verify_doi=a.verify_doi)
         print(json.dumps(r, ensure_ascii=False), flush=True)
         rows.append(r)
     summ = summarise(rows)

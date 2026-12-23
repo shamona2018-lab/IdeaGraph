@@ -2532,7 +2532,7 @@ try:
     if _home_idle and st.session_state.get("_home_swarm_open"):
         with st.container(border=True):
             _hs_title, _hs_close = st.columns([5, 1])
-            _hs_title.markdown("#### 🔎 Your topic: gaps first, then ideas")
+            _hs_title.caption("Your topic: gaps first, then ideas")
             if _hs_close.button("Close", key="_home_swarm_close", use_container_width=True):
                 st.session_state["_home_swarm_open"] = False
                 st.rerun()
