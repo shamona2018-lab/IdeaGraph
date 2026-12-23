@@ -245,5 +245,5 @@ def test_with_a_model_a_sentence_of_an_on_topic_paper_need_not_name_the_topic():
     got = [g.statement for g in gap_mining.fulltext_gaps([doc], TOPIC)]
     assert got == ["Future research should test whether particle shape changes uptake across the gill epithelium "
                    "under chronic exposure in carp and roach."]          # the call for action names no research
-    off = _doc("Teacher wage and gamified education", text)
+    off = dict(_doc("Teacher wage and gamified education", text), abstract="Teacher wage and gamified education.")
     assert gap_mining.fulltext_gaps([off], TOPIC) == []
