@@ -637,6 +637,15 @@ def soft_deadline_s() -> float:
         return 2.5
 
 
+def early_grace_s() -> float:
+    """Seconds to wait for one more source once enough have papers
+    (IDEAGRAPH_SEARCH_GRACE_S, default 0.3)."""
+    try:
+        return max(0.0, float(os.environ.get("IDEAGRAPH_SEARCH_GRACE_S", "0.3")))
+    except ValueError:
+        return 0.3
+
+
 def enough_sources() -> int:
     try:
         return max(1, int(os.environ.get("IDEAGRAPH_SEARCH_ENOUGH", "2")))
@@ -688,6 +697,18 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                 else:
                     step = left
                 _, pending = wait(pending, timeout=step, return_when=FIRST_COMPLETED)
+                if soft and pending and (_time.monotonic() - t0) < soft:
+                    # Before the soft deadline: return as soon as `need`
+                    # sources have PAPERS, after a short grace for one more.
+                    # Round 4: every search took the full 2.5 s although two
+                    # sources with papers had answered by 0.7-1.7 s.
+                    got = sum(1 for _, f in futs if f.done() and not f.cancelled()
+                              and f.exception() is None and f.result())
+                    if got >= need:
+                        grace = min(early_grace_s(), max(0.0, hard - (_time.monotonic() - t0)))
+                        if grace > 0:
+                            wait(pending, timeout=grace)      # every source that answers within the grace counts
+                        break
                 if soft and (_time.monotonic() - t0) >= soft:
                     answered = with_papers = 0
                     for _, f in futs:

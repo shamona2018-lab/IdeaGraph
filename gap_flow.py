@@ -309,6 +309,10 @@ def later_work(tool: Any, gap: Dict[str, Any], topic: str,
     if not years or tool is None or len(terms) < 2:
         return out
     need = _terms_needed(terms)
+    import gap_mining
+    surface: Dict[str, str] = {}          # stem → the word as the gap sentence writes it
+    for w in gap_mining._tokens(str(gap.get("statement") or "")):
+        surface.setdefault(gap_mining._stem(w), w)
     src_titles = {str(s.get("title") or "").lower() for s in sources}
     best: Optional[tuple] = None
 
@@ -325,7 +329,7 @@ def later_work(tool: Any, gap: Dict[str, Any], topic: str,
         in_title = len(_shared_terms(terms, {"title": p.get("title")}))
         rank = (in_title, len(shared), yr)
         if best is None or rank > best[0]:
-            best = (rank, dict(_cite(p), cites_source=cites, shared=shared[:6]))
+            best = (rank, dict(_cite(p), cites_source=cites, shared=[surface.get(t, t) for t in shared[:6]]))
 
     looked = False
     if hasattr(tool, "citing_works"):
