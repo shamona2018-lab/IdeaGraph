@@ -1158,8 +1158,8 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
         if source_trust(p) == "implausible" or not p.get("licence"):
             continue
         keep, missing = paper_topic_fit(p, topic, wts, n_papers or len(docs))
-        if not keep:
-            continue
+        if not keep or missing:
+            continue                      # a full text is read only when its paper is squarely on the topic
         review = is_review(p)
         paper_rel = _weighted_rel(str(p.get("title") or "") + " "
                                   + str(p.get("abstract_long") or p.get("abstract") or ""), wts)
@@ -1189,7 +1189,7 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                 # does: the PAPER must be on the topic, and the sentence must
                 # use at least one of the topic's words.
                 rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
-                if paper_rel < min_topic or rel < 0.3 or not _mentions_topic(sent, wts):
+                if paper_rel < max(min_topic, 0.6) or rel < 0.4 or not _mentions_topic(sent, wts):
                     continue
                 fresh = new_words(sent, topic)
                 if len(set(fresh)) < 2:

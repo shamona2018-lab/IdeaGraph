@@ -64,7 +64,7 @@ _KINDS = (
                           r"(?:questions?|problems?|challenges?|issues?)\b|\bresearch\s+(?:agenda|gaps?|directions?|needs?)\b"
                           r"|\bknowledge\s+gaps?\b|\bunanswered\b|\bnext\s+steps?\b|\bchallenges\s+(?:ahead|and)\b")),
     ("conclusion", re.compile(r"(?i)\bconclu|\bsummary\b|\bconcluding\b|\bclosing\s+remarks?\b")),
-    ("discussion", re.compile(r"(?i)^(?!.*\bresults?\b).*\bdiscussion\b")),
+    ("discussion", re.compile(r"(?i)\bdiscussion\b")),
 )
 _CACHE_LOCK = threading.Lock()
 _MEM: Dict[str, Any] = {}
@@ -144,12 +144,24 @@ def _text(el: ET.Element) -> str:
     for c in el:
         walk(c)
     out = _plain("".join(parts))
-    out = re.sub(r"\s*\[\s*(?:[,;–-]\s*)*\]", "", out)        # "[ , ]" left by removed reference marks
-    out = re.sub(r"\s*\(\s*(?:[,;–-]\s*)*\)", "", out)
+    out = re.sub(r"\s*\[\s*(?:[,;–−-]\s*)*\]", "", out)        # "[ , ]" left by removed reference marks
+    out = re.sub(r"\s*\(\s*(?:(?:e\.g\.|i\.e\.|see|cf\.)?\s*[,;–−-]?\s*)*\)", "", out)
+    out = re.sub(r"(?:\s*[,;]){2,}", ",", out)                    # ",,," where three marks stood
+    out = re.sub(r"\.\s*,\s*[–−-]?\s*(?=[A-Z]|$)", ". ", out)       # ".,− Next sentence"
+    out = re.sub(r"[,;]\s*[–−-]?\s*\.", ".", out)                 # ",."
     return re.sub(r"\s+([.,;:])", r"\1", out)
 
 
+# A "summary of related work" or "research gaps in the literature review" is
+# not a closing section (Round 5 critic: 7 of 86 gaps named the wrong section).
+_NOT_CLOSING = re.compile(r"(?i)\brelated\s+work|\bliterature\b|\bbackground\b|\bintroduction\b|\bstate\s+of\s+the\s+art"
+                          r"|\bprevious\b|\bprior\b|\btheor(?:y|etical)\b|\boverview\b|\bmethod|\bmaterials\b|\bresults?\b"
+                          r"|\bhypothes|\bframework\b|\bcase\s+stud")
+
+
 def _kind(title: str) -> str:
+    if _NOT_CLOSING.search(title or ""):
+        return ""
     for kind, rx in _KINDS:
         if rx.search(title or ""):
             return kind

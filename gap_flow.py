@@ -44,7 +44,7 @@ MAX_LATER_CHECKS = 6        # the gaps shown first; one OpenAlex request each
 # on the topic whose body talks about future research, one PubMed Central
 # request fetches up to FULLTEXT_PAPERS of them.
 FULLTEXT_PAPERS = 10
-FULLTEXT_BUDGET_S = 5.0     # the abstract gaps are on screen first; this is how long the answer waits for more
+FULLTEXT_BUDGET_S = 3.5     # the abstract gaps are on screen first; this is how long the answer waits for more
 FULLTEXT_SINCE_YEARS = 10
 EXTRA_FOLDED = 3            # broader gaps kept behind a fold, beyond max_gaps
 
@@ -356,6 +356,8 @@ def later_work(tool: Any, gap: Dict[str, Any], topic: str,
         if tw and not _shared_terms(tw, p):
             return                         # shares the gap's words but never mentions the topic
         in_title = len(_shared_terms(terms, {"title": p.get("title")}))
+        if not in_title and len(shared) < need + 1:
+            return                         # nothing of the gap in its title: a weak lead (Round 5 critic)
         rank = (in_title, len(shared), yr)
         if best is None or rank > best[0]:
             best = (rank, dict(_cite(p), cites_source=cites, shared=[surface.get(t, t) for t in shared[:6]]))
@@ -494,6 +496,21 @@ def _apply_ids(gaps: List[Dict[str, Any]], ids: Dict[str, Dict[str, Any]]) -> bo
     return changed
 
 
+def _coverage(text: str, tw: List[str]) -> float:
+    """Share of the topic's words found in `text` (a word also counts when
+    one is the start of the other: "microbiota" for "microbiome" does not,
+    "editing" for "edit" does)."""
+    if not tw:
+        return 1.0
+    import gap_mining
+    have = {gap_mining._stem(w) for w in gap_mining._tokens(text)}
+    hit = 0
+    for w in tw:
+        if w in have or any(len(w) > 4 and len(h) > 4 and (h.startswith(w[:6]) or w.startswith(h[:6])) for h in have):
+            hit += 1
+    return hit / len(tw)
+
+
 def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List[Dict[str, Any]]:
     """Order author-stated gaps by usefulness (gap_rank), keep at most two
     per paper and one per saying, show up to `max_gaps`, and keep up to
@@ -504,6 +521,7 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
     import gap_mining
     import gap_rank
     other = [g for g in gaps if g.get("kind") != "stated"][:max_gaps]
+    tw = list(dict.fromkeys(gap_mining._topic_words(topic)))
     stated = []
     for g in gaps:
         if g.get("kind") != "stated":
@@ -514,10 +532,22 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
         score, reasons = gap_rank.rank_gap(str(g.get("statement") or ""), topic, max(yrs) if yrs else None,
                                            max(cites) if cites else None, str(g.get("status") or "open"),
                                            str(g.get("caveat") or ""))
-        if any(sx.get("fulltext") and sx.get("section_kind") in ("limitations", "future") for sx in srcs):
-            score = min(100.0, score + 4)        # said where authors list what is left to do
-        g = dict(g, rank=score, why_rank=[r for r in reasons[:-1]][:4], flags=gap_rank.flags_of(reasons))
-        g["fold"] = bool(score < gap_rank.FOLD_BELOW or "does not mention" in str(g.get("caveat") or ""))
+        # How much of the topic the sentence and its paper's title carry. A
+        # very specific sentence about something else must not come first
+        # (Round 5 critic: off-topic full-text sentences ranked first on 7 of 31 topics).
+        first = srcs[0] if srcs else {}
+        cov_s = _coverage(str(g.get("statement") or ""), tw)
+        cov = _coverage(str(g.get("statement") or "") + " " + str(first.get("title") or ""), tw)
+        mix = (cov + cov_s) / 2
+        if mix < 0.75:
+            score = max(0.0, score - round(60 * (0.75 - mix)))
+            reasons.insert(-1, "the sentence and its paper's title carry only part of the topic")
+        flags = gap_rank.flags_of(reasons)
+        g = dict(g, rank=score, why_rank=[r for r in reasons[:-1]][:4], flags=flags)
+        flagged = "does not mention" in str(g.get("caveat") or "")
+        g["fold"] = bool(score < gap_rank.FOLD_BELOW or "finding" in flags
+                         or (flagged and cov < 0.6)                       # one missing word alone does not fold
+                         or mix < 0.4)                    # the sentence and its paper are mostly about something else
         stated.append(g)
     stated.sort(key=lambda g: (g["fold"], -g["rank"]))
     kept: List[Dict[str, Any]] = []
