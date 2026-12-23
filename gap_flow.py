@@ -610,7 +610,10 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
                         or mix < 0.4)                    # the sentence and its paper are mostly about something else
         g = dict(g, rank=score, why_rank=reasons[:-1][:4], flags=flags, fold=fold)
         stated.append(g)
-    stated.sort(key=lambda g: (g["fold"], -g["rank"]))
+    # A sentence that is on the topic only through its paper (it names no
+    # topic word) fills room that is left; it never displaces one that does
+    # (Round 6 critic: such sentences doubled the noise on the fixed topics).
+    stated.sort(key=lambda g: (g["fold"], bool(((g.get("sources") or [{}])[0]).get("inherited")), -g["rank"]))
     kept: List[Dict[str, Any]] = []
     per_paper: Dict[str, int] = {}
     for g in stated:
@@ -627,7 +630,12 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
         per_paper[key] = per_paper.get(key, 0) + 1
         kept.append(g)
     if kept and all(g["fold"] for g in kept):
-        kept[0]["fold"] = False                   # the best gap of a topic is always shown
+        # the best gap of a topic is always shown, unless it is no research gap at all
+        best = next((g for g in kept if not {"finding", "advice", "own_limit", "filled"} & set(g.get("flags") or [])), None)
+        if best is not None:
+            best["fold"] = False
+            kept.remove(best)
+            kept.insert(0, best)
     room = max(0, max_gaps - len(other))
     main = [g for g in kept if not g["fold"]][:room]
     folded = [g for g in kept if g["fold"]][:EXTRA_FOLDED]

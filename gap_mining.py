@@ -1315,6 +1315,8 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                     - (0.2 if missing else 0.0) - (0.1 if len(set(fresh)) < 3 else 0.0)
                 src = _citation(p)
                 _src_extras(src, p, sent, abbr)
+                if not _mentions_topic(full, wts):
+                    src["inherited"] = True       # on the topic only through its paper: shown when room is left
                 src.update(section=where, section_kind=kind, section_title=str(sec.get("title") or "")[:120],
                            fulltext=True)
                 for k in ("licence", "licence_name", "licence_url", "pmcid", "openalex_id", "type"):
