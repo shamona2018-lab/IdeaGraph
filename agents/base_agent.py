@@ -309,6 +309,18 @@ class BaseAgent:
     def _build_client(self) -> openai.OpenAI:
         return self._build_client_for_provider(config.PROVIDER)
 
+    @staticmethod
+    def provider_key(provider: str) -> str:
+        """The configured API key for an OpenAI-compatible provider ("" when
+        missing). "anthropic" and "local" need none here."""
+        if provider in ("anthropic", "local"):
+            return "n/a"
+        return str({
+            "deepseek": config.DEEPSEEK_API_KEY, "kimi": config.KIMI_API_KEY,
+            "gemini": config.GEMINI_API_KEY, "groq": config.GROQ_API_KEY,
+            "openai": config.OPENAI_API_KEY, "azure": config.AZURE_API_KEY,
+        }.get(provider, config.DEEPSEEK_API_KEY) or "")
+
     def _get_failover_provider(self) -> Optional[str]:
         """Find an alternative provider with a valid API key."""
         fallback_order = ["deepseek", "kimi", "gemini", "groq", "openai", "azure"]

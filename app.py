@@ -2545,6 +2545,7 @@ try:
                     import gap_flow_ui as _gfui
                     from i18n import lang as _gf_lang
                     _gfui.render_gap_finder(st, (topic_input or "").strip(), lang=_gf_lang(st))
+                    _gfui.render_gap_check(st, lang=_gf_lang(st), field=(topic_input or "").strip())
                 st.markdown("#### 💡 More ideas on this topic")
             with _error_boundary(st, "the quick brainstorm"):
                 _nsui.render_swarm_mode(

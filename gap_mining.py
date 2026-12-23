@@ -167,6 +167,7 @@ class Gap:
     sources: List[Dict[str, Any]] = field(default_factory=list)   # citations, input papers only
     paper_refs: List[int] = field(default_factory=list)           # indices into papers
     caveat: str = ""
+    status: str = ""        # stated gaps: "open" | "background"
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -605,6 +606,109 @@ _STATED_RE = re.compile(
 _FUTURE_RE = re.compile(r"(?i)\b(future|further|additional|more)\s+(research|studies|work|investigation|trials)\b")
 
 
+_INT = r"(?:(?:still|currently|very|extremely|relatively|completely|largely|rather|severely|particularly|surprisingly|generally|quite)\s+)*"
+_EXTRA_RE = re.compile(r"(?i)\b("
+  # A/B: research-subject + intensifiers + wider prepositions
+  r"(?:studies|research|evidence|data|knowledge|information|literature|understanding)\s+"
+  r"(?:(?:on|about|regarding|concerning|of|from|in|for|into)\s+[\w\-,() ]{1,80}?\s+)?(?:is|are|remains?|has been|have been)\s+" + _INT +
+  r"(?:lacking|scarce|limited|sparse|insufficient|fragmented|incomplete|inconclusive|inconsistent)"
+  # C
+  r"|remain(?:s|ed)?\s+" + _INT + r"(?:insufficiently|poorly|rarely|seldom|little)\s+(?:studied|understood|explored|investigated|characteri[sz]ed|quantified|known|documented)"
+  r"|remain(?:s|ed)?\s+(?:a\s+(?:mystery|open\s+question|matter\s+of\s+debate)|an\s+open\s+(?:question|issue|problem)|unresolved|unanswered|underutili[sz]ed|unaddressed|"
+  r"to\s+be\s+(?:solved|addressed|resolved|clarified|tested|answered|understood|quantified))"
+  # D
+  r"|(?:is|are|was|were|remains?)\s+(?:often\s+|largely\s+|generally\s+|frequently\s+|usually\s+)?(?:overlooked|neglected|underutili[sz]ed|under-utili[sz]ed|ignored)\b"
+  # E
+  r"|there\s+(?:is|remains|exists)\s+(?:still\s+)?(?:an?\s+)?(?:urgent\s+|pressing\s+|clear\s+|significant\s+|critical\s+|great\s+)?(?:need\s+(?:for|to)|gap|paucity|dearth)"
+  r"|(?:an?|the)\s+(?:\w+\s+)?gap\s+(?:exists|remains|persists)"
+  r"|there\s+is\s+(?:still\s+)?(?:scarce|limited|little|insufficient)\s+(?:literature|research|evidence|data|knowledge)"
+  # F
+  r"|(?:research|studies|work|investigation)\s+(?:into|on|of|that|to)\s+[^.]{3,100}?\s+(?:is|are)\s+(?:urgently\s+|still\s+)?(?:needed|required|warranted)"
+  r"|(?:need|needs)\s+(?:further|more|additional)\s+(?:research|study|studies|investigation)"
+  # G
+  r"|only\s+(?:a\s+)?few\s+(?:studies|reports|works)"
+  # I
+  r"|(?:it\s+is|is|are)\s+(?:seldom|rarely)\s+(?:reported|studied|examined|investigated|considered)"
+  # J
+  r"|(?:we|researchers)\s+(?:also\s+|still\s+)?need\s+to\s+(?:understand|know|learn|examine|investigate|determine)"
+  # K
+  r"|future\s+(?:work|research|studies)\s+(?:could|should|must|might|may|need\s+to)\s+(?:consider|focus|address|examine|explore|investigate|include|assess)"
+  r"|in\s+future\s+studies\s+we\s+(?:advocate|recommend|suggest)"
+  # L
+  r"|(?:previous|prior|existing|most|nearly\s+all|many)\s+(?:works?|studies|research|approaches|methods)\b[^.]{0,120}?\b(?:neglect\w*|overlook\w*|ignor\w*|fail\s+to)"
+  r")")
+
+_RESEARCH_NOUN = re.compile(r"(?i)^\W*(?:\S+\s+){0,5}?(?:studies|study|research|data|evidence|knowledge|understanding|information|"
+  r"analys\w+|consensus|standard\w*|guideline\w*|reporting|comparative|longitudinal|systematic|focused|empirical|validated|"
+  r"rigorous|long-term|large-scale|trials?|methods?|methodolog\w*|framework\w*|benchmark\w*|testing|protocols?|investigation\w*|data\s*sets?|datasets?|monitoring|assessment\w*)\b")
+_LACK = re.compile(r"(?i)\b(?:a|the)\s+(?:lack|paucity|scarcity|dearth|absence)\s+of\b")
+_FINDING_BEFORE = re.compile(r"(?i)\b(?:reported|found|showed|revealed|included?|includes|barriers?|concerns?|complained|perceived|cited|mentioned)\b[^.]{0,80}$")
+_META = re.compile(r"(?i)("
+  r"\b(?:this|our|the\s+present|the\s+current)\s+(?:study|review|paper|article|work|survey|research)\b[^.]{0,60}\b(?:address|fill|bridg|identif|summar|highlight|outlin|discuss|aim)\w*\b[^.]{0,80}\bgaps?\b"
+  r"|\b(?:to|aims?\s+to|aimed\s+to|tries\s+to|seeks?\s+to)\s+(?:fill|bridge|address|identify|close)\b[^.]{0,40}\bgaps?\b"
+  r"|\bgaps?\b[^.]{0,80}\b(?:are|is|were|was)\s+(?:identified|summari[sz]ed|discussed|highlighted|outlined|proposed|presented|reviewed)"
+  r"|\b(?:identify|summari[sz]e|outline|discuss)\w*\s+(?:the\s+)?(?:key\s+|critical\s+|main\s+)?(?:research\s+|knowledge\s+)?gaps?\b"
+  r")")
+
+
+
+def gap_cue(sentence: str) -> "Optional[re.Match[str]]":
+    """The gap cue in a sentence, or None. "A lack of X" counts only when X
+    is research itself (studies, data, standards …) and no finding verb
+    leads into it: "students reported a lack of oral feedback" is a result,
+    not a gap in the literature."""
+    for rx in (_STATED_RE, _EXTRA_RE):
+        for m in rx.finditer(sentence):
+            if _LACK.match(m.group(0)):
+                if not _RESEARCH_NOUN.match(sentence[m.end():]):
+                    continue
+                if _FINDING_BEFORE.search(sentence[: m.start()]):
+                    continue
+            return m
+    return None
+
+
+def is_meta(sentence: str) -> bool:
+    """A sentence that only points at gaps ("key gaps are identified",
+    "this review aims to fill research gaps") without naming one."""
+    return bool(_META.search(sentence))
+
+
+def _topic_weights(topic: str, papers: Sequence[Dict[str, Any]]) -> Dict[str, int]:
+    """Topic word → 1 + number of retrieved papers containing it, so the
+    words the field's papers actually use count most."""
+    tw = _topic_words(topic)
+    docs = [{_stem(w) for w in _tokens(str(p.get("title") or "") + " " + str(p.get("abstract_long") or p.get("abstract") or ""))}
+            for p in papers]
+    return {w: 1 + sum(1 for d in docs if w in d) for w in tw}
+
+
+def _weighted_rel(text: str, wts: Dict[str, int]) -> float:
+    if not wts:
+        return 1.0
+    have = {_stem(w) for w in _tokens(text)}
+    return sum(v for w, v in wts.items() if w in have) / (sum(wts.values()) or 1)
+
+
+_REPOSITORY_DOI = re.compile(r"(?i)10\.5281/zenodo|10\.6084/m9\.figshare|10\.2139/ssrn|10\.31219/osf|10\.20944/preprints")
+
+
+def source_trust(p: Dict[str, Any]) -> str:
+    """'' for an ordinary record; "repository" for an unreviewed upload
+    (Zenodo, Figshare, SSRN, OSF, Preprints.org); "preprint" for arXiv;
+    "implausible" for a repository record dated before the repository
+    could have issued it (a Zenodo DOI with year < 2014), which is how
+    machine-made filler records showed up in the 2026-12-23 audit."""
+    doi = str(p.get("doi") or p.get("url") or "").lower()
+    if _REPOSITORY_DOI.search(doi):
+        if "zenodo" in doi and isinstance(p.get("year"), int) and p["year"] < 2014:
+            return "implausible"
+        return "repository"
+    if "arxiv" in doi or str(p.get("source") or "").lower() == "arxiv":
+        return "preprint"
+    return ""
+
+
 def _topic_words(topic: str) -> List[str]:
     return [_stem(w) for w in _tokens(topic) if w not in _STOP and len(w) > 2]
 
@@ -614,6 +718,27 @@ def _on_topic(text: str, topic_words: Sequence[str]) -> float:
         return 1.0
     have = {_stem(w) for w in _tokens(text)}
     return sum(1 for w in topic_words if w in have) / len(topic_words)
+
+
+_LEAD_JUNK = re.compile(r"(?i)^(?:(?:or|and|been|being|be|that|there|it|also|only|very|still|known|done|reported|"
+                        r"regarding|our|we|more about|the status of|owing to)\s+)+")
+_TRAIL_JUNK = re.compile(r"(?i)(?:\s+(?:as|and|or|of|the|a|an|from|on|in|for|to|by|with|using|this|that|these|based|such|"
+                         r"is|are|was|were|among|across|into|than|which|their|its))+$")
+_VERBISH = re.compile(r"(?i)\b(?:is|are|was|were|has|have|had|will|can|could|may|might|should|would|did|does|lacks?|"
+                      r"leads?|requires?|remains?|shows?|suggests?|focus|consider)\b")
+
+
+def clean_phrase(cand: str) -> str:
+    """A short noun phrase for the gap, or "" when the cut is not clean
+    enough to show (a fragment, a clause with a verb, a single word). An
+    empty phrase is honest: the full quoted sentence is always shown."""
+    cand = re.sub(r"\s+", " ", str(cand or "")).strip(" ,;:-.")
+    cand = _LEAD_JUNK.sub("", cand)
+    words = cand.split()[:10]
+    cand = _TRAIL_JUNK.sub("", " ".join(words)).strip(" ,;:-")
+    if len(cand.split()) < 2 or _VERBISH.search(cand):
+        return ""
+    return cand
 
 
 _BEFORE_CUE = re.compile(r"(?i)^(remain|is|are|was|were|has|have|yet)\b")
@@ -628,7 +753,7 @@ def _gap_phrase(sentence: str, m: "re.Match[str]") -> str:
     cue = m.group(1)
     subj = m.groupdict().get("subj")
     if subj and len(subj.split()) >= 2:
-        return " ".join(subj.split()[:12])
+        return clean_phrase(subj)
     before = sentence[: m.start()].strip(" ,;:-")
     after = sentence[m.end():].strip(" ,;:-.")
     before = re.split(r"(?i)\b(?:however|but|yet|nevertheless|still|thus|therefore)\b[, ]*", before)[-1]
@@ -648,47 +773,55 @@ def _gap_phrase(sentence: str, m: "re.Match[str]") -> str:
         cand = before
     cand = re.split(r"[.;]|,\s+(?:and|but|which|while)\b", cand)[0]
     cand = _PRONOUN.sub("", cand.strip())
-    words = cand.split()
-    return " ".join(words[:12]).strip(" ,;:-")
+    return clean_phrase(cand)
 
 
 def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int = 8,
-                min_topic: float = 0.34) -> List[Gap]:
+                min_topic: float = 0.5) -> List[Gap]:
     """Gaps the papers' own authors state, each quoting its sentence.
 
     A gap stated in the opening (background) part of an abstract is one the
     paper itself sets out to address, so it is kept with a "partly filled"
     caveat; one stated near the end (limitations / future work) is still
-    open after that paper. Off-topic sentences (sharing fewer than a third
-    of the topic's words with the sentence and its paper title) are dropped.
-    Near-identical gaps from several papers merge, listing every source."""
-    tw = _topic_words(topic)
+    open after that paper. Dropped: off-topic sentences (weighted share of
+    topic words below `min_topic`), sentences that only point at gaps
+    without naming one, "lack of" inside a finding, and records with an
+    impossible date. Unreviewed repository uploads rank last. Near-identical
+    gaps from several papers merge, listing every source."""
+    wts = _topic_weights(topic, papers)
     found: List[Tuple[float, Gap, set]] = []
     for pi, p in enumerate(papers):
+        trust = source_trust(p)
+        if trust == "implausible":
+            continue
         text = str(p.get("abstract_long") or p.get("abstract") or "")
         sents = _sentences(text)
         n = len(sents)
         for si, sent in enumerate(sents):
-            m = _STATED_RE.search(sent)
-            if not m:
+            m = gap_cue(sent)
+            if not m or is_meta(sent):
                 continue
-            rel = _on_topic(sent + " " + str(p.get("title") or ""), tw)
+            rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
             if rel < min_topic:
                 continue
             position = si / max(1, n - 1) if n > 1 else 1.0
             background = position < 0.4 and not _FUTURE_RE.search(sent)
             phrase = _gap_phrase(sent, m)
-            if len(phrase.split()) < 2:
-                phrase = str(p.get("title") or "")[:120]
             yr = f" ({p['year']})" if p.get("year") else ""
             caveat = (f"Stated in the background of this paper{yr}; the paper itself may address part of it."
                       if background else
                       f"Stated by the authors as still open{yr}. Later work may have filled it.")
+            if trust == "repository":
+                caveat += " Source is an unreviewed repository upload."
             score = 0.45 + 0.25 * rel + (0.0 if background else 0.15) \
-                + 0.15 * float(p.get("similarity") or 0.0)
+                + 0.15 * float(p.get("similarity") or 0.0) - (0.3 if trust == "repository" else 0.0)
+            src = _citation(p)
+            if trust:
+                src["trust"] = trust
             g = Gap(kind="stated", statement=sent[:400], question=f"What explains {phrase}?" if phrase else "",
-                    score=round(min(0.95, score), 3), method="", domain="", outcome=phrase,
-                    claims=[], sources=[_citation(p)], paper_refs=[pi], caveat=caveat)
+                    score=round(max(0.05, min(0.95, score)), 3), method="", domain="", outcome=phrase,
+                    claims=[], sources=[src], paper_refs=[pi], caveat=caveat)
+            g.status = "background" if background else "open"
             found.append((score, g, {_stem(w) for w in _tokens(phrase) if w not in _STOP}))
     found.sort(key=lambda x: -x[0])
     merged: List[Tuple[Gap, set]] = []
