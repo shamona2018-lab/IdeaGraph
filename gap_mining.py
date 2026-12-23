@@ -634,6 +634,15 @@ _EXTRA_RE = re.compile(r"(?i)\b("
   # K
   r"|future\s+(?:work|research|studies)\s+(?:could|should|must|might|may|need\s+to)\s+(?:consider|focus|address|examine|explore|investigate|include|assess)"
   r"|in\s+future\s+studies\s+we\s+(?:advocate|recommend|suggest)"
+  # M (Round 4, unseen topics): "X assessments are scarce", "gaps remain", "further research into X should",
+  # "the lack of X limits/hinders Y"
+  r"|(?:assessments?|evaluations?|investigations?|analyses|comparisons|reports|trials|measurements|datasets?|"
+  r"experiments|applications)\b[^.;]{0,80}?\b(?:is|are|remains?)\s+" + _INT + r"(?:scarce|sparse|lacking|rare|missing|limited)"
+  r"|(?:significant|important|major|critical|key|several|substantial|many|considerable)\s+(?:\w+\s+)?gaps?\s+"
+  r"(?:still\s+)?(?:remain|persist|exist)\w*"
+  r"|(?:further|future|more|additional)\s+(?:research|studies|work|investigations?)\s+(?:into|on|in)\s+[^.;]{3,90}?\s+"
+  r"(?:should|must|could|is\s+needed|are\s+needed|is\s+required|are\s+required)"
+  r"|(?:a|the)\s+lack\s+of\s+[^.;,]{3,90}?\s+(?:limits?|hinders?|hampers?|impedes?|restricts?|prevents?)\b"
   # L
   r"|(?:previous|prior|existing|most|nearly\s+all|many)\s+(?:works?|studies|research|approaches|methods)\b[^.]{0,120}?\b(?:neglect\w*|overlook\w*|ignor\w*|fail\s+to)"
   r")")
@@ -659,7 +668,11 @@ def gap_cue(sentence: str) -> "Optional[re.Match[str]]":
     not a gap in the literature."""
     for rx in (_STATED_RE, _EXTRA_RE):
         for m in rx.finditer(sentence):
-            if _LACK.match(m.group(0)):
+            if re.search(r"(?i)limited$", m.group(0)) and re.match(r"(?i)\s*(?:by|due\s+to|to|because)\b",
+                                                                    sentence[m.end():]):
+                continue    # "remains limited by/due to X" is a constraint, not a gap in the literature
+            if _LACK.match(m.group(0)) and not re.search(r"(?i)(?:limits?|hinders?|hampers?|impedes?|restricts?|prevents?)$",
+                                                         m.group(0)):
                 if not _RESEARCH_NOUN.match(sentence[m.end():]):
                     continue
                 if _FINDING_BEFORE.search(sentence[: m.start()]):
@@ -790,67 +803,264 @@ def _gap_phrase(sentence: str, m: "re.Match[str]") -> str:
     return clean_phrase(cand)
 
 
+# ── Round 4 rules: where in the abstract a gap sits, and what is not a gap ────
+# Written from the Round 4 audit (32 hand-judged gaps on the fixed topics, 19
+# on 8 unseen topics). Each rule is general wording, not a topic's words.
+
+_OWN_WORK = re.compile(
+    r"(?i)\b(?:here,?\s+(?:we|the|a)\b|in\s+this\s+(?:paper|work|study|article|review|contribution|thesis|survey)|"
+    r"(?:this|the\s+present|the\s+current|our)\s+(?:study|paper|review|article|work|contribution|synthesis|research|"
+    r"survey|thesis|project)\s+\w+|"
+    r"we\s+(?!(?:also\s+|still\s+)?(?:need|advocate|recommend|suggest|conclude|call|urge|argue|contend)\b)(?:\w+ly\s+)?\w+|"
+    r"to\s+(?:address|fill|bridge|close|overcome|tackle|explore|clarify|examine|investigate|resolve)\s+"
+    r"(?:this|these|the|such)\b|"
+    r"(?:were|was)\s+conducted\s+in\s+(?:my|this|our)|"
+    r"(?:objectives?|aims?|purpose)\s*:)")
+_SECTION_LABEL = re.compile(r"(?i)^\W*(background|introduction|context|objectives?|aims?|purpose|methods?|design|"
+                            r"results?|findings|conclusions?|discussion|implications?)\s*:")
+_OPENING_LABELS = {"background", "introduction", "context", "objective", "objectives", "aim", "aims", "purpose"}
+_CLOSING_LABELS = {"conclusion", "conclusions", "discussion", "implications", "implication", "results", "result",
+                   "findings"}
+_FUTURE_ANY = re.compile(r"(?i)\b(?:future|further|additional|more)\s+(?:research|stud(?:y|ies)|work|investigations?|"
+                         r"trials)\b|\bin\s+future\b")
+
+
+def gap_position(sents: Sequence[str], si: int) -> Tuple[str, str]:
+    """("opening" | "closing", why) for the gap sentence sents[si].
+
+    "opening": the paper names the gap as its own starting point and then
+    works on it. "closing": a limitation or future-work statement the paper
+    leaves open. Sentence position alone got 5 of 32 wrong (Round 4 judge);
+    what follows the sentence decides first: a structured-abstract label, a
+    future-work cue, then "here we / this study / to address this" in the
+    next two sentences. Position is only the fallback."""
+    s = sents[si]
+    label = None
+    for x in sents[: si + 1]:
+        m = _SECTION_LABEL.match(x)
+        if m:
+            label = m.group(1).lower()
+    if label in _CLOSING_LABELS:
+        return "closing", "under the abstract's " + label + " heading"
+    if _FUTURE_ANY.search(s):
+        return "closing", "a call for future work"
+    if label in _OPENING_LABELS:
+        return "opening", "under the abstract's " + label + " heading"
+    for k in (1, 2):
+        if si + k < len(sents) and _OWN_WORK.search(sents[si + k]) and not _FUTURE_ANY.search(sents[si + k]):
+            return "opening", "the paper turns to its own work right after"
+    if any(_OWN_WORK.search(x) for x in sents[:si]):
+        return "closing", "comes after the paper describes its own work"
+    pos = si / max(1, len(sents) - 1) if len(sents) > 1 else 1.0
+    return ("opening" if pos < 0.4 else "closing"), "position in the abstract"
+
+
+_REVIEW_TITLE = re.compile(r"(?i)\b(?:reviews?|survey|meta-?analys[ie]s|scoping|overview|state[- ]of[- ]the[- ]art|"
+                           r"perspectives?|synthesis|bibliometric)\b")
+
+
+def is_review(p: Dict[str, Any]) -> bool:
+    """A review summarises a gap; it does not fill it with new data."""
+    if "review" in str(p.get("type") or "").lower():
+        return True
+    if _REVIEW_TITLE.search(str(p.get("title") or "")):
+        return True
+    text = str(p.get("abstract_long") or p.get("abstract") or "")
+    return bool(re.search(r"(?i)\b(?:this|the\s+present|our)\s+(?:\w+\s+)?(?:review|survey|meta-analysis)\b|"
+                          r"\bwe\s+(?:systematically\s+)?review(?:ed)?\b", text))
+
+
+_CONTRIBUTION = re.compile(
+    r"(?i)^\s*motivated\s+by\b"
+    r"|\b(?:this|our|the\s+present|the\s+current)\s+(?:study|paper|work|review|research|article|survey)\s+"
+    r"(?:expands?|extends?|fills?|bridges?|addresses|contributes|adds|provides|closes)\b"
+    r"|\bwe\s+(?:fill|bridge|close|address)\s+(?:this|these|the|that)\b"
+    r"|\b(?:need\s+for|lack\s+of|absence\s+of|no|few)\s+(?:\w+\s+){0,3}(?:reviews?|surveys?|meta-analys[ie]s|"
+    r"syntheses|synthesis)\b"
+    r"|\b(?:integration|synthesis|overview|summary)\s+of\s+(?:the\s+)?(?:\w+\s+)?(?:evidence|literature|research)\b"
+    r"[^.]{0,40}\b(?:lacking|missing|needed)\b"
+    r"|\bwe\s+(?:identify|identified|address|addressed|tackle|overcome|solve)\b")
+_DEMONSTRATIVE = re.compile(r"(?i)\b(?:these|those|this|such)\s+(?!study|studies|paper|review|work|article|research|"
+                            r"field|area|context|topic|survey|regard|end|is\b|are\b|was\b|has\b|remains?\b)\w+")
+_GAP_NOUN = re.compile(r"(?i)\bgaps?\b")
+_DANGLING = re.compile(r"(?i)^(?:it|they|this|these|those|that)(?:\s+\w+)?$")
+_ENDS_OK = re.compile(r"[.!?)\]\"”’]\s*$")
+_GENERIC = frozenset(
+    "research study studies further future more additional needed need required warranted work investigation "
+    "investigations knowledge understanding evidence data literature impact impacts effect effects role roles "
+    "aspect aspects issue issues question questions topic area field many various several new also still yet "
+    "fully well better known understood unclear unknown limited however nevertheless finally very relatively "
+    "regarding relationship relationships little much gap gaps remain remains exist exists current currently "
+    "clarify explore examine investigate determine important significant main key".split())
+
+
+def new_words(sentence: str, topic: str) -> List[str]:
+    """Content words a gap sentence adds beyond the topic's own words and
+    generic research words. "Little is known about <the topic>" adds none:
+    it restates the search, it does not name a gap."""
+    tw = set(_topic_words(topic))
+    gen = {_stem(w) for w in _GENERIC}
+    out = []
+    for x in _tokens(sentence):
+        w = _stem(x)
+        if len(w) <= 2 or x in _STOP or x in _GENERIC or w in gen or w in tw:
+            continue
+        if any(w.startswith(t) or t.startswith(w) for t in tw):
+            continue
+        out.append(w)
+    return out
+
+
+def not_a_gap(sentence: str, m: "re.Match[str]") -> str:
+    """Why a sentence with a gap cue is not shown, or "" when it stays."""
+    tail = sentence[m.end():]
+    if _CONTRIBUTION.search(sentence):
+        return "the paper's own contribution, or a call for a review"
+    if _OWN_WORK.search(tail) and not _FUTURE_ANY.search(sentence):
+        return "the same sentence says the paper does it"
+    before = re.split(r"(?i)\b(?:however|but|yet|nevertheless|still|thus|therefore)\b[, ]*",
+                      sentence[: m.start()].strip(" ,;:-"))[-1].strip(" ,;:-")
+    if _DANGLING.match(before) and len(tail.split()) < 3:
+        return "the subject is a pronoun with nothing to point at"
+    clause = re.split(r"[,;:]", before)[-1] + " " + m.group(0)
+    if _DEMONSTRATIVE.search(clause) and not _FUTURE_ANY.search(sentence):
+        return "points at something an earlier sentence named (“these …”), so the quote cannot stand alone"
+    if _GAP_NOUN.search(m.group(0)):
+        rest = re.sub(r"(?i)^\s*in\s+the\s+(?:literature|knowledge|research|evidence|field)\b", "", tail)
+        named = [w for w in _tokens(rest) if w not in _STOP and w not in _GENERIC and len(w) > 3
+                 and w not in ("that", "suggest", "suggests", "potential", "direction", "directions", "which", "this")]
+        if len(named) < 3:
+            return "says gaps exist without naming one"
+    return ""
+
+
+def _fnum(x: Any) -> float:
+    try:
+        return float(x or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+MAJORITY_SHARE = 0.5      # a topic word in more than this share of the papers is "what the field's papers say"
+MAX_GAPS_PER_PAPER = 2
+
+
+def paper_topic_fit(p: Dict[str, Any], topic: str, wts: Dict[str, int], n_papers: int) -> Tuple[bool, List[str]]:
+    """(keep, missing): `missing` are topic words most retrieved papers
+    contain and this one does not. A paper sharing no topic word at all, or
+    missing two such words, is off-topic (Round 4: 4 of 8 noise gaps on
+    unseen topics came from such papers; a nonsense topic "read" 7
+    unrelated papers)."""
+    if not wts:
+        return True, []
+    have = {_stem(w) for w in _tokens(str(p.get("title") or "") + " "
+                                      + str(p.get("abstract_long") or p.get("abstract") or ""))}
+    if not any(w in have for w in wts):
+        return False, list(wts)
+    missing = [w for w, v in wts.items() if w not in have and len(w) > 4 and (v - 1) / max(1, n_papers) > MAJORITY_SHARE]
+    return len(missing) < 2, missing
+
+
 def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int = 8,
-                min_topic: float = 0.5) -> List[Gap]:
+                min_topic: float = 0.5, claim_mode: bool = False) -> List[Gap]:
     """Gaps the papers' own authors state, each quoting its sentence.
 
-    A gap stated in the opening (background) part of an abstract is one the
-    paper itself sets out to address, so it is kept with a "partly filled"
-    caveat; one stated near the end (limitations / future work) is still
-    open after that paper. Dropped: off-topic sentences (weighted share of
-    topic words below `min_topic`), sentences that only point at gaps
-    without naming one, "lack of" inside a finding, and records with an
-    impossible date. Unreviewed repository uploads rank last. Near-identical
-    gaps from several papers merge, listing every source."""
+    A gap the paper names as its own starting point ("opening", see
+    gap_position) is one that paper sets out to address, so it is kept with
+    a "partly filled" caveat, unless the paper is a review; one stated as a
+    limitation or future work is still open after that paper. Dropped:
+    off-topic papers and sentences, sentences that only point at gaps
+    without naming one, contribution claims, "lack of" inside a finding,
+    cut-off last sentences, sentences that only restate the topic, and
+    records with an impossible date. With claim_mode (the "topic" is a
+    claimed gap being checked), restating it is the point, so the
+    paper-level topic gate and the restates-the-topic rule are off. Unreviewed repository uploads rank
+    last. Near-identical gaps merge; a second source is listed only when
+    its own sentence says the same thing."""
     wts = _topic_weights(topic, papers)
     found: List[Tuple[float, Gap, set]] = []
     for pi, p in enumerate(papers):
         trust = source_trust(p)
         if trust == "implausible":
             continue
+        keep, missing = (True, []) if claim_mode else paper_topic_fit(p, topic, wts, len(papers))
+        if not keep:
+            continue
         text = str(p.get("abstract_long") or p.get("abstract") or "")
         sents = _sentences(text)
         n = len(sents)
+        review = is_review(p)
         for si, sent in enumerate(sents):
             m = gap_cue(sent)
-            if not m or is_meta(sent):
+            if not m or is_meta(sent) or not_a_gap(sent, m):
                 continue
+            if n > 1 and si == n - 1 and not _ENDS_OK.search(sent):
+                continue                      # the abstract was cut mid-sentence
             rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
             if rel < min_topic:
                 continue
-            position = si / max(1, n - 1) if n > 1 else 1.0
-            background = position < 0.4 and not _FUTURE_RE.search(sent)
+            fresh = new_words(sent, topic) if wts and not claim_mode else ["-"] * 3
+            if not fresh:
+                continue                      # only restates the topic
+            where, why = gap_position(sents, si)
+            background = where == "opening" and not review
             phrase = _gap_phrase(sent, m)
             yr = f" ({p['year']})" if p.get("year") else ""
-            caveat = (f"Stated in the background of this paper{yr}; the paper itself may address part of it."
-                      if background else
-                      f"Stated by the authors as still open{yr}. Later work may have filled it.")
+            if background:
+                caveat = f"Stated in the background of this paper{yr}; the paper itself may address part of it."
+            elif where == "opening":
+                caveat = f"Named by a review{yr} as missing from the literature. Later work may have filled it."
+            else:
+                caveat = f"Stated by the authors as still open{yr}. Later work may have filled it."
+            if missing:
+                caveat += " The source paper does not mention “" + "”, “".join(missing) + "”."
             if trust == "repository":
                 caveat += " Source is an unreviewed repository upload."
-            score = 0.45 + 0.25 * rel + (0.0 if background else 0.15) \
-                + 0.15 * float(p.get("similarity") or 0.0) - (0.3 if trust == "repository" else 0.0)
+            score = 0.45 + 0.25 * rel + (0.0 if background else 0.15 if where == "closing" else 0.10) \
+                + 0.15 * _fnum(p.get("similarity")) - (0.3 if trust == "repository" else 0.0) \
+                - (0.2 if missing else 0.0) - (0.2 if len(set(fresh)) < 3 else 0.0)
             src = _citation(p)
             if trust:
                 src["trust"] = trust
+            if review:
+                src["review"] = True
+            for k in ("openalex_id", "type"):
+                if p.get(k):
+                    src[k] = p[k]
             g = Gap(kind="stated", statement=sent[:400], question=f"What explains {phrase}?" if phrase else "",
                     score=round(max(0.05, min(0.95, score)), 3), method="", domain="", outcome=phrase,
                     claims=[], sources=[src], paper_refs=[pi], caveat=caveat)
             g.status = "background" if background else "open"
             found.append((score, g, {_stem(w) for w in _tokens(phrase) if w not in _STOP}))
     found.sort(key=lambda x: -x[0])
+
+    def _bag(t: str) -> set:
+        return {_stem(w) for w in _tokens(t) if w not in _STOP and len(w) > 2}
+
+    def _same(a: str, b: str) -> bool:
+        x, y = _bag(a), _bag(b)
+        return bool(x and y) and len(x & y) / max(1, min(len(x), len(y))) >= 0.7
+
     merged: List[Tuple[Gap, set]] = []
+    per_paper: Dict[int, int] = {}
     for score, g, words in found:
         twin = None
         for mg, mw in merged:
-            if words and mw and len(words & mw) / max(1, min(len(words), len(mw))) >= 0.6:
+            if _same(g.statement, mg.statement) or (
+                    words and mw and len(words & mw) / max(1, min(len(words), len(mw))) >= 0.6):
                 twin = mg
                 break
         if twin is not None:
-            if g.paper_refs[0] not in twin.paper_refs:
+            # A second source is evidence only when its own sentence says
+            # the same thing (Round 4: a merged "source" did not contain it).
+            if g.paper_refs[0] not in twin.paper_refs and _same(g.statement, twin.statement):
                 twin.paper_refs.append(g.paper_refs[0])
                 twin.sources.extend(g.sources)
                 twin.score = round(min(0.99, twin.score + 0.05), 3)
             continue
+        if per_paper.get(g.paper_refs[0], 0) >= MAX_GAPS_PER_PAPER:
+            continue
+        per_paper[g.paper_refs[0]] = per_paper.get(g.paper_refs[0], 0) + 1
         merged.append((g, words))
     return [g for g, _ in merged][:max(0, int(max_gaps))]
 

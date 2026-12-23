@@ -89,7 +89,7 @@ def _norm_query(q: str) -> str:
     return re.sub(r"\s+", " ", str(q or "")).strip()[:300]
 
 
-_CACHE_VERSION = "2"   # 2: papers carry abstract_long and citations
+_CACHE_VERSION = "3"   # 3: papers carry type and openalex_id (2: abstract_long, citations)
 
 
 def _key(query: str, sources: Sequence[str]) -> str:
@@ -120,6 +120,8 @@ def _paper(h: Any, via: str) -> Dict[str, Any]:
         "citations": d.get("citation_count") if isinstance(d.get("citation_count"), int) else None,
         "source": str(d.get("source") or via),
         "via": via,       # live | cache | web_search | offline_index
+        "type": str(d.get("work_type") or ""),
+        "openalex_id": str(d.get("id") or "") if str(d.get("source") or "") == "openalex" else "",
     }
 
 
@@ -301,6 +303,36 @@ class LiteratureTool:
         """Up to `limit` papers for `query`, closest first, each with a
         "similarity" to the query and "via" saying how it was found."""
         return self.search_with_status(query, limit, agent=agent, purpose=purpose)[0]
+
+    # ── citing papers (OpenAlex) ─────────────────────────────────────────────
+    def resolve_openalex(self, dois: Sequence[str]) -> Dict[str, Dict[str, Any]]:
+        """{doi: {"id", "type", …}} for the DOIs OpenAlex knows. {} when
+        live search is off or OpenAlex does not answer."""
+        if not self.live or "openalex" not in self.sources:
+            return {}
+        try:
+            from tools import openalex
+            return openalex.works_by_doi(list(dois))
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def citing_works(self, openalex_id: str, limit: int = 50) -> Dict[str, Any]:
+        """{"count": N or None, "papers": [...]}: papers that cite the work,
+        most cited first, as the dicts `search` returns."""
+        if not self.live or "openalex" not in self.sources or not openalex_id:
+            return {"count": None, "papers": []}
+        try:
+            from tools import openalex
+            got = openalex.citing_works(openalex_id, limit=limit)
+        except Exception:  # noqa: BLE001
+            return {"count": None, "papers": []}
+        papers = []
+        for w in got.get("works") or []:
+            papers.append(_paper({"title": w.get("title"), "year": w.get("year"), "venue": w.get("venue"),
+                                  "authors": w.get("authors"), "url": w.get("url"), "doi": w.get("doi"),
+                                  "abstract": w.get("abstract"), "citation_count": w.get("cited_by_count"),
+                                  "source": "openalex", "id": w.get("id"), "work_type": w.get("type")}, "live"))
+        return {"count": got.get("count"), "papers": papers}
 
     def search_with_status(self, query: str, limit: int = 6, *, agent: str = "",
                            purpose: str = "") -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:

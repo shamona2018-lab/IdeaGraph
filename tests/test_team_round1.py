@@ -192,6 +192,7 @@ def test_flow_with_no_papers_returns_cleanly():
 def test_later_work_names_a_newer_close_paper():
     newer = dict(_PAPERS[0], title="Tissue-specific microplastic accumulation in carp", year=2026, similarity=0.7)
     gap = {"kind": "stated", "outcome": "tissue-specific MP accumulation in fish",
+           "statement": "However, the understanding of tissue-specific MP accumulation in fish remains limited.",
            "sources": [{"title": _PAPERS[0]["title"], "year": 2025}]}
     lw = gap_flow.later_work(_Tool([newer]), gap, "microplastics")
-    assert lw and lw["title"] == newer["title"]
+    assert lw["checked"] and lw["paper"]["title"] == newer["title"]

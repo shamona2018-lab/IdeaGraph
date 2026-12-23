@@ -91,6 +91,7 @@ class PriorArtHit:
     doi: str = ""
     url: str = ""
     similarity: float = 0.0
+    work_type: str = ""             # "article" | "review" | … where the source says
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -266,6 +267,7 @@ def _from_openalex(query: str, limit: int) -> List[PriorArtHit]:
             venue=w.get("venue") or "",
             citation_count=int(w.get("cited_by_count") or 0),
             doi=w.get("doi") or "", url=w.get("url") or "",
+            work_type=str(w.get("type") or ""),
         ))
     return out
 
@@ -285,6 +287,7 @@ def _from_crossref(query: str, limit: int) -> List[PriorArtHit]:
             venue=w.get("venue") or "",
             citation_count=int(w.get("cited_by_count") or 0),
             doi=w.get("doi") or "", url=w.get("url") or "",
+            work_type=str(w.get("type") or ""),
         ))
     return out
 
@@ -304,6 +307,7 @@ def _from_pubmed(query: str, limit: int) -> List[PriorArtHit]:
             venue=w.get("venue") or "",
             citation_count=0,
             doi=w.get("doi") or "", url=w.get("url") or "",
+            work_type=str(w.get("type") or ""),
         ))
     return out
 

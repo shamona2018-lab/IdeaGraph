@@ -34,6 +34,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -299,3 +300,69 @@ def search_works(
         while len(_CACHE) > _CACHE_MAX:
             _CACHE.popitem(last=False)
     return [dict(p) for p in out]
+
+
+# ── citing papers (Round 4) ──────────────────────────────────────────────────
+
+def _work_id(oa_id: str) -> str:
+    m = re.search(r"(W\d+)\s*$", str(oa_id or ""))
+    return m.group(1) if m else ""
+
+
+def works_by_doi(dois: List[str]) -> Dict[str, Dict[str, Any]]:
+    """{doi (lower case, no prefix): {"id", "type", "year", "cited_by_count"}} for up to 50
+    DOIs in one request. {} on any failure."""
+    clean = []
+    for d in dois or []:
+        d = str(d or "").lower().split("doi.org/")[-1].strip()
+        if d.startswith("10.") and not re.search(r"[|,\s]", d) and d not in clean:
+            clean.append(d)
+    if not clean:
+        return {}
+    params: Dict[str, Any] = {"filter": "doi:" + "|".join(clean[:50]), "per-page": 50,
+                              "select": "id,doi,type,publication_year,cited_by_count"}
+    if _mailto():
+        params["mailto"] = _mailto()
+    data = _http_get(params)
+    out: Dict[str, Dict[str, Any]] = {}
+    for item in (data or {}).get("results", []) or []:
+        doi = str(item.get("doi") or "").lower().split("doi.org/")[-1]
+        if doi:
+            out[doi] = {"id": str(item.get("id") or ""), "type": str(item.get("type") or ""),
+                        "year": item.get("publication_year"), "cited_by_count": item.get("cited_by_count")}
+    return out
+
+
+def citing_works(oa_id: str, limit: int = 50) -> Dict[str, Any]:
+    """Papers that cite the work `oa_id`: {"count": total citing works,
+    "works": up to `limit` of them, normalised like search_works}. OpenAlex
+    orders them most-cited first. {"count": None, "works": []} on failure."""
+    wid = _work_id(oa_id)
+    if not wid:
+        return {"count": None, "works": []}
+    key = _cache_key("cites:" + wid, limit=limit)
+    with _CACHE_LOCK:
+        if key in _CACHE:
+            _CACHE.move_to_end(key)
+            return dict(_CACHE[key])
+    params: Dict[str, Any] = {"filter": "cites:" + wid, "per-page": max(1, min(50, int(limit))),
+                              "select": _SELECT}
+    if _mailto():
+        params["mailto"] = _mailto()
+    data = _http_get(params)
+    if not data:
+        return {"count": None, "works": []}
+    works = []
+    for item in data.get("results", []) or []:
+        try:
+            w = _normalise(item)
+        except Exception:
+            continue
+        if w["title"]:
+            works.append(w)
+    out = {"count": (data.get("meta") or {}).get("count"), "works": works}
+    with _CACHE_LOCK:
+        _CACHE[key] = out
+        while len(_CACHE) > _CACHE_MAX:
+            _CACHE.popitem(last=False)
+    return dict(out)

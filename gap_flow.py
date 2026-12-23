@@ -35,7 +35,9 @@ EventFn = Callable[[str, Any], None]
 LATER_WORK_AT = 0.45
 PAPERS_PER_QUERY = 16
 MAX_PAPERS = 24
-MAX_LATER_CHECKS = 3
+CHECKS_DEADLINE_S = 12.0
+FALLBACK_SUFFIX = "systematic review"
+MAX_LATER_CHECKS = 5        # every gap shown (max_gaps); one OpenAlex request each
 
 
 def template_drafts() -> bool:
@@ -249,23 +251,117 @@ def check_title(tool: Any, title: str, topic: str = "",
     }
 
 
-def later_work(tool: Any, gap: Dict[str, Any], topic: str) -> Optional[Dict[str, Any]]:
-    """A newer paper that may already fill a stated gap, or None."""
-    years = [s.get("year") for s in gap.get("sources") or [] if isinstance(s.get("year"), int)]
-    if not years or tool is None:
-        return None
-    q = f"{gap.get('outcome') or ''} {topic}".strip()
-    try:
-        papers = tool.search(q, limit=6, agent="gap_flow", purpose="later work")
-    except Exception:  # noqa: BLE001
-        return None
-    src_titles = {str(s.get("title") or "").lower() for s in gap.get("sources") or []}
-    for p in papers:
-        if (isinstance(p.get("year"), int) and p["year"] > max(years)
-                and float(p.get("similarity") or 0) >= LATER_WORK_AT
-                and str(p.get("title") or "").lower() not in src_titles):
-            return _cite(p)
-    return None
+def gap_terms(gap: Dict[str, Any], topic: str) -> List[str]:
+    """The words that make this gap this gap: its sentence's content words
+    minus the topic's own words and generic research words (first 12)."""
+    import gap_mining
+    out: List[str] = []
+    for w in gap_mining.new_words(str(gap.get("statement") or ""), topic):
+        if w not in out and w not in _WEAK_TERMS and len(w) > 3:
+            out.append(w)
+    return out[:10]
+
+
+# Words that carry no subject: sharing them says nothing about two papers.
+_WEAK_TERMS = frozenset(
+    "thus there their them they this that these those with from into onto have has had been being were what "
+    "which when where while whose will would could should must might shall than then also about above after "
+    "again against among across between both each either other others often once only over same some such "
+    "through under until upon very including include despite however therefore conclusion conclusions result "
+    "results focus today made make using used use based high higher highly low lower large small different "
+    "various several specific general potential possible possibly approach approache method methods analysis "
+    "system systems process processes development level levels type types term long short need needs lack "
+    "limit limits previous recent recently current well good best most more many much associated suggest "
+    "suggests finding findings demonstrated technology technologies utility offer draw".split())
+
+
+def _shared_terms(terms: List[str], p: Dict[str, Any]) -> List[str]:
+    import gap_mining
+    have = {gap_mining._stem(w) for w in gap_mining._tokens(
+        str(p.get("title") or "") + " " + str(p.get("abstract_long") or p.get("abstract") or ""))}
+    return [t for t in terms if t in have]
+
+
+def _terms_needed(terms: List[str]) -> int:
+    # half of the gap's own words, and never fewer than three unless the gap has fewer
+    return min(5, max(-(-len(terms) // 2), min(len(terms), 3)))
+
+
+def later_work(tool: Any, gap: Dict[str, Any], topic: str,
+               ids: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Look for a newer paper that may already work on a stated gap.
+
+    First among the papers that CITE the gap's source (OpenAlex): a paper
+    that fills a gap usually cites the paper that named it. Round 3 picked
+    by word similarity to "phrase + topic" and pointed at an unrelated
+    paper in 6 of 13 cases; none of the 12 checked actually cited the
+    source (Round 4 audit). A citing paper is shown only when it also
+    shares half of the gap sentence's own words. Without an
+    OpenAlex record, a keyword search for the gap's phrase is the fallback,
+    under the same word test.
+
+    Returns {"checked": bool, "citing_count": int | None, "paper": cite | None}.
+    A pointer is a lead to read, never proof the gap is closed."""
+    out: Dict[str, Any] = {"checked": False, "citing_count": None, "paper": None}
+    sources = gap.get("sources") or []
+    years = [s.get("year") for s in sources if isinstance(s.get("year"), int)]
+    terms = gap_terms(gap, topic)
+    if not years or tool is None or len(terms) < 2:
+        return out
+    need = _terms_needed(terms)
+    src_titles = {str(s.get("title") or "").lower() for s in sources}
+    best: Optional[tuple] = None
+
+    def _consider(p: Dict[str, Any], cites: bool, strictly_newer: bool) -> None:
+        nonlocal best
+        yr = p.get("year")
+        if not isinstance(yr, int) or yr < max(years) or (strictly_newer and yr == max(years)):
+            return
+        if str(p.get("title") or "").lower() in src_titles:
+            return
+        shared = _shared_terms(terms, p)
+        if len(shared) < need:
+            return
+        in_title = len(_shared_terms(terms, {"title": p.get("title")}))
+        rank = (in_title, len(shared), yr)
+        if best is None or rank > best[0]:
+            best = (rank, dict(_cite(p), cites_source=cites, shared=shared[:6]))
+
+    looked = False
+    if hasattr(tool, "citing_works"):
+        total = 0
+        for sx in sources[:2]:
+            oid = sx.get("openalex_id") or ((ids or {}).get(str(sx.get("doi") or "").lower().split("doi.org/")[-1])
+                                            or {}).get("id")
+            if not oid:
+                continue
+            try:
+                got = tool.citing_works(oid, limit=50) or {}
+            except Exception:  # noqa: BLE001
+                continue
+            if got.get("count") is None:
+                continue
+            looked = True
+            total += int(got.get("count") or 0)
+            for p in got.get("papers") or []:
+                _consider(p, True, False)
+        if looked:
+            out.update(checked=True, citing_count=total)
+    phrase = str(gap.get("outcome") or "").strip()
+    if not looked and phrase:
+        try:
+            papers = tool.search(f"{phrase} {topic}".strip(), limit=6, agent="gap_flow", purpose="later work") or []
+        except Exception:  # noqa: BLE001
+            papers = []
+        import idea_cards
+        real = [p for p in papers if p.get("via") in idea_cards.CHECKED_VIA]
+        if real:
+            out["checked"] = True
+            for p in real:
+                _consider(p, False, True)
+    if best is not None:
+        out["paper"] = best[1]
+    return out
 
 
 def check_gap(tool: Any, statement: str, field: str = "") -> Dict[str, Any]:
@@ -313,7 +409,7 @@ def check_gap(tool: Any, statement: str, field: str = "") -> Dict[str, Any]:
     topic = f"{statement} {field}".strip()
     # Only gap sentences that resemble the claim count as "authors name
     # this gap"; sharing the field's words is not enough.
-    stated = [g for g in gap_mining.stated_gaps(papers, topic, max_gaps=8, min_topic=0.4)
+    stated = [g for g in gap_mining.stated_gaps(papers, topic, max_gaps=8, min_topic=0.4, claim_mode=True)
               if title_overlap(statement, g.statement) >= CLAIM_MATCH_AT][:3]
     out["stated_by"] = [{"quote": g.statement, "status": g.status, "sources": g.sources,
                          "match": round(title_overlap(statement, g.statement), 2)} for g in stated]
@@ -336,74 +432,141 @@ def check_gap(tool: Any, statement: str, field: str = "") -> Dict[str, Any]:
 
 # ── the flow ─────────────────────────────────────────────────────────────────
 
-_RESULTS: Dict[str, Any] = {}          # topic key → (saved_at, result)
+_RESULTS: Dict[str, Any] = {}          # key → (saved_at, ttl, result json)
 _RESULTS_LOCK = threading.Lock()
-_INFLIGHT: Dict[str, threading.Event] = {}
 RESULT_TTL_S = 6 * 3600.0
+# A run where no paper site answered is kept only this long: long enough
+# that a burst of users asking the same thing during an outage shares one
+# answer, short enough that the next minute tries again.
+DEGRADED_TTL_S = 60.0
 RESULT_CACHE_MAX = 2000
 
 
+class _Flight:
+    """One running request for a key; everyone else asking for the same key
+    waits for it and gets its result, cacheable or not."""
+    __slots__ = ("event", "result")
+
+    def __init__(self) -> None:
+        self.event = threading.Event()
+        self.result: Optional[str] = None
+
+
+_INFLIGHT: Dict[str, _Flight] = {}
+
+
+def norm_topic(topic: str) -> str:
+    import unicodedata
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(topic or ""))).strip().casefold()
+
+
+def _model_id(client: Any) -> str:
+    if client is None or not getattr(client, "is_configured", True):
+        return "none"
+    return "/".join(str(getattr(client, a, "") or "") for a in ("provider", "model")) or type(client).__name__
+
+
 def _result_key(topic: str, source: str, max_gaps: int, titles_per_gap: int) -> str:
-    return f"{re.sub(r'[^a-z0-9]+', ' ', topic.lower()).strip()}|{source}|{max_gaps}|{titles_per_gap}"
+    """The whole topic, in any script, decides the key. Round 3 kept only
+    a-z and 0-9, so every Arabic topic shared one key and one user was
+    shown another user's result (Round 4 security audit)."""
+    import hashlib
+    digest = hashlib.sha256(norm_topic(topic).encode("utf-8")).hexdigest()[:32]
+    return f"{digest}|{source}|{max_gaps}|{titles_per_gap}"
 
 
-def cached_result(key: str) -> Optional[Dict[str, Any]]:
+def cached_result(key: str, topic: Optional[str] = None) -> Optional[Dict[str, Any]]:
     with _RESULTS_LOCK:
         hit = _RESULTS.get(key)
-        if hit and time.time() - hit[0] < RESULT_TTL_S:
-            return json.loads(hit[1])
-    return None
+        if not hit:
+            return None
+        if time.time() - hit[0] >= hit[1]:
+            _RESULTS.pop(key, None)
+            return None
+        res = json.loads(hit[2])
+    if topic is not None and norm_topic(res.get("topic", "")) != norm_topic(topic):
+        return None                    # never serve a result for another topic
+    return res
+
+
+def _full_answer(res: Dict[str, Any]) -> bool:
+    return bool(res.get("papers")) and not res.get("degraded") \
+        and not any(t.get("label") == "unchecked" for t in res.get("titles") or [])
 
 
 def _store_result(key: str, res: Dict[str, Any]) -> None:
-    # Only a full answer is worth sharing: a run where no paper site
-    # answered, or a title was left unchecked, should be tried again.
-    if not res.get("papers") or any(t.get("label") == "unchecked" for t in res.get("titles") or []):
-        return
+    # Only a full answer is shared for hours: a run where no paper site
+    # answered, or a title was left unchecked, is tried again after a minute.
+    ttl = RESULT_TTL_S if (_full_answer(res) or res.get("reason") in ("off_topic", "other_script")) \
+        else DEGRADED_TTL_S
+    now = time.time()
     with _RESULTS_LOCK:
+        for k in [k for k, v in _RESULTS.items() if now - v[0] >= v[1]]:
+            _RESULTS.pop(k, None)
         if len(_RESULTS) >= RESULT_CACHE_MAX:
             for k in sorted(_RESULTS, key=lambda k: _RESULTS[k][0])[: RESULT_CACHE_MAX // 10]:
                 _RESULTS.pop(k, None)
-        _RESULTS[key] = (time.time(), json.dumps(res, ensure_ascii=False))
+        _RESULTS[key] = (now, ttl, json.dumps(res, ensure_ascii=False))
+
+
+def _key_for(topic: str, client: Any, max_gaps: int, titles_per_gap: int) -> str:
+    src = "model:" + _model_id(client) if client is not None and getattr(client, "is_configured", True) \
+        else "template"
+    return _result_key(topic, src, max_gaps, titles_per_gap)
+
+
+def has_cached(topic: str, client: Any = None, max_gaps: int = 5, titles_per_gap: int = 2) -> bool:
+    """True when this topic would be answered from memory (no search)."""
+    return cached_result(_key_for(topic, client, max_gaps, titles_per_gap), topic) is not None
+
+
+def _replay(hit: Dict[str, Any], on_event: Optional[EventFn]) -> Dict[str, Any]:
+    hit["from_cache"] = True
+    for kind in ("papers", "gaps", "titles"):
+        _emit(on_event, kind, hit.get(kind) or [])
+    _emit(on_event, "done", hit)
+    return hit
 
 
 def find_gaps_and_titles(topic: str, *, tool: Any, client: Any = None, on_event: Optional[EventFn] = None,
                          max_gaps: int = 5, titles_per_gap: int = 2, use_cache: bool = False) -> Dict[str, Any]:
     """With use_cache=True, the same topic asked again within RESULT_TTL_S
     (by any user of this process) is answered from memory, and users asking
-    the same topic at the same moment wait for one run instead of starting
-    their own (50 identical requests made 112 duplicate searches in the
-    Round 2 load test)."""
+    the same topic at the same moment wait for one run and all receive its
+    result (Round 4: when that result was not cacheable, 1,000 waiting
+    requests each started their own run)."""
     if not use_cache:
         return _find(topic, tool=tool, client=client, on_event=on_event, max_gaps=max_gaps,
                      titles_per_gap=titles_per_gap)
-    src = "model" if client is not None and getattr(client, "is_configured", True) else "template"
-    key = _result_key(re.sub(r"\s+", " ", str(topic or "")).strip(), src, max_gaps, titles_per_gap)
-    for _ in range(2):
-        hit = cached_result(key)
-        if hit is not None:
-            hit["from_cache"] = True
-            for kind in ("papers", "gaps", "titles"):
-                _emit(on_event, kind, hit.get(kind) or [])
-            _emit(on_event, "done", hit)
-            return hit
-        with _RESULTS_LOCK:
-            waiting = _INFLIGHT.get(key)
-            if waiting is None:
-                _INFLIGHT[key] = threading.Event()
-        if waiting is None:
-            break
-        waiting.wait(60.0)          # someone else is running this topic
+    key = _key_for(topic, client, max_gaps, titles_per_gap)
+    hit = cached_result(key, topic)
+    if hit is not None:
+        return _replay(hit, on_event)
+    with _RESULTS_LOCK:
+        other = _INFLIGHT.get(key)
+        mine = None
+        if other is None:
+            mine = _INFLIGHT[key] = _Flight()
+    if other is not None:
+        other.event.wait(90.0)          # someone else is running this topic
+        if other.result is not None:
+            shared = json.loads(other.result)
+            if norm_topic(shared.get("topic", "")) == norm_topic(topic):
+                return _replay(shared, on_event)
+        # the runner failed or is very slow: run alone, without registering
+        return _find(topic, tool=tool, client=client, on_event=on_event, max_gaps=max_gaps,
+                     titles_per_gap=titles_per_gap)
     try:
         res = _find(topic, tool=tool, client=client, on_event=on_event, max_gaps=max_gaps,
                     titles_per_gap=titles_per_gap)
+        mine.result = json.dumps(res, ensure_ascii=False)
         _store_result(key, res)
         return res
     finally:
         with _RESULTS_LOCK:
-            ev = _INFLIGHT.pop(key, None)
-        if ev is not None:
-            ev.set()
+            if _INFLIGHT.get(key) is mine:
+                _INFLIGHT.pop(key, None)
+        mine.event.set()
 
 
 def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[EventFn] = None,
@@ -436,6 +599,25 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
             papers = literature.merge(*found, cap=MAX_PAPERS)
         except Exception:  # noqa: BLE001
             papers = [p for f in found for p in f][:MAX_PAPERS]
+    # Why there may be nothing to show, in words a screen can use:
+    #   no_answer     no paper site answered
+    #   other_script  the topic has no Latin-script words; abstracts are read in English only
+    #   off_topic     papers came back, none shares a word with the topic
+    reason = ""
+    degraded = False
+    topic_words = gap_mining._topic_words(topic)
+    n_found = len(papers)
+    if not papers:
+        reason = "no_answer"
+    elif not topic_words:
+        reason, papers = "other_script", []
+    else:
+        import idea_cards
+        degraded = not any(p.get("via") in idea_cards.CHECKED_VIA for p in papers)
+        wts = {w: 1 for w in topic_words}
+        papers = [p for p in papers if gap_mining.paper_topic_fit(p, topic, wts, len(papers))[0]]
+        if not papers:
+            reason = "off_topic"
     timings["papers"] = round(time.time() - t0, 2)
     _emit(on_event, "papers", papers)
 
@@ -445,6 +627,27 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     rep = gap_mining.mine_gaps(topic, papers=papers, client=client, max_gaps=max_gaps,
                                limit=max(10, len(papers)))
     notes.extend(rep.notes)
+    if papers and not reason and tool is not None and not any(g.kind == "stated" for g in rep.gaps) \
+            and (client is None or not getattr(client, "is_configured", True)):
+        # Nothing named in the first 24 abstracts: reviews are where authors
+        # list what is missing, so read the topic's reviews once more
+        # (Round 4: this found gaps on 2 of 4 topics that had none).
+        try:
+            more = tool.search(f"{topic} {FALLBACK_SUFFIX}", limit=PAPERS_PER_QUERY, agent="gap_flow",
+                               purpose="gap mining") or []
+        except Exception:  # noqa: BLE001
+            more = []
+        wts1 = {w: 1 for w in topic_words}
+        seen_t = {str(p.get("title") or "").lower() for p in papers}
+        more = [p for p in more if str(p.get("title") or "").lower() not in seen_t
+                and gap_mining.paper_topic_fit(p, topic, wts1, 1)[0]]
+        if more:
+            papers = papers + more
+            rep2 = gap_mining.mine_gaps(topic, papers=papers, client=client, max_gaps=max_gaps,
+                                        limit=len(papers))
+            if any(g.kind == "stated" for g in rep2.gaps):
+                rep = rep2
+                _emit(on_event, "papers", papers)
     # Without a model, the contradiction / empty-cell gaps come from a small
     # ML-only vocabulary and read as made-up ("X is reported for medicine but
     # not for scientific literature"): only author-stated gaps are shown.
@@ -492,32 +695,79 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
         except Exception as e:  # noqa: BLE001
             return ("title", i, {"label": "unchecked", "checked": False, "why": f"check failed: {type(e).__name__}"})
 
+    # One request tells which gap sources OpenAlex knows (its id, and whether
+    # it is a review); each gap's citing papers are then one request more.
+    ids: Dict[str, Dict[str, Any]] = {}
+    if gaps and tool is not None and hasattr(tool, "resolve_openalex"):
+        dois = [str(sx.get("doi") or "") for g in gaps for sx in g.get("sources") or []
+                if sx.get("doi") and not sx.get("openalex_id")]
+        try:
+            ids = tool.resolve_openalex(dois) if dois else {}
+        except Exception:  # noqa: BLE001
+            ids = {}
+        changed = False
+        for g in gaps:
+            for sx in g.get("sources") or []:
+                rec = ids.get(str(sx.get("doi") or "").lower().split("doi.org/")[-1]) or {}
+                if rec.get("type") and not sx.get("type"):
+                    sx["type"] = rec["type"]
+                if "review" in str(sx.get("type") or "").lower() and not sx.get("review"):
+                    sx["review"] = True
+            # A review that opens with a gap summarises it; it does not fill it.
+            if g.get("status") == "background" and any(sx.get("review") for sx in g.get("sources") or []):
+                g["status"] = "open"
+                changed = True
+        if changed:
+            _emit(on_event, "gaps", gaps)
+        timings["resolve"] = round(time.time() - t0, 2)
+
     def _later(i: int) -> tuple:
-        return ("gap", i, later_work(tool, gaps[i], topic))
+        return ("gap", i, later_work(tool, gaps[i], topic, ids))
 
     if titles or gaps:
-        from concurrent.futures import as_completed
-        with ThreadPoolExecutor(max_workers=max(1, min(8, len(titles) + len(gaps)))) as ex:
+        from concurrent.futures import TimeoutError as _Timeout, as_completed
+        # No `with`: a check stuck on a slow site must not hold the answer
+        # past CHECKS_DEADLINE_S; it is left to finish in the background.
+        ex = ThreadPoolExecutor(max_workers=max(1, min(8, len(titles) + len(gaps))))
+        try:
             jobs = [ex.submit(_check, i) for i in range(len(titles))]
             if tool is not None:
                 stated = [i for i, g in enumerate(gaps) if g.get("kind") == "stated"][:MAX_LATER_CHECKS]
+                for g in gaps:
+                    g["later_checked"] = False
                 jobs += [ex.submit(_later, i) for i in stated]
-            for j in as_completed(jobs):
-                try:
-                    kind, i, res = j.result()
-                except Exception:  # noqa: BLE001
-                    continue
-                if kind == "title":
-                    titles[i].update(res)
-                    _emit(on_event, "title_checked", titles[i])
-                elif res:
-                    gaps[i]["later_work"] = res
-                    _emit(on_event, "gap_updated", gaps[i])
+            try:
+                for j in as_completed(jobs, timeout=CHECKS_DEADLINE_S):
+                    try:
+                        kind, i, res = j.result()
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if kind == "title":
+                        titles[i].update(res)
+                        _emit(on_event, "title_checked", titles[i])
+                    elif isinstance(res, dict):
+                        gaps[i]["later_checked"] = bool(res.get("checked"))
+                        if res.get("citing_count") is not None:
+                            gaps[i]["citing_count"] = res["citing_count"]
+                        if res.get("paper"):
+                            gaps[i]["later_work"] = res["paper"]
+                        if res.get("checked"):
+                            _emit(on_event, "gap_updated", gaps[i])
+            except _Timeout:
+                notes.append("some checks did not finish in time")
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
     for t in titles:
         if t.get("label") == "checking":
             t.update(label="unchecked", checked=False)
     timings["full"] = round(time.time() - t0, 2)
-    result = {"topic": topic, "papers": papers, "gaps": gaps, "titles": titles,
-              "title_source": source, "extractor": rep.extractor, "notes": notes, "timings": timings}
+    if papers and not gaps and not reason:
+        reason = "no_gap_named"
+    # The long abstracts were needed for mining only; a shared result keeps
+    # the short ones (60 KB → about 28 KB per cached topic).
+    slim = [{k: v for k, v in p.items() if k != "abstract_long"} for p in papers]
+    result = {"topic": topic, "papers": slim, "gaps": gaps, "titles": titles,
+              "title_source": source, "extractor": rep.extractor, "notes": notes, "timings": timings,
+              "reason": reason, "degraded": degraded, "papers_found": n_found}
     _emit(on_event, "done", result)
     return result
