@@ -2538,6 +2538,14 @@ try:
                 st.rerun()
             _home_ideas = st.session_state.setdefault("_home_swarm_ideas", [])
             from run_guard import error_boundary as _error_boundary
+            # The core job first: gaps named by real papers, and titles that
+            # fill them (gap_flow_ui). The idea swarm follows below.
+            if (topic_input or "").strip():
+                with _error_boundary(st, "the gap finder"):
+                    import gap_flow_ui as _gfui
+                    from i18n import lang as _gf_lang
+                    _gfui.render_gap_finder(st, (topic_input or "").strip(), lang=_gf_lang(st))
+                st.markdown("#### 💡 More ideas on this topic")
             with _error_boundary(st, "the quick brainstorm"):
                 _nsui.render_swarm_mode(
                     st, {"topic": (topic_input or "").strip()}, _home_ideas,

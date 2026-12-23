@@ -82,7 +82,7 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
     import literature
     import gap_flow
 
-    tool = literature.LiteratureTool(client, web_budget=0)
+    tool = literature.LiteratureTool(client, web_budget=0, per_source=8)
     t0 = time.time()
     first: Dict[str, float] = {}
 

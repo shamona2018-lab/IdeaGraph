@@ -89,8 +89,11 @@ def _norm_query(q: str) -> str:
     return re.sub(r"\s+", " ", str(q or "")).strip()[:300]
 
 
+_CACHE_VERSION = "2"   # 2: papers carry abstract_long and citations
+
+
 def _key(query: str, sources: Sequence[str]) -> str:
-    raw = query.lower() + "\x00" + ",".join(sorted(sources))
+    raw = query.lower() + "\x00" + ",".join(sorted(sources)) + "\x00v" + _CACHE_VERSION
     return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
