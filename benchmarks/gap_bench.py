@@ -104,7 +104,9 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
     total = round(time.time() - t0, 2)
     papers = res.get("papers") or []
     returned = {str(p.get("title") or "").strip().lower() for p in papers}
-    gaps = res.get("gaps") or []
+    all_gaps = res.get("gaps") or []
+    gaps = [g for g in all_gaps if not g.get("fold")]        # the gaps shown; broader ones sit behind a fold
+    folded = [g for g in all_gaps if g.get("fold")]
     checkable = [g for g in gaps if g.get("sources") and all(_checkable(s, returned) for s in g["sources"])]
     doi_ok = doi_bad = doi_unknown = 0
     bad_dois: List[str] = []
@@ -135,6 +137,10 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
         "t_first_output": first.get("papers", first.get(next(iter(first), ""), total)) if first else total,
         "t_full": total,
         "gaps": len(gaps),
+        "gaps_folded": len(folded),
+        "gaps_fulltext": sum(1 for g in gaps if any(s.get("fulltext") for s in g.get("sources") or [])),
+        "fulltext": res.get("fulltext") or {},
+        "timings": res.get("timings") or {},
         "gaps_checkable": len(checkable),
         "doi_ok": doi_ok, "doi_bad": doi_bad, "doi_unknown": doi_unknown, "bad_dois": bad_dois,
         "labels": {k: sum(1 for t in titles if t.get("label") == k)
@@ -154,7 +160,13 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
                       "later_checked": g.get("later_checked"), "citing_count": g.get("citing_count"),
                       "later_work": (g.get("later_work") or {}).get("title"),
                       "later_cites_source": (g.get("later_work") or {}).get("cites_source"),
-                      "later_shared": (g.get("later_work") or {}).get("shared")} for g in gaps],
+                      "later_shared": (g.get("later_work") or {}).get("shared"),
+                      "fold": bool(g.get("fold")), "rank": g.get("rank"), "flags": g.get("flags"),
+                      "stale": bool(g.get("stale")), "later_state": g.get("later_state"),
+                      "section": (g.get("sources") or [{}])[0].get("section") or "Abstract",
+                      "licence": (g.get("sources") or [{}])[0].get("licence_name"),
+                      "pmcid": (g.get("sources") or [{}])[0].get("pmcid"),
+                      "n_sources": len(g.get("sources") or [])} for g in all_gaps],
         "reason": res.get("reason", ""), "degraded": bool(res.get("degraded")),
         "title_list": [{"title": t.get("title"), "label": t.get("label"),
                         "closest": (t.get("closest") or {}).get("title")} for t in titles],
@@ -171,6 +183,10 @@ def summarise(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "topics": len(rows),
         "topics_with_gaps": sum(1 for r in rows if r["gaps"]),
         "gaps": gaps,
+        "gaps_folded": sum(r.get("gaps_folded", 0) for r in rows),
+        "gaps_from_fulltext": sum(r.get("gaps_fulltext", 0) for r in rows),
+        "topics_with_fulltext_gap": sum(1 for r in rows if r.get("gaps_fulltext")),
+        "fulltexts_read": sum((r.get("fulltext") or {}).get("read", 0) for r in rows),
         "gaps_checkable_pct": round(100 * sum(r["gaps_checkable"] for r in rows) / gaps, 1) if gaps else None,
         "doi_bad": sum(r["doi_bad"] for r in rows),
         "topics_with_titles": sum(1 for r in rows if r["titles"]),
@@ -211,6 +227,20 @@ HELDOUT: List[str] = [
 ]
 
 
+# Eight topics chosen by the Round 5 critic before any Round 5 change
+# (`--fresh`). Seen by the team from Round 5 on: do not tune on them either.
+FRESH: List[str] = [
+    "intermittent fasting and insulin resistance in prediabetes",
+    "telehealth for hypertension management in rural areas",
+    "air pollution exposure and childhood asthma",
+    "fatigue behaviour of additively manufactured titanium alloys",
+    "membrane fouling in reverse osmosis seawater desalination",
+    "gamification and student engagement in higher education",
+    "minimum wage and youth employment",
+    "federated learning for intrusion detection in IoT networks",
+]
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="gap → titles scorecard on 10 fixed topics")
     ap.add_argument("--out", default="")
@@ -222,8 +252,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--pause", type=float, default=3.0, help="seconds between topics (paper-site rate limits)")
     ap.add_argument("--provider", action="store_true", help="use the configured provider (costs money)")
     ap.add_argument("--heldout", action="store_true", help="run the 8 held-out topics instead of the fixed 10")
+    ap.add_argument("--fresh", action="store_true", help="run the 8 Round 5 topics instead of the fixed 10")
+    ap.add_argument("--topics-file", default="", help="a text file with one topic per line, instead of the fixed 10")
     a = ap.parse_args(argv)
-    topics = HELDOUT if a.heldout else TOPICS
+    topics = HELDOUT if a.heldout else FRESH if a.fresh else TOPICS
+    if a.topics_file:
+        with open(a.topics_file, "r", encoding="utf-8") as fh:
+            topics = [ln.strip() for ln in fh if ln.strip()]
     if not a.use_cache:
         import tempfile
         os.environ["IDEAGRAPH_LIT_CACHE_DIR"] = tempfile.mkdtemp(prefix="gapbench-cache-")

@@ -898,7 +898,12 @@ _CONTRIBUTION = re.compile(
     r"[^.]{0,40}\b(?:lacking|missing|needed)\b"
     r"|\bwe\s+(?:identify|identified)\b(?!\s+(?:that\s+)?(?:a\s+|an\s+)?(?:lack|no\b|few\b|need|paucity|scarcity|limited|"
     r"insufficient|absence))"
-    r"|\bwe\s+(?:address|addressed|tackle|overcome|solve)\b")
+    r"|\bwe\s+(?:address|addressed|tackle|overcome|solve)\b"
+    # "there are rare comprehensive reviews on …", "current survey studies are limited and overlook …":
+    # a review saying no review exists names its own contribution, not a gap in the research
+    r"|\b(?:rare|scarce|few|limited|no)\s+(?:\w+\s+){0,2}(?:reviews?|surveys?)\b"
+    r"|\b(?:existing|current|previous|prior|recent|available)\s+(?:reviews?|surveys?|survey\s+studies)\b[^.]{0,80}"
+    r"\b(?:limited|lack|overlook|do\s+not|does\s+not|fail|rare|scarce|few)\b")
 _DEMONSTRATIVE = re.compile(r"(?i)\b(?:these|those|this|such)\s+(?!study|studies|paper|review|work|article|research|"
                             r"field|area|context|topic|survey|regard|end|is\b|are\b|was\b|has\b|remains?\b)\w+")
 _GAP_NOUN = re.compile(r"(?i)\bgaps?\b")
@@ -1105,6 +1110,11 @@ _OWN_STUDY = re.compile(r"(?i)\b(?:our|this|the\s+present|the\s+current)\s+(?:st
                         r"findings?|review|work|data(?:set)?|cohort|trial|survey|model|experiments?|approach|method)\b")
 _HAS_LIMITS = re.compile(r"(?i)\b(?:has|had|have|with|are|is\s+subject\s+to)\s+(?:\w+\s+){0,2}limitations?\b|"
                          r"\blimitations?\s+(?:of|to|in)\s+(?:this|our|the\s+(?:present|current))\b")
+# The authors' own next step ("future work will extend our proposed model"), not a gap for someone else.
+_OWN_NEXT = re.compile(r"(?i)\bfuture\s+(?:research|work|studies|efforts)\s+will\b|\bwe\s+(?:plan|intend|aim|will|hope)\b|"
+                       r"\bour\s+(?:proposed|approach|model|method|framework|system|strategy|algorithm|scheme|tool|"
+                       r"prototype|design|pipeline|platform)\b|\b(?:extend|improve|refine|enhance)\s+(?:this|the\s+"
+                       r"(?:present|current|proposed))\s+(?:work|model|study|framework|method|approach|system)\b")
 SECTION_NAMES = {"limitations": "Limitations section", "future": "Future-work section",
                  "conclusion": "Conclusion", "discussion": "Discussion"}
 FULLTEXT_PER_PAPER = 2
@@ -1171,6 +1181,8 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                     continue                  # "these effects": the quote cannot stand alone
                 if _HAS_LIMITS.search(sent):
                     continue                  # "this study has several limitations"
+                if _OWN_NEXT.search(sent):
+                    continue                  # the authors' own next step
                 if (_OWN_STUDY.search(sent) or _OWN_WORK.search(sent)) and not calls_for_future(sent):
                     continue                  # what this study did or lacks, not a gap in the literature
                 # A body sentence does not restate the topic the way an abstract
