@@ -8,9 +8,9 @@ the app's own path for the job and records, with no AI cost by default:
   evidence  gaps found; share of gaps whose every source is a paper the
             search returned and carries a DOI or link (checkable); with
             --verify-doi, each DOI is resolved on Crossref
-  titles    titles offered for the gaps; for each one, three literature
-            searches and the similarity of the closest paper found
-            ("no close match" = closest similarity below CLOSE)
+  titles    titles offered for the gaps; each is checked against the
+            literature and labelled by the app ("no close match" = checked
+            and not labelled Known)
 
 The stand-in model writes placeholder text, so title *quality* is not judged
 here; with no provider the titles measured are whatever the code path offers
@@ -52,7 +52,6 @@ TOPICS: List[str] = [
     "graph neural networks for traffic forecasting",                    # transport / ML
 ]
 
-CLOSE = 0.80   # closest-paper similarity at or above this = a close match exists
 
 
 def _checkable(src: Dict[str, Any], returned: set) -> bool:
@@ -61,21 +60,32 @@ def _checkable(src: Dict[str, Any], returned: set) -> bool:
     return has_link and key in returned
 
 
+def _get_status(url: str, timeout: float) -> Optional[int]:
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "IdeaGraph-bench/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status
+    except Exception as e:  # noqa: BLE001
+        return getattr(e, "code", None)
+
+
 def _doi_resolves(doi: str, timeout: float = 10.0) -> Optional[bool]:
+    """True when Crossref or OpenAlex knows the DOI (OpenAlex also covers
+    DataCite DOIs such as Zenodo's, which Crossref answers 404 for)."""
     doi = str(doi or "").strip()
     if not doi:
         return None
     doi = doi.split("doi.org/")[-1]
-    url = "https://api.crossref.org/works/" + urllib.parse.quote(doi)
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "IdeaGraph-bench/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status == 200
-    except Exception as e:  # noqa: BLE001
-        code = getattr(e, "code", None)
-        if code == 404:
-            return False
-        return None
+    q = urllib.parse.quote(doi)
+    a = _get_status("https://api.crossref.org/works/" + q, timeout)
+    if a == 200:
+        return True
+    b = _get_status("https://api.openalex.org/works/doi:" + q, timeout)
+    if b == 200:
+        return True
+    if a == 404 and b == 404:
+        return False
+    return None
 
 
 def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Dict[str, Any]:
@@ -97,6 +107,7 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
     gaps = res.get("gaps") or []
     checkable = [g for g in gaps if g.get("sources") and all(_checkable(s, returned) for s in g["sources"])]
     doi_ok = doi_bad = doi_unknown = 0
+    bad_dois: List[str] = []
     if verify_doi:
         seen = set()
         for g in gaps:
@@ -110,11 +121,14 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
                     doi_ok += 1
                 elif ok is False:
                     doi_bad += 1
+                    bad_dois.append(d)
                 else:
                     doi_unknown += 1
     titles = res.get("titles") or []
     sims = [float(t.get("closest_similarity") or 0.0) for t in titles if t.get("checked")]
-    no_close = sum(1 for s in sims if s < CLOSE)
+    # "No close match" = checked and not labelled Known by the app's own
+    # check (a paper at or above idea_cards.KNOWN_AT similarity).
+    no_close = sum(1 for t in titles if t.get("checked") and t.get("label") in ("new", "adjacent"))
     return {
         "topic": topic,
         "papers": len(papers),
@@ -122,7 +136,9 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
         "t_full": total,
         "gaps": len(gaps),
         "gaps_checkable": len(checkable),
-        "doi_ok": doi_ok, "doi_bad": doi_bad, "doi_unknown": doi_unknown,
+        "doi_ok": doi_ok, "doi_bad": doi_bad, "doi_unknown": doi_unknown, "bad_dois": bad_dois,
+        "labels": {k: sum(1 for t in titles if t.get("label") == k)
+                   for k in ("new", "adjacent", "known", "unchecked")},
         "titles": len(titles),
         "titles_checked": len(sims),
         "titles_no_close_match": no_close,
@@ -145,6 +161,8 @@ def summarise(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "gaps_checkable_pct": round(100 * sum(r["gaps_checkable"] for r in rows) / gaps, 1) if gaps else None,
         "doi_bad": sum(r["doi_bad"] for r in rows),
         "topics_with_titles": sum(1 for r in rows if r["titles"]),
+        "titles_known_pct": (round(100 * sum(r.get("labels", {}).get("known", 0) for r in rows)
+                                   / max(1, sum(r["titles"] for r in rows)), 1)),
         "titles_no_close_pct": (round(100 * sum(r["titles_no_close_match"] for r in rows) / titles_checked, 1)
                                 if titles_checked else None),
         "t_first_median": round(statistics.median(r["t_first_output"] for r in rows), 2),
