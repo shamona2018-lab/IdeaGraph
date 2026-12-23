@@ -56,7 +56,14 @@ _USER_AGENT = "IdeaGraph/1.0 (research-ideation pipeline)"
 _SESSION = requests.Session()
 _SESSION.headers.update({"User-Agent": _USER_AGENT})
 
-_API_SEMAPHORE = threading.Semaphore(1)
+# Up to 3 requests at once (their limit is 10 a second; starts stay 0.2 s
+# apart). With 1, five citing-paper lookups ran back to back for 2.1 s and
+# an abandoned search held up the next user's (Round 5 speed audit).
+try:
+    _CONCURRENCY = max(1, min(6, int(os.getenv("OPENALEX_CONCURRENCY", "3"))))
+except ValueError:
+    _CONCURRENCY = 3
+_API_SEMAPHORE = threading.BoundedSemaphore(_CONCURRENCY)
 _RATE_LOCK = threading.Lock()
 _LAST_REQUEST_TIME: float = 0.0
 _MIN_GAP = 0.2
@@ -241,6 +248,7 @@ def _normalise(raw: Dict[str, Any]) -> Dict[str, Any]:
         "doi": doi,
         "url": url,
         "type": str(raw.get("type") or ""),
+        "pmcid": _pmcid(raw),
     }
 
 
@@ -305,8 +313,58 @@ def search_works(
 # ── citing papers (Round 4) ──────────────────────────────────────────────────
 
 def _work_id(oa_id: str) -> str:
-    m = re.search(r"(W\d+)\s*$", str(oa_id or ""))
+    m = re.search(r"(?:^|/)(W[0-9]{1,14})\s*$", str(oa_id or "").strip(), re.ASCII)
     return m.group(1) if m else ""
+
+
+def _pmcid(raw: Dict[str, Any]) -> str:
+    """PubMed Central id digits from a work's `ids`, or ""."""
+    m = re.search(r"(\d{1,9})/?\s*$", str(((raw or {}).get("ids") or {}).get("pmcid") or ""), re.ASCII)
+    return m.group(1) if m else ""
+
+
+# Phrases authors use in the body of a paper when they say what is missing.
+FULLTEXT_PHRASES = ("future research", "further research", "future work", "future studies", "remains unclear")
+
+
+def fulltext_works(topic: str, limit: int = 10, since_year: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Open-access papers on `topic` (its words in title or abstract) that
+    PubMed Central holds and whose FULL TEXT contains a future-research
+    phrase. OpenAlex finds the paper, not the sentence: the caller fetches
+    the text from PubMed Central. [] on failure. One request."""
+    words = re.sub(r"[^\w\s-]", " ", str(topic or ""), flags=re.UNICODE)
+    words = re.sub(r"\s+", " ", words).strip()[:200]
+    if not words:
+        return []
+    flt = ["fulltext.search:" + "|".join('"' + ph + '"' for ph in FULLTEXT_PHRASES),
+           "title_and_abstract.search:" + words, "has_pmcid:true", "open_access.is_oa:true"]
+    if since_year:
+        flt.append(f"from_publication_date:{int(since_year)}-01-01")
+    limit = max(1, min(25, int(limit)))
+    key = _cache_key("fulltext:" + words.lower(), limit=limit, since_year=since_year or 0)
+    with _CACHE_LOCK:
+        if key in _CACHE:
+            _CACHE.move_to_end(key)
+            return [dict(p) for p in _CACHE[key]]
+    params: Dict[str, Any] = {"filter": ",".join(flt), "per-page": limit, "select": _SELECT}
+    if _mailto():
+        params["mailto"] = _mailto()
+    data = _http_get(params)
+    if not data:
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in data.get("results", []) or []:
+        try:
+            w = _normalise(item)
+        except Exception:
+            continue
+        if w["title"] and w.get("pmcid"):
+            out.append(w)
+    with _CACHE_LOCK:
+        _CACHE[key] = out
+        while len(_CACHE) > _CACHE_MAX:
+            _CACHE.popitem(last=False)
+    return [dict(p) for p in out]
 
 
 def works_by_doi(dois: List[str]) -> Dict[str, Dict[str, Any]]:
@@ -315,12 +373,12 @@ def works_by_doi(dois: List[str]) -> Dict[str, Dict[str, Any]]:
     clean = []
     for d in dois or []:
         d = str(d or "").lower().split("doi.org/")[-1].strip()
-        if d.startswith("10.") and not re.search(r"[|,\s]", d) and d not in clean:
+        if d.startswith("10.") and len(d) <= 200 and not re.search(r"[|,\s]", d) and d not in clean:
             clean.append(d)
     if not clean:
         return {}
     params: Dict[str, Any] = {"filter": "doi:" + "|".join(clean[:50]), "per-page": 50,
-                              "select": "id,doi,type,publication_year,cited_by_count"}
+                              "select": "id,doi,type,publication_year,cited_by_count,ids"}
     if _mailto():
         params["mailto"] = _mailto()
     data = _http_get(params)
@@ -329,7 +387,8 @@ def works_by_doi(dois: List[str]) -> Dict[str, Dict[str, Any]]:
         doi = str(item.get("doi") or "").lower().split("doi.org/")[-1]
         if doi:
             out[doi] = {"id": str(item.get("id") or ""), "type": str(item.get("type") or ""),
-                        "year": item.get("publication_year"), "cited_by_count": item.get("cited_by_count")}
+                        "year": item.get("publication_year"), "cited_by_count": item.get("cited_by_count"),
+                        "pmcid": _pmcid(item)}
     return out
 
 

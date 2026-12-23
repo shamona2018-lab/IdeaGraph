@@ -32,6 +32,19 @@ def _reset_singletons():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_source_lanes():
+    """Each test starts with empty per-source search lanes (tools/lanes.py):
+    a slow fake source left running by one test must not make the next
+    test's search refuse that source."""
+    try:
+        from tools import lanes
+        lanes.reset()
+    except Exception:
+        pass
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _isolated_swarm_ledger(tmp_path, monkeypatch):
     """Swarm runs in tests must not write the real agent track record."""
     monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER", str(tmp_path / "swarm_ledger.json"))

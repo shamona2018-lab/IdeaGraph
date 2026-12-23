@@ -92,6 +92,7 @@ class PriorArtHit:
     url: str = ""
     similarity: float = 0.0
     work_type: str = ""             # "article" | "review" | … where the source says
+    pmcid: str = ""                 # PubMed Central id (digits) when the source gives one
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -267,7 +268,7 @@ def _from_openalex(query: str, limit: int) -> List[PriorArtHit]:
             venue=w.get("venue") or "",
             citation_count=int(w.get("cited_by_count") or 0),
             doi=w.get("doi") or "", url=w.get("url") or "",
-            work_type=str(w.get("type") or ""),
+            work_type=str(w.get("type") or ""), pmcid=str(w.get("pmcid") or ""),
         ))
     return out
 
@@ -307,7 +308,7 @@ def _from_pubmed(query: str, limit: int) -> List[PriorArtHit]:
             venue=w.get("venue") or "",
             citation_count=0,
             doi=w.get("doi") or "", url=w.get("url") or "",
-            work_type=str(w.get("type") or ""),
+            work_type=str(w.get("type") or ""), pmcid=str(w.get("pmcid") or ""),
         ))
     return out
 
@@ -385,8 +386,10 @@ def dedupe_hits(hits: Iterable[PriorArtHit]) -> List[PriorArtHit]:
             existing.url = h.url
         if not existing.doi and h.doi:
             existing.doi = h.doi
-        if not existing.abstract and h.abstract:
-            existing.abstract = h.abstract
+        if (not existing.abstract and h.abstract) or len(h.abstract or "") > 1.5 * len(existing.abstract or "") + 200:
+            existing.abstract = h.abstract      # a second source with the whole abstract beats a cut one
+        if not existing.pmcid and h.pmcid:
+            existing.pmcid = h.pmcid
         if not existing.venue and h.venue:
             existing.venue = h.venue
         if h.citation_count > existing.citation_count:
@@ -608,6 +611,11 @@ class SourceTooSlow(TimeoutError):
     """A paper source gave no answer within the search's deadline."""
 
 
+class SourceBusy(SourceTooSlow):
+    """Refused at once: so many calls already wait for this source that
+    this one could not answer within the deadline (tools/lanes.py)."""
+
+
 _SHARED_POOL = None
 _SHARED_POOL_LOCK = __import__("threading").Lock()
 
@@ -677,16 +685,24 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
     import time as _time
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
     shared = bool(deadline_s)
-    pool = _search_pool() if shared else ThreadPoolExecutor(max_workers=len(runnable),
-                                                           thread_name_prefix="prior-art")
+    pool = None if shared else ThreadPoolExecutor(max_workers=len(runnable), thread_name_prefix="prior-art")
     try:
-        futs = [(src, pool.submit(fn, query, limit)) for src, fn in runnable]
+        if shared:
+            # Each source has its own lane (tools/lanes.py): a slow source
+            # fills only its own queue, and a call that could not answer
+            # within the deadline is refused at once.
+            from tools import lanes as _lanes
+            futs = [(src, _lanes.lane(src).submit(fn, query, limit, budget_s=max(0.1, float(deadline_s))))
+                    for src, fn in runnable]
+        else:
+            futs = [(src, pool.submit(fn, query, limit)) for src, fn in runnable]
         if deadline_s:
             soft = soft_deadline_s() if soft_s is None else max(0.0, float(soft_s))
-            need = min(enough_sources(), len(futs))
+            live = [f for _, f in futs if f is not None]
+            need = min(enough_sources(), max(1, len(live)))
             t0 = _time.monotonic()
             hard = max(0.1, float(deadline_s))
-            pending = {f for _, f in futs}
+            pending = set(live)
             while pending:
                 left = hard - (_time.monotonic() - t0)
                 if left <= 0:
@@ -702,7 +718,7 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                     # sources have PAPERS, after a short grace for one more.
                     # Round 4: every search took the full 2.5 s although two
                     # sources with papers had answered by 0.7-1.7 s.
-                    got = sum(1 for _, f in futs if f.done() and not f.cancelled()
+                    got = sum(1 for f in live if f.done() and not f.cancelled()
                               and f.exception() is None and f.result())
                     if got >= need:
                         grace = min(early_grace_s(), max(0.0, hard - (_time.monotonic() - t0)))
@@ -711,7 +727,7 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                         break
                 if soft and (_time.monotonic() - t0) >= soft:
                     answered = with_papers = 0
-                    for _, f in futs:
+                    for f in live:
                         if f.done() and not f.cancelled() and f.exception() is None:
                             answered += 1
                             with_papers += 1 if f.result() else 0
@@ -720,10 +736,16 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                     if answered >= need and with_papers >= 1:
                         break
         out = []
+        waited = (_time.monotonic() - t0) if deadline_s else 0.0
         for src, fut in futs:
+            if fut is None:
+                out.append((src, SourceBusy(f"{src} is busy: its queue is longer than {float(deadline_s):g}s")))
+                continue
             if deadline_s and not fut.done():
-                fut.cancel()   # drops it if it never started
-                out.append((src, SourceTooSlow(f"no answer within {float(deadline_s):g}s")))
+                fut.cancel()   # drops it if it never started, and frees its place in the lane
+                out.append((src, SourceTooSlow(
+                    f"no answer within {float(deadline_s):g}s" if waited >= float(deadline_s) - 0.05
+                    else f"not waited for: enough sources had answered after {waited:.1f}s")))
                 continue
             try:
                 out.append((src, fut.result()))
@@ -731,7 +753,7 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                 out.append((src, e))
         return out
     finally:
-        if not shared:
+        if pool is not None:
             pool.shutdown(wait=True)
 
 
