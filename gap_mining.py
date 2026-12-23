@@ -582,7 +582,13 @@ _STATED_RE = re.compile(
     r"understudied|under-?explored|under-?investigated|poorly understood|elusive|uncertain|controversial|debated|"
     r"to be (?:determined|established|elucidated|explored|investigated))"
     r"|(?:is|are|was|were)\s+(?:still\s+|largely\s+|currently\s+)?(?:poorly understood|not well understood|"
-    r"understudied|under-?explored|largely unknown|lacking|scarce|limited)"
+    r"understudied|under-?explored|largely unknown)"
+    # "lacking / limited / scarce" only when research itself is the subject:
+    # "when preexisting studies were lacking" in a results sentence is a
+    # finding, but "evidence on X is still limited" is a gap.
+    r"|(?:studies|research|evidence|data|knowledge|information|literature|understanding)\s+"
+    r"(?:(?:on|about|regarding|of)\s+(?P<subj>[\w\- ]{1,60}?)\s+)?(?:is|are|remains?)\s+(?:still\s+|currently\s+)?"
+    r"(?:lacking|scarce|limited|sparse)"
     r"|little\s+(?:is|was|has been)\s+(?:known|reported|studied|done)"
     r"|(?:few|no|limited|scarce)\s+(?:prior\s+|previous\s+|empirical\s+)?(?:studies|research|data|evidence|work)\s+"
     r"(?:has|have|is|are|exist|exists|on|examin\w+|investigat\w+|address\w*|explor\w+|assess\w*)"
@@ -620,6 +626,9 @@ def _gap_phrase(sentence: str, m: "re.Match[str]") -> str:
     studied" it is the clause before the cue; for "little is known about X",
     "a lack of X", "gaps remain, including X" it is what follows."""
     cue = m.group(1)
+    subj = m.groupdict().get("subj")
+    if subj and len(subj.split()) >= 2:
+        return " ".join(subj.split()[:12])
     before = sentence[: m.start()].strip(" ,;:-")
     after = sentence[m.end():].strip(" ,;:-.")
     before = re.split(r"(?i)\b(?:however|but|yet|nevertheless|still|thus|therefore)\b[, ]*", before)[-1]

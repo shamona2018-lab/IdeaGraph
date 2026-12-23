@@ -34,6 +34,7 @@ EventFn = Callable[[str, Any], None]
 LATER_WORK_AT = 0.45
 PAPERS_PER_QUERY = 16
 MAX_PAPERS = 24
+MAX_LATER_CHECKS = 3
 
 
 def gap_queries(topic: str) -> List[str]:
@@ -85,6 +86,9 @@ def _cap(s: str) -> str:
     return s[:1].upper() + s[1:] if s else s
 
 
+_FINITE = re.compile(r"(?i)\b(?:has|have|had|is|are|was|were|will|can|could|may|might|should|would|did|does)\b")
+
+
 def template_titles(gap: Dict[str, Any], topic: str, n: int = 2) -> List[str]:
     """Plain titles from the gap's own words, for when no model is connected."""
     phrase = re.sub(r"\s+", " ", str(gap.get("outcome") or gap.get("method") or "")).strip(" .,;:")
@@ -92,12 +96,15 @@ def template_titles(gap: Dict[str, Any], topic: str, n: int = 2) -> List[str]:
         phrase = f"when {gap.get('method')} changes {gap.get('outcome')}"
     elif gap.get("kind") == "empty_cell":
         phrase = f"{gap.get('method')} for {gap.get('domain')}"
-    if len(phrase.split()) < 2:
-        phrase = topic
     design = _design_for(f"{topic} {phrase}")
-    out = [f"{_cap(phrase)}: a {design} on {topic}",
-           f"Explaining {phrase}: evidence from a {design}",
-           f"{_cap(topic)}: closing the gap on {phrase}"]
+    usable = 2 <= len(phrase.split()) <= 10 and not _FINITE.search(phrase)
+    if not usable:
+        out = [f"{_cap(topic)}: what remains unexplained? A {design}",
+               f"Open questions in {topic}: a {design}"]
+    else:
+        out = [f"{_cap(phrase)}: a {design} on {topic}",
+               f"Explaining {phrase}: evidence from a {design}",
+               f"{_cap(topic)}: closing the gap on {phrase}"]
     return out[:max(1, n)]
 
 
@@ -144,11 +151,30 @@ def model_titles(gap: Dict[str, Any], topic: str, client: Any, n: int = 2) -> Li
 
 # ── checks ───────────────────────────────────────────────────────────────────
 
-def check_title(tool: Any, title: str, topic: str = "") -> Dict[str, Any]:
-    """Three searches for one title; its label and closest paper."""
+def check_title(tool: Any, title: str, topic: str = "",
+                pool: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Check one title: compare it with the papers already read for this
+    topic (`pool`, free) and with one live search for the title itself.
+
+    One search per title, not three: a request offers ~10 titles, and three
+    searches each (five paper sites per search) was ~150 calls a request,
+    which tripped the sites' rate limits and left most titles unchecked
+    (measured 2026-12-23: 3 of 40 checked). The topic's own papers are the
+    likeliest close matches, and they are already in hand."""
     import idea_cards
-    idea = {"title": title, "mechanism": f"{title} {topic}".strip(), "hypothesis": title}
-    papers, status = idea_cards.search_idea(tool, idea, n=3, limit=5)
+    import literature
+    idea = {"title": title}
+    papers, status = idea_cards.search_idea(tool, idea, n=1, limit=5) if tool is not None else ([], {})
+    q = literature.idea_query(idea) if hasattr(literature, "idea_query") else title
+    real_pool = [dict(p) for p in pool or [] if p.get("via") in idea_cards.CHECKED_VIA]
+    if real_pool:
+        for p, sim in zip(real_pool, literature._similarity(q, real_pool)):
+            p["similarity"] = sim
+        seen = {str(p.get("title") or "").lower() for p in papers}
+        papers = sorted(papers + [p for p in real_pool if str(p.get("title") or "").lower() not in seen],
+                        key=lambda p: float(p.get("similarity") or 0), reverse=True)[:5]
+        status = dict(status or {})
+        status.setdefault("answered", ["papers read for this topic"])
     checked = idea_cards.is_checked(papers, status)
     lab = idea_cards.lexical_label(papers, status)
     top = papers[0] if papers else {}
@@ -159,7 +185,7 @@ def check_title(tool: Any, title: str, topic: str = "") -> Dict[str, Any]:
         "why": lab.get("why", ""),
         "closest_similarity": round(float(top.get("similarity") or 0.0), 3) if top else 0.0,
         "closest": _cite(top) if top else {},
-        "queries": status.get("queries") or [],
+        "queries": (status or {}).get("queries") or [],
     }
 
 
@@ -238,7 +264,7 @@ def find_gaps_and_titles(topic: str, *, tool: Any, client: Any = None, on_event:
 
     # Title checks and later-work checks run side by side.
     def _check(i: int) -> None:
-        res = check_title(tool, titles[i]["title"], topic)
+        res = check_title(tool, titles[i]["title"], topic, pool=papers)
         titles[i].update(res)
         _emit(on_event, "title_checked", titles[i])
 
@@ -251,7 +277,8 @@ def find_gaps_and_titles(topic: str, *, tool: Any, client: Any = None, on_event:
     if tool is not None and (titles or gaps):
         with ThreadPoolExecutor(max_workers=max(1, min(8, len(titles) + len(gaps)))) as ex:
             jobs = [ex.submit(_check, i) for i in range(len(titles))]
-            jobs += [ex.submit(_later, i) for i, g in enumerate(gaps) if g.get("kind") == "stated"]
+            stated = [i for i, g in enumerate(gaps) if g.get("kind") == "stated"][:MAX_LATER_CHECKS]
+            jobs += [ex.submit(_later, i) for i in stated]
             for j in jobs:
                 try:
                     j.result()

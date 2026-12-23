@@ -184,8 +184,8 @@ def render_landing_page() -> None:
     st.markdown(
         """
         <div class="hero">
-            <h1>Generate Breakthrough Research Ideas with AI</h1>
-            <p>IdeaGraph is your AI research co-pilot. Enter any topic and get dozens of novel, executable research ideas — grounded in real literature, ranked by quality, and ready to publish.</p>
+            <h1>Find a real gap in your field, and titles that fill it</h1>
+            <p>Type your field. IdeaGraph reads real papers, quotes the gaps their authors name with a link to each paper, and suggests research titles for every gap, each one checked against the literature.</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -201,11 +201,11 @@ def render_landing_page() -> None:
         tc1, tc2 = st.columns([3, 1.2])
         try_topic = tc1.text_input(
             "Your research topic", key="_landing_topic", label_visibility="collapsed",
-            placeholder="Type a research topic, e.g. early wildfire detection from satellite images",
+            placeholder="Your field, e.g. microplastics in freshwater fish",
         )
-        try_go = tc2.button("✨ Generate ideas", type="primary", use_container_width=True,
+        try_go = tc2.button("🔎 Find gaps", type="primary", use_container_width=True,
                             key="_landing_go")
-        st.caption("Free account, no card. Your ideas start the moment you sign up.")
+        st.caption("Free account, no card. Your gaps and titles start the moment you sign up.")
         # A blank box is the hardest screen for a first-time visitor: one
         # click on an example (or "Surprise me") starts a run without typing.
         st.caption("Not sure what to type? Try one:")
@@ -231,14 +231,16 @@ def render_landing_page() -> None:
                 st.session_state["_show_auth"] = True
                 st.rerun()
             else:
-                st.warning("Type a topic first, then press Generate ideas.")
+                st.warning("Type your field first, then press Find gaps.")
 
     # CTA buttons
     cta_col1, cta_col2, cta_col3 = st.columns([1, 2, 1])
     with cta_col2:
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("🚀 Start Free Now", type="primary", use_container_width=True):
+            # One primary action on the page (the Find gaps button above);
+            # returning users sign in here.
+            if st.button("Sign in or create an account", type="secondary", use_container_width=True):
                 st.session_state["_show_auth"] = True
                 st.rerun()
         with c2:

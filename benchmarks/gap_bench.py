@@ -173,6 +173,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--verify-doi", action="store_true")
     ap.add_argument("--use-cache", action="store_true",
                     help="reuse the literature disk cache (default: a fresh empty cache, so timings are cold)")
+    ap.add_argument("--pause", type=float, default=3.0, help="seconds between topics (paper-site rate limits)")
     ap.add_argument("--provider", action="store_true", help="use the configured provider (costs money)")
     a = ap.parse_args(argv)
     if not a.use_cache:
@@ -184,7 +185,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         client = ns._resolve_client(ns._AUTOLOAD)
     pick = [int(x) for x in a.only.split(",") if x.strip()] if a.only else list(range(1, len(TOPICS) + 1))
     rows = []
-    for i in pick:
+    for n, i in enumerate(pick):
+        if n and a.pause > 0:
+            time.sleep(a.pause)
         r = run_topic(TOPICS[i - 1], client=client, verify_doi=a.verify_doi)
         print(json.dumps(r, ensure_ascii=False), flush=True)
         rows.append(r)

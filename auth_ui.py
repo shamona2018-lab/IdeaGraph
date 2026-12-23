@@ -270,7 +270,11 @@ def show_auth_page() -> None:
         unsafe_allow_html=True,
     )
 
-    tab_login, tab_register = st.tabs(["Login", "Register"])
+    # A visitor who typed a topic on the landing page is new: open on Register.
+    if st.session_state.get("_pending_topic"):
+        tab_register, tab_login = st.tabs(["Register", "Login"])
+    else:
+        tab_login, tab_register = st.tabs(["Login", "Register"])
 
     with tab_login:
         st.subheader("Login")
