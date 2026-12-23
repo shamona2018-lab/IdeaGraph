@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
@@ -35,6 +36,38 @@ LATER_WORK_AT = 0.45
 PAPERS_PER_QUERY = 16
 MAX_PAPERS = 24
 MAX_LATER_CHECKS = 3
+
+
+def template_drafts() -> bool:
+    import os
+    return os.environ.get("IDEAGRAPH_GAP_TEMPLATE_TITLES", "0") in ("1", "true", "True")
+
+
+def title_overlap(a: str, b: str) -> float:
+    """Cosine of two titles' stemmed content words. Catches a title that
+    restates a paper's title in other word order or with small changes,
+    which the query-vs-abstract similarity scored only 0.38-0.47 (Round 1
+    audit: paraphrases 0.67-0.73 here, related-but-different 0.23-0.42)."""
+    import math
+    import gap_mining
+
+    def bag(t: str) -> Dict[str, int]:
+        out: Dict[str, int] = {}
+        for w in gap_mining._tokens(t):
+            if w in gap_mining._STOP or len(w) < 3:
+                continue
+            w = re.sub(r"(?:ing|ed|es|s)$", "", w) if len(w) > 5 else gap_mining._stem(w)
+            out[w] = out.get(w, 0) + 1
+        return out
+    x, y = bag(a), bag(b)
+    if not x or not y:
+        return 0.0
+    dot = sum(v * y.get(k, 0) for k, v in x.items())
+    return dot / (math.sqrt(sum(v * v for v in x.values())) * math.sqrt(sum(v * v for v in y.values())))
+
+
+PARAPHRASE_AT = 0.6
+CLAIM_MATCH_AT = 0.3
 
 
 def gap_queries(topic: str) -> List[str]:
@@ -191,6 +224,13 @@ def check_title(tool: Any, title: str, topic: str = "",
     lab = idea_cards.lexical_label(papers, status)
     top = papers[0] if papers else {}
     label = lab.get("label", "unchecked")
+    why = lab.get("why", "")
+    # A title that restates an existing paper's title is Known, whatever the
+    # abstract-based similarity says.
+    twin = max(papers, key=lambda p: title_overlap(title, str(p.get("title") or "")), default=None)
+    if twin is not None and title_overlap(title, str(twin.get("title") or "")) >= PARAPHRASE_AT:
+        label, top = "known", twin
+        why = f"Almost the same title as “{twin.get('title')}”."
     if label == "new" and not live_ok:
         # "No close paper" needs a search for the title itself; the topic's
         # papers alone cannot show that.
@@ -199,7 +239,7 @@ def check_title(tool: Any, title: str, topic: str = "",
         "title": title,
         "checked": checked,
         "label": label,
-        "why": lab.get("why", ""),
+        "why": why,
         "closest_similarity": round(float(top.get("similarity") or 0.0), 3) if top else 0.0,
         "closest": _cite(top) if top else {},
         "queries": (status or {}).get("queries") or [],
@@ -271,11 +311,17 @@ def check_gap(tool: Any, statement: str, field: str = "") -> Dict[str, Any]:
         return out
     out["closest"] = [_cite(p) for p in papers[:3]]
     topic = f"{statement} {field}".strip()
-    stated = gap_mining.stated_gaps(papers, topic, max_gaps=3, min_topic=0.4)
-    out["stated_by"] = [{"quote": g.statement, "status": g.status, "sources": g.sources} for g in stated]
+    # Only gap sentences that resemble the claim count as "authors name
+    # this gap"; sharing the field's words is not enough.
+    stated = [g for g in gap_mining.stated_gaps(papers, topic, max_gaps=8, min_topic=0.4)
+              if title_overlap(statement, g.statement) >= CLAIM_MATCH_AT][:3]
+    out["stated_by"] = [{"quote": g.statement, "status": g.status, "sources": g.sources,
+                         "match": round(title_overlap(statement, g.statement), 2)} for g in stated]
     # A paper that itself names the gap is close to the claim by wording
     # alone; only other papers count as "someone did it".
-    naming = {str(x.get("title") or "").lower() for g in stated for x in g.sources}
+    # …unless that paper names it only as its own starting point (it may be
+    # the paper that fills it), which is reported as "close".
+    naming = {str(x.get("title") or "").lower() for g in stated if g.status == "open" for x in g.sources}
     others = [p for p in papers if str(p.get("title") or "").lower() not in naming]
     top = float(others[0].get("similarity") or 0) if others else 0.0
     if top >= idea_cards.KNOWN_AT:
@@ -290,8 +336,78 @@ def check_gap(tool: Any, statement: str, field: str = "") -> Dict[str, Any]:
 
 # ── the flow ─────────────────────────────────────────────────────────────────
 
+_RESULTS: Dict[str, Any] = {}          # topic key → (saved_at, result)
+_RESULTS_LOCK = threading.Lock()
+_INFLIGHT: Dict[str, threading.Event] = {}
+RESULT_TTL_S = 6 * 3600.0
+RESULT_CACHE_MAX = 2000
+
+
+def _result_key(topic: str, source: str, max_gaps: int, titles_per_gap: int) -> str:
+    return f"{re.sub(r'[^a-z0-9]+', ' ', topic.lower()).strip()}|{source}|{max_gaps}|{titles_per_gap}"
+
+
+def cached_result(key: str) -> Optional[Dict[str, Any]]:
+    with _RESULTS_LOCK:
+        hit = _RESULTS.get(key)
+        if hit and time.time() - hit[0] < RESULT_TTL_S:
+            return json.loads(hit[1])
+    return None
+
+
+def _store_result(key: str, res: Dict[str, Any]) -> None:
+    # Only a full answer is worth sharing: a run where no paper site
+    # answered, or a title was left unchecked, should be tried again.
+    if not res.get("papers") or any(t.get("label") == "unchecked" for t in res.get("titles") or []):
+        return
+    with _RESULTS_LOCK:
+        if len(_RESULTS) >= RESULT_CACHE_MAX:
+            for k in sorted(_RESULTS, key=lambda k: _RESULTS[k][0])[: RESULT_CACHE_MAX // 10]:
+                _RESULTS.pop(k, None)
+        _RESULTS[key] = (time.time(), json.dumps(res, ensure_ascii=False))
+
+
 def find_gaps_and_titles(topic: str, *, tool: Any, client: Any = None, on_event: Optional[EventFn] = None,
-                         max_gaps: int = 5, titles_per_gap: int = 2) -> Dict[str, Any]:
+                         max_gaps: int = 5, titles_per_gap: int = 2, use_cache: bool = False) -> Dict[str, Any]:
+    """With use_cache=True, the same topic asked again within RESULT_TTL_S
+    (by any user of this process) is answered from memory, and users asking
+    the same topic at the same moment wait for one run instead of starting
+    their own (50 identical requests made 112 duplicate searches in the
+    Round 2 load test)."""
+    if not use_cache:
+        return _find(topic, tool=tool, client=client, on_event=on_event, max_gaps=max_gaps,
+                     titles_per_gap=titles_per_gap)
+    src = "model" if client is not None and getattr(client, "is_configured", True) else "template"
+    key = _result_key(re.sub(r"\s+", " ", str(topic or "")).strip(), src, max_gaps, titles_per_gap)
+    for _ in range(2):
+        hit = cached_result(key)
+        if hit is not None:
+            hit["from_cache"] = True
+            for kind in ("papers", "gaps", "titles"):
+                _emit(on_event, kind, hit.get(kind) or [])
+            _emit(on_event, "done", hit)
+            return hit
+        with _RESULTS_LOCK:
+            waiting = _INFLIGHT.get(key)
+            if waiting is None:
+                _INFLIGHT[key] = threading.Event()
+        if waiting is None:
+            break
+        waiting.wait(60.0)          # someone else is running this topic
+    try:
+        res = _find(topic, tool=tool, client=client, on_event=on_event, max_gaps=max_gaps,
+                    titles_per_gap=titles_per_gap)
+        _store_result(key, res)
+        return res
+    finally:
+        with _RESULTS_LOCK:
+            ev = _INFLIGHT.pop(key, None)
+        if ev is not None:
+            ev.set()
+
+
+def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[EventFn] = None,
+          max_gaps: int = 5, titles_per_gap: int = 2) -> Dict[str, Any]:
     import gap_mining
 
     t0 = time.time()
@@ -329,15 +445,23 @@ def find_gaps_and_titles(topic: str, *, tool: Any, client: Any = None, on_event:
     rep = gap_mining.mine_gaps(topic, papers=papers, client=client, max_gaps=max_gaps,
                                limit=max(10, len(papers)))
     notes.extend(rep.notes)
-    gaps = [g.to_dict() for g in rep.gaps]
+    # Without a model, the contradiction / empty-cell gaps come from a small
+    # ML-only vocabulary and read as made-up ("X is reported for medicine but
+    # not for scientific literature"): only author-stated gaps are shown.
+    kept = [g for g in rep.gaps if g.kind == "stated" or rep.extractor != "heuristic"]
+    gaps = [g.to_dict() for g in kept]
     timings["gaps"] = round(time.time() - t0, 2)
     _emit(on_event, "gaps", gaps)
 
     source = "model" if client is not None and getattr(client, "is_configured", True) else "template"
 
     def _titles_for(g: Dict[str, Any]) -> List[str]:
-        ts = model_titles(g, topic, client, titles_per_gap) if source == "model" else []
-        return ts or template_titles(g, topic, titles_per_gap)
+        if source == "model":
+            return model_titles(g, topic, client, titles_per_gap)
+        # No model: word-shuffled drafts were judged unusable as thesis
+        # titles (0 of 12, Round 2 critic), so none is shown unless a
+        # deployment turns drafts on.
+        return template_titles(g, topic, titles_per_gap) if template_drafts() else []
 
     if gaps:
         with ThreadPoolExecutor(max_workers=min(5, len(gaps))) as ex:

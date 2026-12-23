@@ -5,6 +5,13 @@ from __future__ import annotations
 import gap_flow
 import gap_flow_ui as ui
 import gap_mining as gm
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _drafts_on(monkeypatch):
+    monkeypatch.setenv("IDEAGRAPH_GAP_TEMPLATE_TITLES", "1")
+    gap_flow._RESULTS.clear()
 
 
 def _p(title, abstract, year=2022, doi="10.1/x", sim=0.5):

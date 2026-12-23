@@ -44,7 +44,15 @@ _SESSION = requests.Session()
 _API_SEMAPHORE = threading.Semaphore(1)
 _RATE_LOCK = threading.Lock()
 _LAST_REQUEST_TIME: float = 0.0
-_MIN_GAP = 0.2
+_MIN_GAP = 0.2   # kept for callers that read it; pacing uses min_gap()
+
+
+def min_gap() -> float:
+    """Seconds between Crossref requests. Crossref's limits since July 2026:
+    1 request/s on the public pool, 3/s with a contact address (polite
+    pool). The old fixed 0.2 s (5/s) drew 429s under any real load."""
+    return 0.34 if _mailto() else 1.0
+
 
 _CACHE: "OrderedDict[str, Any]" = OrderedDict()
 _CACHE_MAX = 512
@@ -94,8 +102,9 @@ def _wait_for_slot() -> None:
     global _LAST_REQUEST_TIME
     with _RATE_LOCK:
         elapsed = time.time() - _LAST_REQUEST_TIME
-        if elapsed < _MIN_GAP:
-            time.sleep(_MIN_GAP - elapsed)
+        gap = min_gap()
+        if elapsed < gap:
+            time.sleep(gap - elapsed)
         _LAST_REQUEST_TIME = time.time()
 
 

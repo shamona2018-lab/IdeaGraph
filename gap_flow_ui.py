@@ -48,8 +48,9 @@ TEXT = {
         "st_background": "🟡 Named as the paper's starting point; the paper may fill part of it",
         "st_later": "🟠 A newer paper may already address this",
         "repo": "⚠️ unreviewed upload",
-        "need_model": "No title offered: this gap needs an AI model to phrase a title well. "
-                      "Connect a model, or write your own from the quote above.",
+        "need_model": "Titles need an AI model, and none is connected. The gap and its paper above are real; "
+                      "connect a model to get titles checked against the literature.",
+        "no_title": "The model gave no usable title for this gap.",
         "draft": "draft",
         "pool_only": "compared only with this topic's papers",
         "papers_read": "📚 The {n} papers read",
@@ -61,8 +62,10 @@ TEXT = {
         "check_box": "The claimed gap",
         "check_field": "Field (optional)",
         "check_go": "Check this gap",
-        "v_addressed": "🔴 A paper looks very close to this. Read it before accepting the gap.",
-        "v_still_stated": "🟢 Papers' own authors name this gap, and no very close paper was found.",
+        "v_addressed": "🔴 A paper is very close to this claim by its wording. Read it before accepting the gap; "
+                       "it may study another population or setting.",
+        "v_still_stated": "🟢 Authors of the papers below name a gap like this one, and no very close paper was "
+                          "found. Check the year of each quote.",
         "v_no_close_work": "🟡 No close paper and nobody names this gap in the papers found. It may be open, "
                            "or the wording may differ from the field's; try other words.",
         "v_unchecked": "⚪ No paper site answered, so nothing can be said yet. Try again in a minute.",
@@ -226,8 +229,10 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str) -> None:
             if mine:
                 st.caption(_tx(lang, "titles"))
                 st.markdown("\n".join(title_markdown(t, lang, draft) for t in mine))
-            elif res.get("title_source"):
-                st.caption(_tx(lang, "need_model"))
+            elif res.get("title_source") == "model":
+                st.caption(_tx(lang, "no_title"))
+    if draft and not titles:
+        st.info(_tx(lang, "need_model"))
     if draft and titles:
         st.caption(_tx(lang, "template"))
     if titles:
@@ -294,7 +299,9 @@ def allow_run(user_key: Any, now: Optional[float] = None) -> bool:
 def _user_key(st: Any) -> str:
     try:
         ss = st.session_state
-        return str(ss.get("user_id") or ss.get("_rl_fallback") or id(ss))
+        # Signed-out sessions share one key: a page refresh must not hand out
+        # a fresh allowance.
+        return str(ss.get("user_id") or "anon")
     except Exception:  # noqa: BLE001
         return "anon"
 
@@ -349,7 +356,8 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
             redraw()
 
     try:
-        res = gap_flow.find_gaps_and_titles(topic, tool=tool, client=client, on_event=on_event)
+        res = gap_flow.find_gaps_and_titles(topic, tool=tool, client=client, on_event=on_event,
+                                            use_cache=True)
     except Exception as e:  # noqa: BLE001
         status.warning(f"Gap search failed: {type(e).__name__}")
         return None

@@ -225,4 +225,10 @@ def rtl_css() -> str:
             "section.main .block-container, [data-testid='stMain'] .block-container,"
             "[data-testid='stSidebar'] {direction: rtl; text-align: right;}"
             "[data-testid='stMain'] code, [data-testid='stMain'] pre {direction: ltr; text-align: left;}"
+            # Mixed Arabic/English text: each paragraph takes the direction of
+            # its own first strong letter, so an English quote inside the
+            # Arabic page keeps its punctuation in place.
+            "[data-testid='stMarkdownContainer'] :is(p,li,blockquote,h4,h5) {unicode-bidi: plaintext; text-align: start;}"
+            "[data-testid='stMarkdownContainer'] blockquote {border-left: none; border-right: 3px solid #cbd5e1;"
+            " padding-right: 12px; padding-left: 0;}"
             "</style>")

@@ -173,7 +173,9 @@ def render_landing_page() -> None:
             line-height: 1.5;
         }
         @media (max-width: 640px) {
-            .hero h1 { font-size: 28px !important; }
+            .hero h1 { font-size: 24px !important; }
+            .hero { padding: 22px 16px !important; margin-bottom: 12px !important; }
+            .hero p { font-size: 15px !important; }
         }
         </style>
         """,
@@ -250,14 +252,13 @@ def render_landing_page() -> None:
     if st.session_state.get("_show_demo"):
         st.markdown("### 👀 How it works")
         st.info(
-            "**What IdeaGraph does with your topic:**\n\n"
-            "1. Enter a research topic (e.g., 'transformer attention mechanisms')\n"
-            "2. AI builds a knowledge graph from 20+ papers in ~30 seconds\n"
-            "3. Generates 20-50 novel research ideas using 3 strategies\n"
-            "4. Filters through 4 quality probes (code/dataset/compute/novelty)\n"
-            "5. Returns ranked ideas with full details + exports\n\n"
-            "Each run costs less than $0.10 in API fees. After signing up you can "
-            "try it in **demo mode** with placeholder ideas, no API key needed."
+            "**What IdeaGraph does with your field:**\n\n"
+            "1. You type a field (e.g. 'microplastics in freshwater fish')\n"
+            "2. It reads real papers from arXiv, OpenAlex, Crossref, Semantic Scholar and PubMed\n"
+            "3. It quotes the gaps those papers' own authors name, each with a link to the paper\n"
+            "4. It suggests research titles for each gap and checks every title against the literature\n"
+            "5. Supervisors can paste a gap a student claims and see what the papers say\n\n"
+            "The gap search itself is free. Titles and the idea swarm use the AI model you connect.\n"
         )
 
     st.divider()

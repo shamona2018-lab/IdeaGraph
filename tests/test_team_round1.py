@@ -7,6 +7,12 @@ import threading
 import time
 
 import prior_art
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _drafts_on(monkeypatch):
+    monkeypatch.setenv("IDEAGRAPH_GAP_TEMPLATE_TITLES", "1")
 
 
 def _slow(release):

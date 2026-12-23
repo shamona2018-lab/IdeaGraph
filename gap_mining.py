@@ -599,7 +599,7 @@ _STATED_RE = re.compile(
     r"(?:studied|explored|examined|investigated|addressed|assessed|evaluated|quantified|reported)"
     r"|(?:is|are)\s+yet\s+to\s+be"
     r"|(?:a|the)\s+(?:lack|paucity|scarcity|dearth|absence)\s+of"
-    r"|(?:research|knowledge|evidence)\s+gaps?"
+    r"|(?:research|knowledge|evidence)\s+gaps?\s+(?:remain|exist|persist|include)\w*"
     r"|gaps?\s+in\s+(?:the\s+)?(?:literature|knowledge|research|evidence|understanding)"
     r")\b")
 
@@ -664,14 +664,28 @@ def gap_cue(sentence: str) -> "Optional[re.Match[str]]":
                     continue
                 if _FINDING_BEFORE.search(sentence[: m.start()]):
                     continue
+            # "…can abstain when evidence is insufficient" describes a
+            # condition, not a gap in the literature.
+            if _CONDITIONAL.search(sentence[: m.start()]):
+                continue
             return m
     return None
+
+
+_CONDITIONAL = re.compile(r"(?i)\b(?:when|whenever|if|where|unless|in case)\b[^,;.]{0,60}$")
+_NOT_A_GAP = re.compile(
+    r"(?i)\b(?:we|this (?:paper|study|work|article)|the (?:paper|authors))\s+(?:propose|present|introduce|develop|describe)"
+    r"|\b(?:key|main|major|our)\s+contributions?\b"
+    r"|^\s*(?:objective|objectives|aim|aims|purpose|background)\s*:"
+    r"|\bidentification\s+of\s+(?:\w+\s+){0,4}gaps?\b"
+    r"|\bidentify\s+(?:\w+\s+){0,3}gaps?\s*(?:[.,;]|$|and\b)"
+    r"|\b(?:models?|llms?|systems?|students?|patients?|users?|participants?|teachers?)\b[^.]{0,40}\bsuffer\b")
 
 
 def is_meta(sentence: str) -> bool:
     """A sentence that only points at gaps ("key gaps are identified",
     "this review aims to fill research gaps") without naming one."""
-    return bool(_META.search(sentence))
+    return bool(_META.search(sentence) or _NOT_A_GAP.search(sentence))
 
 
 def _topic_weights(topic: str, papers: Sequence[Dict[str, Any]]) -> Dict[str, int]:
