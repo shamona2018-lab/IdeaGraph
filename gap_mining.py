@@ -996,6 +996,8 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
                 continue
             if n > 1 and si == n - 1 and not _ENDS_OK.search(sent):
                 continue                      # the abstract was cut mid-sentence
+            if len(sent) > 400:
+                continue                      # a quote is shown whole or not at all (was cut at 400 characters)
             rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
             if rel < min_topic:
                 continue
