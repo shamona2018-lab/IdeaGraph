@@ -195,10 +195,13 @@ def parse_efetch(xml_text: str) -> List[Dict[str, Any]]:
             if t:
                 lab = a.get("Label")
                 parts.append(f"{lab.title()}: {t}" if lab else t)
-        doi = ""
+        doi = pmcid = ""
         for aid in art.findall(".//PubmedData/ArticleIdList/ArticleId"):
             if aid.get("IdType") == "doi":
                 doi = _text(aid)
+            elif aid.get("IdType") == "pmc":
+                m = re.search(r"(\d{1,9})\s*$", _text(aid), re.ASCII)
+                pmcid = m.group(1) if m else ""
         authors = []
         for au in art.findall(".//Article/AuthorList/Author")[:8]:
             name = " ".join(x for x in (_text(au.find("ForeName")), _text(au.find("LastName"))) if x)
@@ -209,6 +212,7 @@ def parse_efetch(xml_text: str) -> List[Dict[str, Any]]:
             "id": pmid,
             "pmid": pmid,
             "doi": doi,
+            "pmcid": pmcid,
             "title": title,
             "abstract": " ".join(parts),
             "year": _year(art),

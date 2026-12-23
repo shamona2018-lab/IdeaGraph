@@ -53,7 +53,10 @@ DEFAULT_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex", "cr
 DEFAULT_WEB_BUDGET = 3          # Anthropic web searches one run may spend when the APIs are down
 WEB_MODEL = "claude-haiku-4-5"  # cheap model reads the web results
 MAX_ABSTRACT = 400
-MAX_ABSTRACT_LONG = 2000         # kept for gap mining only (results / limitations sentences sit late)
+# Kept for gap mining only. Was 2000: 27 of 134 abstracts on 8 unseen topics
+# were longer, and the cut removed their closing "future research" sentences
+# (Round 5 critic: the best gap of 2 topics sat past the cut).
+MAX_ABSTRACT_LONG = 6000
 OFFLINE_MIN_SIMILARITY = 0.10   # an offline "neighbour" below this shares only a word or two
 CITE_MIN_TITLE_SIM = 0.7        # share of a title's words a free-text mention must contain
 
@@ -89,7 +92,7 @@ def _norm_query(q: str) -> str:
     return re.sub(r"\s+", " ", str(q or "")).strip()[:300]
 
 
-_CACHE_VERSION = "3"   # 3: papers carry type and openalex_id (2: abstract_long, citations)
+_CACHE_VERSION = "4"   # 4: full abstracts for mining, pmcid; 3: papers carry type and openalex_id (2: abstract_long, citations)
 
 
 def _key(query: str, sources: Sequence[str]) -> str:
@@ -122,6 +125,7 @@ def _paper(h: Any, via: str) -> Dict[str, Any]:
         "via": via,       # live | cache | web_search | offline_index
         "type": str(d.get("work_type") or ""),
         "openalex_id": str(d.get("id") or "") if str(d.get("source") or "") == "openalex" else "",
+        "pmcid": str(d.get("pmcid") or ""),
     }
 
 
@@ -313,6 +317,34 @@ class LiteratureTool:
         try:
             from tools import openalex
             return openalex.works_by_doi(list(dois))
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def fulltext_candidates(self, topic: str, limit: int = 10, since_year: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Open-access papers on the topic whose full text (held by PubMed
+        Central) talks about future research; each carries "pmcid". [] when
+        live search is off."""
+        if not self.live or "openalex" not in self.sources:
+            return []
+        try:
+            from tools import openalex
+            works = openalex.fulltext_works(topic, limit=limit, since_year=since_year)
+        except Exception:  # noqa: BLE001
+            return []
+        return [_paper({"title": w.get("title"), "year": w.get("year"), "venue": w.get("venue"),
+                        "authors": w.get("authors"), "url": w.get("url"), "doi": w.get("doi"),
+                        "abstract": w.get("abstract"), "citation_count": w.get("cited_by_count"),
+                        "source": "openalex", "id": w.get("id"), "work_type": w.get("type"),
+                        "pmcid": w.get("pmcid")}, "live") for w in works]
+
+    def fulltext_sections(self, pmcids: Sequence[str]) -> Dict[str, Dict[str, Any]]:
+        """{pmcid: {"sections": [...], "licence", …}}: the closing sections
+        of open-access full texts from PubMed Central (tools/pmc.py)."""
+        if not self.live:
+            return {}
+        try:
+            from tools import pmc
+            return pmc.fetch_sections(list(pmcids))
         except Exception:  # noqa: BLE001
             return {}
 
