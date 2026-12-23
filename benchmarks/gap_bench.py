@@ -1,0 +1,204 @@
+"""
+benchmarks/gap_bench.py — the "find a gap, then titles that fill it" scorecard.
+
+Ten fixed topics from ten different fields. For each topic the script runs
+the app's own path for the job and records, with no AI cost by default:
+
+  speed     seconds to the first list of papers, and to the full result
+  evidence  gaps found; share of gaps whose every source is a paper the
+            search returned and carries a DOI or link (checkable); with
+            --verify-doi, each DOI is resolved on Crossref
+  titles    titles offered for the gaps; for each one, three literature
+            searches and the similarity of the closest paper found
+            ("no close match" = closest similarity below CLOSE)
+
+The stand-in model writes placeholder text, so title *quality* is not judged
+here; with no provider the titles measured are whatever the code path offers
+without a model. --provider uses the configured provider (costs money; only
+with the owner's word).
+
+Usage
+  python -m benchmarks.gap_bench [--out FILE.md] [--json FILE.json]
+                                 [--only 1,3] [--verify-doi] [--provider]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+import urllib.parse
+import urllib.request
+from typing import Any, Dict, List, Optional
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+# Fixed for every round. Do not edit: scores are only comparable on the same set.
+TOPICS: List[str] = [
+    "retrieval-augmented generation for clinical question answering",   # AI / medicine
+    "microplastics in freshwater fish",                                 # environmental science
+    "remote work and employee wellbeing",                               # organisational psychology
+    "perovskite solar cell stability",                                  # materials science
+    "mobile health apps for type 2 diabetes self-management",           # public health
+    "groundwater salinization in coastal aquifers",                     # hydrology
+    "teacher feedback and student motivation in secondary school",      # education
+    "post-war housing reconstruction",                                  # urban studies
+    "off-target effects of CRISPR base editing",                        # molecular biology
+    "graph neural networks for traffic forecasting",                    # transport / ML
+]
+
+CLOSE = 0.80   # closest-paper similarity at or above this = a close match exists
+
+
+def _checkable(src: Dict[str, Any], returned: set) -> bool:
+    key = str(src.get("title") or "").strip().lower()
+    has_link = bool(src.get("doi") or src.get("url"))
+    return has_link and key in returned
+
+
+def _doi_resolves(doi: str, timeout: float = 10.0) -> Optional[bool]:
+    doi = str(doi or "").strip()
+    if not doi:
+        return None
+    doi = doi.split("doi.org/")[-1]
+    url = "https://api.crossref.org/works/" + urllib.parse.quote(doi)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "IdeaGraph-bench/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status == 200
+    except Exception as e:  # noqa: BLE001
+        code = getattr(e, "code", None)
+        if code == 404:
+            return False
+        return None
+
+
+def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Dict[str, Any]:
+    import literature
+    import gap_flow
+
+    tool = literature.LiteratureTool(client, web_budget=0)
+    t0 = time.time()
+    first: Dict[str, float] = {}
+
+    def on_event(kind: str, payload: Any) -> None:
+        if kind not in first:
+            first[kind] = round(time.time() - t0, 2)
+
+    res = gap_flow.find_gaps_and_titles(topic, tool=tool, client=client, on_event=on_event)
+    total = round(time.time() - t0, 2)
+    papers = res.get("papers") or []
+    returned = {str(p.get("title") or "").strip().lower() for p in papers}
+    gaps = res.get("gaps") or []
+    checkable = [g for g in gaps if g.get("sources") and all(_checkable(s, returned) for s in g["sources"])]
+    doi_ok = doi_bad = doi_unknown = 0
+    if verify_doi:
+        seen = set()
+        for g in gaps:
+            for s in g.get("sources") or []:
+                d = s.get("doi")
+                if not d or d in seen:
+                    continue
+                seen.add(d)
+                ok = _doi_resolves(d)
+                if ok is True:
+                    doi_ok += 1
+                elif ok is False:
+                    doi_bad += 1
+                else:
+                    doi_unknown += 1
+    titles = res.get("titles") or []
+    sims = [float(t.get("closest_similarity") or 0.0) for t in titles if t.get("checked")]
+    no_close = sum(1 for s in sims if s < CLOSE)
+    return {
+        "topic": topic,
+        "papers": len(papers),
+        "t_first_output": first.get("papers", first.get(next(iter(first), ""), total)) if first else total,
+        "t_full": total,
+        "gaps": len(gaps),
+        "gaps_checkable": len(checkable),
+        "doi_ok": doi_ok, "doi_bad": doi_bad, "doi_unknown": doi_unknown,
+        "titles": len(titles),
+        "titles_checked": len(sims),
+        "titles_no_close_match": no_close,
+        "closest_median": round(statistics.median(sims), 3) if sims else None,
+        "title_source": res.get("title_source", ""),
+        "notes": res.get("notes") or [],
+        "sample_gap": (gaps[0].get("statement") if gaps else ""),
+        "sample_titles": [t.get("title") for t in titles[:3]],
+    }
+
+
+def summarise(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    n = len(rows) or 1
+    gaps = sum(r["gaps"] for r in rows)
+    titles_checked = sum(r["titles_checked"] for r in rows)
+    return {
+        "topics": len(rows),
+        "topics_with_gaps": sum(1 for r in rows if r["gaps"]),
+        "gaps": gaps,
+        "gaps_checkable_pct": round(100 * sum(r["gaps_checkable"] for r in rows) / gaps, 1) if gaps else None,
+        "doi_bad": sum(r["doi_bad"] for r in rows),
+        "topics_with_titles": sum(1 for r in rows if r["titles"]),
+        "titles_no_close_pct": (round(100 * sum(r["titles_no_close_match"] for r in rows) / titles_checked, 1)
+                                if titles_checked else None),
+        "t_first_median": round(statistics.median(r["t_first_output"] for r in rows), 2),
+        "t_full_median": round(statistics.median(r["t_full"] for r in rows), 2),
+        "t_full_max": round(max(r["t_full"] for r in rows), 2) if rows else None,
+    }
+
+
+def to_markdown(rows: List[Dict[str, Any]], summ: Dict[str, Any]) -> str:
+    out = ["| # | Topic | Papers | First output s | Full s | Gaps | Checkable | Titles | No close match | Closest median |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
+    for i, r in enumerate(rows, 1):
+        out.append(f"| {i} | {r['topic']} | {r['papers']} | {r['t_first_output']} | {r['t_full']} | {r['gaps']} | "
+                   f"{r['gaps_checkable']} | {r['titles']} | {r['titles_no_close_match']}/{r['titles_checked']} | "
+                   f"{r['closest_median'] if r['closest_median'] is not None else '-'} |")
+    out.append("")
+    out.append("Summary: " + json.dumps(summ))
+    return "\n".join(out)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="gap → titles scorecard on 10 fixed topics")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--json", default="")
+    ap.add_argument("--only", default="", help="comma list of 1-based topic numbers")
+    ap.add_argument("--verify-doi", action="store_true")
+    ap.add_argument("--use-cache", action="store_true",
+                    help="reuse the literature disk cache (default: a fresh empty cache, so timings are cold)")
+    ap.add_argument("--provider", action="store_true", help="use the configured provider (costs money)")
+    a = ap.parse_args(argv)
+    if not a.use_cache:
+        import tempfile
+        os.environ["IDEAGRAPH_LIT_CACHE_DIR"] = tempfile.mkdtemp(prefix="gapbench-cache-")
+    client = None
+    if a.provider:
+        import novelty_swarm as ns
+        client = ns._resolve_client(ns._AUTOLOAD)
+    pick = [int(x) for x in a.only.split(",") if x.strip()] if a.only else list(range(1, len(TOPICS) + 1))
+    rows = []
+    for i in pick:
+        r = run_topic(TOPICS[i - 1], client=client, verify_doi=a.verify_doi)
+        print(json.dumps(r, ensure_ascii=False), flush=True)
+        rows.append(r)
+    summ = summarise(rows)
+    md = to_markdown(rows, summ)
+    print(md)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as fh:
+            fh.write(md + "\n")
+    if a.json:
+        with open(a.json, "w", encoding="utf-8") as fh:
+            json.dump({"rows": rows, "summary": summ}, fh, ensure_ascii=False, indent=1)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

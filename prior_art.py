@@ -649,9 +649,10 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
     finish in the background, so one slow or rate-limited source can't hold
     up every other answer. It also returns early: once `soft_s` seconds
     (default soft_deadline_s()) have passed and at least enough_sources()
-    sources answered with papers, the rest count as too slow. Fast sources
+    sources answered (one or more with papers), the rest count as too slow. Fast sources
     (PubMed, OpenAlex) answer in ~1 s while Crossref and a throttled arXiv
-    took 5-12 s, so this cut the typical search from 8.0 s to ~2.5 s."""
+    took 5-12 s, so this cut the typical search from 8.0 s to ~2.5 s.
+    "Answered" includes an empty answer; at least one must carry papers."""
     if not runnable:
         return []
     if len(runnable) == 1 and not deadline_s:
@@ -684,11 +685,14 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                     step = left
                 _, pending = wait(pending, timeout=step, return_when=FIRST_COMPLETED)
                 if soft and (_time.monotonic() - t0) >= soft:
-                    with_papers = 0
+                    answered = with_papers = 0
                     for _, f in futs:
-                        if f.done() and not f.cancelled() and f.exception() is None and f.result():
-                            with_papers += 1
-                    if with_papers >= need:
+                        if f.done() and not f.cancelled() and f.exception() is None:
+                            answered += 1
+                            with_papers += 1 if f.result() else 0
+                    # enough sources answered (an empty answer counts: it
+                    # means "nothing close there") and at least one has papers
+                    if answered >= need and with_papers >= 1:
                         break
         out = []
         for src, fut in futs:

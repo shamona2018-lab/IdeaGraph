@@ -217,7 +217,8 @@ class GapReport:
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 def _citation(p: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: p.get(k) for k in ("title", "year", "venue", "url", "doi", "source", "via") if p.get(k) not in (None, "")}
+    return {k: p.get(k) for k in ("title", "year", "venue", "url", "doi", "source", "via", "citations")
+            if p.get(k) not in (None, "")}
 
 
 def _sentences(text: str) -> List[str]:
@@ -568,6 +569,136 @@ def find_gaps(claims: Sequence[Claim], edges: Sequence[Edge], papers: Sequence[D
     return gaps[:max(0, int(max_gaps))]
 
 
+# ── Author-stated gaps (any field, no model) ─────────────────────────────────
+# The method × domain vocabulary above is ML-only, so outside ML the claim
+# graph finds nothing (0 of 10 test topics, 2026-12-23). Authors, though,
+# name their field's gaps in plain words in every field: "remains unclear",
+# "little is known", "further studies are needed". Each such sentence is
+# quoted word for word with its paper, so the gap is checkable by anyone.
+
+_STATED_RE = re.compile(
+    r"(?i)\b("
+    r"remain(?:s|ed)?\s+(?:largely\s+|still\s+|poorly\s+|relatively\s+)?(?:unclear|unknown|limited|scarce|unexplored|"
+    r"understudied|under-?explored|under-?investigated|poorly understood|elusive|uncertain|controversial|debated|"
+    r"to be (?:determined|established|elucidated|explored|investigated))"
+    r"|(?:is|are|was|were)\s+(?:still\s+|largely\s+|currently\s+)?(?:poorly understood|not well understood|"
+    r"understudied|under-?explored|largely unknown|lacking|scarce|limited)"
+    r"|little\s+(?:is|was|has been)\s+(?:known|reported|studied|done)"
+    r"|(?:few|no|limited|scarce)\s+(?:prior\s+|previous\s+|empirical\s+)?(?:studies|research|data|evidence|work)\s+"
+    r"(?:has|have|is|are|exist|exists|on|examin\w+|investigat\w+|address\w*|explor\w+|assess\w*)"
+    r"|(?:further|more|future|additional)\s+(?:research|studies|work|investigation|trials)\s+"
+    r"(?:is|are|will be)?\s*(?:needed|required|warranted|should)"
+    r"|(?:has|have)\s+(?:not\s+(?:yet\s+)?been|rarely\s+been|seldom\s+been)\s+"
+    r"(?:studied|explored|examined|investigated|addressed|assessed|evaluated|quantified|reported)"
+    r"|(?:is|are)\s+yet\s+to\s+be"
+    r"|(?:a|the)\s+(?:lack|paucity|scarcity|dearth|absence)\s+of"
+    r"|(?:research|knowledge|evidence)\s+gaps?"
+    r"|gaps?\s+in\s+(?:the\s+)?(?:literature|knowledge|research|evidence|understanding)"
+    r")\b")
+
+_FUTURE_RE = re.compile(r"(?i)\b(future|further|additional|more)\s+(research|studies|work|investigation|trials)\b")
+
+
+def _topic_words(topic: str) -> List[str]:
+    return [_stem(w) for w in _tokens(topic) if w not in _STOP and len(w) > 2]
+
+
+def _on_topic(text: str, topic_words: Sequence[str]) -> float:
+    if not topic_words:
+        return 1.0
+    have = {_stem(w) for w in _tokens(text)}
+    return sum(1 for w in topic_words if w in have) / len(topic_words)
+
+
+_BEFORE_CUE = re.compile(r"(?i)^(remain|is|are|was|were|has|have|yet)\b")
+_LEAD_CLAUSE = re.compile(r"(?i)^(?:although|while|whereas|though|despite|even though|since|because)\b[^,]*,\s*")
+_PRONOUN = re.compile(r"(?i)^(?:their|its|these|this|those|such)\s+")
+
+
+def _gap_phrase(sentence: str, m: "re.Match[str]") -> str:
+    """The thing the gap is about. For "X remains unclear / has not been
+    studied" it is the clause before the cue; for "little is known about X",
+    "a lack of X", "gaps remain, including X" it is what follows."""
+    cue = m.group(1)
+    before = sentence[: m.start()].strip(" ,;:-")
+    after = sentence[m.end():].strip(" ,;:-.")
+    before = re.split(r"(?i)\b(?:however|but|yet|nevertheless|still|thus|therefore)\b[, ]*", before)[-1]
+    before = _LEAD_CLAUSE.sub("", before).strip(" ,;:-")
+    before = re.sub(r"(?i)^(?:the\s+)?(?:understanding|knowledge|evidence|role|roles|impact|effects?)\s+(?:of|on|about)\s+",
+                    "", before)
+    after = re.sub(r"(?i)^(?:remain|remains|exist|exists)?[, ]*(?:including|such as|in|regarding|about|on|of|"
+                   r"to|for|into|whether|how|the|is|are|needed|required|warranted)\s+", "", after)
+    after = re.sub(r"(?i)^(?:the\s+need\s+for|needed|required)\s+", "", after)
+    after = re.sub(r"(?i)^(?:to\s+)?(?:better\s+)?(?:examine|explore|assess|investigate|determine|evaluate|"
+                   r"understand|clarify|establish|elucidate|confirm)\s+", "", after)
+    if _BEFORE_CUE.match(cue) and len(before.split()) >= 2:
+        cand = before
+    elif len(after.split()) >= 2:
+        cand = after
+    else:
+        cand = before
+    cand = re.split(r"[.;]|,\s+(?:and|but|which|while)\b", cand)[0]
+    cand = _PRONOUN.sub("", cand.strip())
+    words = cand.split()
+    return " ".join(words[:12]).strip(" ,;:-")
+
+
+def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int = 8,
+                min_topic: float = 0.34) -> List[Gap]:
+    """Gaps the papers' own authors state, each quoting its sentence.
+
+    A gap stated in the opening (background) part of an abstract is one the
+    paper itself sets out to address, so it is kept with a "partly filled"
+    caveat; one stated near the end (limitations / future work) is still
+    open after that paper. Off-topic sentences (sharing fewer than a third
+    of the topic's words with the sentence and its paper title) are dropped.
+    Near-identical gaps from several papers merge, listing every source."""
+    tw = _topic_words(topic)
+    found: List[Tuple[float, Gap, set]] = []
+    for pi, p in enumerate(papers):
+        text = str(p.get("abstract_long") or p.get("abstract") or "")
+        sents = _sentences(text)
+        n = len(sents)
+        for si, sent in enumerate(sents):
+            m = _STATED_RE.search(sent)
+            if not m:
+                continue
+            rel = _on_topic(sent + " " + str(p.get("title") or ""), tw)
+            if rel < min_topic:
+                continue
+            position = si / max(1, n - 1) if n > 1 else 1.0
+            background = position < 0.4 and not _FUTURE_RE.search(sent)
+            phrase = _gap_phrase(sent, m)
+            if len(phrase.split()) < 2:
+                phrase = str(p.get("title") or "")[:120]
+            yr = f" ({p['year']})" if p.get("year") else ""
+            caveat = (f"Stated in the background of this paper{yr}; the paper itself may address part of it."
+                      if background else
+                      f"Stated by the authors as still open{yr}. Later work may have filled it.")
+            score = 0.45 + 0.25 * rel + (0.0 if background else 0.15) \
+                + 0.15 * float(p.get("similarity") or 0.0)
+            g = Gap(kind="stated", statement=sent[:400], question=f"What explains {phrase}?" if phrase else "",
+                    score=round(min(0.95, score), 3), method="", domain="", outcome=phrase,
+                    claims=[], sources=[_citation(p)], paper_refs=[pi], caveat=caveat)
+            found.append((score, g, {_stem(w) for w in _tokens(phrase) if w not in _STOP}))
+    found.sort(key=lambda x: -x[0])
+    merged: List[Tuple[Gap, set]] = []
+    for score, g, words in found:
+        twin = None
+        for mg, mw in merged:
+            if words and mw and len(words & mw) / max(1, min(len(words), len(mw))) >= 0.6:
+                twin = mg
+                break
+        if twin is not None:
+            if g.paper_refs[0] not in twin.paper_refs:
+                twin.paper_refs.append(g.paper_refs[0])
+                twin.sources.extend(g.sources)
+                twin.score = round(min(0.99, twin.score + 0.05), 3)
+            continue
+        merged.append((g, words))
+    return [g for g, _ in merged][:max(0, int(max_gaps))]
+
+
 # ── Orchestration ────────────────────────────────────────────────────────────
 
 def _default_queries(topic: str) -> List[str]:
@@ -577,7 +708,7 @@ def _default_queries(topic: str) -> List[str]:
 
 def mine_gaps(topic: str, papers: Optional[Sequence[Dict[str, Any]]] = None, *, tool: Any = None,
               client: Any = None, queries: Optional[Sequence[str]] = None, limit: int = 10,
-              max_gaps: int = 8) -> GapReport:
+              max_gaps: int = 8, include_stated: bool = True) -> GapReport:
     """Mine gaps for `topic`.
 
     papers   papers already in hand (the dicts LiteratureTool.search returns);
@@ -612,6 +743,13 @@ def mine_gaps(topic: str, papers: Optional[Sequence[Dict[str, Any]]] = None, *, 
         report.gaps = find_gaps(report.claims, report.edges, report.papers, topic, max_gaps)
     except Exception as e:  # noqa: BLE001 — gap mining must never sink a run
         report.notes.append(f"gap mining failed: {type(e).__name__}: {str(e)[:120]}")
+    if include_stated and len(report.gaps) < max_gaps:
+        try:
+            have = {g.statement for g in report.gaps}
+            extra = [g for g in stated_gaps(report.papers, topic, max_gaps) if g.statement not in have]
+            report.gaps = (report.gaps + extra)[:max(0, int(max_gaps))]
+        except Exception as e:  # noqa: BLE001
+            report.notes.append(f"stated gaps failed: {type(e).__name__}")
     if report.papers and not report.gaps:
         report.notes.append("no contradictions or empty cells in these papers")
     return report

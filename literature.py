@@ -53,6 +53,7 @@ DEFAULT_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex", "cr
 DEFAULT_WEB_BUDGET = 3          # Anthropic web searches one run may spend when the APIs are down
 WEB_MODEL = "claude-haiku-4-5"  # cheap model reads the web results
 MAX_ABSTRACT = 400
+MAX_ABSTRACT_LONG = 2000         # kept for gap mining only (results / limitations sentences sit late)
 OFFLINE_MIN_SIMILARITY = 0.10   # an offline "neighbour" below this shares only a word or two
 CITE_MIN_TITLE_SIM = 0.7        # share of a title's words a free-text mention must contain
 
@@ -112,6 +113,8 @@ def _paper(h: Any, via: str) -> Dict[str, Any]:
         "url": str(d.get("url") or ""),
         "doi": str(d.get("doi") or ""),
         "abstract": _clean(d.get("abstract") or d.get("finding"), MAX_ABSTRACT),
+        "abstract_long": _clean(d.get("abstract") or d.get("finding"), MAX_ABSTRACT_LONG),
+        "citations": d.get("citation_count") if isinstance(d.get("citation_count"), int) else None,
         "source": str(d.get("source") or via),
         "via": via,       # live | cache | web_search | offline_index
     }
