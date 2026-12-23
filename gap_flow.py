@@ -93,6 +93,35 @@ PARAPHRASE_AT = 0.6
 CLAIM_MATCH_AT = 0.3
 
 
+_ASKS = re.compile(r"(?i)^(?:do|does|did|is|are|can|could|should|will|would|how|why|what|which|when|where|who)\b|\?\s*$|"
+                   r"\b(?:ways?|how)\s+to\b|\bbest\s+way\b")
+_ASK_FILL = frozenset("""do does did is are was were can could should will would how why what which when where who whom
+make makes making made cause causes causing lead leads affect affects affecting way ways best better worse worst good bad
+really actually there any some about get gets getting got help helps helping i my me we us you your people someone thing
+things much many more less very too so if then be been a an the to of or that this it its have has had their they them
+want wants need needs know knows known find finding mean means there's what's""".split())
+_PLAIN = {"teenagers": "adolescents", "teenager": "adolescent", "teens": "adolescents", "teen": "adolescent",
+          "kids": "children", "kid": "child", "cheap": "low-cost", "cheaper": "low-cost", "elderly": "older adults",
+          "old people": "older adults", "babies": "infants", "baby": "infant", "phones": "smartphones",
+          "phone": "smartphone", "doctors": "physicians", "heart attack": "myocardial infarction",
+          "high blood pressure": "hypertension", "ai": "artificial intelligence"}
+
+
+def clean_topic(topic: str) -> str:
+    """A question or a casual sentence turned into the words a paper search
+    understands: "does social media make teenagers sleep worse" becomes
+    "social media adolescents sleep". A topic that is already a plain
+    keyword phrase comes back unchanged."""
+    topic = re.sub(r"\s+", " ", str(topic or "")).strip()
+    if not topic or not _ASKS.search(topic) or re.search(r"[^\x00-\x7f]", topic):
+        return topic
+    text = topic.rstrip("?!. ").lower()
+    for plain, term in _PLAIN.items():
+        text = re.sub(rf"\b{re.escape(plain)}\b", term, text)
+    words = [w for w in re.findall(r"[a-z0-9][a-z0-9'-]*", text) if w not in _ASK_FILL]
+    return " ".join(words) if len(words) >= 2 else topic
+
+
 def gap_queries(topic: str) -> List[str]:
     topic = re.sub(r"\s+", " ", str(topic or "")).strip()
     return [topic, f"{topic} research gaps"] if topic else []
@@ -467,6 +496,10 @@ def check_gap(tool: Any, statement: str, field: str = "") -> Dict[str, Any]:
 
 # ── ranking, folding and full texts (Round 5) ────────────────────────────────
 
+REL_FULL = 0.75               # relevance at or above this costs nothing
+REL_SLOPE = 150               # points lost per unit of relevance under REL_FULL
+REL_FOLD = 0.55               # under this the gap goes behind the fold
+
 def _doi_key(d: Any) -> str:
     return str(d or "").lower().split("doi.org/")[-1].strip()
 
@@ -522,32 +555,60 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
     import gap_rank
     other = [g for g in gaps if g.get("kind") != "stated"][:max_gaps]
     tw = list(dict.fromkeys(gap_mining._topic_words(topic)))
+    todo = [g for g in gaps if g.get("kind") == "stated"]
+
+    def _texts(g: Dict[str, Any]) -> tuple:
+        first = (g.get("sources") or [{}])[0]
+        sent = gap_mining.expand_abbr(str(g.get("statement") or ""), first.get("abbr") or {})
+        title = str(first.get("title") or "")
+        return sent, title, str(first.get("abstract_head") or "")
+
+    # Relevance by meaning (Round 6): one batch for the whole list. None when
+    # no local model is ready; the word rules below then decide alone.
+    sims = None
+    if todo:
+        import relevance
+        batch: List[str] = []
+        for g in todo:
+            sent, title, head = _texts(g)
+            batch += [f"{title}. {sent}", f"{title}. {head}" if head else title]
+        sims = relevance.similarities(topic, batch)
     stated = []
-    for g in gaps:
-        if g.get("kind") != "stated":
-            continue
+    for i, g in enumerate(todo):
         srcs = g.get("sources") or []
+        sent, title, _head = _texts(g)
         yrs = [sx.get("year") for sx in srcs if isinstance(sx.get("year"), int)]
         cites = [sx.get("citations") for sx in srcs if isinstance(sx.get("citations"), int)]
-        score, reasons = gap_rank.rank_gap(str(g.get("statement") or ""), topic, max(yrs) if yrs else None,
+        score, reasons = gap_rank.rank_gap(sent, topic, max(yrs) if yrs else None,
                                            max(cites) if cites else None, str(g.get("status") or "open"),
                                            str(g.get("caveat") or ""))
-        # How much of the topic the sentence and its paper's title carry. A
-        # very specific sentence about something else must not come first
+        # How much of the topic the sentence and its paper carry. A very
+        # specific sentence about something else must not come first
         # (Round 5 critic: off-topic full-text sentences ranked first on 7 of 31 topics).
-        first = srcs[0] if srcs else {}
-        cov_s = _coverage(str(g.get("statement") or ""), tw)
-        cov = _coverage(str(g.get("statement") or "") + " " + str(first.get("title") or ""), tw)
-        mix = (cov + cov_s) / 2
-        if mix < 0.75:
-            score = max(0.0, score - round(60 * (0.75 - mix)))
-            reasons.insert(-1, "the sentence and its paper's title carry only part of the topic")
+        cov_s = _coverage(sent, tw)
+        cov = _coverage(sent + " " + title, tw)
         flags = gap_rank.flags_of(reasons)
-        g = dict(g, rank=score, why_rank=[r for r in reasons[:-1]][:4], flags=flags)
-        flagged = "does not mention" in str(g.get("caveat") or "")
-        g["fold"] = bool(score < gap_rank.FOLD_BELOW or "finding" in flags
-                         or (flagged and cov < 0.6)                       # one missing word alone does not fold
-                         or mix < 0.4)                    # the sentence and its paper are mostly about something else
+        not_gap = bool({"finding", "advice", "own_limit", "filled"} & set(flags))
+        if sims is not None:
+            # mean of: the sentence with its title, the paper (title and start
+            # of the abstract), and the share of topic words (judge, Round 6:
+            # separates on-topic from off-topic better than any one of them)
+            rel = (max(0.0, sims[2 * i]) + max(0.0, sims[2 * i + 1]) + cov) / 3
+            if rel < REL_FULL:
+                score = max(0.0, score - round(REL_SLOPE * (REL_FULL - rel)))
+                reasons.insert(-1, "the sentence and its paper are only partly about the topic")
+            fold = bool(score < gap_rank.FOLD_BELOW or not_gap or rel < REL_FOLD)
+            g = dict(g, relevance=round(rel, 3))
+        else:
+            mix = (cov + cov_s) / 2
+            if mix < 0.75:
+                score = max(0.0, score - round(60 * (0.75 - mix)))
+                reasons.insert(-1, "the sentence and its paper's title carry only part of the topic")
+            flagged = "does not mention" in str(g.get("caveat") or "")
+            fold = bool(score < gap_rank.FOLD_BELOW or not_gap
+                        or (flagged and cov < 0.6)                       # one missing word alone does not fold
+                        or mix < 0.4)                    # the sentence and its paper are mostly about something else
+        g = dict(g, rank=score, why_rank=reasons[:-1][:4], flags=flags, fold=fold)
         stated.append(g)
     stated.sort(key=lambda g: (g["fold"], -g["rank"]))
     kept: List[Dict[str, Any]] = []
@@ -573,8 +634,19 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
     return other + main + folded
 
 
+def _fulltext_candidates(tool: Any, topic: str) -> List[Dict[str, Any]]:
+    """Other open-access papers on the topic whose body talks about future
+    research. Needs only the topic, so it starts with the paper search."""
+    import gap_mining
+    if not hasattr(tool, "fulltext_candidates"):
+        return []
+    words = " ".join(w for w in re.findall(r"[^\W_][\w-]*", topic) if w.lower() not in gap_mining._STOP)
+    return tool.fulltext_candidates(words or topic, limit=8,
+                                    since_year=time.gmtime().tm_year - FULLTEXT_SINCE_YEARS) or []
+
+
 def _fulltext_docs(tool: Any, topic: str, papers: List[Dict[str, Any]], ids: Dict[str, Dict[str, Any]],
-                   pool: ThreadPoolExecutor) -> tuple:
+                   pool: ThreadPoolExecutor, cand_job: Any = None) -> tuple:
     """(docs, stats): papers with the closing sections of their open-access
     full text. Two requests side by side (which of the papers read does
     PubMed Central hold; which other papers on the topic talk about future
@@ -589,14 +661,8 @@ def _fulltext_docs(tool: Any, topic: str, papers: List[Dict[str, Any]], ids: Dic
         dois = [str(p.get("doi") or "") for p in papers if p.get("doi") and not (p.get("pmcid") and p.get("openalex_id"))]
         return (tool.resolve_openalex(dois) if dois else {}) or {}
 
-    def _candidates() -> List[Dict[str, Any]]:
-        if not hasattr(tool, "fulltext_candidates"):
-            return []
-        words = " ".join(w for w in re.findall(r"[^\W_][\w-]*", topic) if w.lower() not in gap_mining._STOP)
-        return tool.fulltext_candidates(words or topic, limit=8,
-                                        since_year=time.gmtime().tm_year - FULLTEXT_SINCE_YEARS) or []
-
-    f_ids, f_c = pool.submit(_resolve), pool.submit(_candidates)
+    f_ids = pool.submit(_resolve)
+    f_c = cand_job if cand_job is not None else pool.submit(_fulltext_candidates, tool, topic)
     try:
         ids.update(f_ids.result(timeout=4.0) or {})
     except Exception:  # noqa: BLE001
@@ -691,13 +757,20 @@ def _model_id(client: Any) -> str:
                      hashlib.sha256(base.encode("utf-8")).hexdigest()[:8] if base else ""])
 
 
+def _relevance_mode() -> str:
+    import relevance
+    return relevance.mode()
+
+
 def _result_key(topic: str, source: str, max_gaps: int, titles_per_gap: int) -> str:
     """The whole topic, in any script, decides the key. Round 3 kept only
     a-z and 0-9, so every Arabic topic shared one key and one user was
     shown another user's result (Round 4 security audit)."""
     import hashlib
     digest = hashlib.sha256(norm_topic(topic).encode("utf-8")).hexdigest()[:32]
-    return f"{digest}|{source}|{max_gaps}|{titles_per_gap}"
+    import relevance
+    # a result ranked by word rules (model still loading) must not be served once the model is ready
+    return f"{digest}|{source}|{max_gaps}|{titles_per_gap}" + ("|m" if relevance.ready() else "")
 
 
 def cached_result(key: str, topic: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -814,7 +887,17 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     timings: Dict[str, float] = {}
     notes: List[str] = []
     topic = re.sub(r"\s+", " ", str(topic or "")).strip()
+    asked = topic
+    topic = clean_topic(topic)        # a question or a casual sentence is searched by its key words
     papers: List[Dict[str, Any]] = []
+    ft_pool = ft_job = cand_job = None
+    if tool is not None and topic and fulltext_on() and hasattr(tool, "fulltext_candidates") \
+            and gap_mining._topic_words(topic):
+        # The search for open-access full texts needs only the topic: it
+        # starts now, beside the paper search (Round 6: it used to wait for
+        # the papers, about half a second of the full result).
+        ft_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="gapflow-fulltext")
+        cand_job = ft_pool.submit(_fulltext_candidates, tool, topic)
     if tool is not None and topic:
         # Two searches side by side: the topic itself, and the topic with
         # "research gaps", which surfaces the reviews and discussion
@@ -861,11 +944,13 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     # Full texts are fetched while the abstracts are mined and shown.
     ids: Dict[str, Dict[str, Any]] = {}
     ft_stats: Dict[str, Any] = {"tried": 0, "read": 0, "gaps": 0}
-    ft_pool = ft_job = None
     if papers and not reason and tool is not None and fulltext_on() \
             and (hasattr(tool, "fulltext_sections") or hasattr(tool, "fulltext_candidates")):
-        ft_pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="gapflow-fulltext")
-        ft_job = ft_pool.submit(_fulltext_docs, tool, topic, list(papers), ids, ft_pool)
+        ft_pool = ft_pool or ThreadPoolExecutor(max_workers=4, thread_name_prefix="gapflow-fulltext")
+        ft_job = ft_pool.submit(_fulltext_docs, tool, topic, list(papers), ids, ft_pool, cand_job)
+    elif ft_pool is not None:
+        ft_pool.shutdown(wait=False, cancel_futures=True)
+        ft_pool = None
 
     # limit=len(papers): mine_gaps keeps 10 papers by default, which threw
     # away most of the second query's papers and left 4 of 10 test topics
@@ -908,6 +993,19 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     gaps = rank_and_fold(abstract_gaps, topic, max_gaps)
     timings["gaps"] = round(time.time() - t0, 2)
     _emit(on_event, "gaps", gaps)
+
+    # While the full texts load, the later-work check of the abstract gaps
+    # already shown starts (Round 6: it used to wait for the full texts).
+    early: Dict[str, Any] = {}
+    early_pool = None
+    if ft_job is not None and tool is not None:
+        first = [g for g in gaps if g.get("kind") == "stated" and not g.get("fold")
+                 and ((g.get("sources") or [{}])[0]).get("openalex_id")][:MAX_LATER_CHECKS]
+        if first:
+            early_pool = ThreadPoolExecutor(max_workers=len(first), thread_name_prefix="gapflow-early")
+            for g in first:
+                early[str(g.get("statement"))] = early_pool.submit(later_work, tool, dict(g), topic, {})
+            early_pool.shutdown(wait=False)
 
     # Then the gaps from full texts join, and the list is ranked once more.
     if ft_job is not None:
@@ -1001,6 +1099,12 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
         return ("ids", 0, None)
 
     def _later(i: int) -> tuple:
+        job = early.get(str(gaps[i].get("statement")))
+        if job is not None:
+            try:
+                return ("gap", i, job.result(timeout=CHECKS_DEADLINE_S))
+            except Exception:  # noqa: BLE001 - the early check failed: ask again
+                pass
         return ("gap", i, later_work(tool, gaps[i], topic, ids))
 
     if titles or gaps:
@@ -1069,9 +1173,9 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     # The long abstracts were needed for mining only; a shared result keeps
     # the short ones (60 KB → about 28 KB per cached topic).
     slim = [{k: v for k, v in p.items() if k != "abstract_long"} for p in papers]
-    result = {"topic": topic, "papers": slim, "gaps": gaps, "titles": titles,
+    result = {"topic": asked, "searched_as": topic if topic != asked else "", "papers": slim, "gaps": gaps, "titles": titles,
               "title_source": source, "extractor": rep.extractor, "notes": notes, "timings": timings,
               "reason": reason, "degraded": degraded, "papers_found": n_found,
-              "fulltext": ft_stats, "checks_cut": checks_cut}
+              "fulltext": ft_stats, "checks_cut": checks_cut, "relevance": _relevance_mode()}
     _emit(on_event, "done", result)
     return result

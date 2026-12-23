@@ -32,6 +32,18 @@ def _reset_singletons():
 
 
 @pytest.fixture(autouse=True)
+def _no_relevance_model(monkeypatch):
+    """No test loads the embedding model by itself (it would reach for the
+    network); a test that wants relevance by meaning installs a fake with
+    relevance._set_backend."""
+    monkeypatch.setenv("IDEAGRAPH_RELEVANCE_WARM", "0")
+    import relevance
+    relevance._set_backend(None)
+    yield
+    relevance._set_backend(None)
+
+
+@pytest.fixture(autouse=True)
 def _fresh_source_lanes():
     """Each test starts with empty per-source search lanes (tools/lanes.py):
     a slow fake source left running by one test must not make the next

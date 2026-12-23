@@ -222,6 +222,75 @@ def _citation(p: Dict[str, Any]) -> Dict[str, Any]:
             if p.get(k) not in (None, "")}
 
 
+_ABBR_DEF = re.compile(r"\(([A-Z][A-Za-z0-9-]{1,7})\)")
+
+
+def abbreviations(text: str) -> Dict[str, str]:
+    """Short forms a text defines itself, as "long form (ABBR)": {"IF":
+    "intermittent fasting"}. A pair counts only when the letters of the
+    short form are, in order, the first letters of the last words before
+    the bracket (small words may be skipped)."""
+    out: Dict[str, str] = {}
+    text = str(text or "")
+    for m in _ABBR_DEF.finditer(text):
+        ab = m.group(1)
+        letters = [c.lower() for c in ab if c.isalpha()]
+        if ab.endswith("s") and len(letters) > 2 and ab[:-1].isupper():
+            letters = letters[:-1]
+        if not 2 <= len(letters) <= 6 or sum(c.isupper() for c in ab) < 2:
+            continue
+        before = re.findall(r"[A-Za-z][A-Za-z-]*", text[max(0, m.start() - 120):m.start()])
+        key = ab[:-1] if ab.endswith("s") and len(ab) > 2 and ab[:-1].isupper() else ab
+        for take in range(1, min(len(before), len(letters) + 2) + 1):
+            words = before[-take:]
+            parts = [w for chunk in words for w in chunk.split("-") if w]
+            initials = [w[0].lower() for w in parts if w.lower() not in ("of", "the", "and", "for", "in", "on", "to")]
+            if initials == letters and parts[0][0].lower() == letters[0]:
+                out.setdefault(key, " ".join(words).lower())
+                break
+        else:
+            # one long word: "microplastics (MPs)", "polyethylene (PE)"
+            w = before[-1].lower() if before else ""
+            at = -1
+            for c in letters:
+                at = w.find(c, at + 1)
+                if at < 0:
+                    break
+            if len(w) >= 8 and w[:1] == letters[0] and at >= 0:
+                out.setdefault(key, w)
+    return out
+
+
+def expand_abbr(sentence: str, abbr: Dict[str, str]) -> str:
+    """The sentence with each known short form followed by its long form, for
+    matching only: the quote shown to the user is never changed."""
+    if not abbr:
+        return sentence
+    out = sentence
+    for ab, long in abbr.items():
+        if long.lower() in out.lower():
+            continue
+        out = re.sub(rf"\b{re.escape(ab)}s?\b", lambda m, long=long: f"{m.group(0)} {long}", out, count=1)
+    return out
+
+
+def _paper_abbr(p: Dict[str, Any]) -> Dict[str, str]:
+    text = " ".join([str(p.get("title") or ""), str(p.get("abstract_long") or p.get("abstract") or "")]
+                    + [str(sec.get("text") or "") for sec in p.get("sections") or []])
+    return abbreviations(text)
+
+
+def _src_extras(src: Dict[str, Any], p: Dict[str, Any], sent: str, abbr: Dict[str, str]) -> None:
+    """What the ranking needs to judge the paper by meaning: the start of
+    its abstract, and the long form of any short form the quote uses."""
+    head = " ".join(str(p.get("abstract_long") or p.get("abstract") or "").split()[:80])
+    if head:
+        src["abstract_head"] = head
+    used = {a: l for a, l in abbr.items() if re.search(rf"\b{re.escape(a)}s?\b", sent)}
+    if used:
+        src["abbr"] = used
+
+
 def _sentences(text: str) -> List[str]:
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     if not text:
@@ -1014,6 +1083,7 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
         sents = _sentences(text)
         n = len(sents)
         review = is_review(p)
+        abbr = _paper_abbr(p)
         for si, sent in enumerate(sents):
             m = gap_cue(sent)
             if not m or is_meta(sent) or not_a_gap(sent, m):
@@ -1022,7 +1092,7 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
                 continue                      # the abstract was cut mid-sentence
             if len(sent) > 400:
                 continue                      # a quote is shown whole or not at all (was cut at 400 characters)
-            rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
+            rel = _weighted_rel(expand_abbr(sent, abbr) + " " + str(p.get("title") or ""), wts)
             if rel < min_topic:
                 continue
             fresh = new_words(sent, topic) if wts and not claim_mode else ["a", "b", "c"]
@@ -1046,6 +1116,7 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
                 + 0.15 * _fnum(p.get("similarity")) - (0.3 if trust == "repository" else 0.0) \
                 - (0.2 if missing else 0.0) - (0.2 if len(set(fresh)) < 3 else 0.0)
             src = _citation(p)
+            _src_extras(src, p, sent, abbr)
             if trust:
                 src["trust"] = trust
             if review:
@@ -1165,6 +1236,7 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                                   + str(p.get("abstract_long") or p.get("abstract") or ""), wts)
         per = 0
         seen: set = set()
+        abbr = _paper_abbr(p)
         for sec in p.get("sections") or []:
             kind = str(sec.get("kind") or "")
             if kind not in SECTION_NAMES:
@@ -1188,8 +1260,9 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                 # A body sentence does not restate the topic the way an abstract
                 # does: the PAPER must be on the topic, and the sentence must
                 # use at least one of the topic's words.
-                rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
-                if paper_rel < max(min_topic, 0.6) or rel < 0.4 or not _mentions_topic(sent, wts):
+                full = expand_abbr(sent, abbr)
+                rel = _weighted_rel(full + " " + str(p.get("title") or ""), wts)
+                if paper_rel < max(min_topic, 0.6) or rel < 0.4 or not _mentions_topic(full, wts):
                     continue
                 fresh = new_words(sent, topic)
                 if len(set(fresh)) < 2:
@@ -1204,6 +1277,7 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                 score = 0.5 + 0.25 * rel + (0.2 if kind in ("limitations", "future") else 0.15) \
                     - (0.2 if missing else 0.0) - (0.1 if len(set(fresh)) < 3 else 0.0)
                 src = _citation(p)
+                _src_extras(src, p, sent, abbr)
                 src.update(section=where, section_kind=kind, section_title=str(sec.get("title") or "")[:120],
                            fulltext=True)
                 for k in ("licence", "licence_name", "licence_url", "pmcid", "openalex_id", "type"):

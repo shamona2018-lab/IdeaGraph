@@ -95,6 +95,25 @@ _CUE_S = {_stem(w) for w in _CUE}
 _FILL_S = {_stem(w) for w in _FILLER}
 
 
+# Round 6: sentences that are advice to practice, the study's own limits, or a claim that the gap is filled
+_ADVICE = re.compile(r"(?i)\b(?:policy\s?makers?|governments?|authorities|regulators?|practitioners|clinicians|managers?|educators|teachers|"
+                    r"schools|stakeholders|institutions|organi[sz]ations|companies|firms|banks|providers|health\s+systems?)\s+(?:should|must|need\s+to|ought\s+to|are\s+(?:urged|encouraged|advised))\b|"
+                    r"\b(?:practical|managerial|policy|clinical)\s+implications?\b|"
+                    r"\b(?:it\s+is|we)\s+recommend(?:ed)?\b|"
+                    r"\bthere\s+is\s+(?:a|an)\s+(?:urgent\s+|pressing\s+|clear\s+)?need\s+(?:to|for)\s+(?:integrat\w+|implement\w*|strengthen\w*|invest\w*|adopt\w*|promot\w+|provid\w+|rais\w+|train\w*|educat\w+|regulat\w+|enforc\w+|fund\w*|scal\w+|expand\w*|support\w*|polic\w+|awareness|legislation|guidelines)\b|"
+                    r"\b(?:financial|political|institutional|government|policy)\s+support\b[^.]{0,60}\b(?:is|are)\s+(?:needed|required|essential|necessary)\b|"
+                    r"\b(?:should|must)\s+be\s+(?:implemented|adopted|encouraged|promoted|strengthened|enforced|prioriti[sz]ed|made\s+available|provided|offered|integrated\s+into)\b|"
+                    r"\b(?:acting|act)\s+now\b|\burgent\s+action\b|\bcall\s+(?:to|for)\s+action\b")
+_OWN_LIMIT = re.compile(r"(?i)\b(?:another|a(?:n)?\s+(?:further|second|third|main|major|key|potential|important)?|one|the\s+(?:main|major|first|second|primary))\s*limitation\s+(?:is|was|of)\b|"
+                       r"\blimitations?\s+of\s+(?:this|our|the\s+(?:present|current))\b|"
+                       r"\b(?:we|our\s+(?:study|analysis|review|search))\s+(?:did|could|were|was|do|does)\s+not\b|"
+                       r"\bwe\s+(?:were\s+unable|lacked|had\s+no)\b|"
+                       r"\b(?:our|this|the\s+present|the\s+current)\s+(?:study|review|analysis|sample|dataset|data|search|model|method|approach|work|findings|results)\b[^.]{0,80}\b(?:limited|limitation|lack(?:s|ed)?|small|not\s+(?:include|generali[sz]|possible|available|able))\b|"
+                       r"\b(?:was|were)\s+not\s+(?:possible|available|collected|recorded|measured|assessed|included)\b[^.]{0,40}\b(?:in\s+(?:this|our)|for\s+this)\b")
+_FILLS = re.compile(r"(?i)\b(?:this|the\s+present(?:ed)?|the\s+current|our)\s+(?:study|paper|work|review|article|research)\s+"
+                    r"(?:fills?|filled|addresses|addressed|bridges|bridged|closes|closed)\s+(?:the|a|this|that)\s+(?:\w+\s+){0,2}gap\b")
+
+
 def _topic_stems(topic: str) -> set:
     return {_stem(w) for w in _toks(topic) if w.lower() not in _STOP and len(w) > 2}
 
@@ -198,6 +217,16 @@ def rank_gap(statement: str, topic: str, year: Optional[int] = None, citing_coun
         else:
             pen += 25; flags.append("finding")
             reasons.append("reads as a result, not a gap")
+    if _FILLS.search(s):
+        pen += 30; flags.append("filled")
+        reasons.append("the paper says it fills this gap itself")
+    if not _FUTURE.search(s):
+        if _ADVICE.search(s):
+            pen += 30; flags.append("advice")
+            reasons.append("advice for policy or practice, not a question for research")
+        elif _OWN_LIMIT.search(s):
+            pen += 25; flags.append("own_limit")
+            reasons.append("a limit of the paper's own study, not a gap in the field")
     facet = missing_whole_facet(topic, caveat)
     if facet:
         pen += 35; flags.append("off_topic_facet")

@@ -632,6 +632,11 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
     topic = re.sub(r"\s+", " ", str(topic or "")).strip()[:MAX_TOPIC_CHARS]
     if not topic:
         return None
+    try:
+        import relevance
+        relevance.warm()              # background load of the local model; never waits
+    except Exception:  # noqa: BLE001
+        pass
     base_topic = topic
     ov = st.session_state.get(_OVERRIDE)
     if isinstance(ov, (tuple, list)) and len(ov) == 2 and ov[0] == base_topic and ov[1]:

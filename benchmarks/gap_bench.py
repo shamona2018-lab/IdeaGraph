@@ -161,7 +161,7 @@ def run_topic(topic: str, *, client: Any = None, verify_doi: bool = False) -> Di
                       "later_work": (g.get("later_work") or {}).get("title"),
                       "later_cites_source": (g.get("later_work") or {}).get("cites_source"),
                       "later_shared": (g.get("later_work") or {}).get("shared"),
-                      "fold": bool(g.get("fold")), "rank": g.get("rank"), "flags": g.get("flags"),
+                      "fold": bool(g.get("fold")), "rank": g.get("rank"), "relevance": g.get("relevance"), "flags": g.get("flags"),
                       "stale": bool(g.get("stale")), "later_state": g.get("later_state"),
                       "section": (g.get("sources") or [{}])[0].get("section") or "Abstract",
                       "licence": (g.get("sources") or [{}])[0].get("licence_name"),
@@ -267,6 +267,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         import novelty_swarm as ns
         client = ns._resolve_client(ns._AUTOLOAD)
     pick = [int(x) for x in a.only.split(",") if x.strip()] if a.only else list(range(1, len(topics) + 1))
+    import relevance
+    relevance.warm(wait_s=60)             # a server warms the model at start; the bench waits for it
+    print(json.dumps({"relevance": relevance.mode(), "backend": relevance.backend_name()}), flush=True)
     rows = []
     for n, i in enumerate(pick):
         if n and a.pause > 0:
