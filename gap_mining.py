@@ -1092,9 +1092,15 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
                 continue                      # the abstract was cut mid-sentence
             if len(sent) > 400:
                 continue                      # a quote is shown whole or not at all (was cut at 400 characters)
-            rel = _weighted_rel(expand_abbr(sent, abbr) + " " + str(p.get("title") or ""), wts)
+            full = expand_abbr(sent, abbr)
+            rel = _weighted_rel(full + " " + str(p.get("title") or ""), wts)
             if rel < min_topic:
-                continue
+                # The same rule as for full texts (Round 6): when the PAPER is
+                # squarely on the topic, a sentence that names one topic word
+                # is kept and the ranking judges it.
+                if claim_mode or missing or not _mentions_topic(full, wts) \
+                        or _weighted_rel(str(p.get("title") or "") + " " + text, wts) < 0.99:
+                    continue
             fresh = new_words(sent, topic) if wts and not claim_mode else ["a", "b", "c"]
             if not fresh:
                 continue                      # only restates the topic

@@ -99,7 +99,26 @@ TEXT = {
         "why_shared": "The later paper shares these words with the gap: {words}.",
         "why_section": "Found in the paper's full text, section “{title}”.",
         "why_rank": "Order: {reasons}.",
-        "summary": "{g} from {p} · most specific first",
+        # Round 6: plain reasons, counts that add up, a quote check, a download
+        "r_close": "Close to your topic.", "r_partly": "Only partly about your topic: read the paper's title before you rely on it.",
+        "r_far": "May be off your topic.",
+        "r_boilerplate": "A general call for more research; it names little.",
+        "r_restates_topic": "Adds little beyond the topic itself.",
+        "r_advice": "Reads as advice for policy or practice, not a research question.",
+        "r_own_limit": "A limit of that paper's own study, not a gap in the field.",
+        "r_filled": "The paper says it fills this gap itself.",
+        "r_finding": "Reads as a result, not a gap.",
+        "r_dangling": "Points at something an earlier sentence named; read it in the paper.",
+        "r_stale": "Old and much cited, so probably worked on since.",
+        "r_off_topic_facet": "The paper never mentions part of your topic.",
+        "r_abbr": "Short forms in the quote: {pairs}.",
+        "summary_fold": " · {n} broader ones folded below",
+        "searched_as": "Searched as: **{q}**",
+        "check_quote": "find the quote in the paper",
+        "download": "⬇️ Download the gaps with their sources (.md)",
+        "copy_gaps": "📋 Copy the gaps with their sources",
+        "stored": " Searches are kept on this server for up to 7 days to answer repeats faster.",
+        "summary": "{g} shown{f} · from {p} · most specific first",
         "summary_ft": " · {n} from full texts",
         "one_gap": "1 gap", "n_gaps": "{n} gaps",
         "more_gaps": "{n} broader or less certain gaps",
@@ -161,7 +180,25 @@ TEXT = {
         "why_shared": "تشترك الورقة اللاحقة مع الفجوة في هذه الكلمات: {words}.",
         "why_section": "وُجدت في النص الكامل للورقة، قسم «{title}».",
         "why_rank": "الترتيب: {reasons}.",
-        "summary": "{g} من {p} · الأكثر تحديداً أولاً",
+        "r_close": "قريبة من موضوعك.", "r_partly": "تخصّ موضوعك جزئياً فقط: اقرأ عنوان الورقة قبل الاعتماد عليها.",
+        "r_far": "قد تكون خارج موضوعك.",
+        "r_boilerplate": "دعوة عامة إلى مزيد من البحث؛ لا تسمّي شيئاً محدداً.",
+        "r_restates_topic": "لا تضيف كثيراً على الموضوع نفسه.",
+        "r_advice": "تبدو نصيحة للسياسات أو الممارسة، لا سؤالاً بحثياً.",
+        "r_own_limit": "قيد في دراسة تلك الورقة نفسها، لا فجوة في المجال.",
+        "r_filled": "تقول الورقة إنها تسدّ هذه الفجوة بنفسها.",
+        "r_finding": "تبدو نتيجة لا فجوة.",
+        "r_dangling": "تشير إلى شيء ذكرته جملة سابقة؛ اقرأها في الورقة.",
+        "r_stale": "قديمة وكثيرة الاستشهاد، فالأرجح أنها بُحثت بعد ذلك.",
+        "r_off_topic_facet": "الورقة لا تذكر جزءاً من موضوعك.",
+        "r_abbr": "اختصارات في الاقتباس: {pairs}.",
+        "summary_fold": " · {n} أعمّ مطوية في الأسفل",
+        "searched_as": "بحثنا عن: **{q}**",
+        "check_quote": "اعثر على الاقتباس في الورقة",
+        "download": "⬇️ نزّل الفجوات مع مصادرها (.md)",
+        "copy_gaps": "📋 انسخ الفجوات مع مصادرها",
+        "stored": " تُحفظ عمليات البحث على هذا الخادم حتى 7 أيام للإجابة عن التكرار أسرع.",
+        "summary": "المعروض: {g}{f} · من {p} · الأكثر تحديداً أولاً",
         "summary_ft": " · {n} من النصوص الكاملة",
         "one_gap": "فجوة واحدة", "n_gaps": "{n} فجوات",
         "more_gaps": "{n} فجوات أعمّ أو أقل يقيناً",
@@ -194,7 +231,7 @@ TEXT = {
         "one_paper": "بحث واحد",
         "n_papers": "{n} أبحاث",
         "degraded": "⚠️ لم يُجب أي موقع أبحاث الآن. هذه الأبحاث من الفهرس الصغير المدمج وقد تكون خارج الموضوع؛ حاول بعد دقيقة.",
-        "sent_to": "يُرسل موضوعك كاستعلام بحث إلى OpenAlex وPubMed وarXiv وCrossref وSemantic Scholar{model}. لا يُرسل شيء آخر عنك.",
+        "sent_to": "يُرسل موضوعك كاستعلام بحث إلى OpenAlex وPubMed وarXiv وCrossref وSemantic Scholar{model}؛ وتُجلب النصوص الكاملة المفتوحة من PubMed Central. لا يُرسل شيء آخر عنك.",
         "sent_model": "، وإلى نموذج الذكاء الاصطناعي المتصل لكتابة العناوين",
         "another": "ابحث عن فجوات موضوع آخر",
         "another_go": "🔎 ابحث عن الفجوات",
@@ -262,7 +299,20 @@ def safe_link(p: Dict[str, Any], cap: int = 0) -> str:
     return f"{title}{yr}"
 
 
-def _src(sx: Dict[str, Any], lang: str, cap: int = 0) -> str:
+def quote_link(sx: Dict[str, Any], quote: str) -> str:
+    """A link that opens the paper on PubMed Central at the quoted sentence
+    (a browser "text fragment": the first and last words of the quote). A
+    browser that cannot find the words simply opens the paper."""
+    from urllib.parse import quote as _q
+    pm = re.sub(r"\D", "", str(sx.get("pmcid") or ""))
+    words = re.findall(r"[^\W_]+(?:['’-][^\W_]+)*", str(quote or ""))
+    if not pm or len(pm) > 12 or len(words) < 8:
+        return ""
+    enc = lambda ws: _q(" ".join(ws), safe="").replace("-", "%2D")   # noqa: E731
+    return f"https://pmc.ncbi.nlm.nih.gov/articles/PMC{pm}/#:~:text={enc(words[:4])},{enc(words[-3:])}"
+
+
+def _src(sx: Dict[str, Any], lang: str, cap: int = 0, quote: str = "") -> str:
     out = safe_link(sx, cap)
     if sx.get("fulltext"):
         lic = md(sx.get("licence_name") or "")
@@ -270,6 +320,9 @@ def _src(sx: Dict[str, Any], lang: str, cap: int = 0) -> str:
         if lic and re.match(r"^https://creativecommons\.org/[a-z0-9./-]{1,60}$", lic_url):
             lic = f"[{lic}]({lic_url})"
         out += " · " + (_tx(lang, "fulltext", lic=lic) if lic else _tx(lang, "fulltext_nolic"))
+        link = quote_link(sx, quote)
+        if link:
+            out += f" · [{_tx(lang, 'check_quote')}]({link})"
     if sx.get("trust") == "repository":
         out += f" · {_tx(lang, 'repo')}"
     return out
@@ -306,7 +359,7 @@ def gap_tags(g: Dict[str, Any], lang: str = "en") -> str:
         out.append(_tag(_tx(lang, "t_background"), "orange"))
     elif g.get("status") == "open":
         out.append(_tag(_tx(lang, "t_review" if review and "review" in str(g.get("caveat") or "").lower()
-                            else "t_open"), "green"))
+                            else "t_open"), "gray"))   # colour is kept for the status line (Round 6 design audit)
     if len(srcs) > 1:
         out.append(_tag(_tx(lang, "t_many", n=len(srcs)), "violet"))
     if g.get("stale") and _gap_year(g):
@@ -356,6 +409,25 @@ def later_note(g: Dict[str, Any], lang: str = "en") -> str:
     return gap_age(g, lang)
 
 
+_REASON_FLAGS = ("off_topic_facet", "advice", "own_limit", "filled", "finding", "boilerplate", "restates_topic",
+                 "dangling", "stale")
+
+
+def plain_reasons(g: Dict[str, Any], lang: str = "en") -> List[str]:
+    """Why a gap sits where it does, in a reader's words (the Round 5 card
+    showed the ranking's own notes, "names 13 things beyond the topic")."""
+    out: List[str] = []
+    rel = g.get("relevance")
+    if isinstance(rel, (int, float)) and not isinstance(rel, bool):
+        out.append(_tx(lang, "r_close" if rel >= 0.75 else "r_partly" if rel >= 0.55 else "r_far"))
+    flags = g.get("flags") or []
+    out.extend(_tx(lang, "r_" + f) for f in _REASON_FLAGS if f in flags)
+    abbr = ((g.get("sources") or [{}])[0]).get("abbr") or {}
+    if isinstance(abbr, dict) and abbr:
+        out.append(_tx(lang, "r_abbr", pairs=", ".join(f"{md(a)} = {md(l)}" for a, l in list(abbr.items())[:4])))
+    return out
+
+
 def gap_details(g: Dict[str, Any], lang: str = "en") -> str:
     """What sits behind the status: shared words, section, order, warnings."""
     lines = []
@@ -369,8 +441,7 @@ def gap_details(g: Dict[str, Any], lang: str = "en") -> str:
     miss = re.search(r"does not mention (.+?)\.(?:\s|$)", str(g.get("caveat") or ""))
     if miss:
         lines.append(_tx(lang, "missing_word", words=md(miss.group(1))))
-    if g.get("why_rank") and lang == "en":
-        lines.append(_tx(lang, "why_rank", reasons="; ".join(md(r) for r in g["why_rank"][:3])))
+    lines.extend(plain_reasons(g, lang))
     if g.get("caveat"):
         lines.append(f"_{md(re.sub(r' The source paper does not mention .*$', '', str(g['caveat'])))}_")
     return "\n\n".join(lines)
@@ -383,7 +454,8 @@ def gap_markdown(g: Dict[str, Any], i: int, lang: str = "en") -> str:
     card took a whole phone screen per gap, mostly its 40-word status
     sentence (Round 5 design audit); the detail now sits in an expander."""
     lines = [f"{_tx(lang, 'gap', i=i)} {gap_tags(g, lang)}", f"**“{md(g.get('statement'))}”**"]
-    srcs = "; ".join(_src(sx, lang, 90) for sx in (g.get("sources") or [])[:3])
+    srcs = "; ".join(_src(sx, lang, 90, str(g.get("statement") or "") if n == 0 else "")
+                     for n, sx in enumerate((g.get("sources") or [])[:3]))
     if srcs:
         lines.append(f"{_tx(lang, 'said_by')}: {srcs}")
     age = gap_age(g, lang)
@@ -399,9 +471,18 @@ def gap_markdown(g: Dict[str, Any], i: int, lang: str = "en") -> str:
 
 def folded_line(g: Dict[str, Any], lang: str = "en") -> str:
     """A broader gap, in one compact entry."""
-    why = _tx(lang, "fold_why_topic") if "does not mention" in str(g.get("caveat") or "") else _tx(lang, "fold_why_vague")
+    flags = g.get("flags") or []
+    rel = g.get("relevance")
+    named = next((f for f in ("advice", "own_limit", "filled", "finding") if f in flags), "")
+    if named:
+        why = _tx(lang, "r_" + named).rstrip(".")
+    elif (isinstance(rel, (int, float)) and rel < 0.55) or "off_topic_facet" in flags \
+            or (rel is None and "does not mention" in str(g.get("caveat") or "")):
+        why = _tx(lang, "fold_why_topic")
+    else:
+        why = _tx(lang, "fold_why_vague")
     srcs = "; ".join(_src(sx, lang, 70) for sx in (g.get("sources") or [])[:1])
-    return f"- “{md(g.get('statement'))}” · {srcs} · _{why}_"
+    return f"- **{why[:1].upper() + why[1:]}:** “{md(g.get('statement'))}” · {srcs}"
 
 
 def title_markdown(t: Dict[str, Any], lang: str = "en", draft: bool = False) -> str:
@@ -441,7 +522,7 @@ def _count(lang: str, n: int) -> str:
     return _tx(lang, "one_paper") if n == 1 else _tx(lang, "n_papers", n=n)
 
 
-def _render_result(st: Any, res: Dict[str, Any], lang: str) -> None:
+def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) -> None:
     gaps: List[Dict[str, Any]] = res.get("gaps") or []
     titles: List[Dict[str, Any]] = res.get("titles") or []
     papers = res.get("papers") or []
@@ -467,8 +548,10 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str) -> None:
     main = [(i, g) for i, g in enumerate(gaps) if not g.get("fold")]
     folded = [g for g in gaps if g.get("fold")]
     n_ft = sum(1 for _, g in main if any(sx.get("fulltext") for sx in g.get("sources") or []))
+    if res.get("searched_as"):
+        st.markdown(_tx(lang, "searched_as", q=md(res["searched_as"])))
     summary = _tx(lang, "summary", g=_tx(lang, "one_gap") if len(main) == 1 else _tx(lang, "n_gaps", n=len(main)),
-                  p=_count(lang, len(papers)))
+                  f=_tx(lang, "summary_fold", n=len(folded)) if folded else "", p=_count(lang, len(papers)))
     if n_ft:
         summary += _tx(lang, "summary_ft", n=n_ft)
     st.caption(summary)
@@ -499,11 +582,46 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str) -> None:
         st.info(_tx(lang, "need_model"))
     if draft and titles:
         st.caption(_tx(lang, "template"))
-    if titles:
-        with st.expander(_tx(lang, "copy"), expanded=False):
+    if final and (titles or main):
+        with st.expander(_tx(lang, "copy") if titles else _tx(lang, "copy_gaps"), expanded=False):
             st.code(result_text(res), language=None)
+        try:
+            st.download_button(_tx(lang, "download"), data=result_markdown(res).encode("utf-8"),
+                               file_name="research-gaps.md", mime="text/markdown",
+                               key="gapflow_download_" + str(abs(hash(str(res.get("topic")))) % 10 ** 8))
+        except Exception:  # noqa: BLE001 - an older Streamlit or a second copy on the page: the copy box remains
+            pass
     _papers_expander(st, papers, lang)
-    st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_tx(lang, "sent_model") if by_model else ""))
+    st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_tx(lang, "sent_model") if by_model else "")
+               + _tx(lang, "stored"))
+
+
+def result_markdown(res: Dict[str, Any]) -> str:
+    """The shown and folded gaps as a Markdown file a student can keep:
+    each quote word for word, its paper, year, section and link."""
+    out: List[str] = [f"# Research gaps: {res.get('topic', '')}", ""]
+    if res.get("searched_as"):
+        out += [f"Searched as: {res['searched_as']}", ""]
+    out += ["Each gap is a sentence quoted word for word from the paper named under it. "
+            "Check the paper before you build on it; later work may have filled the gap.", ""]
+    for head, rows in (("Gaps", [g for g in res.get("gaps") or [] if not g.get("fold")]),
+                       ("Broader or less certain", [g for g in res.get("gaps") or [] if g.get("fold")])):
+        if not rows:
+            continue
+        out += [f"## {head}", ""]
+        for i, g in enumerate(rows, 1):
+            out.append(f"{i}. > {str(g.get('statement', '')).strip()}")
+            for sx in g.get("sources") or []:
+                link = (f"https://doi.org/{sx['doi']}" if sx.get("doi") else sx.get("url") or "")
+                where = f", {sx['section']}" if sx.get("section") else ", abstract"
+                out.append(f"   - {sx.get('title', '')}" + (f" ({sx['year']})" if sx.get("year") else "") + where
+                           + (f". {link}" if link else ""))
+            lw = g.get("later_work") or {}
+            if lw.get("title"):
+                out.append(f"   - Read first (a later paper that may work on it): {lw.get('title')}"
+                           + (f" ({lw['year']})" if lw.get("year") else ""))
+            out.append("")
+    return "\n".join(out).strip() + "\n"
 
 
 def result_text(res: Dict[str, Any]) -> str:
@@ -669,14 +787,15 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
 
     def redraw() -> None:
         with live.container():
-            _render_result(st, {"topic": topic, **shown}, lang)
+            _render_result(st, {"topic": topic, **shown}, lang, final=False)
 
     def on_event(kind: str, payload: Any) -> None:
         # All events arrive on this script's thread (gap_flow collects its
         # workers' results before emitting), so each one can redraw.
         if kind == "papers":
             shown["papers"] = payload or []
-            status.caption(_tx(lang, "found_papers", n=len(payload or [])))
+            if not shown["gaps"]:         # once gaps are on screen the caption says what is being read now
+                status.caption(_tx(lang, "found_papers", n=len(payload or [])))
         elif kind == "gaps":
             first = not shown["gaps"]
             shown["gaps"] = payload or []

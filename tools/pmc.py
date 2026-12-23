@@ -73,7 +73,7 @@ _MEM: Dict[str, Any] = {}
 def clean_id(pmcid: Any) -> str:
     """'PMC7029158', a pmc URL or '7029158' → '7029158'; '' when it is not an id."""
     s = str(pmcid or "").strip()
-    m = re.search(r"(?i)(?:pmc/articles/|PMC)?(\d{1,9})/?\s*$", s)
+    m = re.fullmatch(r"(?i)(?:https?://[\w.-]+/(?:pmc/)?articles/)?(?:PMC)?(\d{1,9})/?", s)   # the whole string, or nothing
     d = m.group(1) if m else ""
     return d if _ID_RE.match(d) else ""
 
@@ -268,6 +268,8 @@ def parse_articles(data: bytes) -> List[Dict[str, Any]]:
     article. Never raises."""
     if not data or b"<!ENTITY" in data or len(data) > MAX_BYTES:
         return []
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in data[:200]:
+        return []                      # not UTF-8: the entity check above could not have seen an "<!ENTITY"
     try:
         root = ET.fromstring(data)
     except Exception:  # noqa: BLE001
