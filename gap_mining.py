@@ -226,6 +226,8 @@ def _sentences(text: str) -> List[str]:
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     if not text:
         return []
+    # "…in the early 1990s.Our review indicates…": a full stop with no space after it
+    text = re.sub(r"(?<=[a-z0-9]{3}[.!?])(?=[A-Z][a-z]+\s)", " ", text)
     parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text)
     return [s.strip() for s in parts if len(s.split()) >= 5]
 
@@ -811,7 +813,8 @@ _OWN_WORK = re.compile(
     r"(?i)\b(?:here,?\s+(?:we|the|a)\b|in\s+this\s+(?:paper|work|study|article|review|contribution|thesis|survey)|"
     r"(?:this|the\s+present|the\s+current|our)\s+(?:study|paper|review|article|work|contribution|synthesis|research|"
     r"survey|thesis|project)\s+\w+|"
-    r"we\s+(?!(?:also\s+|still\s+)?(?:need|advocate|recommend|suggest|conclude|call|urge|argue|contend)\b)(?:\w+ly\s+)?\w+|"
+    r"we\s+(?!(?:also\s+|still\s+)?(?:need|advocate|recommend|suggest|conclude|call|urge|argue|contend|can|could|may|might|"
+    r"cannot|know|knew|do|did|lack|still|currently|understand)\b)(?:\w+ly\s+)?\w+|"
     r"to\s+(?:address|fill|bridge|close|overcome|tackle|explore|clarify|examine|investigate|resolve)\s+"
     r"(?:this|these|the|such)\b|"
     r"(?:were|was)\s+conducted\s+in\s+(?:my|this|our)|"
@@ -823,6 +826,20 @@ _CLOSING_LABELS = {"conclusion", "conclusions", "discussion", "implications", "i
                    "findings"}
 _FUTURE_ANY = re.compile(r"(?i)\b(?:future|further|additional|more)\s+(?:research|stud(?:y|ies)|work|investigations?|"
                          r"trials)\b|\bin\s+future\b")
+
+
+_FUTURE_REPORTS = re.compile(r"(?i)^\s+(?:now\s+|have\s+|has\s+|recently\s+)*(?:report|show|suggest|indicate|find|found|"
+                             r"demonstrate|exist|confirm|support|been\s+published|(?:is|are)\s+(?:now\s+)?available)")
+
+
+def calls_for_future(s: str) -> bool:
+    """True when the sentence asks for future work ("more studies are
+    needed"), not when it reports that more studies exist ("more studies
+    now report …")."""
+    for m in _FUTURE_ANY.finditer(s or ""):
+        if not _FUTURE_REPORTS.match(s[m.end():]):
+            return True
+    return False
 
 
 def gap_position(sents: Sequence[str], si: int) -> Tuple[str, str]:
@@ -842,7 +859,7 @@ def gap_position(sents: Sequence[str], si: int) -> Tuple[str, str]:
             label = m.group(1).lower()
     if label in _CLOSING_LABELS:
         return "closing", "under the abstract's " + label + " heading"
-    if _FUTURE_ANY.search(s):
+    if calls_for_future(s):
         return "closing", "a call for future work"
     if label in _OPENING_LABELS:
         return "opening", "under the abstract's " + label + " heading"
@@ -876,10 +893,12 @@ _CONTRIBUTION = re.compile(
     r"(?:expands?|extends?|fills?|bridges?|addresses|contributes|adds|provides|closes)\b"
     r"|\bwe\s+(?:fill|bridge|close|address)\s+(?:this|these|the|that)\b"
     r"|\b(?:need\s+for|lack\s+of|absence\s+of|no|few)\s+(?:\w+\s+){0,3}(?:reviews?|surveys?|meta-analys[ie]s|"
-    r"syntheses|synthesis)\b"
+    r"(?:evidence|research|knowledge|systematic|narrative|quantitative|qualitative)\s+synthes[ie]s)\b"
     r"|\b(?:integration|synthesis|overview|summary)\s+of\s+(?:the\s+)?(?:\w+\s+)?(?:evidence|literature|research)\b"
     r"[^.]{0,40}\b(?:lacking|missing|needed)\b"
-    r"|\bwe\s+(?:identify|identified|address|addressed|tackle|overcome|solve)\b")
+    r"|\bwe\s+(?:identify|identified)\b(?!\s+(?:that\s+)?(?:a\s+|an\s+)?(?:lack|no\b|few\b|need|paucity|scarcity|limited|"
+    r"insufficient|absence))"
+    r"|\bwe\s+(?:address|addressed|tackle|overcome|solve)\b")
 _DEMONSTRATIVE = re.compile(r"(?i)\b(?:these|those|this|such)\s+(?!study|studies|paper|review|work|article|research|"
                             r"field|area|context|topic|survey|regard|end|is\b|are\b|was\b|has\b|remains?\b)\w+")
 _GAP_NOUN = re.compile(r"(?i)\bgaps?\b")
@@ -1001,7 +1020,7 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
             rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
             if rel < min_topic:
                 continue
-            fresh = new_words(sent, topic) if wts and not claim_mode else ["-"] * 3
+            fresh = new_words(sent, topic) if wts and not claim_mode else ["a", "b", "c"]
             if not fresh:
                 continue                      # only restates the topic
             where, why = gap_position(sents, si)
@@ -1065,6 +1084,137 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
         per_paper[g.paper_refs[0]] = per_paper.get(g.paper_refs[0], 0) + 1
         merged.append((g, words))
     return [g for g, _ in merged][:max(0, int(max_gaps))]
+
+
+# ── Round 5: gaps stated in the closing sections of a paper's full text ───────
+
+_SECTION_CUE = re.compile(
+    r"(?i)\b("
+    r"(?:is|are|remains?|will\s+be|would\s+be)\s+(?:still\s+|also\s+|urgently\s+|clearly\s+|therefore\s+)?"
+    r"(?:needed|required|warranted|necessary)"
+    r"|(?:is|are|remains?)\s+(?:still\s+|currently\s+|yet\s+|largely\s+|also\s+)?(?:unclear|unknown|uncertain|"
+    r"unresolved|elusive|not\s+(?:yet\s+|fully\s+|well\s+)?(?:clear|known|understood|established))"
+    r"|remains?\s+to\s+be\s+\w+"
+    r"|(?:has|have)\s+yet\s+to\s+be\s+\w+"
+    r"|future\s+(?:research|stud(?:y|ies)|work|investigations?|trials|efforts|experiments)\s+"
+    r"(?:should|could|must|will|may|might|needs?|is|are)"
+    r"|(?:should|needs?\s+to|must|ought\s+to)\s+be\s+(?:further\s+|more\s+\w+\s+)?(?:explored|investigated|examined|"
+    r"studied|validated|addressed|evaluated|confirmed|tested|clarified|elucidated|determined|assessed)"
+    r")")
+_OWN_STUDY = re.compile(r"(?i)\b(?:our|this|the\s+present|the\s+current)\s+(?:study|sample|analysis|analyses|results?|"
+                        r"findings?|review|work|data(?:set)?|cohort|trial|survey|model|experiments?|approach|method)\b")
+_HAS_LIMITS = re.compile(r"(?i)\b(?:has|had|have|with|are|is\s+subject\s+to)\s+(?:\w+\s+){0,2}limitations?\b|"
+                         r"\blimitations?\s+(?:of|to|in)\s+(?:this|our|the\s+(?:present|current))\b")
+SECTION_NAMES = {"limitations": "Limitations section", "future": "Future-work section",
+                 "conclusion": "Conclusion", "discussion": "Discussion"}
+FULLTEXT_PER_PAPER = 2
+
+
+def section_cue(sentence: str, kind: str) -> "Optional[re.Match[str]]":
+    """The gap cue of a sentence inside a full text's closing section. The
+    abstract cues apply everywhere; the wider "is needed / remains unclear /
+    future studies should" cues only in Limitations, Future-work and
+    Conclusion sections (in Discussion about half of their extra hits were
+    noise, Round 5 probe)."""
+    m = gap_cue(sentence)
+    if m is None and kind in ("limitations", "future", "conclusion"):
+        m = _SECTION_CUE.search(sentence)
+    return m
+
+
+def _mentions_topic(sentence: str, wts: Dict[str, int]) -> bool:
+    if not wts:
+        return True
+    have = {_stem(w) for w in _tokens(sentence)}
+    return any(w in have or any(len(w) > 4 and len(h) > 4 and (h.startswith(w) or w.startswith(h)) for h in have)
+               for w in wts)
+
+
+def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict[str, int]] = None,
+                  min_topic: float = 0.5, n_papers: int = 0) -> List[Gap]:
+    """Gaps authors state in the Limitations, Future-work, Conclusion or
+    Discussion section of an open-access full text.
+
+    docs: paper dicts (as LiteratureTool returns) that also carry
+    "sections": [{"kind", "title", "text"}] and "licence" (tools/pmc.py).
+    Each gap quotes one whole sentence and names its section. A statement
+    there is something the paper leaves open, so its status is "open".
+    Dropped: papers off the topic, sentences about the study's own limits
+    with no call for work ("our sample was small"), quotes that point at
+    something an earlier sentence named, and everything stated_gaps drops."""
+    wts = wts if wts is not None else _topic_weights(topic, docs)
+    found: List[Tuple[float, Gap]] = []
+    for di, p in enumerate(docs):
+        if source_trust(p) == "implausible" or not p.get("licence"):
+            continue
+        keep, missing = paper_topic_fit(p, topic, wts, n_papers or len(docs))
+        if not keep:
+            continue
+        review = is_review(p)
+        paper_rel = _weighted_rel(str(p.get("title") or "") + " "
+                                  + str(p.get("abstract_long") or p.get("abstract") or ""), wts)
+        per = 0
+        seen: set = set()
+        for sec in p.get("sections") or []:
+            kind = str(sec.get("kind") or "")
+            if kind not in SECTION_NAMES:
+                continue
+            for sent in _sentences(str(sec.get("text") or "")):
+                if per >= FULLTEXT_PER_PAPER:
+                    break
+                if len(sent) > 400 or len(sent.split()) < 8 or sent in seen:
+                    continue
+                m = section_cue(sent, kind)
+                if not m or is_meta(sent) or not_a_gap(sent, m):
+                    continue
+                if _DEMONSTRATIVE.search(sent) or _DANGLING.match(sent.split(",")[0].strip()):
+                    continue                  # "these effects": the quote cannot stand alone
+                if _HAS_LIMITS.search(sent):
+                    continue                  # "this study has several limitations"
+                if (_OWN_STUDY.search(sent) or _OWN_WORK.search(sent)) and not calls_for_future(sent):
+                    continue                  # what this study did or lacks, not a gap in the literature
+                # A body sentence does not restate the topic the way an abstract
+                # does: the PAPER must be on the topic, and the sentence must
+                # use at least one of the topic's words.
+                rel = _weighted_rel(sent + " " + str(p.get("title") or ""), wts)
+                if paper_rel < min_topic or rel < 0.3 or not _mentions_topic(sent, wts):
+                    continue
+                fresh = new_words(sent, topic)
+                if len(set(fresh)) < 2:
+                    continue                  # only restates the topic
+                seen.add(sent)
+                per += 1
+                where = SECTION_NAMES[kind]
+                yr = f" ({p['year']})" if p.get("year") else ""
+                caveat = f"Stated in the {where} of this paper's full text{yr}. Later work may have filled it."
+                if missing:
+                    caveat += " The source paper does not mention “" + "”, “".join(missing) + "”."
+                score = 0.5 + 0.25 * rel + (0.2 if kind in ("limitations", "future") else 0.15) \
+                    - (0.2 if missing else 0.0) - (0.1 if len(set(fresh)) < 3 else 0.0)
+                src = _citation(p)
+                src.update(section=where, section_kind=kind, section_title=str(sec.get("title") or "")[:120],
+                           fulltext=True)
+                for k in ("licence", "licence_name", "licence_url", "pmcid", "openalex_id", "type"):
+                    if p.get(k):
+                        src[k] = p[k]
+                if review:
+                    src["review"] = True
+                phrase = _gap_phrase(sent, m)
+                g = Gap(kind="stated", statement=sent, question=f"What explains {phrase}?" if phrase else "",
+                        score=round(max(0.05, min(0.95, score)), 3), method="", domain="", outcome=phrase,
+                        claims=[], sources=[src], paper_refs=[di], caveat=caveat)
+                g.status = "open"
+                found.append((score, g))
+    found.sort(key=lambda x: -x[0])
+    return [g for _, g in found]
+
+
+def same_statement(a: str, b: str) -> bool:
+    """Two sentences that say the same thing (70% of the shorter one's words)."""
+    def bag(t: str) -> set:
+        return {_stem(w) for w in _tokens(t) if w not in _STOP and len(w) > 2}
+    x, y = bag(a), bag(b)
+    return bool(x and y) and len(x & y) / max(1, min(len(x), len(y))) >= 0.7
 
 
 # ── Orchestration ────────────────────────────────────────────────────────────
