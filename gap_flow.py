@@ -138,6 +138,17 @@ def gap_queries(topic: str) -> List[str]:
     return [topic, f"{topic} research gaps"] if topic else []
 
 
+# A gap search kept in "My results" is a saved run with no ideas. The mark on
+# its topic is the only field every list of saved runs has.
+SAVED_PREFIX = "[gaps] "
+
+
+def is_gap_run(row: Any) -> bool:
+    """True for a saved gap search (a list row or the loaded result)."""
+    return isinstance(row, dict) and (row.get("mode") == "gap_finder"
+                                      or str(row.get("topic") or "").startswith(SAVED_PREFIX))
+
+
 def _emit(fn: Optional[EventFn], kind: str, payload: Any) -> None:
     if fn is None:
         return
@@ -148,8 +159,8 @@ def _emit(fn: Optional[EventFn], kind: str, payload: Any) -> None:
 
 
 def _cite(p: Dict[str, Any]) -> Dict[str, Any]:
-    out = {k: p.get(k) for k in ("title", "year", "venue", "url", "doi", "source", "citations")
-           if p.get(k) not in (None, "")}
+    out = {k: p.get(k) for k in ("title", "authors", "year", "venue", "url", "doi", "source", "citations", "type")
+           if p.get(k) not in (None, "", [])}
     if isinstance(p.get("similarity"), (int, float)):
         out["similarity"] = round(float(p["similarity"]), 3)
     return out
@@ -755,7 +766,7 @@ def _join_papers(gaps: List[Dict[str, Any]], papers: List[Dict[str, Any]]) -> in
                 have.add(title)
                 n += 1
                 papers.append({k: v for k, v in sx.items() if k in (
-                    "title", "year", "venue", "url", "doi", "source", "via", "citations", "pmcid")})
+                    "title", "authors", "year", "venue", "url", "doi", "source", "via", "citations", "pmcid")})
     return n
 
 

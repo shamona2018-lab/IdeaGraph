@@ -1039,6 +1039,12 @@ from open_tabs import make_tabs, open_tab
 db.init_db()
 
 
+def _idea_runs(user_id: Any) -> List[Dict[str, Any]]:
+    """The user's saved runs that hold ideas (a saved gap search has none)."""
+    from gap_flow import is_gap_run
+    return [r for r in (db_cache.get_user_results(user_id) if user_id else []) if not is_gap_run(r)]
+
+
 _PLAN_ANSWERS: Dict[tuple, bool] = {}  # app.py re-runs top to bottom, so this lasts one page run
 
 
@@ -11078,7 +11084,7 @@ if results_ready:
             predictor = TrendPredictor()
 
             uid_trend = st.session_state.get("user_id")
-            user_results = db_cache.get_user_results(uid_trend) if uid_trend else []
+            user_results = _idea_runs(uid_trend)
             shared = db_cache.get_top_shared_ideas(limit=30)
 
             trends = predictor.predict_trends(user_results, shared)
@@ -11463,7 +11469,7 @@ if results_ready:
 
         user_id = st.session_state.get("user_id")
         if user_id:
-            saved_results = db_cache.get_user_results(user_id)
+            saved_results = _idea_runs(user_id)
             if len(saved_results) < 2:
                 st.info("You need at least 2 saved results from different topics. Run more pipelines and save them!")
             else:
@@ -11528,7 +11534,7 @@ if results_ready:
 
         user_id_hist = st.session_state.get("user_id")
         if user_id_hist:
-            past_runs = db_cache.get_user_results(user_id_hist)
+            past_runs = _idea_runs(user_id_hist)
             if not past_runs:
                 st.info("No saved runs yet. Save your results to build a history.")
             else:
@@ -11620,6 +11626,7 @@ if results_ready:
                     _md = generate_proposal_markdown(selected_idea, _dag_papers, _topic)
                     st.session_state["_proposal_md"] = _md
                     st.session_state["_proposal_idea"] = selected_idea
+                    st.session_state["_proposal_papers"] = _dag_papers
                     st.success("Proposal generated!")
                 except Exception as e:
                     _show_error(st, "Error", e)
@@ -11642,7 +11649,8 @@ if results_ready:
                         from growth import export_proposal_docx
                         _docx_bytes = export_proposal_docx(
                             st.session_state.get("_proposal_idea", selected_idea),
-                            dag_papers=[], topic=results.get("topic", ""),
+                            dag_papers=st.session_state.get("_proposal_papers") or [],
+                            topic=results.get("topic", ""),
                         )
                         if _docx_bytes:
                             st.download_button(
@@ -12000,14 +12008,18 @@ if results_ready:
 
                 with row3_c1:
                     bibtex = export_ideas_bibtex(ideas, _topic_name)
-                    st.download_button(
-                        "📚 Zotero (.bib)",
-                        data=bibtex,
-                        file_name=f"ideagraph_{_topic_slug}.bib",
-                        mime="application/x-bibtex",
-                        type="secondary", use_container_width=True,
-                        help="Import into Zotero or Mendeley as BibTeX",
-                    )
+                    if "@" in bibtex:
+                        st.download_button(
+                            "📚 Closest papers (.bib)",
+                            data=bibtex,
+                            file_name=f"ideagraph_{_topic_slug}_closest_papers.bib",
+                            mime="application/x-bibtex",
+                            type="secondary", use_container_width=True,
+                            help="The real papers closest to these ideas, for Zotero or Mendeley. "
+                                 "The ideas themselves are not papers and are not included.",
+                        )
+                    else:
+                        st.caption("📚 No citations yet: these ideas have not been checked against papers.")
 
                 with row3_c2:
                     notion_md = _dl_cache.cached(
@@ -12054,7 +12066,8 @@ if results_ready:
             try:
                 from growth import generate_proposal_markdown
                 _best_idea = max(ideas, key=lambda x: x.get("quality_score", 0))
-                _prop_md = generate_proposal_markdown(_best_idea, topic=_topic_name)
+                _prop_md = generate_proposal_markdown(
+                    _best_idea, (results.get("dag_summary") or {}).get("papers"), topic=_topic_name)
                 st.download_button(
                     "Proposal (.md)",
                     _prop_md,

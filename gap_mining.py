@@ -218,8 +218,8 @@ class GapReport:
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 def _citation(p: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: p.get(k) for k in ("title", "year", "venue", "url", "doi", "source", "via", "citations")
-            if p.get(k) not in (None, "")}
+    return {k: p.get(k) for k in ("title", "authors", "year", "venue", "url", "doi", "source", "via", "citations")
+            if p.get(k) not in (None, "", [])}
 
 
 _ABBR_DEF = re.compile(r"\(([A-Z][A-Za-z0-9-]{1,7})\)")

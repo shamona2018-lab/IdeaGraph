@@ -523,55 +523,21 @@ def generate_ideas_pdf(ideas: List[Dict], topic: str, stats: Dict = None,
 
 def export_ideas_bibtex(ideas: List[Dict], topic: str) -> str:
     """
-    Export ideas as BibTeX for Zotero/Mendeley import.
-    Each idea becomes a @misc entry with the full content as the abstract.
+    BibTeX of the real papers closest to the ideas, from each idea's
+    literature check. The ideas themselves are never exported as references:
+    they are not publications, and an "IdeaGraph AI" entry could be cited by
+    mistake. No entry at all when no idea was checked.
     """
-    lines = ["% IdeaGraph Research Ideas — BibTeX export for Zotero/Mendeley",
-             f"% Topic: {topic}",
-             f"% Generated: {datetime.now().strftime('%Y-%m-%d')}",
-             ""]
-
-    for i, idea in enumerate(sorted(ideas, key=lambda x: x.get("quality_score", 0), reverse=True), 1):
-        title = (idea.get("title") or "Untitled").replace("{", "").replace("}", "")
-        method = idea.get("methodology_type", "research")
-        novelty = idea.get("novelty_level", "moderate")
-        q = idea.get("quality_score", 0)
-        year = datetime.now().year
-
-        # Build abstract from full content
-        abstract_parts = []
-        if idea.get("motivation"):
-            abstract_parts.append(f"Motivation: {idea['motivation']}")
-        if idea.get("method"):
-            abstract_parts.append(f"Method: {idea['method']}")
-        if idea.get("hypothesis"):
-            abstract_parts.append(f"Hypothesis: {idea['hypothesis']}")
-        if idea.get("expected_outcome"):
-            abstract_parts.append(f"Expected: {idea['expected_outcome']}")
-        abstract = " ".join(abstract_parts).replace("{", "").replace("}", "").replace("%", "\\%")
-
-        # Generate citation key
-        title_words = title.split()
-        first_word = title_words[0].lower() if title_words else "idea"
-        cite_key = f"ideagraph_{first_word}_{year}_{i}"
-        cite_key = re.sub(r'[^a-zA-Z0-9_]', '', cite_key)
-
-        keywords = f"{method}, {novelty}, quality={q:.2f}, ideagraph-generated"
-
-        lines.extend([
-            f"@misc{{{cite_key},",
-            f"  title = {{{title}}},",
-            f"  author = {{IdeaGraph AI}},",
-            f"  year = {{{year}}},",
-            f"  note = {{Auto-generated research idea, quality score: {q:.3f}}},",
-            f"  abstract = {{{abstract[:800]}}},",
-            f"  keywords = {{{keywords}}},",
-            f"  howpublished = {{IdeaGraph Research Platform}},",
-            "}",
-            "",
-        ])
-
-    return "\n".join(lines)
+    import gap_report
+    from growth import _novelty_check
+    papers: List[Dict] = []
+    for idea in ideas or []:
+        label, closest, _ = _novelty_check(idea)
+        if label in ("known", "adjacent", "new"):
+            papers.extend(closest)
+    if not papers:
+        return "% None of these ideas has been checked against papers yet, so there is nothing to cite.\n"
+    return gap_report.bibtex(papers, topic)
 
 
 def export_ideas_notion(ideas: List[Dict], topic: str, stats: Dict = None) -> str:

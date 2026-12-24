@@ -76,7 +76,8 @@ def compute_quality_trajectory(user_id: int) -> Dict[str, Any]:
     Returns data for timeline chart.
     """
     # Single batched query instead of 1 + N (one per result).
-    results_list = db.get_user_results_full(user_id)
+    import gap_flow
+    results_list = [r for r in db.get_user_results_full(user_id) if not gap_flow.is_gap_run(r)]
     if not results_list:
         return {"dates": [], "qualities": [], "coverages": [], "ideas_counts": []}
 

@@ -29,7 +29,8 @@ NOVELTY_LABELS = ["Incremental", "Moderate", "Substantial"]
 def compute_analytics(user_id: int) -> Dict[str, Any]:
     """Aggregate stats across all saved results for a user."""
     all_ideas = db.get_all_user_ideas(user_id)
-    results_list = db.get_user_results(user_id)
+    import gap_flow
+    results_list = [r for r in db.get_user_results(user_id) if not gap_flow.is_gap_run(r)]
 
     if not all_ideas:
         return {"total_ideas": 0, "total_runs": len(results_list)}

@@ -8,6 +8,7 @@ persistent login via a local token file.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 from typing import Any
 import os
@@ -16,6 +17,7 @@ from pathlib import Path
 import streamlit as st
 
 import db
+import gap_flow
 from production_optimization import (
     generate_session_token,
     get_signup_limiter,
@@ -491,6 +493,19 @@ def show_saved_results_sidebar() -> None:
         coverage = r["coverage"]
         ideas_count = r["ideas_count"]
         created = r["created_at"][:10]  # date only
+        # A saved gap search has no ideas or coverage: "0 ideas" would read as a failed run.
+        is_gaps = gap_flow.is_gap_run(r)
+        chips = (
+            f'<span style="background:#fef9c3;color:#854d0e;padding:1px 6px;'
+            f'border-radius:4px;font-weight:600">🔎 gap search</span>'
+        ) if is_gaps else (
+            f'<span style="background:#f0f9ff;color:#0369a1;padding:1px 6px;'
+            f'border-radius:4px;font-weight:600">{coverage:.0%} cov</span>'
+            f'<span style="background:#f0fdf4;color:#166534;padding:1px 6px;'
+            f'border-radius:4px;font-weight:600">{ideas_count} ideas</span>'
+        )
+        if is_gaps:
+            topic = html.escape(r["topic"][len(gap_flow.SAVED_PREFIX):][:55])
 
         # Quality color based on coverage
         _q_color = "#10b981" if coverage >= 0.5 else "#f59e0b" if coverage >= 0.25 else "#94a3b8"
@@ -504,10 +519,7 @@ def show_saved_results_sidebar() -> None:
             f'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px">'
             f'{topic}</div>'
             f'<div style="display:flex;gap:6px;align-items:center;font-size:10px">'
-            f'<span style="background:#f0f9ff;color:#0369a1;padding:1px 6px;'
-            f'border-radius:4px;font-weight:600">{coverage:.0%} cov</span>'
-            f'<span style="background:#f0fdf4;color:#166534;padding:1px 6px;'
-            f'border-radius:4px;font-weight:600">{ideas_count} ideas</span>'
+            f'{chips}'
             f'<span style="color:#94a3b8;margin-left:auto">{created}</span>'
             f'</div>'
             f'</div>',
@@ -519,7 +531,20 @@ def show_saved_results_sidebar() -> None:
         with col_load:
             if st.button("📂 Load", key=f"load_{rid}", use_container_width=True):
                 loaded = db.load_result(rid, user_id)
-                if loaded:
+                if loaded and gap_flow.is_gap_run(loaded):
+                    # A gap search reopens in the gap panel on the home screen.
+                    import gap_flow_ui
+                    _gap_topic = gap_flow_ui.open_saved(st.session_state, loaded)
+                    st.session_state["_preset_topic"] = _gap_topic
+                    st.session_state["_onboard_example"] = _gap_topic
+                    st.session_state["_home_swarm_open"] = True
+                    st.session_state.results = None
+                    st.session_state.done = False
+                    st.session_state.running = False
+                    st.session_state.error = None
+                    st.session_state.progress_log = []
+                    st.rerun()
+                elif loaded:
                     # Stamp the result id so the Chat tab can key per-result
                     # transcript history off it.
                     try:

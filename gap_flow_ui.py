@@ -150,6 +150,26 @@ TEXT = {
         "v_unchecked": "⚪ No paper site answered, so nothing can be said yet. Try again in a minute.",
         "closest_papers": "Closest papers found",
         "also_stated": "Authors who name a similar gap",
+        "use_title": "📝 Use this title",
+        "close_draft": "Close the draft",
+        "draft_word": "⬇️ Draft (Word)",
+        "draft_md": "⬇️ Draft (.md)",
+        "take": "Take it with you: a Word file for your supervisor, citations for Zotero, Mendeley or EndNote",
+        "word": "⬇️ Word file for a supervisor",
+        "bib": "📚 Citations (BibTeX)",
+        "ris": "📚 Citations (RIS)",
+        "saved_note": "💾 Saved in My results (sidebar).",
+        "kept": " Because you are signed in, this result also stays in My results until you delete it.",
+        "loaded": "📂 Opened from My results, searched on {date}. Newer papers may have appeared since.",
+        "md_read_first": "Read first (a later paper that may work on it)",
+        "md_ai": "AI reader (a model's opinion, not evidence)",
+        "md_broader": "Broader or less certain",
+        "md_gaps": "Gaps",
+        "md_head": "Research gaps: {topic}",
+        "md_as": "Searched as: {q}",
+        "md_intro": "Each gap is a sentence quoted word for word from the paper named under it. "
+                    "Check the paper before you build on it; later work may have filled the gap.",
+        "md_abstract": "abstract",
     },
     "ar": {
         "head": "#### 🔎 فجوات في الأدبيات، وعناوين تسدّها",
@@ -259,6 +279,25 @@ TEXT = {
         "v_unchecked": "⚪ لم يُجب أي موقع أبحاث، فلا يمكن الحكم الآن. حاول بعد دقيقة.",
         "closest_papers": "أقرب الأبحاث",
         "also_stated": "مؤلفون يذكرون فجوة مشابهة",
+        "use_title": "📝 استخدم هذا العنوان",
+        "close_draft": "أغلق المسودة",
+        "draft_word": "⬇️ المسودة (Word)",
+        "draft_md": "⬇️ المسودة (.md)",
+        "take": "خذها معك: ملف Word لمشرفك، ومراجع لبرامج Zotero أو Mendeley أو EndNote",
+        "word": "⬇️ ملف Word للمشرف",
+        "bib": "📚 المراجع (BibTeX)",
+        "ris": "📚 المراجع (RIS)",
+        "saved_note": "💾 حُفظت في «My Results» في الشريط الجانبي.",
+        "kept": " ولأنك سجّلت الدخول، تبقى هذه النتيجة أيضاً في «My Results» حتى تحذفها.",
+        "loaded": "📂 فُتحت من نتائجك المحفوظة، وتاريخ البحث {date}. ربما ظهرت أبحاث أحدث منذ ذلك الحين.",
+        "md_read_first": "اقرأ أولاً (بحث لاحق ربما يعمل عليها)",
+        "md_ai": "قارئ الذكاء الاصطناعي (رأي نموذج، لا دليل)",
+        "md_broader": "أعمّ أو أقل يقيناً",
+        "md_gaps": "الفجوات",
+        "md_head": "فجوات بحثية: {topic}",
+        "md_as": "بحثنا عن: {q}",
+        "md_intro": "كل فجوة جملة مقتبسة حرفياً من البحث المذكور تحتها. راجع البحث قبل البناء عليها؛ فقد تكون أعمال لاحقة قد سدّت الفجوة.",
+        "md_abstract": "الملخّص",
     },
 }
 
@@ -610,7 +649,10 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
             mine = [t for t in titles if t.get("gap_index") == i]
             if mine:
                 st.caption(_tx(lang, "titles"))
-                st.markdown("\n".join(title_markdown(t, lang, draft) for t in mine))
+                if final:
+                    _titles_with_drafts(st, res, mine, lang, draft)
+                else:
+                    st.markdown("\n".join(title_markdown(t, lang, draft) for t in mine))
             elif by_model and titles:
                 st.caption(_tx(lang, "no_title"))
     if folded:
@@ -627,41 +669,117 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
     if final and (titles or main):
         with st.expander(_tx(lang, "copy") if titles else _tx(lang, "copy_gaps"), expanded=False):
             st.code(result_text(res), language=None)
-        try:
-            st.download_button(_tx(lang, "download"), data=result_markdown(res).encode("utf-8"),
-                               file_name="research-gaps.md", mime="text/markdown",
-                               key="gapflow_download_" + str(abs(hash(str(res.get("topic")))) % 10 ** 8))
-        except Exception:  # noqa: BLE001 - an older Streamlit or a second copy on the page: the copy box remains
-            pass
+        _downloads(st, res, lang)
     _papers_expander(st, papers, lang)
     st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_tx(lang, "sent_model") if by_model else "")
-               + (_tx(lang, "sent_judge") + "." if judged else "") + _tx(lang, "stored"))
+               + (" " + _tx(lang, "sent_judge").lstrip(". ") + "." if judged else "") + _tx(lang, "stored")
+               + (_tx(lang, "kept") if st.session_state.get("user_id") else ""))
 
 
-def result_markdown(res: Dict[str, Any]) -> str:
+def _built(st: Any, res: Dict[str, Any], kind: str, build: Any) -> Any:
+    """A file built once per result and reused on every redraw."""
+    import download_cache
+    return download_cache.cached(st.session_state, download_cache.fingerprint("gaps", run_signature(res)), kind, build)
+
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _downloads(st: Any, res: Dict[str, Any], lang: str) -> None:
+    import gap_report as gr
+    key = "gapflow_download_" + str(abs(hash(str(res.get("topic")))) % 10 ** 8)
+    try:
+        st.caption(_tx(lang, "take"))
+        cols = list(st.columns(2)) + list(st.columns(2))
+        word = _built(st, res, "docx_" + lang, lambda: gr.report_docx(res, lang))
+        cites = gr.papers_behind(res)
+        files = [("word", word, "research-gaps.docx", DOCX_MIME), ("download", result_markdown(res, lang), "research-gaps.md", "text/markdown"),
+                 ("bib", gr.bibtex(cites, str(res.get("topic") or "")), "research-gaps.bib", "application/x-bibtex"),
+                 ("ris", gr.ris(cites), "research-gaps.ris", "application/x-research-info-systems")]
+        for col, (label, data, name, mime) in zip(cols, files):
+            if data:
+                col.download_button(_tx(lang, label), data=data if isinstance(data, bytes) else data.encode("utf-8"),
+                                    file_name=name, mime=mime, use_container_width=True,
+                                    key=key + ("" if label == "download" else "_" + label))
+    except Exception as e:  # noqa: BLE001 - an older Streamlit or a second copy on the page: the copy box remains
+        if type(e).__name__ in ("RerunException", "StopException"):
+            raise
+
+
+_DRAFT = "_gapflow_draft"
+
+
+def _titles_with_drafts(st: Any, res: Dict[str, Any], mine: List[Dict[str, Any]], lang: str, draft: bool) -> None:
+    """Each title with "Use this title": it opens a proposal draft made only
+    from the title, the quoted gap and the papers found (gap_report)."""
+    import hashlib
+    for t in mine:
+        st.markdown(title_markdown(t, lang, draft))
+        name = str(t.get("title") or "")
+        key = hashlib.sha1((str(res.get("topic")) + "\x00" + name).encode("utf-8", "replace")).hexdigest()[:12]
+        try:
+            if st.button(_tx(lang, "use_title"), key="gapflow_use_" + key):
+                st.session_state[_DRAFT] = key
+            if st.session_state.get(_DRAFT) != key:
+                continue
+            import gap_report as gr
+            blocks = gr.draft_blocks(res, t, lang)
+            with st.container(border=True):
+                st.markdown(gr.blocks_markdown(blocks, md, top=4))
+                c1, c2, c3 = st.columns(3)
+                word = _built(st, res, f"draft_{key}_{lang}", lambda: gr.blocks_docx(blocks, lang))
+                if word:
+                    c1.download_button(_tx(lang, "draft_word"), data=word, file_name="proposal-draft.docx", mime=DOCX_MIME,
+                                       key="gapflow_draft_word", use_container_width=True)
+                c2.download_button(_tx(lang, "draft_md"), data=gr.blocks_markdown(blocks).encode("utf-8"),
+                                   file_name="proposal-draft.md", mime="text/markdown", key="gapflow_draft_md",
+                                   use_container_width=True)
+                if c3.button(_tx(lang, "close_draft"), key="gapflow_draft_close", use_container_width=True):
+                    st.session_state.pop(_DRAFT, None)
+                    st.rerun()
+        except Exception as e:  # noqa: BLE001 - the title itself is already on screen
+            if type(e).__name__ in ("RerunException", "StopException"):
+                raise
+
+
+def result_markdown(res: Dict[str, Any], lang: str = "en") -> str:
     """The shown and folded gaps as a Markdown file a student can keep:
-    each quote word for word, its paper, year, section and link."""
-    out: List[str] = [f"# Research gaps: {res.get('topic', '')}", ""]
+    each quote word for word, its paper, year, section and link, the later
+    paper to read first, and its titles with their closest papers."""
+    import gap_report as gr
+    out: List[str] = ["# " + _tx(lang, "md_head", topic=res.get("topic", "")), ""]
     if res.get("searched_as"):
-        out += [f"Searched as: {res['searched_as']}", ""]
-    out += ["Each gap is a sentence quoted word for word from the paper named under it. "
-            "Check the paper before you build on it; later work may have filled the gap.", ""]
-    for head, rows in (("Gaps", [g for g in res.get("gaps") or [] if not g.get("fold")]),
-                       ("Broader or less certain", [g for g in res.get("gaps") or [] if g.get("fold")])):
+        out += [_tx(lang, "md_as", q=res["searched_as"]), ""]
+    out += [_tx(lang, "md_intro"), ""]
+    gaps = res.get("gaps") or []
+
+    def paper(p: Dict[str, Any], where: str = "") -> str:
+        link = gr.link_of(p)
+        return (str(p.get("title", "")) + (f" ({p['year']})" if p.get("year") else "") + where
+                + (f". {link}" if link else ""))
+    for head, rows in ((_tx(lang, "md_gaps"), [(i, g) for i, g in enumerate(gaps) if not g.get("fold")]),
+                       (_tx(lang, "md_broader"), [(i, g) for i, g in enumerate(gaps) if g.get("fold")])):
         if not rows:
             continue
         out += [f"## {head}", ""]
-        for i, g in enumerate(rows, 1):
+        for i, (gi, g) in enumerate(rows, 1):
             out.append(f"{i}. > {str(g.get('statement', '')).strip()}")
             for sx in g.get("sources") or []:
-                link = (f"https://doi.org/{sx['doi']}" if sx.get("doi") else sx.get("url") or "")
-                where = f", {sx['section']}" if sx.get("section") else ", abstract"
-                out.append(f"   - {sx.get('title', '')}" + (f" ({sx['year']})" if sx.get("year") else "") + where
-                           + (f". {link}" if link else ""))
+                out.append("   - " + paper(sx, ", " + gr._where(sx, lang)))
             lw = g.get("later_work") or {}
             if lw.get("title"):
-                out.append(f"   - Read first (a later paper that may work on it): {lw.get('title')}"
-                           + (f" ({lw['year']})" if lw.get("year") else ""))
+                out.append(f"   - {_tx(lang, 'md_read_first')}: {paper(lw)}")
+            why = str((g.get("judge") or {}).get("why") or "").strip()
+            if why:
+                out.append(f"   - {_tx(lang, 'md_ai')}: {why}")
+            mine = [t for t in res.get("titles") or [] if t.get("gap_index") == gi]
+            if mine:
+                out.append(f"   - {_tx(lang, 'titles')}:")
+            for t in mine:
+                label = LABEL_TEXT.get(lang, LABEL_TEXT["en"]).get(str(t.get("label") or "unchecked"), "")
+                close = gr.shown_closest(t)
+                out.append(f"     - {t.get('title', '')} · {label}"
+                           + (f" · {_tx(lang, 'closest')}: {paper(close)}" if close else ""))
             out.append("")
     return "\n".join(out).strip() + "\n"
 
@@ -669,6 +787,7 @@ def result_markdown(res: Dict[str, Any]) -> str:
 def result_text(res: Dict[str, Any]) -> str:
     """Plain text of the whole result: each gap's quote and source link
     with its titles, so what is copied keeps its evidence."""
+    import gap_report as gr
     out: List[str] = [f"Topic: {res.get('topic', '')}", ""]
     titles = res.get("titles") or []
     for i, g in enumerate(res.get("gaps") or [], 1):
@@ -677,8 +796,14 @@ def result_text(res: Dict[str, Any]) -> str:
             link = sx.get("url") or (f"https://doi.org/{sx['doi']}" if sx.get("doi") else "")
             out.append(f"  Source: {sx.get('title', '')}" + (f" ({sx['year']})" if sx.get("year") else "")
                        + (f" {link}" if link else ""))
+        lw = g.get("later_work") or {}
+        if lw.get("title"):
+            out.append(f"  Read first: {lw['title']}" + (f" {gr.link_of(lw)}" if gr.link_of(lw) else ""))
         for t in [t for t in titles if t.get("gap_index") == i - 1]:
             out.append(f"  Title: {t.get('title', '')} [{t.get('label', 'unchecked')}]")
+            close = gr.shown_closest(t)
+            if close:
+                out.append(f"    Closest paper: {close['title']}" + (f" {gr.link_of(close)}" if gr.link_of(close) else ""))
         out.append("")
     return "\n".join(out).strip()
 
@@ -769,6 +894,59 @@ def _allow(st: Any) -> bool:
 _OVERRIDE = "_gapflow_topic_run"
 
 
+# ── kept in "My results" ─────────────────────────────────────────────────────
+
+def run_signature(res: Dict[str, Any]) -> str:
+    """What the reader sees of a result: same signature, same saved run."""
+    import hashlib
+    import json
+    import gap_flow
+    seen = [gap_flow.norm_topic(res.get("topic", "")),
+            [[g.get("statement"), bool(g.get("fold")), (g.get("later_work") or {}).get("title"),
+              (g.get("judge") or {}).get("why")] for g in res.get("gaps") or []],
+            [[t.get("title"), t.get("label"), (t.get("closest") or {}).get("title")] for t in res.get("titles") or []]]
+    return hashlib.sha1(json.dumps(seen, ensure_ascii=False).encode("utf-8", "replace")).hexdigest()
+
+
+def save_run(st: Any, res: Dict[str, Any]) -> Optional[int]:
+    """Keep a signed-in user's gap search in "My results" (once per topic
+    and result). It has no ideas and never touches the run quota. Returns
+    the row id, or None when there is nothing to keep."""
+    try:
+        uid = st.session_state.get("user_id")
+        if not uid or not res.get("gaps") or res.get("degraded"):
+            return None
+        import json
+        import db
+        import gap_flow
+        name = (gap_flow.SAVED_PREFIX + str(res.get("topic") or "")).strip()
+        sig = run_signature(res)
+        for row in [r for r in db.get_user_results(int(uid)) if r["topic"] == name][:5]:
+            if run_signature(db.load_result(row["id"], int(uid)) or {}) == sig:
+                return row["id"]
+        keep = {k: v for k, v in res.items() if k not in ("from_cache", "timings", "notes")}
+        keep.update(mode="gap_finder", ideas=[], saved_on=time.strftime("%Y-%m-%d"))
+        rid = db.save_result(int(uid), name, 0.0, 0, json.loads(json.dumps(keep, ensure_ascii=False, default=str)))
+        try:
+            import db_cache
+            db_cache.invalidate_user_results()
+        except Exception:  # noqa: BLE001
+            pass
+        return rid
+    except Exception:  # noqa: BLE001 - a full disk or a locked file must not hide the result
+        return None
+
+
+def open_saved(ss: Any, saved: Dict[str, Any]) -> str:
+    """Put a saved gap search back in the gap panel; no new search is run.
+    Returns its topic, which the caller sets as the page's topic."""
+    topic = re.sub(r"\s+", " ", str(saved.get("topic") or "")).strip()[:MAX_TOPIC_CHARS]
+    ss[_STATE] = dict(saved, topic=topic, loaded=True)
+    ss.pop(_OVERRIDE, None)
+    ss.pop(_DRAFT, None)
+    return topic
+
+
 def _another_topic(st: Any, base_topic: str, lang: str) -> None:
     """A topic box under the result, so a second topic does not need the
     page closed and retyped (Round 4 new-user test)."""
@@ -806,6 +984,11 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
         st.caption(f"{_tx(lang, 'about')}: {md(topic)}")
     cached = st.session_state.get(_STATE)
     if isinstance(cached, dict) and cached.get("topic") == topic:
+        if cached.get("loaded"):
+            st.caption(_tx(lang, "loaded", date=cached.get("saved_on") or "?"))
+            if st.button(_tx(lang, "again"), key="_gapflow_refresh"):
+                st.session_state.pop(_STATE, None)
+                st.rerun()
         _render_result(st, cached, lang)
         _another_topic(st, base_topic, lang)
         return cached
@@ -862,6 +1045,8 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
     status.empty()
     live.empty()
     st.session_state[_STATE] = res
+    if save_run(st, res):
+        st.caption(_tx(lang, "saved_note"))
     _render_result(st, res, lang)
     _another_topic(st, base_topic, lang)
     return res
