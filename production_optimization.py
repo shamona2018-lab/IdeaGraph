@@ -228,15 +228,50 @@ class EventLimiter:
             self._events.pop(key, None)
 
 
+def address_key(ip: Any) -> str:
+    """The address to count by, "" when `ip` is none. One IPv6 visitor owns a
+    whole /64 network, and some proxies add the port."""
+    ip = re.sub(r"^(?:\[([^\]]+)\]|(\d+(?:\.\d+){3}))(?::\d+)?$", lambda m: m[1] or m[2], str(ip or "").strip())
+    try:
+        import ipaddress
+        a = ipaddress.ip_address(ip)
+        a = getattr(a, "ipv4_mapped", None) or a
+        return str(a) if a.version == 4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
+    except ValueError:
+        return ""
+
+
+def trust_proxy() -> bool:
+    """Does the operator say a proxy in front sets X-Forwarded-For?"""
+    return os.getenv("API_TRUST_PROXY", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
 def get_login_limiter() -> EventLimiter:
-    """Failed sign-ins per username: 10 in 15 minutes."""
+    """Failed sign-ins per username and address: 10 in 15 minutes."""
     return _singleton("login_limiter", lambda: EventLimiter(10, 15 * 60))
+
+
+def get_login_total_limiter() -> EventLimiter:
+    """Failed sign-ins per username from all addresses: 100 in 15 minutes.
+    High, so one stranger can't lock a named user out."""
+    return _singleton("login_total_limiter", lambda: EventLimiter(100, 15 * 60))
 
 
 def get_signup_limiter() -> EventLimiter:
     """New accounts on the whole server per hour (0 = no cap)."""
     return _singleton("signup_limiter", lambda: EventLimiter(
-        int(os.getenv("IDEAGRAPH_SIGNUPS_PER_HOUR", "200")), 3600))
+        int(os.getenv("IDEAGRAPH_SIGNUPS_PER_HOUR", "1000")), 3600))
+
+
+def get_signup_address_limiter() -> EventLimiter:
+    """New accounts per address per hour (0 = no cap). Room for a class."""
+    return _singleton("signup_address_limiter", lambda: EventLimiter(
+        int(os.getenv("IDEAGRAPH_SIGNUPS_PER_ADDRESS", "50")), 3600))
+
+
+def get_bad_token_limiter() -> EventLimiter:
+    """Wrong API tokens per address: 30 a minute."""
+    return _singleton("bad_token_limiter", lambda: EventLimiter(30, 60))
 
 
 def get_rate_limiter() -> RateLimiter:

@@ -22,6 +22,7 @@ Setup for sending:
 
 from __future__ import annotations
 
+import html as _html
 import os
 import re
 from datetime import datetime
@@ -67,15 +68,15 @@ def build_weekly_digest_html(top_ideas: List[Dict[str, Any]], week_of: str = Non
     ideas_html = ""
     for i, item in enumerate(top_ideas[:10], 1):
         idea = item.get("idea", {}) if "idea" in item else item
-        title = idea.get("title", "Untitled")[:100]
-        topic = item.get("topic", idea.get("topic", "Research"))[:50]
+        title = _html.escape(str(idea.get("title") or "Untitled")[:100])
+        topic = _html.escape(str(item.get("topic") or idea.get("topic") or "Research")[:50])
         q = idea.get("quality_score", 0)
         views = item.get("views", 0)
         likes = item.get("likes", 0)
-        motivation = (idea.get("motivation", "") or idea.get("method", ""))[:150]
+        motivation = _html.escape(str(idea.get("motivation") or idea.get("method") or "")[:150])
 
         badge_color = "#2ecc71" if q >= 0.7 else "#f39c12" if q >= 0.5 else "#e74c3c"
-        token = item.get("token", "")
+        token = _html.escape(str(item.get("token") or ""))
         share_url = f"https://ideagraph.ai/?share={token}" if token else "#"
 
         ideas_html += f"""
@@ -218,7 +219,10 @@ def send_weekly_digest(max_workers: int = 8) -> Dict[str, int]:
     Returns {'sent': N, 'failed': M, 'total_subscribers': T}.
     """
     subscribers = db.get_active_subscribers()
-    top_ideas = db.get_top_shared_ideas(limit=10)
+    import sharing
+    # A share link is meant for the people its owner sends it to: shared ideas
+    # go out to subscribers only where the public showcase is on.
+    top_ideas = db.get_top_shared_ideas(limit=10) if sharing.showcase_enabled() else []
 
     if not top_ideas:
         return {"sent": 0, "failed": 0, "reason": "no_ideas"}

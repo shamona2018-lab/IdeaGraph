@@ -117,13 +117,14 @@ def test_older_streamlit_draws_every_tab(monkeypatch):
 
 
 def test_started_work_is_not_cut_by_a_click_elsewhere(monkeypatch):
-    """A stop that arrives while a button's work runs waits for the body."""
+    """A stop that a tab change caused waits for the body; Stop itself does not."""
     import types
     import open_tabs
     from streamlit.runtime.scriptrunner_utils.script_requests import ScriptRequests, ScriptRequestType, RerunData
     req = ScriptRequests()
     monkeypatch.setattr(open_tabs, "_ctx", lambda: types.SimpleNamespace(script_requests=req))
     monkeypatch.setattr(open_tabs, "_button_pressed", lambda ctx: True)
+    monkeypatch.setattr(open_tabs, "_replaced", lambda ctx, job: True)    # a new run replaced this one
     mem = {"busy": 0}
     with open_tabs._finish_started_work(mem):
         assert mem["busy"] == 1

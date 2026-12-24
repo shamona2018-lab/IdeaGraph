@@ -191,8 +191,11 @@ def test_the_agents_get_the_same_treatment(server, agent):
 def test_the_agents_use_the_model_the_user_chose(monkeypatch, provider):
     monkeypatch.setattr(config, "PROVIDER", provider)
     monkeypatch.setattr(config, "MODEL", "my-choice")
-    for stage in ("probe", "ideation", "default"):
+    for stage in ("ideation", "default"):
         assert speed_optimizer.route_for_stage(stage, prefer_provider=provider) == (provider, "my-choice")
+    # the many small calls: your own computer's model, or the hosted provider's built-in default
+    small = "my-choice" if provider == "local" else config._DEFAULT_MODELS[provider]
+    assert speed_optimizer.route_for_stage("probe", prefer_provider=provider) == (provider, small)
     other = "xai" if provider != "xai" else "azure"
     assert speed_optimizer.route_for_stage("default", prefer_provider=other) == (other, config._DEFAULT_MODELS[other])
 

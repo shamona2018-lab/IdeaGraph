@@ -192,7 +192,7 @@ def _year(item: Dict[str, Any]) -> int:
 
 def _normalise(item: Dict[str, Any]) -> Dict[str, Any]:
     authors: List[str] = []
-    for a in (item.get("author") or [])[:8]:
+    for a in (item.get("author") or [])[:9]:     # one more than is kept: shows a cut list
         if not isinstance(a, dict):
             continue
         name = " ".join(x for x in (a.get("given"), a.get("family")) if x) or a.get("name") or ""

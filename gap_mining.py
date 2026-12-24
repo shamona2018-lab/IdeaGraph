@@ -218,7 +218,7 @@ class GapReport:
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 def _citation(p: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: p.get(k) for k in ("title", "authors", "year", "venue", "url", "doi", "source", "via", "citations")
+    return {k: p.get(k) for k in ("title", "authors", "authors_cut", "year", "venue", "url", "doi", "source", "via", "citations")
             if p.get(k) not in (None, "", [])}
 
 

@@ -42,11 +42,11 @@ Once you're past local development:
 |---|---|---|
 | Password strength (≥12 chars, letter+digit, blacklist) | `production_optimization.validate_password` + `auth_ui.py` | ✓ |
 | Cryptographic session tokens (256-bit, 7-day TTL, SHA-256 hash check) | `auth_ui._save_remember_token` | ✓ |
-| Failed sign-ins capped (10 per 15 min per username) | `auth_ui.show_auth_page` | ✓ |
-| New accounts capped (`IDEAGRAPH_SIGNUPS_PER_HOUR`, default 200) | `auth_ui.show_auth_page` | ✓ |
+| Failed sign-ins capped (10 per 15 min per username and address, 100 per username) | `auth_ui.show_auth_page` | ✓ |
+| New accounts capped (`IDEAGRAPH_SIGNUPS_PER_ADDRESS`, default 50; `IDEAGRAPH_SIGNUPS_PER_HOUR`, default 1000) | `auth_ui.show_auth_page` | ✓ |
 | AI-written experiment code not run on shared servers (`IDEAGRAPH_RUN_CODE`) | `sandbox.run_code_allowed` | ✓ |
 | Budget, user, model and counters kept per run | `run_context.py` | ✓ |
-| `X-Forwarded-For` ignored unless `API_TRUST_PROXY=1` | `api.py::_client_ip` | ✓ |
+| `X-Forwarded-For` ignored unless `API_TRUST_PROXY=1` | `api.py::_client_ip`, `auth_ui._visitor_address` | ✓ |
 | Prompt-injection detection on topic input | `production_optimization._INJECTION_PATTERNS` | ✓ |
 | Per-tier budget + iteration hard caps | `production_optimization.validate_run_input` | ✓ |
 | API rate limiting (sliding window + token bucket) | `production_optimization.RateLimiter` | ✓ |

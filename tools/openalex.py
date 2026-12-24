@@ -213,7 +213,7 @@ def reconstruct_abstract(inverted_index: Optional[Dict[str, List[int]]]) -> str:
 def _normalise(raw: Dict[str, Any]) -> Dict[str, Any]:
     """Flatten one OpenAlex work into the keys the prior-art module uses."""
     authors: List[str] = []
-    for a in (raw.get("authorships") or [])[:8]:
+    for a in (raw.get("authorships") or [])[:9]:     # one more than is kept: shows a cut list
         name = ((a or {}).get("author") or {}).get("display_name")
         if name:
             authors.append(str(name))

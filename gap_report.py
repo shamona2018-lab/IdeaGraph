@@ -22,9 +22,9 @@ import time
 import unicodedata
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-# literature._paper keeps the first three authors of a record, and the search
-# tools the first eight: a list of exactly that length may have been cut.
-AUTHOR_CAPS = (3, 8)
+# Records say in "authors_cut" whether names were left out. Results saved before
+# that flag existed kept three names at most, so three there may be a cut list.
+OLD_AUTHOR_CAP = 3
 
 TEXT = {
     "en": {
@@ -122,7 +122,9 @@ def authors_cut(p: Dict[str, Any]) -> bool:
     raw = p.get("authors")
     if isinstance(raw, str):
         return bool(re.search(r"(?i)\bet al\b|\bothers$", raw.strip()))
-    return len(author_names(p)) in AUTHOR_CAPS
+    if "authors_cut" in p:
+        return bool(p["authors_cut"])
+    return len(author_names(p)) == OLD_AUTHOR_CAP
 
 
 def authors_text(p: Dict[str, Any]) -> str:
@@ -176,6 +178,10 @@ def unique_papers(papers: Sequence[Any]) -> List[Dict[str, Any]]:
         if not isinstance(p, dict) or not _key(p):
             continue
         have = out.setdefault(_key(p), dict(p))
+        if have.get("authors") and "authors_cut" not in have:
+            p = {k: v for k, v in p.items() if k != "authors_cut"}      # the flag belongs to its own list
+        elif not have.get("authors"):
+            have.pop("authors_cut", None)
         for k, v in p.items():
             if have.get(k) in (None, "", []):
                 have[k] = v
@@ -200,6 +206,8 @@ def papers_behind(res: Dict[str, Any], indexes: Optional[Sequence[int]] = None) 
         for k in ("authors", "venue", "doi", "url", "year", "type"):
             if p.get(k) in (None, "", []) and (read.get(_key(p)) or {}).get(k):
                 p[k] = read[_key(p)][k]
+                if k == "authors" and "authors_cut" in read[_key(p)]:
+                    p["authors_cut"] = read[_key(p)]["authors_cut"]
     return picked
 
 
@@ -259,7 +267,7 @@ def _bib_name(n: str) -> str:
 def bibtex(papers: Sequence[Dict[str, Any]], topic: str = "") -> str:
     """BibTeX for real paper records. Unknown fields are left out."""
     lines = ["% Papers found by IdeaGraph" + (f" for: {clean(topic)}" if clean(topic) else ""),
-             "% Author lists stop at three names; \"and others\" means there may be more. Check each paper before citing it.",
+             "% Long author lists are cut; \"and others\" means there may be more names. Check each paper before citing it.",
              ""]
     used: set = set()
     for p in unique_papers(papers):
@@ -442,7 +450,7 @@ def blocks_markdown(blocks: Sequence[Block], esc: Callable[[Any], str] = str, to
     def run(r: Run) -> str:
         text, style, link = r
         lead, tail = text[: len(text) - len(text.lstrip())], text[len(text.rstrip()):]
-        body = esc(text.strip())
+        body = text.strip() if style == "blank" else esc(text.strip())      # a blank is the app's own words
         if link:
             body = f"[{body}]({link.replace('(', '%28').replace(')', '%29')})"
         if body and style in ("b", "blank"):

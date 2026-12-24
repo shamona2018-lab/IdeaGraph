@@ -58,6 +58,7 @@ MAX_ABSTRACT = 400
 # were longer, and the cut removed their closing "future research" sentences
 # (Round 5 critic: the best gap of 2 topics sat past the cut).
 MAX_ABSTRACT_LONG = 6000
+MAX_AUTHORS = 8                 # names kept; the search tools send one more when there are more
 OFFLINE_MIN_SIMILARITY = 0.10   # an offline "neighbour" below this shares only a word or two
 CITE_MIN_TITLE_SIM = 0.7        # share of a title's words a free-text mention must contain
 
@@ -133,7 +134,7 @@ def _norm_query(q: str) -> str:
     return re.sub(r"\s+", " ", str(q or "")).strip()[:300]
 
 
-_CACHE_VERSION = "4"   # 4: full abstracts for mining, pmcid; 3: papers carry type and openalex_id (2: abstract_long, citations)
+_CACHE_VERSION = "5"   # 5: up to eight authors and authors_cut; 4: full abstracts for mining, pmcid; 3: papers carry type and openalex_id (2: abstract_long, citations)
 
 
 def _key(query: str, sources: Sequence[str]) -> str:
@@ -152,11 +153,13 @@ def _paper(h: Any, via: str) -> Dict[str, Any]:
         year = int(year) if year else None
     except (TypeError, ValueError):
         year = None
+    authors = [str(a) for a in (d.get("authors") or [])]
     return {
         "title": _clean(d.get("title"), 300),
         "year": year,
         "venue": _clean(d.get("venue"), 120),
-        "authors": [str(a) for a in (d.get("authors") or [])][:3],
+        "authors": authors[:MAX_AUTHORS],
+        "authors_cut": len(authors) > MAX_AUTHORS,
         "url": str(d.get("url") or ""),
         "doi": str(d.get("doi") or ""),
         "abstract": _clean(d.get("abstract") or d.get("finding"), MAX_ABSTRACT),
@@ -548,8 +551,8 @@ def citation(p: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The compact form stored on an idea."""
     if not p:
         return None
-    return {k: p.get(k) for k in ("title", "year", "venue", "url", "doi", "source", "via")
-            if p.get(k) not in (None, "")}
+    return {k: p.get(k) for k in ("title", "authors", "authors_cut", "year", "venue", "url", "doi", "source", "via")
+            if p.get(k) not in (None, "", [])}
 
 
 def strip_refs(text: Any) -> str:

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import statistics
 import threading
 import time
@@ -102,10 +103,13 @@ def route_for_stage(stage: str, prefer_provider: Optional[str] = None) -> tuple:
             if prov == prefer_provider:
                 if _has_key(prov):
                     return (prov, model)
-        # The provider in use: the model the user chose. The provider's
-        # built-in default is only for a provider they did not set up.
-        if prefer_provider == getattr(_cfg, "PROVIDER", "") and getattr(_cfg, "MODEL", ""):
-            return (prefer_provider, _cfg.MODEL)
+        # The provider in use: the model the user chose, except that the many
+        # small calls on a hosted provider stay on its built-in default. The
+        # chosen model can be a dear one; a small one keeps those calls too.
+        chosen = getattr(_cfg, "MODEL", "") if prefer_provider == getattr(_cfg, "PROVIDER", "") else ""
+        if chosen and (tier != "cheap" or prefer_provider == "local"
+                       or re.search(r"mini|nano|lite|flash|fast", chosen.lower())):
+            return (prefer_provider, chosen)
         return (prefer_provider, _cfg._DEFAULT_MODELS.get(prefer_provider, _cfg.MODEL))
 
     # No preference — pick the first tier candidate with a configured key

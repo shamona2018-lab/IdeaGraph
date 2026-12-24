@@ -345,6 +345,18 @@ def md(text: Any) -> str:
     return re.sub(r"\\:(?=[A-Za-z])", "\\:" + _WJ, out)
 
 
+_RISKY = re.compile(r"[<\[\]`*_\\@$]|~~|://|\bwww\.|&#?\w+;|^\s*(?:[#>=+-]|\d+[.)]\s)", re.I)
+
+
+def md_file(text: Any) -> str:
+    """md() for a file people also read as plain text: words without any
+    markup in them are left as they are, and marks that do nothing in the
+    middle of a line keep their look."""
+    t = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", " ", _BIDI.sub("", str(text or "")))
+    t = re.sub(r"\s+", " ", t).strip()
+    return re.sub(r"(?<=.)\\([-()+>|#]|[:&](?=\s|$))", r"\1", md(t)) if _RISKY.search(t) else t
+
+
 def _short(title: Any, n: int = 90) -> str:
     t = re.sub(r"\s+", " ", str(title or "")).strip()
     return t if len(t) <= n else t[: n - 1].rstrip() + "…"
@@ -769,7 +781,7 @@ def _titles_with_drafts(st: Any, res: Dict[str, Any], mine: List[Dict[str, Any]]
                 if word:
                     c1.download_button(_tx(lang, "draft_word"), data=word, file_name="proposal-draft.docx", mime=DOCX_MIME,
                                        key="gapflow_draft_word", use_container_width=True)
-                c2.download_button(_tx(lang, "draft_md"), data=gr.blocks_markdown(blocks).encode("utf-8"),
+                c2.download_button(_tx(lang, "draft_md"), data=gr.blocks_markdown(blocks, md_file).encode("utf-8"),
                                    file_name="proposal-draft.md", mime="text/markdown", key="gapflow_draft_md",
                                    use_container_width=True)
                 if c3.button(_tx(lang, "close_draft"), key="gapflow_draft_close", use_container_width=True):
@@ -785,15 +797,16 @@ def result_markdown(res: Dict[str, Any], lang: str = "en") -> str:
     each quote word for word, its paper, year, section and link, the later
     paper to read first, and its titles with their closest papers."""
     import gap_report as gr
-    out: List[str] = ["# " + _tx(lang, "md_head", topic=res.get("topic", "")), ""]
+    out: List[str] = ["# " + _tx(lang, "md_head", topic=md_file(res.get("topic"))), ""]
     if res.get("searched_as"):
-        out += [_tx(lang, "md_as", q=res["searched_as"]), ""]
+        out += [_tx(lang, "md_as", q=md_file(res["searched_as"])), ""]
     out += [_tx(lang, "md_intro"), ""]
     gaps = res.get("gaps") or []
 
     def paper(p: Dict[str, Any], where: str = "") -> str:
         link = gr.link_of(p)
-        return (str(p.get("title", "")) + (f" ({p['year']})" if p.get("year") else "") + where
+        yr = gr.year_of(p)
+        return (md_file(p.get("title")) + (f" ({yr})" if yr else "") + where
                 + (f". {link}" if link else ""))
     for head, rows in ((_tx(lang, "md_gaps"), [(i, g) for i, g in enumerate(gaps) if not g.get("fold")]),
                        (_tx(lang, "md_broader"), [(i, g) for i, g in enumerate(gaps) if g.get("fold")])):
@@ -801,13 +814,13 @@ def result_markdown(res: Dict[str, Any], lang: str = "en") -> str:
             continue
         out += [f"## {head}", ""]
         for i, (gi, g) in enumerate(rows, 1):
-            out.append(f"{i}. > {str(g.get('statement', '')).strip()}")
+            out.append(f"{i}. > {md_file(g.get('statement'))}")
             for sx in g.get("sources") or []:
-                out.append("   - " + paper(sx, ", " + gr._where(sx, lang)))
+                out.append("   - " + paper(sx, ", " + md_file(gr._where(sx, lang))))
             lw = g.get("later_work") or {}
             if lw.get("title"):
                 out.append(f"   - {_tx(lang, 'md_read_first')}: {paper(lw)}")
-            why = str((g.get("judge") or {}).get("why") or "").strip()
+            why = md_file((g.get("judge") or {}).get("why"))
             if why:
                 out.append(f"   - {_tx(lang, 'md_ai')}: {why}")
             mine = [t for t in res.get("titles") or [] if t.get("gap_index") == gi]
@@ -816,7 +829,7 @@ def result_markdown(res: Dict[str, Any], lang: str = "en") -> str:
             for t in mine:
                 label = LABEL_TEXT.get(lang, LABEL_TEXT["en"]).get(str(t.get("label") or "unchecked"), "")
                 close = gr.shown_closest(t)
-                out.append(f"     - {t.get('title', '')} · {label}"
+                out.append(f"     - {md_file(t.get('title'))} · {label}"
                            + (f" · {_tx(lang, 'closest')}: {paper(close)}" if close else ""))
             out.append("")
     return "\n".join(out).strip() + "\n"
