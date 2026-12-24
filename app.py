@@ -1034,15 +1034,22 @@ div[style*="border-radius:10px"]:not([data-testid]) {
 import db
 import db_cache  # @st.cache_data wrappers for read-only db calls
 import auth_ui
+from open_tabs import make_tabs, open_tab
 
 db.init_db()
+
+
+_PLAN_ANSWERS: Dict[tuple, bool] = {}  # app.py re-runs top to bottom, so this lasts one page run
 
 
 def _plan_allows(feature: str) -> bool:
     """True when the signed-in user's plan includes a paid feature."""
     try:
         import billing
-        return billing.has_feature(st.session_state.get("user_id"), feature)
+        who = (st.session_state.get("user_id"), feature)
+        if who not in _PLAN_ANSWERS:
+            _PLAN_ANSWERS[who] = billing.has_feature(*who)
+        return _PLAN_ANSWERS[who]
     except Exception:
         return True
 
@@ -2998,7 +3005,8 @@ if results_ready:
     else:
         tab_names = ["Analytics", "Archive", "Ideas", "💬 Chat", "Regenerate", "Novelty Lab", "Simulate", "Exec Loop", "Reviewer Lens", "Provenance", "Compare", "Mashup", "Trends", "Collab", "Debate", "Papers", "History", "Recommend", "Cross-Domain", "DAG", "Proposal", "Evolution", "Community", "Log"]
 
-    tabs = st.tabs(tab_names)
+    # Only the open tab is drawn: see open_tabs.py.
+    tabs = make_tabs(tab_names, key="_result_tabs", data=results, size=len(ideas))
     tab_offset = 1 if is_v2 else 0
 
     if is_v2:
@@ -3031,7 +3039,7 @@ if results_ready:
 
     # ── Tab: Automated Scientist (v2 only) ────────────────────────────────
     if is_v2:
-        with tab_scientist:
+        for _tab in open_tab(tab_scientist):
             st.subheader("Automated Scientist Results")
 
             final_review = results.get("final_review") or {}
@@ -3181,7 +3189,7 @@ if results_ready:
                     st.caption("No review available")
 
     # ── Tab 0: Analytics Dashboard ────────────────────────────────────────
-    with tab_analytics:
+    for _tab in open_tab(tab_analytics):
         st.subheader("Analytics Dashboard")
         user_id_analytics = st.session_state.get("user_id")
         if user_id_analytics:
@@ -3252,7 +3260,7 @@ if results_ready:
                 _show_error(st, "Analytics error", e)
 
     # ── Tab 1: Archive heatmap ─────────────────────────────────────────────
-    with tab_archive:
+    for _tab in open_tab(tab_archive):
         st.subheader("Quality-Diversity Archive")
         st.caption(
             "7 methodology types × 3 novelty levels. "
@@ -3382,7 +3390,7 @@ if results_ready:
             st.caption(f"iQD panel unavailable: {_iqd_err}")
 
     # ── Tab 2: Ideas ───────────────────────────────────────────────────────
-    with tab_ideas:
+    for _tab in open_tab(tab_ideas):
         # ── Jump-from-chat banner ─────────────────────────────────────────
         # When the user clicks an idea title in the 💬 Chat tab's idea
         # index, that handler stamps _jump_to_idea_title in session_state.
@@ -5462,7 +5470,7 @@ if results_ready:
                 st.info("Log in to use bookmarks.")
 
     # ── Tab 3: DAG ─────────────────────────────────────────────────────────
-    with tab_dag:
+    for _tab in open_tab(tab_dag):
         st.subheader("Knowledge DAG & Idea Explorer")
 
         dag_col1, dag_col2, dag_col3 = st.columns(3)
@@ -5621,7 +5629,7 @@ if results_ready:
     # context to ALL ideas in the result + the topic, so users can ask
     # cross-idea questions like "rank these by 2-week feasibility" or
     # "find the two that most contradict each other".
-    with tab_result_chat:
+    for _tab in open_tab(tab_result_chat):
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">💬</span>'
@@ -5653,7 +5661,7 @@ if results_ready:
     # Pick any existing idea, choose a regeneration mode, and produce N
     # derivative ideas via LLM. Lineage (parent_title, generation) is set
     # automatically so the new ideas can flow back into the rest of the app.
-    with tab_regenerate:
+    for _tab in open_tab(tab_regenerate):
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🔄</span>'
@@ -6289,7 +6297,7 @@ if results_ready:
     #   🎯 Adversarial Critic  — attack & revise an idea's originality
     #   ⚔️ Contradiction-driven — TRIZ-style: extract tensions, resolve them
     #   🧪 Multi-LLM Ensemble  — parallel cross-provider + diversity filter
-    with tab_novelty:
+    for _tab in open_tab(tab_novelty):
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🧪</span>'
@@ -8833,7 +8841,7 @@ if results_ready:
                         st.rerun()
 
     # ── Visual Simulation Tab ──────────────────────────────────────────────
-    with tab_simulate:
+    for _tab in open_tab(tab_simulate):
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🎬</span>'
@@ -9983,7 +9991,7 @@ if results_ready:
     # Closes the probe → archive feedback loop the IdeaGraph paper notes as
     # the unsolved feasibility gap. Run a deliberately tiny LLM-simulated
     # proxy of each idea and Bayesian-blend the result into quality_score.
-    with tab_exec_loop:
+    for _tab in open_tab(tab_exec_loop):
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🔁</span>'
@@ -10206,7 +10214,7 @@ if results_ready:
     # ⚠️  Intellectually controversial: this scores ideas by predicted
     # acceptance at a target venue. It's a tool, not a recommendation.
     # See acceptance_predictor.py docstring for full framing.
-    with tab_reviewer:
+    for _tab in open_tab(tab_reviewer):
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">📜</span>'
@@ -10492,7 +10500,7 @@ if results_ready:
     # experiment: do reviewers trust ideas more when they can see where the
     # idea came from?). Provenance is backfilled from existing Idea fields,
     # so this works even on legacy ideas.
-    with tab_provenance:
+    for _tab in open_tab(tab_provenance):
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🧬</span>'
@@ -10785,7 +10793,7 @@ if results_ready:
                                 st.rerun()
 
     # ── Compare Tab ────────────────────────────────────────────────────────
-    with tab_compare:
+    for _tab in open_tab(tab_compare):
         st.subheader("Idea Comparison")
         st.caption("Compare 2-5 ideas side-by-side. The system picks a winner per dimension.")
 
@@ -10967,7 +10975,7 @@ if results_ready:
                 st.info("Select at least 2 ideas above to compare.")
 
     # ── Mashup Tab ─────────────────────────────────────────────────────────
-    with tab_mashup:
+    for _tab in open_tab(tab_mashup):
         st.subheader("Idea Mashup Generator")
         st.caption("Select 2 ideas → AI generates a novel hybrid combining the best of both.")
 
@@ -11019,7 +11027,7 @@ if results_ready:
                 st.warning("Select two different ideas to mashup.")
 
     # ── Trends Tab ────────────────────────────────────────────────────────
-    with tab_trends:
+    for _tab in open_tab(tab_trends):
         st.subheader("Research Trend Predictor")
         st.caption("AI predicts which topics will be hot based on quality, engagement, and novelty patterns.")
 
@@ -11058,7 +11066,7 @@ if results_ready:
             _show_error(st, "Trends error", e)
 
     # ── Collab Tab ────────────────────────────────────────────────────────
-    with tab_collab:
+    for _tab in open_tab(tab_collab):
         st.subheader("Collaborative Workspace")
         st.caption("Create shared rooms where your team works on the same research topic together.")
 
@@ -11155,7 +11163,7 @@ if results_ready:
     # (handled via the export section and individual idea download)
 
     # ── Debate Tab ─────────────────────────────────────────────────────────
-    with tab_debate:
+    for _tab in open_tab(tab_debate):
         if not tournament_data:
             st.info("No debate data yet. Enable **Debate Arena** in the sidebar and run a pipeline, or run a tournament on your saved ideas.")
         else:
@@ -11241,7 +11249,7 @@ if results_ready:
                         _show_error(st, "Refinement failed", e)
 
     # ── Papers Tab ────────────────────────────────────────────────────────
-    with tab_papers:
+    for _tab in open_tab(tab_papers):
         st.subheader("Paper Generator")
         st.caption("Generate a full academic paper draft from any idea.")
 
@@ -11359,7 +11367,7 @@ if results_ready:
                             )
 
     # ── Recommend Tab ─────────────────────────────────────────────────────
-    with tab_recommend:
+    for _tab in open_tab(tab_recommend):
         st.subheader("Smart Topic Recommender")
         st.caption("AI-powered suggestions for your next research direction based on your portfolio.")
 
@@ -11407,7 +11415,7 @@ if results_ready:
             st.info("Log in to get personalized recommendations.")
 
     # ── Cross-Domain Tab ──────────────────────────────────────────────────
-    with tab_cross:
+    for _tab in open_tab(tab_cross):
         st.subheader("Cross-Domain Synthesis")
         st.caption("Combine ideas from different research domains to generate novel hybrid ideas.")
 
@@ -11472,7 +11480,7 @@ if results_ready:
             st.info("Log in to use cross-domain synthesis.")
 
     # ── History Tab ────────────────────────────────────────────────────────
-    with tab_history:
+    for _tab in open_tab(tab_history):
         st.subheader("Pipeline Run History")
         st.caption("Compare quality across runs and track improvement over time.")
 
@@ -11550,7 +11558,7 @@ if results_ready:
 
     # ── Log Tab ───────────────────────────────────────────────────────────
     # ── Tab: Research Proposal ──────────────────────────────────────────────
-    with tab_proposal:
+    for _tab in open_tab(tab_proposal):
         st.subheader("Research Proposal Export")
         if ideas:
             # Let user pick which idea to generate a proposal for
@@ -11681,7 +11689,7 @@ if results_ready:
             st.info("Run the pipeline first to generate ideas for a proposal.")
 
     # ── Tab: Idea Evolution Tree ─────────────────────────────────────────────
-    with tab_evolution:
+    for _tab in open_tab(tab_evolution):
         st.subheader("Idea Evolution Tree")
         if ideas:
             try:
@@ -11714,7 +11722,7 @@ if results_ready:
             st.info("Run the pipeline first to see idea evolution.")
 
     # ── Tab: Community (Trending Feed) ───────────────────────────────────────
-    with tab_community:
+    for _tab in open_tab(tab_community):
         st.subheader("Community Trending Feed")
         try:
             from growth import render_trending_feed
@@ -11722,7 +11730,7 @@ if results_ready:
         except Exception as e:
             _show_error(st, "Trending feed error", e)
 
-    with tab_log:
+    for _tab in open_tab(tab_log):
         st.subheader("Progress Log")
         log_text = "\n".join(st.session_state.progress_log)
         # `label_visibility="collapsed"` keeps the visual layout but
@@ -12161,10 +12169,10 @@ elif not st.session_state.running and not st.session_state.done:
     st.divider()
 
     # ── Home tabs: Daily Pick, Achievements, Feed, How it Works ───────────
-    hub_tabs = st.tabs(["🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works"])
+    hub_tabs = make_tabs(["🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works"], key="_hub_tabs")
 
     # ── Daily Pick Tab ────────────────────────────────────────────────────
-    with hub_tabs[0]:
+    for _tab in open_tab(hub_tabs[0]):
         st.markdown(
             '<div style="margin-bottom:12px">'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">🌟 Your Daily Research Idea</span>'
@@ -12224,7 +12232,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to see your daily pick.")
 
     # ── Mutation Lab Tab ─────────────────────────────────────────────────
-    with hub_tabs[1]:
+    for _tab in open_tab(hub_tabs[1]):
         st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🧬 Idea Mutation Lab</div>', unsafe_allow_html=True)
         st.caption("Click any mutation to see an instant 'what-if' variant of your idea.")
 
@@ -12268,7 +12276,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to use the Mutation Lab.")
 
     # ── Blind Peer Review Tab ────────────────────────────────────────────
-    with hub_tabs[2]:
+    for _tab in open_tab(hub_tabs[2]):
         st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🎯 Blind Peer Review</div>', unsafe_allow_html=True)
         st.caption("The mentor takes the opposite stance and tries to destroy your idea. You'll emerge stronger.")
 
@@ -12316,7 +12324,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to use Blind Peer Review.")
 
     # ── Manifesto Tab ────────────────────────────────────────────────────
-    with hub_tabs[3]:
+    for _tab in open_tab(hub_tabs[3]):
         st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">📜 Research Manifesto</div>', unsafe_allow_html=True)
         st.caption("Your auto-generated research identity — shareable as your 'Research DNA.'")
 
@@ -12373,7 +12381,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to generate your manifesto.")
 
     # ── Roulette Tab ─────────────────────────────────────────────────────
-    with hub_tabs[4]:
+    for _tab in open_tab(hub_tabs[4]):
         st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🎰 Idea Roulette</div>', unsafe_allow_html=True)
         st.caption("Spin to discover a random high-quality idea from the community.")
 
@@ -12414,7 +12422,7 @@ elif not st.session_state.running and not st.session_state.done:
             )
 
     # ── Prophecy Tab ─────────────────────────────────────────────────────
-    with hub_tabs[5]:
+    for _tab in open_tab(hub_tabs[5]):
         st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🔮 Idea Prophecy</div>', unsafe_allow_html=True)
         st.caption("Which of your ideas will trend next week?")
 
@@ -12450,7 +12458,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to see predictions.")
 
     # ── Olympics Tab ─────────────────────────────────────────────────────
-    with hub_tabs[6]:
+    for _tab in open_tab(hub_tabs[6]):
         st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🏅 Idea Olympics</div>', unsafe_allow_html=True)
 
         try:
@@ -12477,7 +12485,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.caption(f"Olympics: {e}")
 
     # ── Collaborators Tab ────────────────────────────────────────────────
-    with hub_tabs[7]:
+    for _tab in open_tab(hub_tabs[7]):
         st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🤝 Find Collaborators</div>', unsafe_allow_html=True)
         st.caption("Researchers with complementary strengths on similar topics.")
 
@@ -12502,7 +12510,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to find collaborators.")
 
     # ── Achievements Tab ──────────────────────────────────────────────────
-    with hub_tabs[8]:
+    for _tab in open_tab(hub_tabs[8]):
         st.markdown(
             '<div style="margin-bottom:12px">'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">🏆 Your Achievements</span>'
@@ -12552,7 +12560,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to see your achievements.")
 
     # ── Research Mentor Chat Tab ─────────────────────────────────────────
-    with hub_tabs[9]:
+    for _tab in open_tab(hub_tabs[9]):
         st.markdown("#### 🧠 AI Research Mentor")
         st.caption("Ask questions about your research, get idea improvements, explore literature gaps.")
 
@@ -12617,7 +12625,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.caption("The mentor needs a working AI provider. Check your API key in settings.")
 
     # ── Activity Feed Tab ─────────────────────────────────────────────────
-    with hub_tabs[10]:
+    for _tab in open_tab(hub_tabs[10]):
         st.markdown("#### Community Activity")
 
         feed_col1, feed_col2 = st.columns([4, 1])
@@ -12650,7 +12658,7 @@ elif not st.session_state.running and not st.session_state.done:
             st.info("Log in to see the activity feed.")
 
     # ── Agent Lab Tab ──────────────────────────────────────────────────────
-    with hub_tabs[11]:  # How it Works (everyone); the agent simulator is admin-only
+    for _tab in open_tab(hub_tabs[11]):  # How it Works (everyone); the agent simulator is admin-only
         st.markdown("#### How IdeaGraph Works")
         st.info(
             "Enter a research topic in the sidebar → click **Run Automated Scientist** → "
