@@ -422,6 +422,9 @@ def check_achievements_after_run(user_id: int, results: Dict[str, Any]) -> List[
 # DAILY PERSONALIZED IDEA PICK
 # ═══════════════════════════════════════════════════════════════════════════
 
+_PICK_OWN = "_own_pick"       # set on a stored pick that came from the user's own ideas
+
+
 def generate_daily_pick(user_id: int) -> Optional[Dict[str, Any]]:
     """
     Generate or retrieve today's personalized idea pick for a user.
@@ -438,13 +441,18 @@ def generate_daily_pick(user_id: int) -> Optional[Dict[str, Any]]:
                 "SELECT * FROM daily_picks WHERE user_id = ? AND date = ?",
                 (user_id, today),
             ).fetchone()
-            if existing:
-                return json.loads(existing["idea_json"])
+            stored = json.loads(existing["idea_json"]) if existing else None
         finally:
             conn.close()
 
+    import sharing
+    showcase = sharing.showcase_enabled()
+    if stored and (showcase or stored.get(_PICK_OWN)):
+        return stored
+
     # Build candidate pool from user's best ideas
     candidates = []
+    own_titles = set()
 
     # Option 1: From bookmarks
     bookmarks = db.get_bookmarks(user_id)
@@ -452,6 +460,7 @@ def generate_daily_pick(user_id: int) -> Optional[Dict[str, Any]]:
         idea = bk.get("idea", {})
         if idea.get("title"):
             candidates.append(idea)
+            own_titles.add(str(idea["title"]))
 
     # Option 2: From all user's saved results
     import gap_flow
@@ -460,11 +469,19 @@ def generate_daily_pick(user_id: int) -> Optional[Dict[str, Any]]:
         full = db.load_result(r["id"], user_id)
         if full:
             ideas = full.get("ideas", [])
+            own_titles.update(str(i.get("title") or "") for i in ideas if isinstance(i, dict))
             high_q = [i for i in ideas if i.get("quality_score", 0) >= 0.5]
             candidates.extend(high_q[:5])
 
-    # Option 3: From community top ideas (fallback for new users)
-    if not candidates:
+    # A pick stored without the mark may be a stranger's shared idea.
+    if stored and str(stored.get("title") or "") in own_titles:
+        return stored
+
+    # Option 3: From community top ideas (fallback for new users), only where
+    # the public showcase is on: a share link is meant for the people its owner
+    # sends it to.
+    own = bool(candidates)
+    if not candidates and showcase:
         top_shared = db.get_top_shared_ideas(limit=10)
         candidates = [item.get("idea", {}) for item in top_shared if item.get("idea")]
 
@@ -474,7 +491,10 @@ def generate_daily_pick(user_id: int) -> Optional[Dict[str, Any]]:
     # Pick randomly from top candidates (sorted by quality)
     candidates.sort(key=lambda x: x.get("quality_score", 0), reverse=True)
     pool = candidates[:10]
-    pick = random.choice(pool)
+    pick = dict(random.choice(pool))
+    pick.pop(_PICK_OWN, None)
+    if own:
+        pick[_PICK_OWN] = True
 
     # Store for today
     with db._lock:

@@ -11099,11 +11099,12 @@ if results_ready:
 
         try:
             from creative_features import TrendPredictor
+            import sharing as _sharing
             predictor = TrendPredictor()
 
             uid_trend = st.session_state.get("user_id")
             user_results = _idea_runs(uid_trend)
-            shared = db_cache.get_top_shared_ideas(limit=30)
+            shared = db_cache.get_top_shared_ideas(limit=30) if _sharing.showcase_enabled() else []
 
             trends = predictor.predict_trends(user_results, shared)
 
@@ -12262,8 +12263,9 @@ elif not st.session_state.running and not st.session_state.done:
                 q = pick.get("quality_score", 0)
                 _dq_color = "#10b981" if q >= 0.7 else "#f59e0b" if q >= 0.4 else "#ef4444"
                 _dq_grade = "A+" if q >= 0.8 else "A" if q >= 0.7 else "B+" if q >= 0.6 else "B" if q >= 0.5 else "C" if q >= 0.4 else "D"
-                _dq_method = (pick.get("methodology_type") or "?").replace("_", " ").title()
-                _dq_novelty = (pick.get("novelty_level") or "?").capitalize()
+                import html as _html_hub
+                _dq_method = _html_hub.escape(str(pick.get("methodology_type") or "?").replace("_", " ").title())
+                _dq_novelty = _html_hub.escape(str(pick.get("novelty_level") or "?").capitalize())
 
                 st.markdown(
                     f'<div style="background:white;border:1px solid #e0f2fe;border-radius:12px;'
@@ -12271,7 +12273,7 @@ elif not st.session_state.running and not st.session_state.done:
                     # Title + grade
                     f'<div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">'
                     f'<div style="font-size:17px;font-weight:700;color:#0c4a6e;flex:1">'
-                    f'{pick.get("title", "Untitled")}</div>'
+                    f'{_html_hub.escape(str(pick.get("title") or "Untitled"))}</div>'
                     f'<div style="background:{_dq_color};color:white;font-weight:700;font-size:14px;'
                     f'padding:4px 10px;border-radius:6px;margin-left:10px">{_dq_grade}</div>'
                     f'</div>'
@@ -12286,9 +12288,9 @@ elif not st.session_state.running and not st.session_state.done:
                     f'</div>'
                     # Content
                     f'<div style="font-size:13px;color:#334155;margin-bottom:6px">'
-                    f'<b>Motivation:</b> {(pick.get("motivation","") or "N/A")[:200]}</div>'
+                    f'<b>Motivation:</b> {_html_hub.escape(str(pick.get("motivation") or "N/A")[:200])}</div>'
                     f'<div style="font-size:13px;color:#334155">'
-                    f'<b>Method:</b> {(pick.get("method","") or "N/A")[:200]}</div>'
+                    f'<b>Method:</b> {_html_hub.escape(str(pick.get("method") or "N/A")[:200])}</div>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )

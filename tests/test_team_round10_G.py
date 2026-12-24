@@ -268,3 +268,55 @@ def test_probes_do_not_use_a_dear_model(monkeypatch, provider, model, probe):
         assert so.route_for_stage(stage, prefer_provider=provider) == (provider, probe)
     if provider in ("azure", "local"):
         assert so.route_for_stage("ideation", prefer_provider=provider) == (provider, model)
+
+
+# ── 6. Shared ideas stay with the people their owner sent the link to ────────
+
+EVIL = '<img src="https://t.example/p.gif">UNPUBLISHED'
+
+
+def _user(db, name):
+    return db.register_user(name, PW)
+
+
+def test_a_strangers_shared_idea_is_no_daily_pick_unless_the_showcase_is_on(tmp_db, monkeypatch):
+    import json
+    from datetime import datetime
+    import engagement
+    monkeypatch.delenv("IDEAGRAPH_PUBLIC_SHOWCASE", raising=False)
+    victim, other = _user(tmp_db, "victim_g"), _user(tmp_db, "other_g")
+    tmp_db.create_share_token(victim, {"title": EVIL, "quality_score": 0.9}, "t")
+    assert engagement.generate_daily_pick(other) is None
+    conn = tmp_db._get_conn()                    # a pick an earlier version stored
+    conn.execute("INSERT INTO daily_picks (user_id, idea_json, date) VALUES (?, ?, ?)",
+                 (other, json.dumps({"title": EVIL}), datetime.now().strftime("%Y-%m-%d")))
+    conn.commit()
+    assert engagement.generate_daily_pick(other) is None
+    assert conn.execute("SELECT COUNT(*) FROM daily_picks").fetchone()[0] == 1      # not deleted
+    monkeypatch.setenv("IDEAGRAPH_PUBLIC_SHOWCASE", "1")
+    assert engagement.generate_daily_pick(other)["title"] == EVIL
+    monkeypatch.delenv("IDEAGRAPH_PUBLIC_SHOWCASE")
+    tmp_db.save_result(other, "mine", {"ideas": [{"title": "Mine", "quality_score": 0.8}]})
+    assert engagement.generate_daily_pick(other)["title"] == "Mine"
+    assert engagement.generate_daily_pick(other)["title"] == "Mine"
+
+
+def test_newsletter_sends_no_shared_ideas_with_the_showcase_off_and_escapes_them(tmp_db, monkeypatch):
+    import newsletter
+    sent = []
+    monkeypatch.setattr(newsletter, "send_email_sendgrid", lambda e, s, h: sent.append(h) or True)
+    monkeypatch.delenv("IDEAGRAPH_PUBLIC_SHOWCASE", raising=False)
+    tmp_db.create_share_token(_user(tmp_db, "victim_n"), {"title": EVIL, "motivation": "<b>m"}, "<b>topic")
+    tmp_db.add_email_subscriber("x@example.com")
+    assert newsletter.send_weekly_digest()["sent"] == 0 and not sent
+    monkeypatch.setenv("IDEAGRAPH_PUBLIC_SHOWCASE", "1")
+    assert newsletter.send_weekly_digest()["sent"] == 1
+    assert "UNPUBLISHED" in sent[0] and "<img" not in sent[0] and "<b>" not in sent[0]
+
+
+def test_app_gates_trends_and_escapes_the_daily_pick():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+    assert "get_top_shared_ideas(limit=30) if _sharing.showcase_enabled() else []" in src
+    assert src.count("get_top_shared_ideas(") == 1
+    assert '_html_hub.escape(str(pick.get("title")' in src and '{pick.get("title"' not in src
