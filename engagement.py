@@ -454,7 +454,8 @@ def generate_daily_pick(user_id: int) -> Optional[Dict[str, Any]]:
             candidates.append(idea)
 
     # Option 2: From all user's saved results
-    results_list = db.get_user_results(user_id)
+    import gap_flow
+    results_list = [r for r in db.get_user_results(user_id) if not gap_flow.is_gap_run(r)]
     for r in results_list[:5]:
         full = db.load_result(r["id"], user_id)
         if full:
