@@ -62,7 +62,7 @@ For LM Studio, set `LOCAL_LLM_BASE_URL=http://localhost:1234/v1` and use the mod
 |---|---|---|
 | `qwen3.5:9b` | 6.6 GB | The suggested model |
 | `qwen3.5:4b` | 3.3 GB | Computers with 8 GB of memory |
-| `hf.co/IFM/Jais-3-7B-GGUF:Q4_K_M` | 5.6 GB | Arabic and English. Not yet tested with IdeaGraph; needs a recent version of Ollama or llama.cpp |
+| `hf.co/IFM/Jais-3-7B-GGUF:Q4_K_M` | 5.6 GB | Arabic and English. Not yet tested with IdeaGraph. Needs a recent build of llama.cpp; its makers also list it for Ollama |
 
 All three have the Apache 2.0 license.
 
