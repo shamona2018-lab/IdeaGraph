@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -511,6 +512,60 @@ class ClaudeClient:
 # returning a ClaudeResponse — so the rest of the codebase (regenerator,
 # Novelty Lab modules, etc.) doesn't have to know which backend it got.
 
+# A model on the user's own computer is slow and usually thinks first. Tokens
+# cost nothing there, so it gets room to think and still answer, and time to.
+LOCAL_MIN_MAX_TOKENS = 8192
+LOCAL_TIMEOUT_S = 600.0
+SHORT_ANSWER_TOKENS = 1024
+THINKING_USED_IT_ALL = "The model used its whole answer limit on thinking and gave no answer"
+
+_THINK_BLOCK = re.compile(r"\s*<think>.*?(?:</think>\s*|\Z)", re.S)
+# Some chat templates open the block inside the prompt, so the answer holds
+# only its end. JSON is left alone: it may talk about the tag.
+_THINK_END_ONLY = re.compile(r"(?!\s*[\[{`])(?:(?!<think>).)*?</think>[ \t]*\n\s*", re.S)
+
+
+def strip_thinking(text: str) -> str:
+    """The answer without the model's leading <think> block. A block that
+    never ends means the answer was never written: "" is returned."""
+    text = text or ""
+    m = _THINK_BLOCK.match(text) or _THINK_END_ONLY.match(text)
+    return text[m.end():] if m else text
+
+
+def local_request_fields(provider: str, json_mode: bool, max_tokens: int) -> Dict[str, Any]:
+    """Extra body fields for a local server when the caller wants JSON or a
+    short answer: do not think first. Ollama and llama.cpp read
+    reasoning_effort, vLLM and llama.cpp read chat_template_kwargs."""
+    if provider != "local" or not (json_mode or max_tokens <= SHORT_ANSWER_TOKENS):
+        return {}
+    return {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
+
+
+def drop_refused_field(body: Dict[str, Any], error: str, asked_max_tokens: int,
+                       refused: set) -> bool:
+    """After a 400/422: take out of `body` the optional field the server
+    refused. True when there is something to try again. `refused` remembers
+    it for the next calls; a complaint about this one prompt is not kept."""
+    low = (error or "").lower()
+    if "response_format" in body and "response_format" in low:
+        del body["response_format"]
+        if "the word" not in low:      # "messages must contain the word 'json'"
+            refused.add("response_format")
+        return True
+    if ("max_tokens" in low or "context length" in low) and body.get("max_tokens", 0) > asked_max_tokens:
+        body["max_tokens"] = asked_max_tokens
+        return True
+    extra = [k for k in ("reasoning_effort", "chat_template_kwargs") if k in body]
+    if extra:
+        named = [k for k in extra if k in low or (k == "chat_template_kwargs" and "enable_thinking" in low)]
+        for k in named or extra:
+            del body[k]
+        refused.update(named)
+        return True
+    return False
+
+
 class OpenAICompatClient:
     """Provider-agnostic OpenAI-compatible chat client.
 
@@ -524,18 +579,20 @@ class OpenAICompatClient:
         model: str,
         base_url: str,
         provider_name: str = "openai",
-        timeout_s: float = 180.0,
+        timeout_s: Optional[float] = None,   # None: 600 s for a local model, else 180 s
         call_budget: int = 100,
     ) -> None:
         self.api_key = api_key
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.provider_name = provider_name
-        self.timeout_s = timeout_s
+        self.timeout_s = timeout_s if timeout_s is not None else (
+            LOCAL_TIMEOUT_S if provider_name == "local" else 180.0)
         self.call_budget = call_budget
         self._calls_made = 0
         self._lock = threading.Lock()
         self._session = requests.Session()
+        self._refused_fields: set = set()   # optional request fields this server answered 400 to
 
     @property
     def is_configured(self) -> bool:
@@ -618,6 +675,11 @@ class OpenAICompatClient:
             # Both DeepSeek + Kimi + OpenAI + Groq support this; Gemini's
             # OpenAI-compat shim does too. Safe to send unconditionally.
             body["response_format"] = {"type": "json_object"}
+        if self.provider_name == "local":
+            body["max_tokens"] = max(int(max_tokens), LOCAL_MIN_MAX_TOKENS)
+            body.update(local_request_fields("local", json_mode, max_tokens))
+        for k in tuple(self._refused_fields):
+            body.pop(k, None)
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -635,15 +697,23 @@ class OpenAICompatClient:
                 resp = self._session.post(
                     url, headers=headers, json=body, timeout=self.timeout_s,
                 )
+                while resp.status_code in (400, 422) and drop_refused_field(
+                        body, str(resp.text or ""), max_tokens, self._refused_fields):
+                    resp = self._session.post(
+                        url, headers=headers, json=body, timeout=self.timeout_s,
+                    )
                 last_status = resp.status_code
 
                 if resp.status_code == 200:
                     data = resp.json()
                     choices = data.get("choices") or []
                     text = ""
+                    msg: Dict[str, Any] = {}
                     if choices:
                         msg = (choices[0] or {}).get("message") or {}
                         text = msg.get("content") or ""
+                    thought = bool(msg.get("reasoning_content") or msg.get("reasoning") or text.strip())
+                    text = strip_thinking(text)
                     usage = data.get("usage") or {}
                     in_tok = int(usage.get("prompt_tokens", 0))
                     out_tok = int(usage.get("completion_tokens", 0))
@@ -657,6 +727,14 @@ class OpenAICompatClient:
                             input_tokens=in_tok, output_tokens=out_tok,
                             cost_usd=cost, model=effective_model,
                             attempts=attempt, stop_reason=stop_reason,
+                        )
+
+                    if not text.strip():
+                        return ClaudeResponse(
+                            success=False, text="",
+                            error=THINKING_USED_IT_ALL if thought else "The model returned an empty answer",
+                            input_tokens=in_tok, output_tokens=out_tok,
+                            cost_usd=cost, model=effective_model, attempts=attempt,
                         )
 
                     return ClaudeResponse(
@@ -681,6 +759,14 @@ class OpenAICompatClient:
             except requests.Timeout:
                 last_error = "Request timeout"
                 last_status = 504
+                if self.provider_name == "local":
+                    # Asking a slow computer again only doubles the wait.
+                    self._refund_slot()
+                    return ClaudeResponse(
+                        success=False, text="",
+                        error=f"Request timeout: no answer from the local model in {self.timeout_s:.0f} s",
+                        model=effective_model, attempts=attempt,
+                    )
             except requests.RequestException as e:
                 last_error = str(e)[:200]
                 last_status = 0
@@ -751,7 +837,7 @@ def _provider_credentials(provider: str) -> Tuple[str, str, str]:
     if provider == "local":
         # Ollama / LM Studio / llama.cpp server on this machine.
         base = _ck("LOCAL_LLM_BASE_URL") or "http://localhost:11434/v1"
-        return (_ck("LOCAL_LLM_API_KEY") or "local"), base, "llama3.1"
+        return (_ck("LOCAL_LLM_API_KEY") or "local"), base, "qwen3.5:9b"
     if provider == "gemini":
         base = ((cfg and getattr(cfg, "GEMINI_BASE_URL", ""))
                 or "https://generativelanguage.googleapis.com/v1beta/openai/")

@@ -210,6 +210,9 @@ if HAS_FASTAPI:
         try:
             import config as _cfg
             if params.get("provider"):
+                if params["provider"] != _cfg.PROVIDER and not params.get("model"):
+                    # The configured model belongs to the other provider.
+                    _cfg.MODEL = _cfg._DEFAULT_MODELS.get(params["provider"], _cfg.MODEL)
                 _cfg.PROVIDER = params["provider"]
             if params.get("model"):
                 _cfg.MODEL = params["model"]
