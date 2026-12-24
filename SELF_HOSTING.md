@@ -82,7 +82,7 @@ What changes with a local model:
 
 - Every run is free, but slower. The swarm runs two agents at a time and waits longer for each one.
 - IdeaGraph asks the model not to think first when it needs data or a short answer. If your server doesn't support that, it still works, only slower.
-- The gap finder's AI reader is on, because it costs nothing. Turn it off with `IDEAGRAPH_GAP_JUDGE=off`.
+- The gap finder's AI reader is off. In our test on 36 topics a small Qwen (4B) chose no better than the free order, and usually took one to five minutes per topic on a 4-core machine without a graphics card. With a larger model, try `IDEAGRAPH_GAP_JUDGE=on`.
 
 ## 4. Check the setup
 

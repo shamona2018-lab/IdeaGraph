@@ -6,9 +6,9 @@ left are questions of meaning: a broad sentence that sounds specific, a side
 issue in the right vocabulary (Round 8: the first card was useful on 16 of 36
 topics). A language model can read for that.
 
-Costs money on a hosted model, so there it is OFF unless IDEAGRAPH_GAP_JUDGE=on.
-On a local model (provider `local`) it costs nothing and is on unless
-IDEAGRAPH_GAP_JUDGE=off. One call per new topic, on the app's own model or on
+OFF unless IDEAGRAPH_GAP_JUDGE=on: on a hosted model it costs money, and on a
+small local model it is free but did not choose better than the free order
+(Round 10: Qwen3 4B on 36 topics). One call per new topic, on the app's own model or on
 IDEAGRAPH_GAP_JUDGE_MODEL. Any failure (no answer, slow, unreadable, too few
 candidates graded) leaves the free order as it was.
 
@@ -28,7 +28,7 @@ CANDIDATES = 12          # sentences the model reads per topic
 MIN_GRADED = 0.6         # share of them it must grade for its answer to count
 SHOW_FROM = 2            # grades 2 and 3 are shown; 1 and 0 go behind the fold
 TIMEOUT_S = 15.0         # hosted models
-LOCAL_TIMEOUT_S = 120.0  # a model on the user's own computer; the free order is on screen meanwhile
+LOCAL_TIMEOUT_S = 300.0  # a model on the user's own computer; the free order is on screen meanwhile
 MAX_TOKENS = 1100
 WHY_WORDS = 30
 
@@ -55,7 +55,7 @@ def _is_local(client: Any) -> bool:
 
 
 def enabled(client: Any) -> bool:
-    setting = str(os.getenv("IDEAGRAPH_GAP_JUDGE") or "").strip().lower() or ("on" if _is_local(client) else "off")
+    setting = str(os.getenv("IDEAGRAPH_GAP_JUDGE") or "").strip().lower()
     if setting not in ("on", "1", "true", "yes"):
         return False
     return client is not None and bool(getattr(client, "is_configured", True))

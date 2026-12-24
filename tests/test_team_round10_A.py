@@ -277,8 +277,8 @@ def test_the_swarm_asks_a_local_model_two_things_at_a_time():
 
 
 @pytest.mark.parametrize("setting,local,hosted", [
-    (None, True, False), ("", True, False), ("off", False, False), ("on", True, True)])
-def test_the_gap_reader_is_on_by_default_only_where_it_is_free(monkeypatch, setting, local, hosted):
+    (None, False, False), ("", False, False), ("off", False, False), ("on", True, True)])
+def test_the_gap_reader_is_off_unless_asked_for(monkeypatch, setting, local, hosted):
     monkeypatch.delenv("IDEAGRAPH_GAP_JUDGE", raising=False)
     if setting is not None:
         monkeypatch.setenv("IDEAGRAPH_GAP_JUDGE", setting)
@@ -291,7 +291,7 @@ def test_the_gap_reader_is_on_by_default_only_where_it_is_free(monkeypatch, sett
 def test_the_gap_reader_waits_longer_for_a_local_model(monkeypatch):
     monkeypatch.setenv("IDEAGRAPH_GAP_JUDGE", "on")
     monkeypatch.setattr(gap_judge, "TIMEOUT_S", 0.05)
-    assert gap_judge.LOCAL_TIMEOUT_S == 120
+    assert gap_judge.LOCAL_TIMEOUT_S == 300
 
     def call(**kw):
         time.sleep(0.3)
