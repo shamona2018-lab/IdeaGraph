@@ -392,3 +392,49 @@ def test_the_shared_page_shows_no_images_or_links_from_the_idea(tmp_db):
     assert len(shown) == len(fields)
     for text in shown:
         assert _harmless(text) and "**Step one**" in text and "\n- point" in text
+
+
+# ── 8. Keys stay out of error texts; a run gets its own provider and model ───
+
+@pytest.mark.parametrize("base, secret", [
+    ("http://user:urlSECRET1@127.0.0.1:1/v1", "urlSECRET1"), ("http://127.0.0.1:1/v1?key=urlSECRET2", "urlSECRET2"),
+    ("http://127.0.0.1:1/v1", "sk-local-SECRET3")])
+def test_no_secret_in_an_error(monkeypatch, base, secret):
+    import requests
+    import claude_provider as cp
+    monkeypatch.setattr(cp, "_retry_delay", lambda *a: 0)
+    c = cp.OpenAICompatClient("sk-local-SECRET3\n", "m", base, provider_name="local")
+    assert c.api_key == "sk-local-SECRET3" and cp.ClaudeClient(" k-1 \n").api_key == "k-1"
+
+    class Echo:
+        status_code, headers = 401, {}
+        def __init__(self, url, headers): self.text = f"{'x' * 290} bad key {headers['Authorization']} at {url}"
+
+    def down(url, headers=None, **k):
+        raise requests.ConnectionError(f"Max retries exceeded with url: {url} {headers}")
+    for post in (lambda url, headers=None, **k: Echo(url, headers), down):
+        monkeypatch.setattr(c._session, "post", post)
+        err = c.call("s", "u").error
+        assert err and secret not in err and "SECRET3" not in err and "sk-local" not in err
+
+
+def test_ordinary_error_words_are_kept():
+    from claude_provider import redact
+    t = "model 'qwen' not found on the local server, see https://x.org/help"
+    assert redact(t, "local", "http://localhost:11434/v1") == t
+
+
+def test_each_run_gets_a_client_for_its_own_provider_and_model(monkeypatch):
+    import claude_provider as cp, config, run_context as rc
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-fake-deep")
+    monkeypatch.setenv("KIMI_API_KEY", "sk-fake-kimi")
+    monkeypatch.setattr(config, "PROVIDER", "deepseek")
+    monkeypatch.setattr(config, "MODEL", "deepseek-chat")
+    monkeypatch.setattr(cp, "_GLOBAL_CLIENT", None)
+    monkeypatch.setattr(cp, "_CLIENTS", {})
+    with rc.run_settings("kimi", "kimi-dear"):
+        a = cp.get_claude_client()
+        assert (a.provider_name, a.model) == ("kimi", "kimi-dear") and cp.get_claude_client() is a
+    b = cp.get_claude_client()
+    assert (b.provider_name, b.model) == ("deepseek", "deepseek-chat")
+    assert cp.get_claude_client() is b and cp.get_claude_client(reload=True) is not b

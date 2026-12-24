@@ -193,7 +193,7 @@ class ClaudeClient:
         timeout_s: float = 180.0,
         call_budget: int = 100,
     ) -> None:
-        self.api_key = api_key
+        self.api_key = str(api_key or "").strip()      # a pasted key often ends in a line break
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
@@ -371,7 +371,7 @@ class ClaudeClient:
                     )
 
                 # Non-2xx response
-                last_error = (resp.text or "")[:200]
+                last_error = redact(resp.text, self.api_key, self.base_url)[:200]
 
                 # Don't retry 4xx (auth/validation errors)
                 if last_status not in TRANSIENT_STATUSES:
@@ -386,7 +386,7 @@ class ClaudeClient:
                 last_error = "Request timeout"
                 last_status = 504
             except requests.RequestException as e:
-                last_error = str(e)[:200]
+                last_error = redact(e, self.api_key, self.base_url)[:200]
                 last_status = 0
 
             # Backoff before next attempt (skip after last)
@@ -444,11 +444,11 @@ class ClaudeClient:
                                       timeout=timeout_s)
         except requests.RequestException as e:
             self._refund_slot()
-            out["error"] = str(e)[:200]
+            out["error"] = redact(e, self.api_key, self.base_url)[:200]
             return out
         if resp.status_code != 200:
             self._refund_slot()
-            out["error"] = f"API {resp.status_code}: {(resp.text or '')[:200]}"
+            out["error"] = f"API {resp.status_code}: {redact(resp.text, self.api_key, self.base_url)[:200]}"
             return out
         try:
             data = resp.json()
@@ -499,6 +499,27 @@ class ClaudeClient:
             + cache_write_tok * rates["cache_write"]
         ) / 1_000_000.0
         return round(cost, 6)
+
+
+def redact(text: Any, api_key: str = "", base_url: str = "") -> str:
+    """An error text without the key, a password in an address, or what
+    follows the "?" of an address: these texts are shown to the user."""
+    from urllib.parse import parse_qsl, quote, urlsplit
+    out = str(text or "")
+    secrets = [api_key]
+    try:
+        u = urlsplit(base_url or "")
+        secrets += [u.password or ""] + [v for _, v in parse_qsl(u.query)]
+    except ValueError:
+        pass
+    for x in secrets:
+        x = str(x or "").strip()
+        if len(x) >= 6:                     # "local", the stand-in key, is an ordinary word
+            for form in {x, quote(x, safe="")}:
+                out = out.replace(form, "[key hidden]")
+    out = re.sub(r"(?i)\bbearer\s+(?!\[key hidden\])[\w.~+/=\-]{6,}", "Bearer [key hidden]", out)
+    out = re.sub(r"(?<=://)[^/\s@'\"]+@", "", out)
+    return re.sub(r"(https?://[^\s?'\"<>]*|\burl: [^\s?]*)\?[^\s'\")<>]+", r"\1?[hidden]", out)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -582,7 +603,7 @@ class OpenAICompatClient:
         timeout_s: Optional[float] = None,   # None: 600 s for a local model, else 180 s
         call_budget: int = 100,
     ) -> None:
-        self.api_key = api_key
+        self.api_key = str(api_key or "").strip()      # a pasted key often ends in a line break
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.provider_name = provider_name
@@ -746,7 +767,7 @@ class OpenAICompatClient:
 
                 # Surface the provider's error verbatim so the regenerator's
                 # _classify_api_error can recognise INSUFFICIENT_BALANCE etc.
-                last_error = (resp.text or "")[:300]
+                last_error = redact(resp.text, self.api_key, self.base_url)[:300]
 
                 if last_status not in TRANSIENT_STATUSES:
                     self._refund_slot()
@@ -768,7 +789,7 @@ class OpenAICompatClient:
                         model=effective_model, attempts=attempt,
                     )
             except requests.RequestException as e:
-                last_error = str(e)[:200]
+                last_error = redact(e, self.api_key, self.base_url)[:200]
                 last_status = 0
 
             if attempt < max_attempts:
@@ -849,15 +870,19 @@ def _provider_credentials(provider: str) -> Tuple[str, str, str]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Singleton accessor — now provider-aware
+# Shared clients, one per provider and model
 # ─────────────────────────────────────────────────────────────────────────────
 
-_GLOBAL_CLIENT: Optional[Any] = None  # ClaudeClient OR OpenAICompatClient
+_GLOBAL_CLIENT: Optional[Any] = None  # the one made last: ClaudeClient OR OpenAICompatClient
+_CLIENTS: Dict[Tuple[str, str], Any] = {}
 _GLOBAL_LOCK = threading.Lock()
 
 
 def get_claude_client(reload: bool = False) -> Optional[Any]:
-    """Get the configured global LLM client (singleton).
+    """Get the shared LLM client for the provider and model in use: the ones
+    this run chose (config reads them from the run), else the server's. A
+    client one run made is never handed to a run that chose another model.
+    `reload` drops all of them, after a key or setting changed.
 
     DESPITE THE HISTORICAL NAME, this is the provider-aware client
     factory. It dispatches based on `config.PROVIDER`:
@@ -873,9 +898,8 @@ def get_claude_client(reload: bool = False) -> Optional[Any]:
     """
     global _GLOBAL_CLIENT
     with _GLOBAL_LOCK:
-        if _GLOBAL_CLIENT is not None and not reload:
-            return _GLOBAL_CLIENT
-
+        if reload or _GLOBAL_CLIENT is None:
+            _CLIENTS.clear()
         try:
             import os
             try:
@@ -885,6 +909,11 @@ def get_claude_client(reload: bool = False) -> Optional[Any]:
 
             provider = ((getattr(cfg, "PROVIDER", "") or "anthropic")
                           .lower().strip()) if cfg else "anthropic"
+            wanted = (provider, str(getattr(cfg, "MODEL", "") or ""))
+            if wanted in _CLIENTS:
+                return _CLIENTS[wanted]
+            if len(_CLIENTS) >= 32:
+                _CLIENTS.clear()
 
             if provider in ("anthropic", "claude"):
                 api_key = (
@@ -903,6 +932,7 @@ def get_claude_client(reload: bool = False) -> Optional[Any]:
                     api_key=api_key, model=model, base_url=base_url,
                     call_budget=SHARED_CALL_BUDGET,
                 )
+                _CLIENTS[wanted] = _GLOBAL_CLIENT
                 return _GLOBAL_CLIENT
 
             # OpenAI-compatible providers — DeepSeek, Kimi, OpenAI, Groq,
@@ -911,13 +941,13 @@ def get_claude_client(reload: bool = False) -> Optional[Any]:
             if not api_key or not base_url:
                 # Mis-configured — return None so the caller can degrade
                 # to its no-LLM path with a sensible diagnostic.
-                _GLOBAL_CLIENT = None
                 return None
             model = (getattr(cfg, "MODEL", "") or default_model) if cfg else default_model
             _GLOBAL_CLIENT = OpenAICompatClient(
                 api_key=api_key, model=model, base_url=base_url,
                 provider_name=provider, call_budget=SHARED_CALL_BUDGET,
             )
+            _CLIENTS[wanted] = _GLOBAL_CLIENT
             return _GLOBAL_CLIENT
         except Exception:
             return None
