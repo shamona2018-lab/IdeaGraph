@@ -12273,7 +12273,7 @@ elif not st.session_state.running and not st.session_state.done:
                     # Title + grade
                     f'<div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">'
                     f'<div style="font-size:17px;font-weight:700;color:#0c4a6e;flex:1">'
-                    f'{_html_hub.escape(str(pick.get("title") or "Untitled"))}</div>'
+                    f'{_html_hub.escape(" ".join(str(pick.get("title") or "Untitled").split()))}</div>'
                     f'<div style="background:{_dq_color};color:white;font-weight:700;font-size:14px;'
                     f'padding:4px 10px;border-radius:6px;margin-left:10px">{_dq_grade}</div>'
                     f'</div>'
@@ -12288,9 +12288,9 @@ elif not st.session_state.running and not st.session_state.done:
                     f'</div>'
                     # Content
                     f'<div style="font-size:13px;color:#334155;margin-bottom:6px">'
-                    f'<b>Motivation:</b> {_html_hub.escape(str(pick.get("motivation") or "N/A")[:200])}</div>'
+                    f'<b>Motivation:</b> {_html_hub.escape(" ".join(str(pick.get("motivation") or "N/A").split())[:200])}</div>'
                     f'<div style="font-size:13px;color:#334155">'
-                    f'<b>Method:</b> {_html_hub.escape(str(pick.get("method") or "N/A")[:200])}</div>'
+                    f'<b>Method:</b> {_html_hub.escape(" ".join(str(pick.get("method") or "N/A").split())[:200])}</div>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )

@@ -59,6 +59,16 @@ def render_owner_link(user_id: int, url_key: str, lang: str = "en") -> None:
         st.rerun()
 
 
+def _flat(v: Any) -> Any:
+    """Idea data with every text on one line: an empty line inside an HTML
+    block ends it, and what follows would be read as Markdown again."""
+    if isinstance(v, str):
+        return " ".join(v.split())
+    if isinstance(v, dict):
+        return {k: _flat(x) for k, x in v.items()}
+    return [_flat(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+
 def _shown(text: Any) -> str:
     """Idea text on the public page: a stranger wrote it, so no images, links
     or HTML. Paragraphs, bold words and list marks keep their look."""
@@ -83,7 +93,8 @@ def render_shared_idea_page(token: str) -> bool:
         return False
 
     idea = data.get("idea", {})
-    topic = data.get("topic", "Research")
+    flat = _flat(idea)
+    topic = _flat(str(data.get("topic") or "Research"))
     views = data.get("views", 0)
     likes = data.get("likes", 0)
     created = data.get("created_at", "")[:10]
@@ -104,7 +115,7 @@ def render_shared_idea_page(token: str) -> bool:
                 Research Idea • {html.escape(str(topic)[:50])}
             </div>
             <h1 style='margin: 10px 0; font-size: 28px; color: white;'>
-                {html.escape(str(idea.get('title') or 'Untitled')[:100])}
+                {html.escape(str(flat.get('title') or 'Untitled')[:100])}
             </h1>
             <div style='font-size: 14px; opacity: 0.85;'>
                 👁️ {views} views · ❤️ {likes} likes · {html.escape(created)}
@@ -120,17 +131,17 @@ def render_shared_idea_page(token: str) -> bool:
     # columns, not four, so it reads on a phone.
     try:
         from novelty_swarm_ui import novelty_badge_html, routes_html
-        cand = {"idea": idea}
+        cand = {"idea": flat}
         if idea.get("novelty_check") or idea.get("novelty_label"):
             st.markdown(novelty_badge_html(cand), unsafe_allow_html=True)
-        why = str(idea.get("why_new") or "").strip()
+        why = str(flat.get("why_new") or "")
         if why:
             st.markdown(f'<div style="font-size:15px;margin:2px 0 8px 0"><b>Why this is new.</b> '
                         f'{html.escape(why)}</div>', unsafe_allow_html=True)
         if idea.get("plain_summary"):
             st.markdown(_shown(idea["plain_summary"]))
         if idea.get("method_routes"):
-            st.markdown(routes_html(list(idea["method_routes"])), unsafe_allow_html=True)
+            st.markdown(routes_html(list(flat["method_routes"])), unsafe_allow_html=True)
     except Exception:  # noqa: BLE001 — the rest of the page still renders
         pass
 
@@ -152,7 +163,7 @@ def render_shared_idea_page(token: str) -> bool:
 
     # Novelty check: the prior-art report stamped on the idea, with its date,
     # so a shared link doubles as a dated record of what existed then.
-    report = novelty_report(idea)
+    report = novelty_report(flat)
     if report is not None:
         try:
             from prior_art import render_prior_art_html

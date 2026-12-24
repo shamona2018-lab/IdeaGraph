@@ -336,7 +336,7 @@ def test_app_gates_trends_and_escapes_the_daily_pick():
     src = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
     assert "get_top_shared_ideas(limit=30) if _sharing.showcase_enabled() else []" in src
     assert src.count("get_top_shared_ideas(") == 1
-    assert '_html_hub.escape(str(pick.get("title")' in src and '{pick.get("title"' not in src
+    assert '_html_hub.escape(" ".join(str(pick.get("title")' in src and '{pick.get("title"' not in src
 
 
 # ── 7. Text from papers, the topic and strangers' ideas stays text ───────────
@@ -383,15 +383,21 @@ def test_the_shared_page_shows_no_images_or_links_from_the_idea(tmp_db):
     from streamlit.testing.v1 import AppTest
     pytest.importorskip("markdown_it")
     fields = ("plain_summary", "motivation", "method", "hypothesis", "resources", "expected_outcome", "risk_assessment")
-    idea = {"title": "x", **{k: "**Step one**\n- point\n" + BAD for k in fields}}
+    split = "x\n\n![p](https://t.example/p.gif) [Sign in](https://evil.example)"      # ends an HTML block
+    idea = {"title": split, "why_new": split, "novelty_label": "adjacent",
+            "novelty_check": {"label": "adjacent", "closest": [{"title": split, "via": "live"}], "sources": [split]},
+            "method_routes": [{"name": split, "approach": split}],
+            **{k: "**Step one**\n- point\n" + BAD for k in fields}}
     at = AppTest.from_function(_share_page, default_timeout=60)
-    at.session_state["tok"] = tmp_db.create_share_token(_user(tmp_db, "sharer_g"), idea, "t")
+    at.session_state["tok"] = tmp_db.create_share_token(_user(tmp_db, "sharer_g"), idea, split)
     at.run()
     assert not at.exception
     shown = [m.value for m in at.markdown if "Step one" in m.value]
     assert len(shown) == len(fields)
     for text in shown:
         assert _harmless(text) and "**Step one**" in text and "\n- point" in text
+    page = [m.value for m in at.markdown]
+    assert sum("t.example" in t for t in page) >= len(fields) + 4 and all(_harmless(t) for t in page)
 
 
 # ── 8. Keys stay out of error texts; a run gets its own provider and model ───
@@ -590,3 +596,9 @@ def test_a_reason_with_an_address_is_dropped(why):
 def test_an_ordinary_reason_is_kept(why):
     import gap_judge
     assert gap_judge._safe_why(why, {"statement": "below 0.05", "sources": [{}]}) == why
+
+
+def test_the_running_note_is_arabic_in_arabic(monkeypatch):
+    import open_tabs as ot
+    monkeypatch.setattr(ot.st, "session_state", {"_ui_lang": "ar"})
+    assert ot._say(ot._NOTE, ot._NOTE_AR) == ot._NOTE_AR and ot._say(ot._ENDING, ot._ENDING_AR) == ot._ENDING_AR
