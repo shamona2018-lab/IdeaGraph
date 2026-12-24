@@ -11,6 +11,18 @@ run_local.bat             # Windows
 
 The launcher creates `.env` from `.env.example` the first time. Add `--demo` to try it with a stand-in model before you set anything up.
 
+To start it by hand instead:
+
+```bash
+pip install -r requirements.txt
+cp .env.example .env
+IDEAGRAPH_SINGLE_USER=1 streamlit run app.py --server.address 127.0.0.1
+```
+
+On Windows, put `IDEAGRAPH_SINGLE_USER=1` in `.env` instead of in front of the command.
+
+`IDEAGRAPH_SINGLE_USER=1` means only you use this copy: you can choose the AI model, code the AI writes may run on this computer, and you stay signed in. Leave it out on a server that other people can reach.
+
 ## 2. Turn off plan limits
 
 Add this line to `.env`:

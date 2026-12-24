@@ -54,11 +54,15 @@ dependencies (the semantic novelty model pulls in PyTorch), and no GPU.
 ```bash
 pip install -r requirements.txt
 cp .env.example .env                 # set IDEAGRAPH_PROVIDER and the matching API key
-streamlit run app.py                 # → http://localhost:8510
+IDEAGRAPH_SINGLE_USER=1 streamlit run app.py --server.address 127.0.0.1    # → http://localhost:8510
+# Windows: put IDEAGRAPH_SINGLE_USER=1 in .env, then streamlit run app.py --server.address 127.0.0.1
 
 # OR run a one-shot pipeline from CLI:
 python main.py --topic "few-shot learning for medical NLP" --budget 0.10 --iterations 3
 ```
+
+`IDEAGRAPH_SINGLE_USER=1` means only you use this copy: you can choose the AI model, code the AI writes
+may run on this computer, and you stay signed in. Leave it out on a server that other people can reach.
 
 ## Use it inside Claude, Cursor or VS Code (MCP)
 
@@ -140,7 +144,7 @@ Team and Enterprise users can create personal API keys under **Manage account �
 ```bash
 python -m tools.stub_llm --port 8099            # local OpenAI-compatible stand-in
 IDEAGRAPH_PROVIDER=kimi KIMI_BASE_URL=http://127.0.0.1:8099/v1 KIMI_API_KEY=sk-local-stub \
-  streamlit run app.py
+  IDEAGRAPH_SINGLE_USER=1 streamlit run app.py --server.address 127.0.0.1
 ```
 
 The stand-in answers every prompt with schema-valid placeholder JSON (every string is tagged
