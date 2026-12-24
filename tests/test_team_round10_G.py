@@ -251,3 +251,20 @@ def test_a_second_click_never_runs_beside_the_first(monkeypatch, press):
         assert blocked and not stopped and said == [v.ot._NOTE] and log[1] == "rerun"
     else:                                   # another button: the first is stopped, then the second runs
         assert not blocked and stopped and not said
+
+
+# ── 5. Many small calls stay on the cheap model of a hosted provider ─────────
+
+@pytest.mark.parametrize("provider, model, probe", [
+    ("openai", "gpt-5-pro", "gpt-4o"), ("azure", "dear", "DeepSeek-V3.2-Speciale"),
+    ("openai", "gpt-5-mini", "gpt-5-mini"), ("local", "qwen3.5:9b", "qwen3.5:9b"),
+    ("anthropic", "claude-fable-5-1", "claude-haiku-4-5")])
+def test_probes_do_not_use_a_dear_model(monkeypatch, provider, model, probe):
+    import config, speed_optimizer as so
+    monkeypatch.setattr(config, "PROVIDER", provider)
+    monkeypatch.setattr(config, "MODEL", model)
+    monkeypatch.setattr(so, "_has_key", lambda p: p != "local")
+    for stage in ("probe", "dedup_check", "novelty_check"):
+        assert so.route_for_stage(stage, prefer_provider=provider) == (provider, probe)
+    if provider in ("azure", "local"):
+        assert so.route_for_stage("ideation", prefer_provider=provider) == (provider, model)
