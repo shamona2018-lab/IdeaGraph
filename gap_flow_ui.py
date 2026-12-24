@@ -128,6 +128,11 @@ TEXT = {
         "fold_why_vague": "broad", "fold_why_topic": "source may be off your topic",
         "reading_ft": "Reading the Limitations and Future-work sections of open-access full texts…",
         "sent_model": ", and to the connected AI model to write titles",
+        "sent_judge": ". The connected AI model also read the quoted sentences and chose their order",
+        "judge_says": "🤖 **AI reader:** {why}",
+        "judge_note": "The connected AI model chose this order after reading the quotes. Its reasons are its opinion; "
+                      "the quotes are the evidence.",
+        "judge_weak": "The AI reader found it weaker for this topic.",
         "another": "Search gaps for another topic",
         "another_go": "🔎 Find gaps",
         "check_head": "🧑‍🏫 Check a gap you already have",
@@ -237,6 +242,10 @@ TEXT = {
         "degraded": "⚠️ لم يُجب أي موقع أبحاث الآن. هذه الأبحاث من الفهرس الصغير المدمج وقد تكون خارج الموضوع؛ حاول بعد دقيقة.",
         "sent_to": "يُرسل موضوعك كاستعلام بحث إلى OpenAlex وPubMed وarXiv وCrossref وSemantic Scholar{model}؛ وتُجلب النصوص الكاملة المفتوحة من PubMed Central. لا يُرسل شيء آخر عنك.",
         "sent_model": "، وإلى نموذج الذكاء الاصطناعي المتصل لكتابة العناوين",
+        "sent_judge": ". كما قرأ نموذج الذكاء الاصطناعي المتصل الجمل المقتبسة واختار ترتيبها",
+        "judge_says": "🤖 **قارئ الذكاء الاصطناعي:** {why}",
+        "judge_note": "اختار نموذج الذكاء الاصطناعي المتصل هذا الترتيب بعد قراءة الاقتباسات. أسبابه رأيه هو؛ والاقتباسات هي الدليل.",
+        "judge_weak": "رآها قارئ الذكاء الاصطناعي أضعف لهذا الموضوع.",
         "another": "ابحث عن فجوات موضوع آخر",
         "another_go": "🔎 ابحث عن الفجوات",
         "check_head": "🧑‍🏫 تحقّق من فجوة لديك",
@@ -479,6 +488,9 @@ def gap_markdown(g: Dict[str, Any], i: int, lang: str = "en") -> str:
                      for n, sx in enumerate((g.get("sources") or [])[:3]))
     if srcs:
         lines.append(f"{_tx(lang, 'said_by')}: {srcs}")
+    reason = (g.get("judge") or {}).get("why")
+    if reason:
+        lines.append(_tx(lang, "judge_says", why=md(reason)))
     age = gap_age(g, lang)
     if age:
         lines.append(f"_{age}_")
@@ -504,6 +516,8 @@ def folded_line(g: Dict[str, Any], lang: str = "en") -> str:
         why = _tx(lang, "r_own_next").rstrip(".")
     elif _reads_as_answered(g):
         why = _tx(lang, "r_own_aim").rstrip(".")
+    elif g.get("judge"):
+        why = _tx(lang, "judge_weak").rstrip(".")
     else:
         why = _tx(lang, "fold_why_vague")
     srcs = "; ".join(_src(sx, lang, 70) for sx in (g.get("sources") or [])[:1])
@@ -580,6 +594,9 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
     if n_ft:
         summary += _tx(lang, "summary_ft", n=n_ft)
     st.caption(summary)
+    judged = any(g.get("judge") for g in gaps)
+    if judged:
+        st.caption(_tx(lang, "judge_note"))
     for shown_i, (i, g) in enumerate(main, 1):
         with st.container(border=True):
             st.markdown(gap_markdown(g, shown_i, lang))
@@ -618,7 +635,7 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
             pass
     _papers_expander(st, papers, lang)
     st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_tx(lang, "sent_model") if by_model else "")
-               + _tx(lang, "stored"))
+               + (_tx(lang, "sent_judge") + "." if judged else "") + _tx(lang, "stored"))
 
 
 def result_markdown(res: Dict[str, Any]) -> str:

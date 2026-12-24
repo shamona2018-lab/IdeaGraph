@@ -555,10 +555,11 @@ def _coverage(text: str, tw: List[str]) -> float:
     return hit / len(tw)
 
 
-def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List[Dict[str, Any]]:
+def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int,
+                  max_folded: int = EXTRA_FOLDED) -> List[Dict[str, Any]]:
     """Order author-stated gaps by usefulness (gap_rank), keep at most two
     per paper and one per saying, show up to `max_gaps`, and keep up to
-    EXTRA_FOLDED broader ones behind a fold ("fold": True). A gap is folded
+    `max_folded` broader ones behind a fold ("fold": True). A gap is folded
     when it scores under gap_rank.FOLD_BELOW or its source paper misses a
     topic word; the best gap of a topic is never folded. Gaps of other
     kinds (found by a model) keep their place in front."""
@@ -672,8 +673,26 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
             kept.insert(0, best)
     room = max(0, max_gaps - len(other))
     main = [g for g in kept if not g["fold"]][:room]
-    folded = [g for g in kept if g["fold"]][:EXTRA_FOLDED]
+    folded = [g for g in kept if g["fold"]][:max_folded]
     return other + main + folded
+
+
+def _judged(client: Any, pool: List[Dict[str, Any]], topic: str, max_gaps: int) -> Optional[List[Dict[str, Any]]]:
+    """The gaps as the connected model orders them after reading the best
+    candidates together (gap_judge), or None: keep the free order. Gaps a
+    model made up from several papers are not graded; they follow the graded
+    quotes that are worth showing."""
+    import gap_judge
+    if not gap_judge.enabled(client):
+        return None
+    ranked = rank_and_fold(pool, topic, gap_judge.CANDIDATES, gap_judge.CANDIDATES)
+    stated = [g for g in ranked if g.get("kind") == "stated"][:gap_judge.CANDIDATES]
+    grades = gap_judge.ask(client, stated, topic)
+    if grades is None:
+        return None
+    out = gap_judge.apply(stated, grades, max_gaps, EXTRA_FOLDED)
+    shown = [g for g in out if not g["fold"]] + [g for g in ranked if g.get("kind") != "stated"]
+    return shown[:max_gaps] + [g for g in out if g["fold"]]
 
 
 def _read_gaps(todo: List[Dict[str, Any]], topic: str, texts: Any, sims: Any) -> Any:
@@ -905,7 +924,8 @@ def _store_result(key: str, res: Dict[str, Any]) -> None:
 def _key_for(topic: str, client: Any, max_gaps: int, titles_per_gap: int) -> str:
     src = "model:" + _model_id(client) if client is not None and getattr(client, "is_configured", True) \
         else "template"
-    return _result_key(topic, src, max_gaps, titles_per_gap)
+    import gap_judge
+    return _result_key(topic, src, max_gaps, titles_per_gap) + gap_judge.tag(client)
 
 
 def has_cached(topic: str, client: Any = None, max_gaps: int = 5, titles_per_gap: int = 2) -> bool:
@@ -1100,7 +1120,8 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     # not for scientific literature"): only author-stated gaps are shown.
     kept = [g for g in rep.gaps if g.kind == "stated" or rep.extractor != "heuristic"]
     abstract_gaps = [g.to_dict() for g in kept] + named
-    gaps = rank_and_fold(abstract_gaps, topic, max_gaps)
+    pool = abstract_gaps
+    gaps = rank_and_fold(pool, topic, max_gaps)
     if _join_papers(gaps, papers):
         _emit(on_event, "papers", papers)
     timings["gaps"] = round(time.time() - t0, 2)
@@ -1143,13 +1164,24 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
             more_gaps += _named_gaps(named_job, 0.0, topic, papers)
         _apply_ids(abstract_gaps, ids)
         if more_gaps:
-            gaps = rank_and_fold(abstract_gaps + more_gaps, topic, max_gaps)
+            pool = abstract_gaps + more_gaps
+            gaps = rank_and_fold(pool, topic, max_gaps)
             ft_stats["shown"] = sum(1 for g in gaps if any(sx.get("fulltext") for sx in g.get("sources") or []))
             _join_papers(gaps, papers)
             _emit(on_event, "papers", papers)
         else:
             gaps = rank_and_fold(abstract_gaps, topic, max_gaps)
         timings["fulltext"] = round(time.time() - t0, 2)
+        _emit(on_event, "gaps", gaps)
+
+    # The free order is on screen; the connected model, when the deployment
+    # turned that on, now reads the best candidates and may reorder them.
+    judged = _judged(client, pool, topic, max_gaps) if gaps else None
+    if judged is not None:
+        gaps = judged
+        if _join_papers(gaps, papers):
+            _emit(on_event, "papers", papers)
+        timings["judge"] = round(time.time() - t0, 2)
         _emit(on_event, "gaps", gaps)
 
     source = "model" if client is not None and getattr(client, "is_configured", True) else "template"
@@ -1283,6 +1315,7 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     result = {"topic": asked, "searched_as": topic if topic != asked else "", "papers": slim, "gaps": gaps, "titles": titles,
               "title_source": source, "extractor": rep.extractor, "notes": notes, "timings": timings,
               "reason": reason, "degraded": degraded, "papers_found": n_found,
-              "fulltext": ft_stats, "checks_cut": checks_cut, "relevance": _relevance_mode()}
+              "fulltext": ft_stats, "checks_cut": checks_cut, "relevance": _relevance_mode(),
+              "judged": judged is not None}
     _emit(on_event, "done", result)
     return result

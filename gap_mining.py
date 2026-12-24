@@ -662,6 +662,10 @@ _STATED_RE = re.compile(
     r"to be (?:determined|established|elucidated|explored|investigated))"
     r"|(?:is|are|was|were)\s+(?:still\s+|largely\s+|currently\s+)?(?:poorly understood|not well understood|"
     r"understudied|under-?explored|largely unknown)"
+    # "It is unknown whether", "it is not known how" (Round 9: both were missed)
+    r"|(?:is|are)\s+(?:still\s+|currently\s+|also\s+|as\s+yet\s+)?(?:unknown|unclear|uncertain)"
+    r"|(?:is|are)\s+(?:still\s+)?not\s+(?:yet\s+|currently\s+|fully\s+|well\s+)?(?:known|clear|established)\s+"
+    r"(?:whether|how|if|why|what|which|to\s+what\s+extent)"
     # "lacking / limited / scarce" only when research itself is the subject:
     # "when preexisting studies were lacking" in a results sentence is a
     # finding, but "evidence on X is still limited" is a gap.
@@ -669,7 +673,7 @@ _STATED_RE = re.compile(
     r"(?:(?:on|about|regarding|of)\s+(?P<subj>[\w\- ]{1,60}?)\s+)?(?:is|are|remains?)\s+(?:still\s+|currently\s+)?"
     r"(?:lacking|scarce|limited|sparse)"
     r"|little\s+(?:is|was|has been)\s+(?:known|reported|studied|done)"
-    r"|(?:few|no|limited|scarce)\s+(?:prior\s+|previous\s+|empirical\s+)?(?:studies|research|data|evidence|work)\s+"
+    r"|(?:few|no|limited|scarce)\s+(?:prior\s+|previous\s+|empirical\s+)?(?:stud(?:y|ies)|research|data|evidence|work)\s+"
     r"(?:has|have|is|are|exist|exists|on|examin\w+|investigat\w+|address\w*|explor\w+|assess\w*)"
     r"|(?:further|more|future|additional)\s+(?:research|studies|work|investigation|trials)\s+"
     r"(?:is|are|will be)?\s*(?:needed|required|warranted|should)"
