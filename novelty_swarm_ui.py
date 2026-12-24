@@ -230,6 +230,13 @@ def _is_ar(st: Any) -> bool:
     return lang(st) == "ar"
 
 
+def preset_may_fill_topic(ss: Any, default: str) -> bool:
+    """A preset brings its topic only when the user has not typed one: the
+    box is empty, or still shows the default or an earlier preset's topic."""
+    typed = str(ss.get("_ob_topic") or "").strip() or str(ss.get("_topic_now") or "").strip()
+    return typed in ("", default, ss.get("_topic_of_preset"))
+
+
 def preset_widget_values(p: Any) -> Dict[str, Any]:
     """A saved or built-in run preset as the sidebar's widget values, each
     moved to the nearest value its widget accepts (app.py writes them to
@@ -618,6 +625,13 @@ def novelty_badge_html(cand: Dict[str, Any], lang: str = "en") -> str:
             f'{checked}{near}</div>')
 
 
+def effort_text(level: Any, lang: str = "en") -> str:
+    """"low effort", "جهد منخفض"."""
+    from i18n import STRINGS, t
+    key = f"effort_{str(level or '').strip().lower()}"
+    return t(key, lang) if key in STRINGS else f"{level} {t('effort', lang)}"
+
+
 def routes_html(routes: List[Dict[str, Any]], lang: str = "en") -> str:
     """Method routes as small cards that wrap on a phone."""
     from i18n import t
@@ -630,7 +644,7 @@ def routes_html(routes: List[Dict[str, Any]], lang: str = "en") -> str:
             f'<div style="margin-top:3px"><b>{lbl}</b> {html.escape(str(r.get(k) or ""))}</div>'
             for k, lbl in (("trade_off", t("trade_off", lang)), ("data_needed", t("needs", lang)),
                            ("main_risk", t("risk", lang)), ("first_experiment", t("first_step", lang))) if r.get(k))
-        effort = (f' <span style="color:#64748b;font-weight:400">· {html.escape(r["effort"])} {t("effort", lang)}</span>'
+        effort = (f' <span style="color:#64748b;font-weight:400">· {html.escape(effort_text(r["effort"], lang))}</span>'
                   if r.get("effort") else "")
         cells.append(
             '<div style="flex:1 1 220px;min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;'
@@ -638,7 +652,7 @@ def routes_html(routes: List[Dict[str, Any]], lang: str = "en") -> str:
             f'<div style="font-weight:800">{n_}. {html.escape(str(r.get("name") or ""))}{effort}</div>'
             f'<div style="margin-top:2px">{html.escape(str(r.get("approach") or ""))}</div>{rows}</div>')
     return (f'<div style="font-weight:800;font-size:14px;margin:6px 0 4px 0">{t("ways", lang)}</div>'
-            '<div style="display:flex;flex-wrap:wrap;gap:8px">' + "".join(cells) + "</div>")
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">' + "".join(cells) + "</div>")
 
 
 def _share_row(st: Any, d: Dict[str, Any], c: Dict[str, Any], key: str) -> None:
@@ -798,6 +812,49 @@ def _render_intro(st: Any) -> None:
         '</div>',
         unsafe_allow_html=True,
     )
+
+
+_SWARM_MARK = re.compile(r"^\[swarm( demo)?[^\]]*\]\s*")
+
+
+def is_swarm_run(run: Any) -> bool:
+    """True for a run opened or saved from the swarm (the run, or its row in the list)."""
+    return isinstance(run, dict) and (run.get("mode") == "novelty_swarm"
+                                      or bool(_SWARM_MARK.match(str(run.get("topic") or ""))))
+
+
+def plain_run(run: Dict[str, Any]) -> bool:
+    """Show a swarm run under its own topic: the "[swarm demo]" mark moves to
+    run["demo"]. Returns is_swarm_run. Changes `run` itself, only once."""
+    if not is_swarm_run(run):
+        return False
+    m = _SWARM_MARK.match(str(run.get("topic") or ""))
+    if m:
+        run["demo"] = bool(m.group(1))
+        run["topic"] = str(run["topic"])[m.end():]
+        run["mode"] = "novelty_swarm"
+    return True
+
+
+def saved_name(run: Dict[str, Any]) -> str:
+    """The name in the list of saved runs, with the mark that tells swarm runs apart."""
+    topic = str(run.get("topic") or "Untitled")
+    if not is_swarm_run(run) or _SWARM_MARK.match(topic):
+        return topic
+    return f"[swarm{' demo' if run.get('demo') else ''}] {topic}"
+
+
+_RESULT_SEED = "_swarm_result_seed"
+
+
+def result_is_for(ss: Any, topic: str) -> bool:
+    """False when the ideas in memory were made while the page was on another topic."""
+    d = ss.get("_swarm_result")
+    if not d:
+        return False
+    norm = lambda s: re.sub(r"\s+", " ", _SWARM_MARK.sub("", str(s or ""))).strip().lower()   # noqa: E731
+    seed = ss.get(_RESULT_SEED)
+    return seed is None or norm(seed) == norm(topic) or norm(d.get("topic")) == norm(topic)
 
 
 def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
@@ -1093,6 +1150,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                 d_out["demo"] = bool(demo)
                 record_lineage_run(result, d_out, uid_run)
                 st.session_state["_swarm_result"] = d_out
+                st.session_state[_RESULT_SEED] = seed
                 produced = bool(result.candidates)
                 if result.error and not result.candidates:
                     if not demo:
@@ -1122,7 +1180,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                     release_plan_run(st.session_state.get("user_id"), produced)
 
     d = st.session_state.get("_swarm_result")
-    if not d:
+    if not d or (simple and not result_is_for(st.session_state, seed)):
         return
     _render_result(st, d, ideas, allow_add=allow_add)
 
@@ -1423,7 +1481,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                 payload = {
                     "topic": f"[swarm{' demo' if is_demo_result(d) else ''}] {d.get('topic','')}",
                     "ideas": [c.get("idea") for c in cands],
-                    "coverage": 0.0, "mode": "novelty_swarm",
+                    "coverage": 0.0, "mode": "novelty_swarm", "demo": bool(is_demo_result(d)),
                     "swarm": {k: d.get(k) for k in ("skill_stats", "llm_calls", "elapsed_s", "judge_mode", "config")},
                     "stats": {"elapsed_seconds": d.get("elapsed_s", 0), "estimated_cost_usd": 0},
                 }
@@ -1434,7 +1492,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                     db_cache.invalidate_user_results()
                 except Exception:
                     pass
-                st.success(f"Saved as run #{rid}. Find it under My results in the sidebar.")
+                st.success(_tl(st, "saved_run", rid=rid))
         except Exception as e:  # noqa: BLE001
             from run_guard import show_error
             show_error(st, "Save failed", e)

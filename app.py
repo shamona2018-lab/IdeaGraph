@@ -1807,42 +1807,38 @@ with st.sidebar:
         _ui_lang, _ui_mode = "en", "guided"
 
     # ── Runtime control (pause-on-budget / pause-on-network) ─────────────
-    with st.expander("⏯️ Runtime control", expanded=False):
+    with st.expander(_i18n.t("rc_title", _ui_lang), expanded=False):
         st.session_state["_runtime_control_enabled"] = st.checkbox(
-            "Enable interactive pause/stop",
+            _i18n.t("rc_on", _ui_lang),
             value=st.session_state.get("_runtime_control_enabled", True),
-            help="When on, the pipeline pauses if budget approaches its "
-                 "limit or the network seems down — and asks whether to "
-                 "continue (with optional top-up) or stop early.",
+            help=_i18n.t("rc_on_help", _ui_lang),
             key="_rc_toggle",
         )
         st.session_state["_runtime_budget_pause_threshold"] = st.slider(
-            "Budget pause threshold",
+            _i18n.t("rc_budget", _ui_lang),
             min_value=0.50, max_value=0.99,
             value=float(st.session_state.get(
                 "_runtime_budget_pause_threshold", 0.85)),
             step=0.05,
-            help="Pause when this fraction of the budget is consumed.",
+            help=_i18n.t("rc_budget_help", _ui_lang),
             key="_rc_budget_thresh",
         )
         st.session_state["_runtime_max_network_failures"] = st.slider(
-            "Pause after N consecutive LLM failures",
+            _i18n.t("rc_net", _ui_lang),
             min_value=2, max_value=10,
             value=int(st.session_state.get(
                 "_runtime_max_network_failures", 4)),
             step=1,
-            help="If this many LLM calls fail in a row, pause and ask "
-                 "the user whether to retry or stop.",
+            help=_i18n.t("rc_net_help", _ui_lang),
             key="_rc_net_thresh",
         )
         st.session_state["_runtime_decision_timeout_s"] = st.slider(
-            "Decision timeout (s)",
+            _i18n.t("rc_wait", _ui_lang),
             min_value=60, max_value=1800,
             value=int(st.session_state.get(
                 "_runtime_decision_timeout_s", 600)),
             step=30,
-            help="How long the pipeline waits for your decision before "
-                 "defaulting to STOP (saves the partial archive).",
+            help=_i18n.t("rc_wait_help", _ui_lang),
             key="_rc_timeout",
         )
 
@@ -1954,9 +1950,9 @@ with st.sidebar:
                 st.markdown(
                     f'<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;'
                     f'padding:10px 14px;margin:6px 0">'
-                    f'<div style="font-size:12px;font-weight:700;color:#166534">🎁 Invite Friends</div>'
+                    f'<div style="font-size:12px;font-weight:700;color:#166534">{_i18n.t("invite", _ui_lang)}</div>'
                     f'<div style="font-size:10px;color:#15803d;margin:3px 0">'
-                    f'You both get XP! {_ref["referrals"]} referred so far.</div>'
+                    f'{_i18n.t("invite_sub", _ui_lang, k=_ref["referrals"])}</div>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )
@@ -2090,6 +2086,7 @@ with st.sidebar:
     st.divider()
 
     # ── Saved Presets (one-click re-run) ────────────────────────────────────
+    _DEFAULT_TOPIC = "large language model reasoning and planning"
     try:
         from speed_optimizer import (
             BUILTIN_PRESETS, get_user_presets, save_preset, delete_preset, Preset,
@@ -2117,14 +2114,22 @@ with st.sidebar:
         else:
             _selected = next((p for p in _all_presets if p.name == _preset_choice), None)
             if _selected and st.session_state.get("_applied_preset") != _preset_choice:
-                st.session_state["_preset_topic"] = _selected.topic
+                _fill_topic = _nsui_view.preset_may_fill_topic(st.session_state, _DEFAULT_TOPIC)
+                if _fill_topic:
+                    st.session_state["_preset_topic"] = _selected.topic
+                    st.session_state["_topic_of_preset"] = _selected.topic
+                    if "_ob_topic" in st.session_state:                  # the main page's box is on screen
+                        st.session_state["_ob_topic"] = _selected.topic
+                    if st.session_state.get("_onboard_example"):
+                        st.session_state["_onboard_example"] = _selected.topic
                 # The widgets below read these keys and are not drawn yet.
                 _preset_vals = _nsui_view.preset_widget_values(_selected)
                 for _pk, _pv in _preset_vals.items():
                     st.session_state[_pk] = _pv
                 st.session_state["_applied_preset"] = _preset_choice
-                st.toast(f"Applied: {_preset_choice} · ${_preset_vals['run_budget']:.2f}, "
-                         f"{_preset_vals['run_iterations']} iterations. Your AI model stays as it is.", icon="⭐")
+                st.toast(_i18n.t("preset_applied", _ui_lang, name=_preset_choice, usd=f"{_preset_vals['run_budget']:.2f}",
+                                 k=_preset_vals['run_iterations'])
+                         + ("" if _fill_topic else _i18n.t("preset_topic_kept", _ui_lang)), icon="⭐")
     except Exception:
         pass
 
@@ -2141,7 +2146,7 @@ with st.sidebar:
     _picked_topic = st.session_state.pop("_preset_topic", None)
     if _picked_topic:
         st.session_state["_topic_seed"] = _picked_topic
-    _default_topic = st.session_state.get("_topic_seed") or "large language model reasoning and planning"
+    _default_topic = st.session_state.get("_topic_seed") or _DEFAULT_TOPIC
     # Note: st.text_area doesn't accept `autocomplete` (only st.text_input
     # does). Browsers rarely flag textareas for autocomplete anyway, so we
     # leave it off here.
@@ -2164,6 +2169,7 @@ with st.sidebar:
             height=100,
             help="Describe the research area you want to explore.",
         )
+    st.session_state["_topic_now"] = topic_input      # what a preset must not replace
     budget_slider = st.slider(
         "API budget (USD)",
         min_value=0.1,
@@ -2487,24 +2493,25 @@ with st.sidebar:
             _plan = _info["_plan"]
             _used = int(_info.get("runs_this_month") or 0)
             _limit = _billing_mod.effective_run_limit(uid_sub, _plan.tier)
-            st.markdown(f"**{_plan.label} Plan** · `${_plan.price_usd_monthly:.0f}/mo`")
+            st.markdown(_i18n.t("plan_line", _ui_lang, plan=" ".join(_i18n.tr(_w, _ui_lang) for _w in _plan.label.split(" ")),
+                                price=f"{_plan.price_usd_monthly:.0f}"))
             if _limit < 0:
-                st.caption(f"{_used} runs this month · unlimited")
+                st.caption(_i18n.t("runs_month", _ui_lang, used=_used))
             else:
                 st.progress(min(_used / max(_limit, 1), 1.0))
-                st.caption(f"{_used}/{_limit} runs this month")
-            with st.expander("💳 Plan & billing", expanded=False):
+                st.caption(_i18n.t("runs_month_of", _ui_lang, used=_used, limit=_limit))
+            with st.expander(_i18n.t("plan_billing", _ui_lang), expanded=False):
                 _billing_mod.render_plan_card(st, uid_sub)
     except Exception:
         pass
 
     # ── Saved results list ────────────────────────────────────────────────
-    auth_ui.show_saved_results_sidebar()
+    _saved_list = auth_ui.show_saved_results_sidebar()
 
     # ── Smart Recommender ─────────────────────────────────────────────────
     st.divider()
-    with st.expander("Smart Topic Recommender"):
-        if st.button("Analyze Portfolio Gaps", key="recommend_btn"):
+    with st.expander(_i18n.t("rec_title", _ui_lang)):
+        if st.button(_i18n.t("rec_go", _ui_lang), key="recommend_btn"):
             uid_rec = st.session_state.get("user_id")
             if uid_rec:
                 with st.spinner("Analyzing..."):
@@ -2574,6 +2581,8 @@ try:
         st.session_state["_onboard_example"] = _pending_topic
         _ob_action = "swarm" if _provider_ok else "demo"
     if _ob_action and _home_idle:
+        import page_jump
+        page_jump.ask(st.session_state)
         # Open the swarm at the top of the page (the card steps aside).
         st.session_state["_home_swarm_open"] = True
         st.session_state["_home_swarm_autorun"] = _ob_action == "demo"
@@ -2598,16 +2607,21 @@ try:
             from run_guard import error_boundary as _error_boundary
             # The core job first: gaps named by real papers, and titles that
             # fill them (gap_flow_ui). The idea swarm follows below.
-            if (topic_input or "").strip():
+            _home_topic = (topic_input or "").strip()
+            if _home_topic:
                 with _error_boundary(st, "the gap finder"):
                     import gap_flow_ui as _gfui
                     from i18n import lang as _gf_lang
-                    _gfui.render_gap_finder(st, (topic_input or "").strip(), lang=_gf_lang(st))
-                    _gfui.render_gap_check(st, lang=_gf_lang(st), field=(topic_input or "").strip())
+                    _gap_res = _gfui.render_gap_finder(st, _home_topic, lang=_gf_lang(st))
+                    auth_ui.refresh_saved_results(_saved_list)       # it may have just been saved
+                    # A second topic typed under the gaps is the topic of all that follows.
+                    _home_topic = _gfui.shown_topic(st.session_state, _home_topic, _gap_res)
+                    _gfui.render_gap_check(st, lang=_gf_lang(st), field=_home_topic)
+                    _home_topic = _gfui.ideas_topic(st.session_state, _home_topic)
                 st.markdown(_i18n.t("more_ideas", _ui_lang))
             with _error_boundary(st, "the quick brainstorm"):
                 _nsui.render_swarm_mode(
-                    st, {"topic": (topic_input or "").strip()}, _home_ideas,
+                    st, {"topic": _home_topic}, _home_ideas,
                     autorun_demo=bool(st.session_state.pop("_home_swarm_autorun", False)),
                     allow_add=False,
                     autorun=bool(st.session_state.pop("_home_swarm_autorun_real", False)),
@@ -2617,6 +2631,12 @@ try:
             # chat, export). Demo ideas are not auto-saved to the history.
             _hs_res = st.session_state.get("_swarm_result") or {}
             _hs_cands = _hs_res.get("candidates") or []
+            auth_ui.refresh_saved_results(_saved_list)
+            if _hs_cands and not _nsui.result_is_for(st.session_state, _home_topic):
+                import html as _hs_html
+                st.markdown(f'<div style="color:#475569;font-size:14px">'
+                            f'{_i18n.t("other_ideas", _ui_lang, topic=_hs_html.escape(str(_hs_res.get("topic", ""))))}'
+                            '</div>', unsafe_allow_html=True)
             if _hs_cands and st.button(
                 _i18n.t("open_ws", _ui_lang, n=len(_hs_cands)),
                 key="_home_swarm_to_ws", use_container_width=True,
@@ -2624,7 +2644,7 @@ try:
             ):
                 _hs_demo = bool(_hs_res.get("demo"))
                 st.session_state.results = {
-                    "topic": f"[swarm{' demo' if _hs_demo else ''}] {_hs_res.get('topic', '')}",
+                    "topic": _hs_res.get("topic", ""), "demo": _hs_demo,
                     "ideas": [dict(c.get("idea") or {}) for c in _hs_cands],
                     "coverage": 0.0, "mode": "novelty_swarm",
                     "stats": {"elapsed_seconds": _hs_res.get("elapsed_s", 0), "estimated_cost_usd": 0},
@@ -2635,6 +2655,8 @@ try:
                 st.session_state.result_saved = _hs_demo
                 st.session_state.progress_log = ["Opened from the Novelty Swarm."]
                 st.session_state["_home_swarm_open"] = False
+                import page_jump
+                page_jump.ask(st.session_state)
                 st.rerun()
 except Exception as _ob_err:  # guidance must never take the page down
     st.caption(f"(Getting-started guide unavailable: {type(_ob_err).__name__})")
@@ -2679,8 +2701,9 @@ if not any("Stage" in m for m in log):
     stage7_done = any("Pipeline complete" in m or "Coverage target" in m for m in log)
 
 # The four grey "waiting" badges mean nothing on the idle home screen, so
-# they only show once a run is under way or finished.
-if not _home_idle:
+# they only show once a run is under way or finished. A run of the idea agents
+# has no such stages.
+if not _home_idle and not (st.session_state.results or {}).get("mode") == "novelty_swarm":
     row1 = st.columns(4)
     with row1[0]:
         st.markdown(_phase_badge("Ideation", st.session_state.running and not stage1_done, stage1_done), unsafe_allow_html=True)
@@ -2910,6 +2933,10 @@ if st.session_state.error:
 # ── Results ───────────────────────────────────────────────────────────────────
 if results_ready:
     results: Dict[str, Any] = st.session_state.results
+    import page_jump
+    page_jump.land(st)
+    import novelty_swarm_ui as _nsui_ws
+    is_swarm = _nsui_ws.plain_run(results)       # ideas only: no coverage, archive or cost to show
 
     # Also drain any remaining messages
     _drain_queue()
@@ -2949,6 +2976,10 @@ if results_ready:
         _banner_bg = "#fef2f2"; _banner_border = "#fecaca"; _banner_icon = "❌"; _banner_text = "No ideas generated"
     elif decision in ("strong_accept", "accept"):
         _banner_bg = "#f0fdf4"; _banner_border = "#bbf7d0"; _banner_icon = "🎉"; _banner_text = "Paper Accepted!"
+    elif is_swarm:
+        _banner_bg = "#f0f9ff"; _banner_border = "#bae6fd"; _banner_icon = "💡"
+        _banner_text = _i18n.t("ws_swarm_demo" if results.get("demo") else "ws_swarm", _ui_lang,
+                               n=len(ideas), k=len(ideas))
     elif coverage >= 0.4:
         _banner_bg = "#f0f9ff"; _banner_border = "#bae6fd"; _banner_icon = "✅"; _banner_text = "Pipeline Complete"
     else:
@@ -2967,7 +2998,7 @@ if results_ready:
         f'word-break:break-word">{_safe_topic}</div>'
         f'</div>'
         f'<div style="color:#64748b;font-size:12px;white-space:nowrap">'
-        f'{elapsed_s:.0f}s | ${cost:.3f}'
+        f'{elapsed_s:.0f}s' + (f' | ${cost:.3f}' if cost or not is_swarm else "") +
         f'</div>'
         f'</div>'
         f'</div>',
@@ -2986,12 +3017,13 @@ if results_ready:
         )
 
     # Key metrics row
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Coverage", f"{coverage:.1%}")
-    m2.metric("Ideas", len(ideas))
-    m3.metric("DAG Papers", dag_summary.get("node_count", 0))
-    m4.metric("Avg Quality", f"{q_mean:.2f}" if q_mean else "—")
-    m5.metric("Cost", f"${cost:.3f}" if cost else "—")
+    if not is_swarm:                             # the banner above already counts a swarm run's ideas
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Coverage", f"{coverage:.1%}")
+        m2.metric("Ideas", len(ideas))
+        m3.metric("DAG Papers", dag_summary.get("node_count", 0))
+        m4.metric("Avg Quality", f"{q_mean:.2f}" if q_mean else "—")
+        m5.metric("Cost", f"${cost:.3f}" if cost else "—")
 
     # ── Top Ideas Preview (visible immediately after pipeline finishes) ────
     # Surfaces full titles + key metrics for the top ideas without requiring
@@ -3067,7 +3099,11 @@ if results_ready:
         tab_names = ["Analytics", "Archive", "Ideas", "💬 Chat", "Regenerate", "Novelty Lab", "Simulate", "Exec Loop", "Reviewer Lens", "Provenance", "Compare", "Mashup", "Trends", "Collab", "Debate", "Papers", "History", "Recommend", "Cross-Domain", "DAG", "Proposal", "Evolution", "Community", "Log"]
 
     # Only the open tab is drawn: see open_tabs.py.
-    tabs = make_tabs(tab_names, key="_result_tabs", data=results, size=len(ideas))
+    # A swarm run has ideas and no analytics, so Ideas stands first. Its own key:
+    # the tab bar would otherwise reopen the tab chosen for another kind of run.
+    _drawn = ["Ideas"] + [n for n in tab_names if n != "Ideas"] if is_swarm else tab_names
+    tabs = make_tabs(_drawn, key="_result_tabs_swarm" if is_swarm else "_result_tabs", data=results, size=len(ideas))
+    tabs = [tabs[_drawn.index(n)] for n in tab_names]
     tab_offset = 1 if is_v2 else 0
 
     if is_v2:
@@ -11824,13 +11860,14 @@ if results_ready:
             try:
                 db.save_result(
                     user_id=uid_autosave,
-                    topic=results.get("topic", "Untitled"),
+                    topic=_nsui_ws.saved_name(results),
                     coverage=results.get("coverage", 0.0),
                     ideas_count=len(ideas),
                     results_dict=results,
                 )
                 results["_auto_saved"] = True
                 db_cache.invalidate_user_results()
+                auth_ui.refresh_saved_results(_saved_list)
             except Exception:
                 results["_save_failed"] = True
             if _retry != bool(results.get("_save_failed")):
@@ -11865,7 +11902,7 @@ if results_ready:
         if st.session_state.get("result_saved"):
             st.success("Saved!")
         else:
-            if st.button("Save to My Results", type="primary", use_container_width=True):
+            if st.button("Save to My results", type="primary", use_container_width=True):
                 # The rerun tries again through the auto-save above.
                 if st.session_state.get("user_id"):
                     st.rerun()
@@ -12153,10 +12190,9 @@ elif not st.session_state.running and not st.session_state.done:
             f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
             f'border:1px solid #bae6fd;border-radius:14px;padding:24px 22px;margin-bottom:16px">'
             f'<div style="font-size:24px;font-weight:700;color:#0c4a6e;margin-bottom:6px">'
-            f'👋 Welcome back, {_html_hub.escape(str(_username))}</div>'
+            f'{_i18n.t("welcome", _ui_lang, name=_html_hub.escape(str(_username)))}</div>'
             f'<div style="font-size:14px;color:#0369a1;line-height:1.5">'
-            f'Enter a research topic in the sidebar and click '
-            f'<b>Run Automated Scientist</b> to generate ideas.</div>'
+            f'{_i18n.t("welcome_sub", _ui_lang)}</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -12244,14 +12280,14 @@ elif not st.session_state.running and not st.session_state.done:
     st.divider()
 
     # ── Home tabs: Daily Pick, Achievements, Feed, How it Works ───────────
-    hub_tabs = make_tabs(["🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works"], key="_hub_tabs")
+    hub_tabs = make_tabs([_i18n.tr(_n, _ui_lang) for _n in ("🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works")], key="_hub_tabs")
 
     # ── Daily Pick Tab ────────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[0]):
         st.markdown(
             '<div style="margin-bottom:12px">'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">🌟 Your Daily Research Idea</span>'
-            '<span style="font-size:12px;color:#64748b;margin-left:8px">Refreshed every 24 hours</span>'
+            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">' + _i18n.tr("🌟 Your Daily Research Idea", _ui_lang) + '</span>'
+            '<span style="font-size:12px;color:#64748b;margin-inline-start:8px">' + _i18n.tr("Refreshed every 24 hours", _ui_lang) + '</span>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -12302,7 +12338,7 @@ elif not st.session_state.running and not st.session_state.done:
                     if st.button("🔄 Generate Similar", key="daily_similar", use_container_width=True):
                         st.info("Tip: Use the sidebar to run a new pipeline with a related topic!")
             else:
-                st.info("Run your first pipeline to unlock personalized daily picks!")
+                st.info(_i18n.tr("Run your first pipeline to unlock personalized daily picks!", _ui_lang))
         else:
             st.info("Log in to see your daily pick.")
 

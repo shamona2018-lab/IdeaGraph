@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
-from typing import Any
+from typing import Any, Optional
 import os
 from pathlib import Path
 
@@ -428,155 +428,196 @@ RESULTS_PAGE = 10      # saved runs listed at first
 SHOW_MORE_STEP = 20    # added by each "Show more"
 
 
-def show_saved_results_sidebar() -> None:
-    """Render 'My Results' section in sidebar with modern cards + search."""
-    user_id = st.session_state.get("user_id")
-    if not user_id:
-        return
-
-    st.divider()
-
-    total_count = len(db.get_user_results(user_id))
-
-    # Section header with count badge
-    st.markdown(
+def _results_head(slot, count: int, L: str) -> None:
+    """Section header with count badge."""
+    slot.markdown(
         f'<div style="display:flex;justify-content:space-between;align-items:center;'
         f'margin-bottom:8px">'
         f'<span style="font-size:12px;font-weight:700;color:#0369a1;'
-        f'text-transform:uppercase;letter-spacing:0.08em">📚 My Results</span>'
+        f'text-transform:uppercase;letter-spacing:0.08em">📚 {_t("my_results", L)}</span>'
         f'<span style="background:#0ea5e9;color:white;font-size:10px;font-weight:700;'
-        f'padding:2px 8px;border-radius:10px">{total_count}</span>'
+        f'padding:2px 8px;border-radius:10px">{count}</span>'
         f'</div>',
         unsafe_allow_html=True,
     )
 
+
+def show_saved_results_sidebar() -> Optional[dict]:
+    """Render 'My results' section in sidebar with modern cards + search.
+    Returns the places refresh_saved_results() fills when a run is saved
+    later in the same page run."""
+    user_id = st.session_state.get("user_id")
+    if not user_id:
+        return None
+    L = _lang(st)
+
+    st.divider()
+
+    all_rows = db.get_user_results(user_id)
+    total_count = len(all_rows)
+    places = {"head": st.empty(), "seen": {r["id"] for r in all_rows}, "filtered": False}
+    _results_head(places["head"], total_count, L)
+
     if total_count == 0:
-        st.markdown(
+        places["none"], places["new"] = st.empty(), st.container()
+        places["none"].markdown(
             '<div style="background:rgba(255,255,255,0.6);border:1px dashed #bae6fd;'
             'border-radius:8px;padding:14px 12px;text-align:center;color:#64748b;'
-            'font-size:12px">'
-            '✨ No saved results yet.<br>Run a pipeline to get started!'
-            '</div>',
+            f'font-size:12px">{_t("no_results", L)}</div>',
             unsafe_allow_html=True,
         )
-        return
+        return places
 
     # ── Search box ───────────────────────────────────────────────────────
     # Searches topic + idea content (titles/motivations/methods). Multiple
     # whitespace-separated terms are AND-ed. Empty input = show everything.
     search_q = st.text_input(
-        "🔍 Search",
+        _t("res_search", L),
         value=st.session_state.get("_results_search_q", ""),
         key="_results_search_q",
-        placeholder="e.g. attention, transformer privacy",
+        placeholder=_t("res_search_ph", L),
         label_visibility="collapsed",
-        help="Searches topic + every idea's text. Multiple words = all must match.",
+        help=_t("res_search_help", L),
     )
+    places["new"] = st.container()
 
     if search_q.strip():
+        places["filtered"] = True
         results_list = db.search_user_results(user_id, search_q.strip())
         if results_list:
-            st.caption(
-                f"🎯 {len(results_list)} of {total_count} match "
-                f"`{search_q.strip()}`"
-            )
+            st.caption(_t("res_match", L, k=len(results_list), total=total_count, q=search_q.strip()))
         else:
             st.markdown(
                 '<div style="background:#fef2f2;border:1px dashed #fecaca;'
                 'border-radius:8px;padding:10px 12px;text-align:center;color:#7f1d1d;'
-                'font-size:12px">'
-                f"No results match <code>{search_q.strip()}</code>."
-                '</div>',
+                f'font-size:12px">{_t("res_none", L, q=html.escape(search_q.strip()))}</div>',
                 unsafe_allow_html=True,
             )
-            return
+            return places
     else:
-        results_list = db.get_user_results(user_id)
+        results_list = all_rows
 
     # Newest first, a few at a time: every card costs time on every click.
     show_n = int(st.session_state.get("_results_show_n", RESULTS_PAGE))
     for r in results_list[:show_n]:
-        rid = r["id"]
-        topic = r["topic"][:55]
-        coverage = r["coverage"]
-        ideas_count = r["ideas_count"]
-        created = r["created_at"][:10]  # date only
-        # A saved gap search has no ideas or coverage: "0 ideas" would read as a failed run.
-        is_gaps = gap_flow.is_gap_run(r)
-        chips = (
-            f'<span style="background:#fef9c3;color:#854d0e;padding:1px 6px;'
-            f'border-radius:4px;font-weight:600">🔎 gap search</span>'
-        ) if is_gaps else (
-            f'<span style="background:#f0f9ff;color:#0369a1;padding:1px 6px;'
-            f'border-radius:4px;font-weight:600">{coverage:.0%} cov</span>'
-            f'<span style="background:#f0fdf4;color:#166534;padding:1px 6px;'
-            f'border-radius:4px;font-weight:600">{ideas_count} ideas</span>'
-        )
-        if is_gaps:
-            topic = html.escape(r["topic"][len(gap_flow.SAVED_PREFIX):][:55])
-
-        # Quality color based on coverage
-        _q_color = "#10b981" if coverage >= 0.5 else "#f59e0b" if coverage >= 0.25 else "#94a3b8"
-
-        # Modern card
-        st.markdown(
-            f'<div style="background:white;border:1px solid #e0f2fe;border-left:3px solid {_q_color};'
-            f'border-radius:8px;padding:10px 12px;margin-bottom:6px;'
-            f'box-shadow:0 1px 2px rgba(14,165,233,0.05)">'
-            f'<div style="font-size:12px;font-weight:600;color:#0c4a6e;'
-            f'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px">'
-            f'{topic}</div>'
-            f'<div style="display:flex;gap:6px;align-items:center;font-size:10px">'
-            f'{chips}'
-            f'<span style="color:#94a3b8;margin-left:auto">{created}</span>'
-            f'</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-
-        # Action buttons in a clean row
-        col_load, col_del = st.columns([4, 1])
-        with col_load:
-            if st.button("📂 Load", key=f"load_{rid}", use_container_width=True):
-                loaded = db.load_result(rid, user_id)
-                if loaded and gap_flow.is_gap_run(loaded):
-                    # A gap search reopens in the gap panel on the home screen.
-                    import gap_flow_ui
-                    _gap_topic = gap_flow_ui.open_saved(st.session_state, loaded)
-                    st.session_state["_preset_topic"] = _gap_topic
-                    st.session_state["_onboard_example"] = _gap_topic
-                    st.session_state["_home_swarm_open"] = True
-                    st.session_state.results = None
-                    st.session_state.done = False
-                    st.session_state.running = False
-                    st.session_state.error = None
-                    st.session_state.progress_log = []
-                    st.rerun()
-                elif loaded:
-                    # Stamp the result id so the Chat tab can key per-result
-                    # transcript history off it.
-                    try:
-                        loaded["_result_id"] = rid
-                    except Exception:
-                        pass
-                    st.session_state.results = loaded
-                    st.session_state.done = True
-                    st.session_state.running = False
-                    st.session_state.error = None
-                    # Already in the DB: the results view must not auto-save
-                    # it again (that duplicated the run on every Load).
-                    st.session_state.result_saved = True
-                    st.session_state.progress_log = ["Loaded from saved results."]
-                    st.rerun()
-                else:
-                    st.error("Failed to load result.")
-        with col_del:
-            if st.button("🗑️", key=f"del_{rid}", help="Delete this result", use_container_width=True):
-                db.delete_result(rid, user_id)
-                st.rerun()
+        _result_card(r, user_id, L)
 
     if len(results_list) > show_n:
-        if st.button(f"Show more ({len(results_list) - show_n} left)",
+        if st.button(_t("show_more", L, k=len(results_list) - show_n),
                      key="_results_show_more", use_container_width=True):
             st.session_state["_results_show_n"] = show_n + SHOW_MORE_STEP
+            st.rerun()
+    return places
+
+
+def refresh_saved_results(places: Optional[dict]) -> None:
+    """Show runs saved after the sidebar was drawn: the new count, and their
+    cards on top. The next page run draws them in the list as usual."""
+    user_id = st.session_state.get("user_id")
+    if not places or not user_id:
+        return
+    rows = db.get_user_results(user_id)
+    fresh = [r for r in rows if r["id"] not in places["seen"]]
+    if not fresh:
+        return
+    L = _lang(st)
+    _results_head(places["head"], len(rows), L)
+    if "none" in places:
+        places["none"].empty()
+    places["seen"].update(r["id"] for r in fresh)
+    if not places["filtered"]:
+        with places["new"]:
+            for r in fresh:
+                _result_card(r, user_id, L)
+
+
+def _result_card(r: dict, user_id: int, L: str) -> None:
+    """One saved run: what it is, Load and Delete."""
+    rid = r["id"]
+    topic = html.escape(r["topic"][:55])
+    coverage = r["coverage"]
+    ideas_count = r["ideas_count"]
+    created = r["created_at"][:10]  # date only
+    # A saved gap search has no ideas or coverage: "0 ideas" would read as a failed run.
+    is_gaps = gap_flow.is_gap_run(r)
+    chips = (
+        f'<span style="background:#fef9c3;color:#854d0e;padding:1px 6px;'
+        f'border-radius:4px;font-weight:600">🔎 {_t("gap_chip", L)}</span>'
+    ) if is_gaps else (
+        f'<span style="background:#f0f9ff;color:#0369a1;padding:1px 6px;'
+        f'border-radius:4px;font-weight:600">{_t("cov_chip", L, pct=f"{coverage:.0%}")}</span>'
+        f'<span style="background:#f0fdf4;color:#166534;padding:1px 6px;'
+        f'border-radius:4px;font-weight:600">{_t("ideas_chip", L, n=ideas_count, k=ideas_count)}</span>'
+    )
+    import novelty_swarm_ui
+    run = dict(r)
+    if not is_gaps and novelty_swarm_ui.plain_run(run):
+        # A run of the idea agents has no coverage either.
+        topic = html.escape(run["topic"][:55])
+        chips = chips[chips.index("</span>") + 7:] + (
+            f'<span style="background:#fef9c3;color:#854d0e;padding:1px 6px;'
+            f'border-radius:4px;font-weight:600">{_t("demo_chip", L)}</span>' if run.get("demo") else "")
+    if is_gaps:
+        topic = html.escape(r["topic"][len(gap_flow.SAVED_PREFIX):][:55])
+
+    # Quality color based on coverage
+    _q_color = "#10b981" if coverage >= 0.5 else "#f59e0b" if coverage >= 0.25 else "#94a3b8"
+
+    # Modern card
+    st.markdown(
+        f'<div style="background:white;border:1px solid #e0f2fe;border-left:3px solid {_q_color};'
+        f'border-radius:8px;padding:10px 12px;margin-bottom:6px;'
+        f'box-shadow:0 1px 2px rgba(14,165,233,0.05)">'
+        f'<div style="font-size:12px;font-weight:600;color:#0c4a6e;'
+        f'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px">'
+        f'{topic}</div>'
+        f'<div style="display:flex;gap:6px;align-items:center;font-size:10px">'
+        f'{chips}'
+        f'<span style="color:#94a3b8;margin-inline-start:auto">{created}</span>'
+        f'</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    # Action buttons in a clean row
+    col_load, col_del = st.columns([4, 1])
+    with col_load:
+        if st.button(_t("load", L), key=f"load_{rid}", use_container_width=True):
+            loaded = db.load_result(rid, user_id)
+            if loaded and gap_flow.is_gap_run(loaded):
+                # A gap search reopens in the gap panel on the home screen.
+                import gap_flow_ui
+                _gap_topic = gap_flow_ui.open_saved(st.session_state, loaded)
+                st.session_state["_preset_topic"] = _gap_topic
+                st.session_state["_onboard_example"] = _gap_topic
+                st.session_state["_home_swarm_open"] = True
+                st.session_state.results = None
+                st.session_state.done = False
+                st.session_state.running = False
+                st.session_state.error = None
+                st.session_state.progress_log = []
+                st.rerun()
+            elif loaded:
+                # Stamp the result id so the Chat tab can key per-result
+                # transcript history off it.
+                try:
+                    loaded["_result_id"] = rid
+                except Exception:
+                    pass
+                st.session_state.results = loaded
+                st.session_state.done = True
+                st.session_state.running = False
+                st.session_state.error = None
+                # Already in the DB: the results view must not auto-save
+                # it again (that duplicated the run on every Load).
+                st.session_state.result_saved = True
+                st.session_state.progress_log = ["Loaded from saved results."]
+                import page_jump
+                page_jump.ask(st.session_state, close_sidebar=True)
+                st.rerun()
+            else:
+                st.error(_t("load_failed", L))
+    with col_del:
+        if st.button("🗑️", key=f"del_{rid}", help=_t("delete_help", L), use_container_width=True):
+            db.delete_result(rid, user_id)
             st.rerun()

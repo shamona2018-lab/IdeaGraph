@@ -132,6 +132,10 @@ TEXT = {
         "fold_why_vague": "broad", "fold_why_topic": "source may be off your topic",
         "reading_ft": "Reading the Limitations and Future-work sections of open-access full texts…",
         "sent_model": ", and to the connected AI model to write titles",
+        "phrase_sent": "Your topic was sent to the connected AI model to put it into English, and it gave no usable "
+                       "answer.",
+        "sent_phrase": ", and to the connected AI model to put it into English",
+        "sent_both": ", and to the connected AI model to put it into English and to write titles",
         "sent_judge": ". The connected AI model also read the quoted sentences and chose their order",
         "judge_says": "🤖 **AI reader:** {why}",
         "judge_note": "The connected AI model chose this order after reading the quotes. Its reasons are its opinion; "
@@ -270,6 +274,9 @@ TEXT = {
         "degraded": "⚠️ لم يُجب أي موقع أبحاث الآن. هذه الأبحاث من الفهرس الصغير المدمج وقد تكون خارج الموضوع؛ حاول بعد دقيقة.",
         "sent_to": "يُرسل موضوعك كاستعلام بحث إلى OpenAlex وPubMed وarXiv وCrossref وSemantic Scholar{model}؛ وتُجلب النصوص الكاملة المفتوحة من PubMed Central. لا يُرسل شيء آخر عنك.",
         "sent_model": "، وإلى نموذج الذكاء الاصطناعي المتصل لكتابة العناوين",
+        "phrase_sent": "أُرسل موضوعك إلى نموذج الذكاء الاصطناعي المتصل لصياغته بالإنجليزية، فلم يُعطِ إجابة صالحة.",
+        "sent_phrase": "، وإلى نموذج الذكاء الاصطناعي المتصل لصياغته بالإنجليزية",
+        "sent_both": "، وإلى نموذج الذكاء الاصطناعي المتصل لصياغته بالإنجليزية ولكتابة العناوين",
         "sent_judge": ". كما قرأ نموذج الذكاء الاصطناعي المتصل الجمل المقتبسة واختار ترتيبها",
         "judge_says": "🤖 **قارئ الذكاء الاصطناعي:** {why}",
         "judge_note": "اختار نموذج الذكاء الاصطناعي المتصل هذا الترتيب بعد قراءة الاقتباسات. أسبابه رأيه هو؛ والاقتباسات هي الدليل.",
@@ -295,8 +302,8 @@ TEXT = {
         "word": "⬇️ ملف Word للمشرف",
         "bib": "📚 المراجع (BibTeX)",
         "ris": "📚 المراجع (RIS)",
-        "saved_note": "💾 حُفظت في «My Results» في الشريط الجانبي.",
-        "kept": " ولأنك سجّلت الدخول، تبقى هذه النتيجة أيضاً في «My Results» حتى تحذفها.",
+        "saved_note": "💾 حُفظت في «نتائجي» في الشريط الجانبي.",
+        "kept": " ولأنك سجّلت الدخول، تبقى هذه النتيجة أيضاً في «نتائجي» حتى تحذفها.",
         "loaded": "📂 فُتحت من نتائجك المحفوظة، وتاريخ البحث {date}. ربما ظهرت أبحاث أحدث منذ ذلك الحين.",
         "md_read_first": "اقرأ أولاً (بحث لاحق ربما يعمل عليها)",
         "md_ai": "قارئ الذكاء الاصطناعي (رأي نموذج، لا دليل)",
@@ -611,6 +618,24 @@ def _count(lang: str, n: int) -> str:
     return _tx(lang, "one_paper") if n == 1 else _tx(lang, "n_papers", n=n)
 
 
+def _sent_model(res: Dict[str, Any], lang: str) -> str:
+    """What the connected AI model was given besides the paper sites: the
+    topic to put into English, the topic to write titles for, both or none."""
+    phrase = False
+    try:
+        import gap_flow
+        import i18n
+        topic = str(res.get("topic") or "")
+        stored = {gap_flow.norm_topic(k) for k in i18n.SEARCH_PHRASES}
+        phrase = bool((res.get("searched_as") or res.get("phrase_failed")) and gap_flow.needs_english(topic)
+                      and gap_flow.norm_topic(topic) not in stored)
+    except Exception:  # noqa: BLE001
+        pass
+    titles = res.get("title_source") == "model"
+    key = "sent_both" if phrase and titles else "sent_phrase" if phrase else "sent_model" if titles else ""
+    return _tx(lang, key) if key else ""
+
+
 def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) -> None:
     gaps: List[Dict[str, Any]] = res.get("gaps") or []
     titles: List[Dict[str, Any]] = res.get("titles") or []
@@ -618,6 +643,8 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
     reason = str(res.get("reason") or "")
     if reason == "other_script":
         st.info(_tx(lang, "other_script"))
+        if res.get("phrase_failed"):
+            st.caption(_tx(lang, "phrase_sent"))
         return
     if res.get("searched_as"):
         st.markdown(_tx(lang, "searched_as", q=md(res["searched_as"])))
@@ -682,7 +709,7 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
             st.code(result_text(res), language=None)
         _downloads(st, res, lang)
     _papers_expander(st, papers, lang)
-    st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_tx(lang, "sent_model") if by_model else "")
+    st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_sent_model(res, lang))
                + (" " + _tx(lang, "sent_judge").lstrip(". ") + "." if judged else "") + _tx(lang, "stored")
                + (_tx(lang, "kept") if st.session_state.get("user_id") else ""))
 
@@ -903,6 +930,25 @@ def _allow(st: Any) -> bool:
 
 
 _OVERRIDE = "_gapflow_topic_run"
+_ENGLISH_OF = "_gapflow_english_of"      # (topic, its English term as the user gave it)
+_SEARCHED = "_gapflow_searched"          # the last topic whose search moved the page here
+
+
+def shown_topic(ss: Any, base_topic: str, res: Optional[Dict[str, Any]]) -> str:
+    """The topic of the gaps on screen: a second topic typed under the
+    result replaces the page's topic."""
+    if isinstance(res, dict) and res.get("topic"):
+        return str(res["topic"])
+    ov = ss.get(_OVERRIDE)
+    base = re.sub(r"\s+", " ", str(base_topic or "")).strip()[:MAX_TOPIC_CHARS]
+    return str(ov[1]) if isinstance(ov, (tuple, list)) and len(ov) == 2 and ov[0] == base and ov[1] else base
+
+
+def ideas_topic(ss: Any, topic: str) -> str:
+    """The topic for more ideas: an English term given for a topic in
+    another script is still that topic, in the user's own words."""
+    pair = ss.get(_ENGLISH_OF)
+    return str(pair[0]) if isinstance(pair, (tuple, list)) and len(pair) == 2 and pair[1] == topic else topic
 
 
 # ── kept in "My results" ─────────────────────────────────────────────────────
@@ -955,10 +1001,12 @@ def open_saved(ss: Any, saved: Dict[str, Any]) -> str:
     ss[_STATE] = dict(saved, topic=topic, loaded=True)
     ss.pop(_OVERRIDE, None)
     ss.pop(_DRAFT, None)
+    import page_jump
+    page_jump.ask(ss, close_sidebar=True)
     return topic
 
 
-def _another_topic(st: Any, base_topic: str, lang: str, english: bool = False) -> None:
+def _another_topic(st: Any, base_topic: str, lang: str, english: bool = False, asked: str = "") -> None:
     """A topic box under the result, so a second topic does not need the
     page closed and retyped (Round 4 new-user test). With english=True it
     asks for the English term of a topic typed in another script."""
@@ -970,7 +1018,14 @@ def _another_topic(st: Any, base_topic: str, lang: str, english: bool = False) -
                                 max_chars=MAX_TOPIC_CHARS, placeholder=_tx(lang, "en_term_ph") if english else None)
             go = c2.form_submit_button(_tx(lang, "another_go"), use_container_width=True)
         if go and str(new or "").strip():
-            st.session_state[_OVERRIDE] = (base_topic, re.sub(r"\s+", " ", str(new)).strip()[:MAX_TOPIC_CHARS])
+            new = re.sub(r"\s+", " ", str(new)).strip()[:MAX_TOPIC_CHARS]
+            st.session_state[_OVERRIDE] = (base_topic, new)
+            if english:
+                st.session_state[_ENGLISH_OF] = (asked or base_topic, new)
+            elif (st.session_state.get(_ENGLISH_OF) or ("", ""))[1] == new:
+                st.session_state[_ENGLISH_OF] = None
+            import page_jump
+            page_jump.ask(st.session_state)
             st.rerun()
     except Exception as e:  # noqa: BLE001 — a rerun request must pass; anything else only hides the box
         if type(e).__name__ in ("RerunException", "StopException"):
@@ -993,18 +1048,24 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
     ov = st.session_state.get(_OVERRIDE)
     if isinstance(ov, (tuple, list)) and len(ov) == 2 and ov[0] == base_topic and ov[1]:
         topic = str(ov[1])            # a second topic typed under the result
+    cached = st.session_state.get(_STATE)
+    import page_jump
+    if not (isinstance(cached, dict) and cached.get("topic") == topic) and st.session_state.get(_SEARCHED) != topic:
+        page_jump.ask(st.session_state)      # a new search: once, not on each redraw while it runs
+    st.session_state[_SEARCHED] = topic
+    page_jump.land(st, topic)
     st.markdown(_tx(lang, "head"))
     if topic != base_topic:
         st.caption(f"{_tx(lang, 'about')}: {md(topic)}")
-    cached = st.session_state.get(_STATE)
     if isinstance(cached, dict) and cached.get("topic") == topic:
         if cached.get("loaded"):
             st.caption(_tx(lang, "loaded", date=cached.get("saved_on") or "?"))
             if st.button(_tx(lang, "again"), key="_gapflow_refresh"):
                 st.session_state.pop(_STATE, None)
+                page_jump.ask(st.session_state)
                 st.rerun()
         _render_result(st, cached, lang)
-        _another_topic(st, base_topic, lang, english=cached.get("reason") == "other_script")
+        _another_topic(st, base_topic, lang, english=cached.get("reason") == "other_script", asked=topic)
         return cached
     import gap_flow
     import literature
@@ -1062,7 +1123,7 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
     if save_run(st, res):
         st.caption(_tx(lang, "saved_note"))
     _render_result(st, res, lang)
-    _another_topic(st, base_topic, lang, english=res.get("reason") == "other_script")
+    _another_topic(st, base_topic, lang, english=res.get("reason") == "other_script", asked=topic)
     return res
 
 
@@ -1076,10 +1137,15 @@ def render_gap_check(st: Any, lang: str = "en", tool: Any = None, field: str = "
     found = st.session_state.get(_STATE)
     if not re.search(r"[A-Za-z]", field) and isinstance(found, dict):
         field = str(found.get("searched_as") or "")
+    # The field follows the page's topic until the user writes their own.
+    ss = st.session_state
+    if ss.get("_gapcheck_field") is None or ss.get("_gapcheck_field") == ss.get("_gapcheck_field_seed"):
+        ss["_gapcheck_field"] = field[:200]
+    ss["_gapcheck_field_seed"] = field[:200]
     with st.expander(_tx(lang, "check_head"), expanded=opened):
         st.caption(_tx(lang, "check_help") + " " + _tx(lang, "sent_to", model=""))
         claim = st.text_area(_tx(lang, "check_box"), key="_gapcheck_claim", max_chars=600, height=90)
-        fld = st.text_input(_tx(lang, "check_field"), key="_gapcheck_field", value=field[:200], max_chars=200)
+        fld = st.text_input(_tx(lang, "check_field"), key="_gapcheck_field", max_chars=200)
         go = st.button(_tx(lang, "check_go"), key="_gapcheck_go")
         res = st.session_state.get("_gapcheck_result")
         if go:
