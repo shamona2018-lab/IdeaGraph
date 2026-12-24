@@ -22,6 +22,7 @@ Public API:
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import threading
@@ -46,6 +47,11 @@ MAX_LATER_CHECKS = 6        # the gaps shown first; one OpenAlex request each
 FULLTEXT_PAPERS = 10
 FULLTEXT_BUDGET_S = 3.5     # the abstract gaps are on screen first; this is how long the answer waits for more
 FULLTEXT_SINCE_YEARS = 10
+READ_REAL = 0.4             # gap_reader: under this chance of being a real gap, a sentence is folded
+READ_VAGUE = 0.45           # gap_reader: under this chance of being specific, and a low word score, it is folded
+READ_FOLD = 20.0            # gap_reader: folded under this rank (0..100)
+READER_CANDIDATES = 30      # author-stated sentences the reader judges per topic
+READER_CLOSE_LOOK = 24      # … and this many of them also by meaning
 EXTRA_FOLDED = 3            # broader gaps kept behind a fold, beyond max_gaps
 
 
@@ -563,6 +569,14 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
         title = str(first.get("title") or "")
         return sent, title, str(first.get("abstract_head") or "")
 
+    # With the reader there are more candidates than the embedding model should
+    # see: its word weights pick the ones worth a closer look.
+    if len(todo) > READER_CLOSE_LOOK:
+        rough = _read_gaps(todo, topic, _texts, None)
+        if rough is not None:
+            best = sorted(range(len(todo)), key=lambda i: -rough[i]["value"])[:READER_CLOSE_LOOK]
+            todo = [todo[i] for i in sorted(best)]
+
     # Relevance by meaning (Round 6): one batch for the whole list. None when
     # no local model is ready; the word rules below then decide alone.
     sims = None
@@ -572,7 +586,10 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
         for g in todo:
             sent, title, head = _texts(g)
             batch += [f"{title}. {sent}", f"{title}. {head}" if head else title]
-        sims = relevance.similarities(topic, batch)
+            batch += [sent, title]
+        parts = [relevance.similarities(topic, batch[at:at + 80]) for at in range(0, len(batch), 80)]
+        sims = None if any(x is None for x in parts) else [v for x in parts for v in x or []]
+    read = _read_gaps(todo, topic, _texts, sims) if todo else None
     stated = []
     for i, g in enumerate(todo):
         srcs = g.get("sources") or []
@@ -593,7 +610,7 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
             # mean of: the sentence with its title, the paper (title and start
             # of the abstract), and the share of topic words (judge, Round 6:
             # separates on-topic from off-topic better than any one of them)
-            rel = (max(0.0, sims[2 * i]) + max(0.0, sims[2 * i + 1]) + cov) / 3
+            rel = (max(0.0, sims[4 * i]) + max(0.0, sims[4 * i + 1]) + cov) / 3
             if rel < REL_FULL:
                 score = max(0.0, score - round(REL_SLOPE * (REL_FULL - rel)))
                 reasons.insert(-1, "the sentence and its paper are only partly about the topic")
@@ -608,6 +625,16 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
             fold = bool(score < gap_rank.FOLD_BELOW or not_gap
                         or (flagged and cov < 0.6)                       # one missing word alone does not fold
                         or mix < 0.4)                    # the sentence and its paper are mostly about something else
+        if read is not None:
+            # The trained reader decides the order and the fold; the word
+            # rules keep their veto and still explain the choice.
+            said = read[i]
+            vague = score < gap_rank.FOLD_BELOW and said["specific"] < READ_VAGUE     # both agree it names nothing
+            score = round(100 * said["value"] * (min(1.0, rel / REL_FULL) if sims is not None else 1.0), 1)
+            fold = bool(not_gap or vague or said["real"] < READ_REAL
+                        or score < READ_FOLD * math.sqrt(said["open"])     # "its paper answers it" orders, it does not fold
+                        or (sims is not None and rel < REL_FOLD))
+            g = dict(g, reader={k: round(v, 3) for k, v in said.items()})
         g = dict(g, rank=score, why_rank=reasons[:-1][:4], flags=flags, fold=fold)
         stated.append(g)
     # A sentence that is on the topic only through its paper (it names no
@@ -640,6 +667,23 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
     main = [g for g in kept if not g["fold"]][:room]
     folded = [g for g in kept if g["fold"]][:EXTRA_FOLDED]
     return other + main + folded
+
+
+def _read_gaps(todo: List[Dict[str, Any]], topic: str, texts: Any, sims: Any) -> Any:
+    """gap_reader's answer for each author-stated gap, or None without it."""
+    import gap_reader
+    if not gap_reader.ready():
+        return None
+    recs, cos = [], []
+    for i, g in enumerate(todo):
+        first = (g.get("sources") or [{}])[0]
+        _sent, title, _head = texts(g)
+        recs.append(dict(first.get("place") or {"kind": "abstract"}, sent=str(g.get("statement") or ""), title=title,
+                         year=first.get("year") if isinstance(first.get("year"), int) else None,
+                         review=bool(first.get("review"))))
+        if sims is not None:
+            cos.append({"both": sims[4 * i], "sent": sims[4 * i + 2], "title": sims[4 * i + 3]})
+    return gap_reader.read(recs, topic, cos if sims is not None else None)
 
 
 def _fulltext_candidates(tool: Any, topic: str) -> List[Dict[str, Any]]:
@@ -963,7 +1007,10 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     # limit=len(papers): mine_gaps keeps 10 papers by default, which threw
     # away most of the second query's papers and left 4 of 10 test topics
     # with no gap (Round 2 audit).
+    import gap_reader
     want = max_gaps + EXTRA_FOLDED + 2          # more candidates than are shown: the ranking picks
+    if gap_reader.ready():
+        want = READER_CANDIDATES                # the reader judges every one of them
     rep = gap_mining.mine_gaps(topic, papers=papers, client=client, max_gaps=want,
                                limit=max(10, len(papers)))
     notes.extend(rep.notes)

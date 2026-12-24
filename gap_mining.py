@@ -280,9 +280,15 @@ def _paper_abbr(p: Dict[str, Any]) -> Dict[str, str]:
     return abbreviations(text)
 
 
-def _src_extras(src: Dict[str, Any], p: Dict[str, Any], sent: str, abbr: Dict[str, str]) -> None:
+def _src_extras(src: Dict[str, Any], p: Dict[str, Any], sent: str, abbr: Dict[str, str],
+                kind: str = "abstract", sents: Sequence[str] = (), at: int = 0) -> None:
     """What the ranking needs to judge the paper by meaning: the start of
-    its abstract, and the long form of any short form the quote uses."""
+    its abstract, the long form of any short form the quote uses, and where
+    the sentence stands in its section (gap_reader). The sentence after it
+    is judged here and not passed on: only the quote itself leaves."""
+    import gap_reader
+    src["place"] = {"kind": kind, "pos": round(at / max(1, len(sents) - 1), 2),
+                    "next_is_aim": bool(at + 1 < len(sents) and gap_reader.is_aim(sents[at + 1]))}
     head = " ".join(str(p.get("abstract_long") or p.get("abstract") or "").split()[:80])
     if head:
         src["abstract_head"] = head
@@ -1122,7 +1128,7 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
                 + 0.15 * _fnum(p.get("similarity")) - (0.3 if trust == "repository" else 0.0) \
                 - (0.2 if missing else 0.0) - (0.2 if len(set(fresh)) < 3 else 0.0)
             src = _citation(p)
-            _src_extras(src, p, sent, abbr)
+            _src_extras(src, p, sent, abbr, "abstract", sents, si)
             if trust:
                 src["trust"] = trust
             if review:
@@ -1144,6 +1150,8 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
         x, y = _bag(a), _bag(b)
         return bool(x and y) and len(x & y) / max(1, min(len(x), len(y))) >= 0.7
 
+    import gap_reader
+    per_doc = READER_PER_PAPER if gap_reader.ready() and not claim_mode else MAX_GAPS_PER_PAPER
     merged: List[Tuple[Gap, set]] = []
     per_paper: Dict[int, int] = {}
     for score, g, words in found:
@@ -1161,7 +1169,7 @@ def stated_gaps(papers: Sequence[Dict[str, Any]], topic: str = "", max_gaps: int
                 twin.sources.extend(g.sources)
                 twin.score = round(min(0.99, twin.score + 0.05), 3)
             continue
-        if per_paper.get(g.paper_refs[0], 0) >= MAX_GAPS_PER_PAPER:
+        if per_paper.get(g.paper_refs[0], 0) >= per_doc:
             continue
         per_paper[g.paper_refs[0]] = per_paper.get(g.paper_refs[0], 0) + 1
         merged.append((g, words))
@@ -1195,6 +1203,7 @@ _OWN_NEXT = re.compile(r"(?i)\bfuture\s+(?:research|work|studies|efforts)\s+will
 SECTION_NAMES = {"limitations": "Limitations section", "future": "Future-work section",
                  "conclusion": "Conclusion", "discussion": "Discussion"}
 FULLTEXT_PER_PAPER = 2
+READER_PER_PAPER = 6            # candidates per paper when gap_reader judges them; at most two are shown
 _ASKS_RESEARCH = re.compile(r"(?i)\b(?:research|stud(?:y|ies)|investigat\w+|explor\w+|examin\w+|understand\w*|understood|"
                             r"unknown|unclear|evidence|data|trials?|experiments?|gaps?|test(?:ed|ing)?|validat\w+|"
                             r"work\s+(?:should|is|could|must|will|may))\b")
@@ -1237,6 +1246,10 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
     wts = wts if wts is not None else _topic_weights(topic, docs)
     found: List[Tuple[float, Gap]] = []
     paper_sims = None
+    import gap_reader
+    # With the reader every candidate is judged, so more of them are read;
+    # without it the first two of a paper are taken, as in Round 5.
+    per_doc = READER_PER_PAPER if gap_reader.ready() else FULLTEXT_PER_PAPER
     if docs:
         try:
             import relevance
@@ -1268,8 +1281,9 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
             kind = str(sec.get("kind") or "")
             if kind not in SECTION_NAMES:
                 continue
-            for sent in _sentences(str(sec.get("text") or "")):
-                if per >= FULLTEXT_PER_PAPER:
+            sents = _sentences(str(sec.get("text") or ""))
+            for si, sent in enumerate(sents):
+                if per >= per_doc:
                     break
                 if len(sent) > 400 or len(sent.split()) < 8 or sent in seen:
                     continue
@@ -1314,7 +1328,7 @@ def fulltext_gaps(docs: Sequence[Dict[str, Any]], topic: str, wts: Optional[Dict
                 score = 0.5 + 0.25 * rel + (0.2 if kind in ("limitations", "future") else 0.15) \
                     - (0.2 if missing else 0.0) - (0.1 if len(set(fresh)) < 3 else 0.0)
                 src = _citation(p)
-                _src_extras(src, p, sent, abbr)
+                _src_extras(src, p, sent, abbr, kind, sents, si)
                 if not _mentions_topic(full, wts):
                     src["inherited"] = True       # on the topic only through its paper: shown when room is left
                 src.update(section=where, section_kind=kind, section_title=str(sec.get("title") or "")[:120],

@@ -153,14 +153,16 @@ def _g(statement, **kw):
                  "sources": [{"title": "Microplastics in freshwater fish: a field study", "year": 2024}]}, **kw)
 
 
-def test_specific_gaps_come_first_and_broad_ones_are_folded():
+@pytest.mark.parametrize("reader", ["on", "off"])
+def test_specific_gaps_come_first_and_broad_ones_are_folded(monkeypatch, reader):
+    monkeypatch.setenv("IDEAGRAPH_GAP_READER", reader)          # the order holds with the trained reader and without
     vague = _g("More research on microplastics in freshwater fish is needed.")
     sharp = _g("No study has compared fibre and fragment microplastics in the gills of freshwater fish such as carp "
                "and roach under chronic exposure.",
                sources=[{"title": "Gill damage from microplastics in freshwater fish", "year": 2024}])
     out = gap_flow.rank_and_fold([vague, sharp], TOPIC, 5)
     assert out[0]["statement"].startswith("No study has compared") and not out[0]["fold"]
-    assert out[1]["fold"] and out[1]["rank"] < gap_rank.FOLD_BELOW <= out[0]["rank"]
+    assert out[1]["fold"] and out[1]["rank"] < out[0]["rank"]
 
 
 def test_the_best_gap_of_a_topic_is_never_folded():

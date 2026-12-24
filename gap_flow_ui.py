@@ -108,6 +108,8 @@ TEXT = {
         "r_own_limit": "A limit of that paper's own study, not a gap in the field.",
         "r_filled": "The paper says it fills this gap itself.",
         "r_finding": "Reads as a result, not a gap.",
+        "r_own_next": "Reads like the authors' own next step or limit, not a gap for someone else.",
+        "r_own_aim": "This paper probably works on this gap itself; read its results first.",
         "r_dangling": "Points at something an earlier sentence named; read it in the paper.",
         "r_stale": "Old and much cited, so probably worked on since.",
         "r_off_topic_facet": "The paper never mentions part of your topic.",
@@ -188,6 +190,8 @@ TEXT = {
         "r_own_limit": "قيد في دراسة تلك الورقة نفسها، لا فجوة في المجال.",
         "r_filled": "تقول الورقة إنها تسدّ هذه الفجوة بنفسها.",
         "r_finding": "تبدو نتيجة لا فجوة.",
+        "r_own_next": "تبدو خطوة المؤلفين التالية أو قيداً في عملهم، لا فجوة لغيرهم.",
+        "r_own_aim": "الأرجح أن هذه الورقة نفسها تعمل على هذه الفجوة؛ اقرأ نتائجها أولاً.",
         "r_dangling": "تشير إلى شيء ذكرته جملة سابقة؛ اقرأها في الورقة.",
         "r_stale": "قديمة وكثيرة الاستشهاد، فالأرجح أنها بُحثت بعد ذلك.",
         "r_off_topic_facet": "الورقة لا تذكر جزءاً من موضوعك.",
@@ -413,6 +417,19 @@ _REASON_FLAGS = ("off_topic_facet", "advice", "own_limit", "filled", "finding", 
                  "dangling", "stale")
 
 
+def _reads_as_own(g: Dict[str, Any]) -> bool:
+    """The trained reader folded it as no gap in the field (gap_reader)."""
+    import gap_flow
+    real = (g.get("reader") or {}).get("real")
+    return isinstance(real, (int, float)) and real < gap_flow.READ_REAL
+
+
+def _reads_as_answered(g: Dict[str, Any]) -> bool:
+    """The trained reader expects the paper itself to work on this gap."""
+    opened = (g.get("reader") or {}).get("open")
+    return isinstance(opened, (int, float)) and opened < 0.5
+
+
 def plain_reasons(g: Dict[str, Any], lang: str = "en") -> List[str]:
     """Why a gap sits where it does, in a reader's words (the Round 5 card
     showed the ranking's own notes, "names 13 things beyond the topic")."""
@@ -422,6 +439,10 @@ def plain_reasons(g: Dict[str, Any], lang: str = "en") -> List[str]:
         out.append(_tx(lang, "r_close" if rel >= 0.75 else "r_partly" if rel >= 0.55 else "r_far"))
     flags = g.get("flags") or []
     out.extend(_tx(lang, "r_" + f) for f in _REASON_FLAGS if f in flags)
+    if _reads_as_own(g) and not {"own_limit", "advice", "finding", "filled"} & set(flags):
+        out.append(_tx(lang, "r_own_next"))
+    if _reads_as_answered(g) and "filled" not in flags:
+        out.append(_tx(lang, "r_own_aim"))
     abbr = ((g.get("sources") or [{}])[0]).get("abbr") or {}
     if isinstance(abbr, dict) and abbr:
         out.append(_tx(lang, "r_abbr", pairs=", ".join(f"{md(a)} = {md(l)}" for a, l in list(abbr.items())[:4])))
@@ -479,6 +500,10 @@ def folded_line(g: Dict[str, Any], lang: str = "en") -> str:
     elif (isinstance(rel, (int, float)) and rel < 0.55) or "off_topic_facet" in flags \
             or (rel is None and "does not mention" in str(g.get("caveat") or "")):
         why = _tx(lang, "fold_why_topic")
+    elif _reads_as_own(g):
+        why = _tx(lang, "r_own_next").rstrip(".")
+    elif _reads_as_answered(g):
+        why = _tx(lang, "r_own_aim").rstrip(".")
     else:
         why = _tx(lang, "fold_why_vague")
     srcs = "; ".join(_src(sx, lang, 70) for sx in (g.get("sources") or [])[:1])
