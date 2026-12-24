@@ -11,35 +11,104 @@ from typing import Any, Callable, Dict, List, Optional
 from agents.base_agent import BaseAgent
 
 
-# "We achieve 92%", "our method outperforms ...", "results show ...": claims a
-# proposal cannot make. Plans ("we will show", "should improve") are kept.
-_CLAIM = re.compile(
-    r"\b(we|our|the proposed|results?|experiments?|evaluations?)\b[^.!?]*\b("
-    r"achiev(?:e|es|ed)|outperform(?:s|ed)?|surpass(?:es|ed)?|obtain(?:s|ed)?|"
-    r"observ(?:e|es|ed)|found|find|show(?:s|ed|n)?|demonstrat(?:e|es|ed)|"
-    r"improv(?:es|ed)|reduc(?:es|ed)|reach(?:es|ed)|yield(?:s|ed)?|attain(?:s|ed)?|confirm(?:s|ed)?)\b",
-    re.IGNORECASE,
-)
-_PLAN = re.compile(
-    r"\b(will|would|should|could|may|might|plan|aim|expect\w*|hypothes\w+|propose|whether)\b"
-    r"|\bto\s+(?:\w+ly\s+)?\w+$",
-    re.IGNORECASE,
-)
+# "We achieve 92%", "Accuracy rose from 71% to 89%", "results show ...": claims
+# a proposal cannot make. Plans ("we will show", "should improve") and cited
+# prior work are kept.
+_OWN = re.compile(r"\b(?:we|our|ours|(?:the|this) (?:proposed|presented)|this (?:paper|work|study))\b", re.I)
+_TALK = re.compile(r"\b(?:results?|experiments?|evaluations?)\b", re.I)
+_PRIOR = re.compile(r"\b(?:previous|prior|earlier|existing|past|other|published|recent)\b", re.I)
+_STRONG = re.compile(
+    r"\b(?:achiev|attain|outperform|surpass|exceed)(?:es|e|s|ed|ing)?\b|\bbeat(?:s|en|ing)?\b"
+    r"|\b(?:rose|risen|rises|fell|fallen|climb(?:s|ed)|scor(?:es|ed)(?=\s+(?:an?\s+|about\s+)?\d))\b", re.I)
+_VERB = re.compile(
+    _STRONG.pattern + r"|\b(?:obtain(?:s|ed)?|observ(?:e|es|ed)|found|find|show(?:s|ed|n)?|"
+    r"demonstrat(?:e|es|ed)|improv(?:e|es|ed|ing)|reduc(?:e|es|ed|ing)|reach(?:es|ed|ing)?|"
+    r"yield(?:s|ed|ing)?|confirm(?:s|ed)?|indicat(?:e|es|ed)|reveal(?:s|ed)?)\b", re.I)
+_CHANGE = re.compile(
+    r"\b(?:increas|decreas)(?:e|es|ed|ing)\b|\b(?:boost|gain|lower|drop|deliver|rais|grow|jump)"
+    r"(?:e|s|es|ed|ped|ing)?\b|\b(?:grew|cuts?|halv(?:es|ed)|doubl(?:es|ed)|went|recorded|reported|measured|hits?|match(?:es|ed)|led|leads|"
+    r"(?:is|are|was|were)\b(?=[^.]*\b(?:more|less|higher|lower|better|worse|faster|slower|smaller|larger)\b))", re.I)
+_METRIC = re.compile(
+    r"\b(?:accurac(?:y|ies)|precision|recall|f1|auc|auroc|bleu|rouge|perplexity|error(?: rate)?s?|loss|"
+    r"latency|throughput|performance|speed-?up|sensitivity|specificity|rmse|mae|map|miou)\b", re.I)
+_NUM = r"(?<![\w.\-])\d[\d,]*(?:\.\d+)?"
+_NUM_WORD = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|half)"
+_UNIT = r"(?:\s*\\?%|[\s-]*(?:percent(?:age)?|points?|times|fold)\b|\s?[x×](?![\w]))"
+_ANY_NUM = re.compile(
+    r"(?<!table )(?<!figure )(?<!section )(?<!equation )(?<!step )(?<!stage )(?<!phase )(?<!in )(?<!top-)" + _NUM
+    + r"|\b" + _NUM_WORD + _UNIT + r"|\b(?:two|three|four|five|ten)fold\b|\b(?:halved|halves|doubled|doubles)\b", re.I)
+_MEASURED = re.compile(
+    _NUM + _UNIT + r"|(?<![\w.\-])0?\.\d+|\b" + _NUM_WORD + _UNIT + r"|\b(?:two|three|four|five|ten)fold\b", re.I)
+_FROM_TO = re.compile(r"\bfrom\s+(?:about\s+|roughly\s+)?(" + _NUM + r")(\s*\\?%)?[^.;]{0,20}?\bto\s+"
+                      r"(?:about\s+|roughly\s+)?(" + _NUM + ")", re.I)
+_METRIC_IS = re.compile(_METRIC.pattern + r"[^.;,]{0,30}?(?:\b(?:is|was|were|are|of|at)\b|[=:])\s*(?:about\s+)?(?:"
+                        + _MEASURED.pattern + r")|(?:" + _MEASURED.pattern + r")\s*(?:more|less|higher|lower|better|worse|faster|"
+                        r"slower|smaller|larger|improvement|reduction|gain|increase|decrease)\b", re.I)
+_GOAL = re.compile(r"\b(?:target|goal|at least|threshold|minimum|required|desired|chance|smallest)\b", re.I)
+# Settings of the experiment, not something it measured.
+_SETTING = re.compile(r"\b(?:learning rate|lr|dropout|batch size|weight decay|temperature|epochs?|warm-?up|"
+                      r"dimension\w*|resolution|(?:mask|sampling|sample|noise) \w+|samples?|images|sequence length)\b", re.I)
+_CITED = r"(?:\\cite\w*\*?(?:\[[^\]]*\])*\{[^}]+\}|\[\s*P?\s*\d+(?:\s*[,–-]\s*P?\s*\d+)*\s*\]|\bet al\b\.?" \
+         r"|\([^()]*[^\W\d_][^()]*,?\s(?:19|20)\d\d[a-z]?\)|[^\W\d_]+ \((?:19|20)\d\d[a-z]?\))"
+_CITATION = re.compile(_CITED, re.I)
+_CITED_SUBJECT = re.compile(_CITED + r"\s*(?:,?\s*(?:who|which|that)\s+)?(?:\w+ly\s+)?$", re.I)
+# A plan word counts only where it governs the verb that follows it.
+_PLANNED = re.compile(
+    r"\b(?:will|would|should|could|may|might|can|cannot|must|shall)\s+(?:not\s+)?(?:be\s+|have\s+)?(?:\w+ly\s+)*$"
+    r"|(?<!able )(?<!managed )(?<!known )(?<!shown )(?<!found )(?<!observed )(?<!seen )(?<!proven )(?<!helped )"
+    r"(?<!proved )\bto\s+(?:\w+ly\s+)?$"
+    r"|\b(?:whether|if|we (?:hypothesi[sz]e|expect|predict)(?: that)?|hypothesis(?: is)?(?: that|:))"
+    r"(?:\s+(?!that\b|and\b|but\b)[\w-]+){1,8}\s+$", re.I)
+# "We will show that it improves recall": the second verb hangs on the first.
+_PLANNED_THAT = re.compile(r"\b(?:will|would|should|could|to)\s+(?:\w+ly\s+)?\w+\s+(?:that|how)"
+                           r"(?:\s+(?!that\b|and\b|but\b)[\w-]+){1,8}\s+$", re.I)
+_NOT_AN_END = r"(?<!\bal\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bvs\.)(?<!\bcf\.)(?<!\b[Ff]ig\.)(?<!\b[Ee]q\.)(?<!\b[Ss]ec\.)"
+# A sentence may run over a line break; a list item, heading or new paragraph ends it.
+_SENTENCES = re.compile(r"((?<=[.!?])" + _NOT_AN_END + r"\s+|\n\s*\n|\n(?![ \t]*[a-z0-9(\[$])|\n(?=[ \t]*\d+[.)]\s))")
 
 
-def _drop_result_claims(text: str) -> str:
-    """Remove sentences that report a result nobody measured."""
-    def keep(sentence: str) -> bool:
-        m = _CLAIM.search(sentence)
-        return not m or bool(_PLAN.search(sentence[:m.end()]))
+def _claims_result(s: str, own_only: bool = False) -> bool:
+    """Does this sentence report a result as if it had been measured?"""
+    number, measured, metric = _ANY_NUM.search(s), _MEASURED.search(s), _METRIC.search(s)
+    cited, setting = _CITATION.search(s), _SETTING.search(s) and not metric
+    planned = False
+    for m in sorted([*_VERB.finditer(s), *_CHANGE.finditer(s)], key=lambda m: m.start()):
+        before = s[:m.start()]
+        if _PLANNED.search(before) or (not number and _PLANNED_THAT.search(before)):
+            planned = True
+            continue
+        listed = _VERB.fullmatch(m.group())
+        if _OWN.search(before) and not _CITED_SUBJECT.search(before):
+            if listed and (number or not own_only) or measured and not setting:
+                return True
+        if own_only or cited:
+            continue
+        if listed and (_TALK.search(before) or number and _STRONG.fullmatch(m.group())) \
+                and (number or not _PRIOR.search(before)):
+            return True
+        if number and (measured or metric) and not setting:
+            return True
+    if own_only or cited or planned:
+        return False
+    ft = _FROM_TO.search(s)
+    if ft and (metric or ft.group(2)) and not setting and (ft.group(1), ft.group(3)) not in (("0", "1"), ("0", "100")) \
+            and (metric or not re.search(r"\b(?:rang|var|sweep|span)\w*\b", s, re.I)):
+        return True
+    return bool(_METRIC_IS.search(s)) and not _GOAL.search(s)
 
-    lines = []
-    for line in str(text or "").split("\n"):
-        parts = re.split(r"(?<=[.!?])\s+", line)
-        kept = [p for p in parts if keep(p)]
-        if kept or not line.strip():
-            lines.append(line if len(kept) == len(parts) else " ".join(kept))
-    return "\n".join(lines)
+
+def _drop_result_claims(text: str, own_only: bool = False) -> str:
+    """Remove sentences that report a result nobody measured. `own_only`: just
+    those that give a number for this paper's own method (Related Work)."""
+    parts = _SENTENCES.split(str(text or ""))
+    out: List[str] = []
+    for i in range(0, len(parts), 2):
+        gap = parts[i + 1] if i + 1 < len(parts) else ""
+        if not _claims_result(parts[i], own_only):
+            out += [parts[i], gap]
+        elif "\n" in gap and out and "\n" not in out[-1]:
+            out[-1] = gap
+    return "".join(out).rstrip(" ") if len(out) < len(parts) else str(text or "")
 
 
 class PaperWriter(BaseAgent):
@@ -88,7 +157,8 @@ class PaperWriter(BaseAgent):
             text = self._write_section(
                 section_name, idea, experiment_plan, analysis, dag_summary
             )
-            sections[section_name] = _drop_result_claims(text) if no_results else text
+            sections[section_name] = (
+                _drop_result_claims(text, own_only=section_name == "related_work") if no_results else text)
 
         # Build references from DAG
         references = self._build_references(dag_summary)
