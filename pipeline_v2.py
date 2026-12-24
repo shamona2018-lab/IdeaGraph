@@ -1300,6 +1300,8 @@ class AutomatedScientist:
         results["call_metrics"] = get_call_metrics()
         results["token_usage"] = get_token_usage()
         results["estimated_cost_usd"] = estimate_cost_usd()
+        if results["stats"]:   # the page header and saved row show the whole run's cost
+            results["stats"]["estimated_cost_usd"] = round(results["estimated_cost_usd"], 4)
         if self.creative:
             results["creative_optimization_stats"] = self.creative.summary()
         if self.deep:

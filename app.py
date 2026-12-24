@@ -2649,7 +2649,8 @@ if not _home_idle:
     with row1[1]:
         st.markdown(_phase_badge("Experiment", stage1_done and not stage3_done, stage3_done), unsafe_allow_html=True)
     with row1[2]:
-        st.markdown(_phase_badge("Code & Run", stage3_done and not stage4_done, stage4_done), unsafe_allow_html=True)
+        _code_label = "Code (not run)" if any("written but not run" in m for m in log) else "Code & Run"
+        st.markdown(_phase_badge(_code_label, stage3_done and not stage4_done, stage4_done), unsafe_allow_html=True)
     with row1[3]:
         st.markdown(_phase_badge("Paper & Review", stage5_done and not stage7_done, stage7_done or results_ready), unsafe_allow_html=True)
 

@@ -147,6 +147,7 @@ def test_scientist_keeps_cap_user_and_counts_after_stage_one(monkeypatch, tmp_db
     assert after and all(x[3] == 1.0 for x in after)
     assert all(x[4] == 7 for x in fake.log)
     assert r["token_usage"]["prompt"] == 100 * len(fake.log)   # every stage, once
+    assert r["stats"]["estimated_cost_usd"] == round(r["estimated_cost_usd"], 4)
 
     # 4. The code was not run here, and no text claims a result.
     stages = r["iterations"][0]["stages"]
