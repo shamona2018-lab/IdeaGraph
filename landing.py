@@ -421,7 +421,7 @@ def render_landing_page() -> None:
         <div class="ig-centre" style="text-align: center; padding: 30px; color: #475569; font-size: 12px;">
             <p><strong>IdeaGraph</strong> — {_t("l_foot1", L)}</p>
             <p>{_t("l_foot2", L)}</p>
-            <p>© 2026 IdeaGraph · <a href="#" style="color: #475569;">{_t("l_privacy", L)}</a> · <a href="#" style="color: #475569;">{_t("l_terms", L)}</a> · <a href="#" style="color: #475569;">{_t("l_contact", L)}</a></p>
+            <p>© 2026 IdeaGraph</p>
         </div>
         """,
         unsafe_allow_html=True,

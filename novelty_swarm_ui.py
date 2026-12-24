@@ -836,12 +836,51 @@ def plain_run(run: Dict[str, Any]) -> bool:
     return True
 
 
+def run_topic(run: Dict[str, Any]) -> str:
+    """A saved run's topic as the user wrote it, without the swarm mark."""
+    return _SWARM_MARK.sub("", str(run.get("topic") or "")).strip()
+
+
 def saved_name(run: Dict[str, Any]) -> str:
     """The name in the list of saved runs, with the mark that tells swarm runs apart."""
     topic = str(run.get("topic") or "Untitled")
     if not is_swarm_run(run) or _SWARM_MARK.match(topic):
         return topic
     return f"[swarm{' demo' if run.get('demo') else ''}] {topic}"
+
+
+def workspace_result(d: Dict[str, Any]) -> Dict[str, Any]:
+    """The swarm's ideas in the shape the results workspace and the saved list use."""
+    return {
+        "topic": d.get("topic", ""), "demo": is_demo_result(d),
+        "ideas": [dict(c.get("idea") or {}) for c in d.get("candidates") or []],
+        "coverage": 0.0, "mode": "novelty_swarm",
+        "stats": {"elapsed_seconds": d.get("elapsed_s", 0), "estimated_cost_usd": 0},
+    }
+
+
+def keep_ideas(ss: Any, d: Dict[str, Any]) -> str:
+    """Put real ideas in the user's saved list, once per run. Returns "saved",
+    "failed" (tried again on the next page run) or "" (nothing to save).
+    The row's id stays on `d`, so no other save makes a second copy."""
+    uid = ss.get("user_id")
+    if not uid or not d.get("candidates") or is_demo_result(d):
+        return ""
+    if d.get("_saved_id"):
+        return "saved"
+    try:
+        import db
+        run = workspace_result(d)
+        d["_saved_id"] = db.save_result(user_id=uid, topic=saved_name(run), coverage=0.0,
+                                        ideas_count=len(run["ideas"]), results_dict=run)
+    except Exception:  # noqa: BLE001 - a full disk must not hide the ideas
+        return "failed"
+    try:
+        import db_cache
+        db_cache.invalidate_user_results()
+    except Exception:  # noqa: BLE001
+        pass
+    return "saved"
 
 
 _RESULT_SEED = "_swarm_result_seed"
@@ -1477,6 +1516,8 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             uid = st.session_state.get("user_id")
             if not uid:
                 st.info("Log in to save runs.")
+            elif d.get("_saved_id"):         # saved when the run ended
+                st.success(_tl(st, "saved_run", rid=d["_saved_id"]))
             else:
                 payload = {
                     "topic": f"[swarm{' demo' if is_demo_result(d) else ''}] {d.get('topic','')}",
@@ -1492,6 +1533,8 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                     db_cache.invalidate_user_results()
                 except Exception:
                     pass
+                if not is_demo_result(d):
+                    d["_saved_id"] = rid
                 st.success(_tl(st, "saved_run", rid=rid))
         except Exception as e:  # noqa: BLE001
             from run_guard import show_error

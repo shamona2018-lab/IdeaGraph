@@ -151,7 +151,7 @@ def build_quality_trajectory_chart(user_id: int) -> Optional["go.Figure"]:
 
     fig.update_layout(
         title="Research Quality Evolution Over Time",
-        template="plotly_dark",
+        template="plotly_white",
         height=400,
         xaxis=dict(title="Date"),
         yaxis=dict(title="Quality (0-1)", range=[0, 1], side="left"),
@@ -188,7 +188,7 @@ def build_idea_versions_chart(versions: List[Dict]) -> Optional["go.Figure"]:
 
     fig.update_layout(
         title=f"Idea Evolution: {titles[0][:40]}",
-        template="plotly_dark",
+        template="plotly_white",
         height=300,
         xaxis=dict(title="Version"),
         yaxis=dict(title="Quality", range=[0, 1]),

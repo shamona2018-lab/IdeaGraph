@@ -486,6 +486,7 @@ def app(tmp_db, monkeypatch):
         at.session_state["logged_in"] = True
         at.session_state["user_id"] = uid
         at.session_state["username"] = "usera"
+        at.session_state["_topic_seed"] = "soil salinity"     # an empty topic no longer starts a run
         at.session_state["model_input_kimi"] = model   # as a tampered page would send it
         at.run()
         assert not at.exception, [e.value for e in at.exception]

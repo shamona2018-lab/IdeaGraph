@@ -290,6 +290,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
     "preset_applied": {"en": "Applied: {name} · ${usd}, {k} iterations. Your AI model stays as it is.",
                        "ar": "طُبّق: {name} · الميزانية ${usd}، الدورات {k}. لم يتغير نموذج الذكاء الاصطناعي."},
     "preset_topic_kept": {"en": " Your topic stays as you typed it.", "ar": " موضوعك بقي كما كتبته."},
+    "ideas_saved": {"en": "💾 Saved in My results (sidebar).", "ar": "💾 حُفظت في «نتائجي» في الشريط الجانبي."},
+    "not_saved": {"en": "Not saved: download it now.", "ar": "لم تُحفظ النتيجة: نزّلها الآن."},
+    "dl_unsaved": {"en": "Download the result (JSON)", "ar": "تنزيل النتيجة (JSON)"},
+    "ch_claim": {"en": "Claim {xp} XP!", "ar": "احصل على {xp} XP"},
+    "ch_claimed": {"en": "Claimed this week!", "ar": "حصلت على مكافأة هذا الأسبوع."},
+    "ch_days": {"en": "{k}d remaining", "ar": "الأيام المتبقية: {k}"},
     "logout": {"en": "Logout", "ar": "تسجيل الخروج"},
     "extras": {"en": "Show extras: daily pick, achievements, collaborators, how it works",
                "ar": "أظهر المزيد: فكرة اليوم، الإنجازات، المتعاونون، طريقة العمل"},
@@ -372,9 +378,6 @@ STRINGS: Dict[str, Dict[str, str]] = {
     "l_foot1": {"en": "AI-powered research ideation platform", "ar": "منصة لتوليد الأفكار البحثية بالذكاء الاصطناعي"},
     "l_foot2": {"en": "Built with 125+ optimization techniques · Powered by state-of-the-art LLMs",
                 "ar": "أكثر من 125 تقنية تحسين · نماذج لغوية حديثة"},
-    "l_privacy": {"en": "Privacy", "ar": "الخصوصية"},
-    "l_terms": {"en": "Terms", "ar": "الشروط"},
-    "l_contact": {"en": "Contact", "ar": "تواصل معنا"},
     "a_tag": {"en": "AI-Powered Research Ideation Platform", "ar": "منصة لتوليد الأفكار البحثية بالذكاء الاصطناعي"},
     "a_login": {"en": "Login", "ar": "تسجيل الدخول"},
     "a_register": {"en": "Register", "ar": "إنشاء حساب"},
@@ -445,6 +448,17 @@ AR_TEXT: Dict[str, str] = {
     "No close paper found in the sources searched today.": "لم نجد بحثًا قريبًا في المصادر التي بحثنا فيها اليوم.",
     "No paper source answered, so novelty is unknown.": "لم يُجب أي مصدر أبحاث، فالجِدّة غير معروفة.",
     "Not checked against papers in this run.": "لم تُقارن بالأبحاث في هذا التشغيل.",
+    "Ideation": "توليد الأفكار", "Experiment": "التجربة", "Code & Run": "الشفرة والتشغيل", "Code (not run)": "الشفرة (لم تُشغَّل)",
+    "Paper & Review": "الورقة والمراجعة",
+    "Please enter a research topic.": "اكتب موضوع البحث أولًا.",
+    # weekly challenges (growth.CHALLENGE_TEMPLATES)
+    "Idea Sprint": "سباق الأفكار", "Generate at least 3 research ideas this week": "ولّد 3 أفكار بحثية على الأقل هذا الأسبوع",
+    "Quality Quest": "تحدي الجودة", "Generate 1 idea with quality score above 0.7": "ولّد فكرة واحدة تتجاوز درجة جودتها 0.7",
+    "Community Contributor": "مشارك مع المجتمع", "Share 2 ideas publicly this week": "شارك فكرتين علنًا هذا الأسبوع",
+    "Methodology Explorer": "مستكشف المناهج", "Generate ideas using 3 different methodology types": "ولّد أفكارًا بثلاثة مناهج بحثية مختلفة",
+    "Curator": "جامع الأفكار", "Bookmark 5 ideas you find promising": "ضع إشارة مرجعية على 5 أفكار تراها واعدة",
+    "Cross-Domain Thinker": "مفكّر بين المجالات", "Run the pipeline on 2 different topics this week": "شغّل خط البحث على موضوعين مختلفين هذا الأسبوع",
+    "Consistency Champion": "بطل المواظبة", "Log in 5 days in a row this week": "سجّل الدخول 5 أيام متتالية هذا الأسبوع",
     # home tabs (app.py)
     "🌟 Daily Pick": "🌟 فكرة اليوم", "🧬 Mutation Lab": "🧬 مختبر التحوير", "🎯 Blind Review": "🎯 تحكيم أعمى",
     "📜 Manifesto": "📜 البيان البحثي", "🎰 Roulette": "🎰 روليت الأفكار", "🔮 Prophecy": "🔮 التوقعات",
@@ -550,6 +564,25 @@ def keep_view(st: Any) -> None:
                 st.session_state[key] = st.session_state[key]
         except Exception:  # noqa: BLE001 - a view setting must never stop the page
             pass
+
+
+def lang_in_address(st: Any) -> None:
+    """Keep the language in the page address (?lang=ar), so a reload opens in
+    it. English, the default, adds nothing. Call before any widget is drawn."""
+    try:
+        q = st.query_params
+        if LANG_KEY not in st.session_state:             # a new session
+            if q.get("lang") in LANGUAGES:
+                st.session_state[LANG_KEY] = q["lang"]
+            return
+        L = lang(st)
+        if L == "en":
+            if "lang" in q:
+                del q["lang"]
+        elif q.get("lang") != L:
+            q["lang"] = L
+    except Exception:  # noqa: BLE001 - a view setting must never stop the page
+        pass
 
 
 def language_choice(st: Any) -> str:

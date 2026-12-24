@@ -251,6 +251,21 @@ def _init_auth_state() -> None:
             st.session_state.username = saved["username"]
 
 
+def start_session() -> None:
+    """Called at the top of every page run. This module is imported once per
+    server, so a reload (a new session) has to read the saved sign-in here.
+    Signing out leaves logged_in=False behind and deletes the saved sign-in."""
+    if "logged_in" not in st.session_state:
+        _init_auth_state()
+    if not st.session_state.get("_sign_in_checked"):
+        st.session_state["_sign_in_checked"] = True
+        ss = st.session_state
+        if ss.get("logged_in") and _single_user_mode() and not db.get_user_profile(ss.get("user_id")):
+            _clear_remember_token()          # the account was deleted
+            _clear_session_recovery_token()
+            ss["logged_in"], ss["user_id"], ss["username"] = False, None, None
+
+
 _init_auth_state()
 
 
@@ -442,6 +457,7 @@ def show_user_menu() -> None:
         st.session_state.error = None
         st.session_state.progress_log = []
         st.session_state["_show_account_page"] = False
+        st.session_state.pop("_swarm_result", None)      # not for the next person who signs in here
         st.rerun()
 
 
@@ -625,6 +641,10 @@ def _result_card(r: dict, user_id: int, L: str) -> None:
                     loaded["_result_id"] = rid
                 except Exception:
                     pass
+                # The topic boxes follow the result on screen.
+                _run_topic = novelty_swarm_ui.run_topic(loaded)
+                st.session_state["_preset_topic"] = _run_topic
+                st.session_state["_onboard_example"] = _run_topic
                 st.session_state.results = loaded
                 st.session_state.done = True
                 st.session_state.running = False

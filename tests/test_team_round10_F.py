@@ -179,10 +179,11 @@ def test_tabs_of_a_swarm_run_start_with_ideas_and_keep_their_bodies():
     for swarm, first, key in ((True, "Ideas", "_result_tabs_swarm"), (False, "Analytics", "_result_tabs")):
         seen = {}
 
-        def make_tabs(labels, key, data, size):
+        def make_tabs(labels, key, data, size, shown):
             seen.update(labels=labels, key=key)
             return [f"tab:{x}" for x in labels]
-        ns = dict(tab_names=names, is_swarm=swarm, make_tabs=make_tabs, results={}, ideas=[])
+        ns = dict(tab_names=names, is_swarm=swarm, make_tabs=make_tabs, results={}, ideas=[],
+                  _ui_lang="en", _tab_label=lambda n, lang: n)
         exec("if True:\n" + block, ns)
         assert seen["labels"][0] == first and seen["key"] == key
         assert ns["tabs"] == [f"tab:{x}" for x in names]

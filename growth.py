@@ -649,7 +649,7 @@ def render_evolution_tree_plotly(ideas: List[Dict[str, Any]]):
     )
     fig.update_layout(
         title="Idea Evolution Tree (color = quality, size = specificity)",
-        template="plotly_dark",
+        template="plotly_white",
         height=500,
         margin=dict(t=50, l=10, r=10, b=10),
     )

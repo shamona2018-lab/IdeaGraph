@@ -50,15 +50,22 @@ _ENDING = "The work you started before is still stopping. Press the button again
 _ENDING_AR = "العمل الذي بدأته سابقًا لم يتوقف بعد. اضغط الزر مرة أخرى بعد لحظات."
 
 
-def make_tabs(labels: Sequence[str], key: str, data: Any = None, size: int = 0) -> List[Any]:
+def make_tabs(labels: Sequence[str], key: str, data: Any = None, size: int = 0,
+              shown: Optional[Sequence[str]] = None) -> List[Any]:
     """st.tabs whose tabs know if they are open. `data` is the object the tabs
     show and `size` how many items it has. A closed tab forgets its kept values
     when `data` becomes another object, and its sliders when `size` changes,
-    since their limits can depend on it."""
+    since their limits can depend on it. `labels` name the tabs; `shown` is
+    what the visitor reads, in any language. Streamlit remembers the open tab
+    by the text shown, so a change of language carries it over here."""
+    shown = list(shown or labels)
+    before, st.session_state[f"{key}_shown"] = st.session_state.get(f"{key}_shown"), shown
+    if before and before != shown and len(before) == len(shown) and st.session_state.get(key) in before:
+        st.session_state[key] = shown[before.index(st.session_state[key])]
     try:
-        tabs = st.tabs(list(labels), on_change="rerun", key=key)
+        tabs = st.tabs(shown, on_change="rerun", key=key)
     except TypeError:                       # Streamlit before 1.55
-        return list(st.tabs(list(labels)))
+        return list(st.tabs(shown))
     _TAB_KEYS.add(key)
     for job in _others_jobs():
         _look(job, getattr(_ctx(), "script_requests", None))
@@ -89,7 +96,7 @@ def open_tab(tab: Any) -> Iterator[Any]:
         _hold_values(mem)
     if not tab.open:
         _leave(mem, tab)
-        tab.caption("Loading…")             # seen for a moment when it is opened
+        tab.caption(_say("Loading…", "جارٍ التحميل…"))             # seen for a moment when it is opened
         return
     if _blocked_by_earlier_work(mem, tab):
         return

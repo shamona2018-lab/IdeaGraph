@@ -309,7 +309,7 @@ def build_dag_figure(dag_summary: Dict[str, Any],
 
     fig.update_layout(
         title="Knowledge DAG Explorer",
-        template="plotly_dark",
+        template="plotly_white",
         width=width, height=height,
         showlegend=True,
         legend=dict(
@@ -392,7 +392,7 @@ def build_idea_connection_graph(ideas: List[Dict], width: int = 700, height: int
 
     fig.update_layout(
         title="Idea Connection Graph",
-        template="plotly_dark",
+        template="plotly_white",
         width=width, height=height,
         xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
         yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),

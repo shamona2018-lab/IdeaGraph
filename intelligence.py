@@ -140,9 +140,9 @@ _EXPLANATIONS = {
         "high": "The method can be implemented using standard frameworks like PyTorch/TensorFlow with minimal custom code.",
     },
     "dataset": {
-        "low": "The required data doesn't appear to be publicly available. Consider synthetic data or publicly accessible benchmarks.",
+        "low": "The data it needs may be hard to get. Consider synthetic data or publicly accessible benchmarks.",
         "mid": "Some required data is available but may need preprocessing or augmentation.",
-        "high": "All required datasets are publicly available and well-documented.",
+        "high": "The data it needs looks obtainable; check each dataset before you start.",
     },
     "constraint": {
         "low": "This idea requires industrial-scale compute (large GPU clusters, months of training). Consider a smaller-scale version.",
@@ -152,7 +152,7 @@ _EXPLANATIONS = {
     "novelty": {
         "low": "This approach is very similar to existing work. The core contribution is unclear.",
         "mid": "There's a novel angle, but the overall approach builds heavily on known methods.",
-        "high": "This is a genuinely new direction that hasn't been explored in the literature.",
+        "high": "The scoring model rates it as a new direction; check it against real papers before you claim that.",
     },
     "specificity": {
         "low": "The method description is too vague — add specific algorithm names, exact metrics, and concrete dataset names.",
@@ -161,7 +161,7 @@ _EXPLANATIONS = {
     },
     "significance": {
         "low": "Even if successful, the impact on the field would be limited.",
-        "mid": "Useful contribution that addresses a real gap in the literature.",
+        "mid": "Useful contribution if it works; check that the gap is real.",
         "high": "Solving this would significantly advance the field and open new research directions.",
     },
 }

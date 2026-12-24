@@ -1111,6 +1111,8 @@ def _init_state() -> None:
 
 _init_state()
 import i18n as _i18n
+auth_ui.start_session()      # single-user mode: a reload stays signed in
+_i18n.lang_in_address(st)    # ?lang=ar keeps the chosen language across a reload
 _i18n.keep_view(st)          # language and Guided/Power survive a page that does not draw their widgets
 
 # ── Handle public URL params (share links, landing page) ──────────────────────
@@ -1913,9 +1915,9 @@ with st.sidebar:
                     st.markdown(
                         f'<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;'
                         f'padding:12px 14px;margin-bottom:8px">'
-                        f'<div style="font-size:13px;font-weight:700;color:#92400e">🏅 {_ch["title"]}</div>'
+                        f'<div style="font-size:13px;font-weight:700;color:#92400e">🏅 {_i18n.tr(_ch["title"], _ui_lang)}</div>'
                         f'<div style="font-size:11px;color:#a16207;margin:4px 0 8px 0">'
-                        f'{_ch["description"]} — <b>+{_ch["xp_reward"]} XP</b></div>'
+                        f'{_i18n.tr(_ch["description"], _ui_lang)} — <b>+{_ch["xp_reward"]} XP</b></div>'
                         f'<div style="display:flex;justify-content:space-between;margin-bottom:3px">'
                         f'<span style="font-size:10px;font-weight:600;color:#92400e">{_prog}/{_goal}</span>'
                         f'<span style="font-size:10px;color:#a16207">{_ch_pct}%</span>'
@@ -1927,7 +1929,7 @@ with st.sidebar:
                         unsafe_allow_html=True,
                     )
                     if _done and not _claimed:
-                        if st.button(f"Claim {_ch['xp_reward']} XP!", key="claim_challenge",
+                        if st.button(_i18n.t("ch_claim", _ui_lang, xp=_ch["xp_reward"]), key="claim_challenge",
                                      type="primary", use_container_width=True):
                             _result = claim_challenge_reward(_uid_side)
                             if _result.get("success"):
@@ -1936,9 +1938,9 @@ with st.sidebar:
                             else:
                                 st.error(_result.get("reason", "Error"))
                     elif _claimed:
-                        st.caption("Claimed this week!")
+                        st.caption(_i18n.t("ch_claimed", _ui_lang))
                     else:
-                        st.caption(f"{_ch['days_remaining']}d remaining")
+                        st.caption(_i18n.t("ch_days", _ui_lang, k=_ch["days_remaining"]))
             except Exception:
                 pass
 
@@ -2086,7 +2088,7 @@ with st.sidebar:
     st.divider()
 
     # ── Saved Presets (one-click re-run) ────────────────────────────────────
-    _DEFAULT_TOPIC = "large language model reasoning and planning"
+    _DEFAULT_TOPIC = ""          # a run never starts on a topic the user did not choose
     try:
         from speed_optimizer import (
             BUILTIN_PRESETS, get_user_presets, save_preset, delete_preset, Preset,
@@ -2156,7 +2158,9 @@ with st.sidebar:
                        and not st.session_state.done and not st.session_state.running
                        and not st.session_state.get("_ob_dismissed"))     # card hidden: the box moves here
     if _guided_one_box:
-        topic_input = (st.session_state.get("_onboard_example") or _default_topic)
+        # What is typed in the main page's box counts, also before its button is pressed.
+        _typed_topic = "" if st.session_state.get("_home_swarm_open") else str(st.session_state.get("_ob_topic") or "").strip()
+        topic_input = _typed_topic or st.session_state.get("_onboard_example") or _default_topic
         try:
             from i18n import t as _t
             st.caption(_t("guided_note", _ui_lang))
@@ -2370,7 +2374,7 @@ with st.sidebar:
             if st.session_state.running:
                 st.rerun()
         else:
-            st.warning("Please enter a research topic.")
+            st.warning(_i18n.tr("Please enter a research topic.", _ui_lang))
 
     # ── Save current as preset ───────────────────────────────────────────
     _uid_save_preset = st.session_state.get("user_id")
@@ -2628,8 +2632,18 @@ try:
                     simple=not _nsui.is_power_mode(st),
                 )
             # Hand the swarm's ideas to the full results workspace (tabs,
-            # chat, export). Demo ideas are not auto-saved to the history.
+            # chat, export). Real ideas are saved at once: they cost a run and
+            # would be lost at sign-out. Demo ideas are not saved.
             _hs_res = st.session_state.get("_swarm_result") or {}
+            _hs_save = _nsui.keep_ideas(st.session_state, _hs_res)
+            if _hs_save == "saved":
+                st.caption(_i18n.t("ideas_saved", _ui_lang))
+            elif _hs_save == "failed":
+                st.error(_i18n.t("not_saved", _ui_lang))
+                st.download_button(_i18n.t("dl_unsaved", _ui_lang),
+                                   data=json.dumps(_nsui.workspace_result(_hs_res), indent=2, ensure_ascii=False, default=str),
+                                   file_name="ideagraph_result.json", mime="application/json",
+                                   type="primary", key="dl_unsaved_ideas")
             _hs_cands = _hs_res.get("candidates") or []
             auth_ui.refresh_saved_results(_saved_list)
             if _hs_cands and not _nsui.result_is_for(st.session_state, _home_topic):
@@ -2643,16 +2657,13 @@ try:
                 help=_i18n.t("open_ws_help", _ui_lang),
             ):
                 _hs_demo = bool(_hs_res.get("demo"))
-                st.session_state.results = {
-                    "topic": _hs_res.get("topic", ""), "demo": _hs_demo,
-                    "ideas": [dict(c.get("idea") or {}) for c in _hs_cands],
-                    "coverage": 0.0, "mode": "novelty_swarm",
-                    "stats": {"elapsed_seconds": _hs_res.get("elapsed_s", 0), "estimated_cost_usd": 0},
-                }
+                st.session_state.results = _nsui.workspace_result(_hs_res)
+                if _hs_save == "saved":
+                    st.session_state.results["_auto_saved"] = True       # the list has it already
                 st.session_state.done = True
                 st.session_state.running = False
                 st.session_state.error = None
-                st.session_state.result_saved = _hs_demo
+                st.session_state.result_saved = _hs_demo or _hs_save == "saved"
                 st.session_state.progress_log = ["Opened from the Novelty Swarm."]
                 st.session_state["_home_swarm_open"] = False
                 import page_jump
@@ -2663,6 +2674,7 @@ except Exception as _ob_err:  # guidance must never take the page down
 
 # Phase indicator (7 pipeline stages)
 def _phase_badge(label: str, active: bool, done: bool) -> str:
+    label = _i18n.tr(label, _ui_lang)
     if done:
         return (
             f'<div style="text-align:center;padding:6px 4px">'
@@ -2932,6 +2944,12 @@ if st.session_state.error:
 
 # ── Results ───────────────────────────────────────────────────────────────────
 if results_ready:
+    from workspace_ar import MIXED_NOTE as _WS_NOTE, tab_label as _tab_label, ws as _ws_text
+
+    def _ws(text: str, *args: Any) -> str:
+        """A label of this workspace in the viewer's language."""
+        return _ws_text(text, _ui_lang, *args)
+
     results: Dict[str, Any] = st.session_state.results
     import page_jump
     page_jump.land(st)
@@ -2950,10 +2968,9 @@ if results_ready:
     # Determine if v2 results are available (needed early for banner)
     is_v2 = results.get("mode") == "v2_scientist"
     if results.get("_save_failed"):
-        st.error("لم تُحفظ النتيجة: نزّلها الآن." if _ui_lang == "ar"
-                 else "Not saved: download it now.")
+        st.error(_i18n.t("not_saved", _ui_lang))
         st.download_button(
-            "تنزيل النتيجة (JSON)" if _ui_lang == "ar" else "Download the result (JSON)",
+            _i18n.t("dl_unsaved", _ui_lang),
             data=json.dumps(results, indent=2, ensure_ascii=False, default=str),
             file_name="ideagraph_result.json", mime="application/json",
             type="primary", key="dl_unsaved",
@@ -2973,17 +2990,17 @@ if results_ready:
 
     # Status color
     if not ideas:
-        _banner_bg = "#fef2f2"; _banner_border = "#fecaca"; _banner_icon = "❌"; _banner_text = "No ideas generated"
+        _banner_bg = "#fef2f2"; _banner_border = "#fecaca"; _banner_icon = "❌"; _banner_text = _ws("No ideas generated")
     elif decision in ("strong_accept", "accept"):
-        _banner_bg = "#f0fdf4"; _banner_border = "#bbf7d0"; _banner_icon = "🎉"; _banner_text = "Paper Accepted!"
+        _banner_bg = "#f0fdf4"; _banner_border = "#bbf7d0"; _banner_icon = "🎉"; _banner_text = _ws("Paper Accepted!")
     elif is_swarm:
         _banner_bg = "#f0f9ff"; _banner_border = "#bae6fd"; _banner_icon = "💡"
         _banner_text = _i18n.t("ws_swarm_demo" if results.get("demo") else "ws_swarm", _ui_lang,
                                n=len(ideas), k=len(ideas))
     elif coverage >= 0.4:
-        _banner_bg = "#f0f9ff"; _banner_border = "#bae6fd"; _banner_icon = "✅"; _banner_text = "Pipeline Complete"
+        _banner_bg = "#f0f9ff"; _banner_border = "#bae6fd"; _banner_icon = "✅"; _banner_text = _ws("Pipeline Complete")
     else:
-        _banner_bg = "#fffbeb"; _banner_border = "#fde68a"; _banner_icon = "⚠️"; _banner_text = "Partial Results"
+        _banner_bg = "#fffbeb"; _banner_border = "#fde68a"; _banner_icon = "⚠️"; _banner_text = _ws("Partial Results")
 
     import html as _html_mod
     _safe_topic = _html_mod.escape(topic)
@@ -3019,11 +3036,11 @@ if results_ready:
     # Key metrics row
     if not is_swarm:                             # the banner above already counts a swarm run's ideas
         m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Coverage", f"{coverage:.1%}")
+        m1.metric(_ws("Coverage"), f"{coverage:.1%}")
         m2.metric("Ideas", len(ideas))
-        m3.metric("DAG Papers", dag_summary.get("node_count", 0))
-        m4.metric("Avg Quality", f"{q_mean:.2f}" if q_mean else "—")
-        m5.metric("Cost", f"${cost:.3f}" if cost else "—")
+        m3.metric(_ws("DAG Papers"), dag_summary.get("node_count", 0))
+        m4.metric(_ws("Avg Quality"), f"{q_mean:.2f}" if q_mean else "—")
+        m5.metric(_ws("Cost"), f"${cost:.3f}" if cost else "—")
 
     # ── Top Ideas Preview (visible immediately after pipeline finishes) ────
     # Surfaces full titles + key metrics for the top ideas without requiring
@@ -3036,7 +3053,7 @@ if results_ready:
         st.markdown(
             f'<div style="font-size:13px;font-weight:700;color:#0c4a6e;'
             f'margin:14px 0 6px 0;text-transform:uppercase;letter-spacing:0.06em">'
-            f'🏆 Top {_top_n} ideas</div>',
+            f'🏆 {_ws("Top {} ideas", _top_n)}</div>',
             unsafe_allow_html=True,
         )
         for _rank, _idea in enumerate(_ranked_ideas[:_top_n], 1):
@@ -3058,7 +3075,7 @@ if results_ready:
                 f'word-break:break-word">'
                 f'#{_rank}. {_full_title}</div>'
                 f'<div style="font-size:11px;color:#64748b;margin-top:2px">'
-                f'{_meth or "?"} · {_nov or "?"} · strategy {_strat}</div>'
+                f'{_ws(_meth) or "?"} · {_ws(_nov) or "?"} · {_ws("strategy {}", _strat)}</div>'
                 f'</div>'
                 f'<div style="text-align:right;white-space:nowrap;'
                 f'font-size:13px;font-weight:700;color:{_q_color}">'
@@ -3068,12 +3085,12 @@ if results_ready:
             )
         if len(_ranked_ideas) > _top_n:
             st.caption(
-                f"…and {len(_ranked_ideas) - _top_n} more in the **Ideas** tab below."
+                _ws('…and {} more in the **Ideas** tab below.', len(_ranked_ideas) - _top_n)
             )
 
         # Quick copy widget — Streamlit's st.code block has a native
         # one-click copy button in its top-right corner.
-        with st.expander(f"📋 Copy these {_top_n} titles", expanded=False):
+        with st.expander(_ws('📋 Copy these {} titles', _top_n), expanded=False):
             _top_blob = "\n".join(
                 f"{_r}. {(_i.get('title') or 'Untitled')}"
                 for _r, _i in enumerate(_ranked_ideas[:_top_n], 1)
@@ -3102,7 +3119,10 @@ if results_ready:
     # A swarm run has ideas and no analytics, so Ideas stands first. Its own key:
     # the tab bar would otherwise reopen the tab chosen for another kind of run.
     _drawn = ["Ideas"] + [n for n in tab_names if n != "Ideas"] if is_swarm else tab_names
-    tabs = make_tabs(_drawn, key="_result_tabs_swarm" if is_swarm else "_result_tabs", data=results, size=len(ideas))
+    if _ui_lang == "ar":
+        st.caption(_WS_NOTE)
+    tabs = make_tabs(_drawn, key="_result_tabs_swarm" if is_swarm else "_result_tabs", data=results, size=len(ideas),
+                     shown=[_tab_label(n, _ui_lang) for n in _drawn])
     tabs = [tabs[_drawn.index(n)] for n in tab_names]
     tab_offset = 1 if is_v2 else 0
 
@@ -3137,23 +3157,23 @@ if results_ready:
     # ── Tab: Automated Scientist (v2 only) ────────────────────────────────
     if is_v2:
         for _tab in open_tab(tab_scientist):
-            st.subheader("Automated Scientist Results")
+            st.subheader(_ws("Automated Scientist Results"))
 
             final_review = results.get("final_review") or {}
 
             # ── Key metrics row ───────────────────────────────────────────
             s1, s2, s3, s4, s5 = st.columns(5)
-            s1.metric("Iterations", results.get("total_iterations", 0))
+            s1.metric(_ws("Iterations"), results.get("total_iterations", 0))
             elapsed_s = results.get("total_elapsed", 0)
-            s2.metric("Time", f"{elapsed_s // 60:.0f}m {elapsed_s % 60:.0f}s" if elapsed_s > 60 else f"{elapsed_s:.0f}s")
+            s2.metric(_ws("Time"), f"{elapsed_s // 60:.0f}m {elapsed_s % 60:.0f}s" if elapsed_s > 60 else f"{elapsed_s:.0f}s")
             review_score = final_review.get("overall_score", 0)
-            s3.metric("Review", f"{review_score:.1f}/10")
+            s3.metric(_ws("Review"), f"{review_score:.1f}/10")
             decision = final_review.get("decision", "N/A")
-            s4.metric("Decision", decision.replace("_", " ").title() if decision != "N/A" else "—")
-            s5.metric("Cost", f"${results.get('estimated_cost_usd', 0):.3f}")
+            s4.metric(_ws("Decision"), decision.replace("_", " ").title() if decision != "N/A" else "—")
+            s5.metric(_ws("Cost"), f"${results.get('estimated_cost_usd', 0):.3f}")
 
             # ── Pipeline stage summary (visual) ──────────────────────────
-            st.markdown("##### Pipeline Stages")
+            st.markdown(_ws("##### Pipeline Stages"))
             stage_icons = {
                 "ideation": "💡", "experiment_design": "🔬", "tree_search": "🌳",
                 "code_generation": "💻", "execution": "⚡", "analysis": "📊",
@@ -3164,7 +3184,7 @@ if results_ready:
                 latest_iter = iterations[-1]
                 stages = latest_iter.get("stages", {})
                 if not stages:
-                    st.caption("No stage data yet.")
+                    st.caption(_ws("No stage data yet."))
                 else:
                     stage_cols = st.columns(min(len(stages), 8))
                     for col_idx, (stage_name, stage_data) in enumerate(stages.items()):
@@ -3191,7 +3211,7 @@ if results_ready:
             # ── Two-column: Best idea + Cost breakdown ────────────────────
             left_col, right_col = st.columns(2)
             with left_col:
-                st.markdown("##### Best Idea")
+                st.markdown(_ws("##### Best Idea"))
                 best = results.get("best_idea") or {}
                 if best:
                     bq = best.get("quality_score", 0)
@@ -3200,13 +3220,13 @@ if results_ready:
                     st.caption(f"Quality: {bq:.3f} ({badge})")
                     st.caption(f"Type: {(best.get('methodology_type') or '?').replace('_', ' ').title()}")
                     st.caption(f"Novelty: {(best.get('novelty_level') or '?').capitalize()}")
-                    with st.expander("Method details"):
+                    with st.expander(_ws("Method details")):
                         st.write(best.get("method", "N/A")[:500])
                 else:
-                    st.info("No ideas generated")
+                    st.info(_ws("No ideas generated"))
 
             with right_col:
-                st.markdown("##### Performance")
+                st.markdown(_ws("##### Performance"))
                 call_metrics = results.get("call_metrics", {})
                 perf_data = {
                     "API Calls": call_metrics.get("calls", 0),
@@ -3225,14 +3245,14 @@ if results_ready:
 
             # ── Iteration details (cleaner) ───────────────────────────────
             if iterations:
-                st.markdown("##### Iteration Details")
+                st.markdown(_ws("##### Iteration Details"))
                 for iter_data in iterations:
                     iter_num = iter_data.get("iteration", "?")
                     iter_status = iter_data.get("status", "?")
                     elapsed = iter_data.get("elapsed_seconds", 0)
                     status_icon = "✅" if iter_status == "completed" else "❌" if iter_status == "error" else "⏳"
 
-                    with st.expander(f"{status_icon} Iteration {iter_num} — {elapsed:.0f}s"):
+                    with st.expander(_ws('{} Iteration {} — {:.0f}s', status_icon, iter_num, elapsed)):
                         stages = iter_data.get("stages", {})
                         for stage_name, stage_data in stages.items():
                             if not isinstance(stage_data, dict):
@@ -3256,18 +3276,18 @@ if results_ready:
             with paper_col:
                 final_paper = results.get("final_paper")
                 if final_paper:
-                    st.markdown("##### Generated Paper")
+                    st.markdown(_ws("##### Generated Paper"))
                     paper_md = final_paper.get("markdown", "")
                     if paper_md:
                         st.caption(f"{len(paper_md)} characters | {len(paper_md.split())} words")
-                        with st.expander("Read Paper", expanded=False):
+                        with st.expander(_ws("Read Paper"), expanded=False):
                             st.markdown(paper_md[:5000])
                 else:
-                    st.caption("No paper generated")
+                    st.caption(_ws("No paper generated"))
 
             with review_col:
                 if final_review and final_review.get("decision"):
-                    st.markdown("##### Peer Review")
+                    st.markdown(_ws("##### Peer Review"))
                     score = final_review.get("overall_score", 0)
                     score_bar = "█" * int(score) + "░" * (10 - int(score))
                     st.markdown(f"**Score:** {score_bar} {score:.1f}/10")
@@ -3275,21 +3295,21 @@ if results_ready:
 
                     strengths = final_review.get("strengths", [])
                     if strengths:
-                        st.markdown("**Strengths:**")
+                        st.markdown(_ws("**Strengths:**"))
                         for s in strengths[:3]:
                             st.markdown(f"- ✅ {s[:120]}")
 
                     weaknesses = final_review.get("weaknesses", [])
                     if weaknesses:
-                        st.markdown("**Weaknesses:**")
+                        st.markdown(_ws("**Weaknesses:**"))
                         for w in weaknesses[:3]:
                             st.markdown(f"- ⚠️ {w[:120]}")
                 else:
-                    st.caption("No review available")
+                    st.caption(_ws("No review available"))
 
     # ── Tab 0: Analytics Dashboard ────────────────────────────────────────
     for _tab in open_tab(tab_analytics):
-        st.subheader("Analytics Dashboard")
+        st.subheader(_ws("Analytics Dashboard"))
         user_id_analytics = st.session_state.get("user_id")
         if user_id_analytics:
             try:
@@ -3302,14 +3322,14 @@ if results_ready:
                 a_data = compute_analytics(user_id_analytics)
 
                 if a_data["total_ideas"] == 0:
-                    st.info("No ideas saved yet. Run pipelines and save results to see analytics.")
+                    st.info(_ws("No ideas saved yet. Run pipelines and save results to see analytics."))
                 else:
                     # Summary metrics
                     ac1, ac2, ac3, ac4 = st.columns(4)
-                    ac1.metric("Total Ideas", a_data["total_ideas"])
-                    ac2.metric("Total Runs", a_data["total_runs"])
-                    ac3.metric("Avg Quality", f"{a_data['quality_mean']:.3f}")
-                    ac4.metric("Best Quality", f"{a_data['quality_max']:.3f}")
+                    ac1.metric(_ws("Total Ideas"), a_data["total_ideas"])
+                    ac2.metric(_ws("Total Runs"), a_data["total_runs"])
+                    ac3.metric(_ws("Avg Quality"), f"{a_data['quality_mean']:.3f}")
+                    ac4.metric(_ws("Best Quality"), f"{a_data['quality_max']:.3f}")
 
                     if HAS_PLOTLY:
                         # Charts
@@ -3329,7 +3349,7 @@ if results_ready:
                                         use_container_width=True)
 
                         # New v2 analytics charts
-                        st.markdown("### Advanced Analytics")
+                        st.markdown(_ws("### Advanced Analytics"))
                         adv1, adv2 = st.columns(2)
                         with adv1:
                             probe_fig = build_probe_failure_chart(all_ideas_for_heatmap)
@@ -3347,7 +3367,7 @@ if results_ready:
                         st.warning("Install plotly for interactive charts: `pip install plotly`")
 
                     # Leaderboard
-                    st.markdown("### Top 15 Ideas")
+                    st.markdown(_ws("### Top 15 Ideas"))
                     for rank, ti in enumerate(a_data["top_ideas"][:15], 1):
                         q = ti.get("quality_score", 0)
                         color = "🟢" if q >= 0.6 else "🟡" if q >= 0.4 else "🔴"
@@ -3360,10 +3380,10 @@ if results_ready:
 
     # ── Tab 1: Archive heatmap ─────────────────────────────────────────────
     for _tab in open_tab(tab_archive):
-        st.subheader("Quality-Diversity Archive")
+        st.subheader(_ws("Quality-Diversity Archive"))
         st.caption(
-            "7 methodology types × 3 novelty levels. "
-            "Each cell shows quality score (0–1). Hover for idea title."
+            _ws("7 methodology types × 3 novelty levels. "
+            "Each cell shows quality score (0–1). Hover for idea title.")
         )
 
         grid = archive_data.get("grid", [])
@@ -3417,7 +3437,7 @@ if results_ready:
                 fig.update_layout(
                     height=350,
                     margin=dict(l=160, r=20, t=30, b=40),
-                    template="plotly_dark",
+                    template="plotly_white",
                     xaxis=dict(side="top"),
                 )
                 st.plotly_chart(fig, use_container_width=True)
@@ -3461,7 +3481,7 @@ if results_ready:
             st.caption(f"Filled: {filled}/{total} cells ({filled/max(total,1):.0%}) | Coverage: {coverage:.1%}")
 
         else:
-            st.info("No archive data available.")
+            st.info(_ws("No archive data available."))
 
         # ── Interactive Quality-Diversity (Extension 5) ───────────────────
         # Sculpt the archive: freeze valuable cells, prune low-feasibility
@@ -3476,8 +3496,8 @@ if results_ready:
                 or "current"
             )
             with st.expander(
-                "🎛️ Interactive iQD — sculpt the archive "
-                "(Extension 5)",
+                _ws("🎛️ Interactive iQD — sculpt the archive "
+                "(Extension 5)"),
                 expanded=False,
             ):
                 _iqd_mod.render_iqd_panel(
@@ -3498,16 +3518,15 @@ if results_ready:
         if _jump_title:
             jc1, jc2 = st.columns([5, 1])
             jc1.success(
-                f"📍 **Jumped from chat:** {_jump_title[:80]} — the "
-                f"matching idea is auto-expanded below."
+                _ws('📍 **Jumped from chat:** {} — the matching idea is auto-expanded below.', _jump_title[:80])
             )
-            if jc2.button("✕ Clear", key="ideas_clear_jump",
+            if jc2.button(_ws("✕ Clear"), key="ideas_clear_jump",
                           use_container_width=True):
                 st.session_state.pop("_jump_to_idea_title", None)
                 st.session_state.pop("_jump_to_idea_idx", None)
                 st.rerun()
 
-        st.subheader(f"Generated Ideas ({len(ideas)})")
+        st.subheader(_ws('Generated Ideas ({})', len(ideas)))
 
         if not ideas:
             st.markdown(
@@ -3518,7 +3537,7 @@ if results_ready:
                 "<div style='font-size:56px;line-height:1'>💡</div>"
                 "<div style='font-size:20px;font-weight:700;"
                 "color:#0c4a6e;margin-top:10px'>"
-                "No ideas yet — let's generate some</div>"
+                + _ws("No ideas yet — let's generate some") + "</div>"
                 "<div style='font-size:14px;color:#0369a1;margin-top:8px;"
                 "max-width:520px;margin-left:auto;margin-right:auto'>"
                 "Open the sidebar (top-left ←), enter a research topic, "
@@ -3534,10 +3553,10 @@ if results_ready:
             )
         else:
             # ── Friendly glossary expander (collapsed by default) ────────
-            with st.expander("📖 Glossary — what do these terms mean?",
+            with st.expander(_ws("📖 Glossary — what do these terms mean?"),
                               expanded=False):
                 st.markdown(
-                    """
+                    _ws("""
 - **Quality score** (0–1) — composite probe score from the LLM judge
   across feasibility, novelty, significance, clarity, and specificity.
   ≥0.7 = strong; 0.4–0.7 = decent; <0.4 = weak.
@@ -3557,7 +3576,7 @@ if results_ready:
   every idea where no other idea is *strictly better on both axes*.
 - **Generation** — refinement depth. Generation 0 = original; +1 for
   each chat-revise / regenerate / novelty-critic pass.
-                    """
+                    """)
                 )
 
             # ── Controls: Sort, Filter, Group ─────────────────────────────
@@ -3578,43 +3597,46 @@ if results_ready:
                 _sorting_ok = False
 
             if _sorting_ok:
+                # A pressed quick filter: Streamlit takes a widget's value only before it is drawn.
+                for _ck, _cv in (st.session_state.pop("_idea_chip_sets", None) or {}).items():
+                    st.session_state[_ck] = _cv
                 ctrl1, ctrl2, ctrl3 = st.columns([2, 1, 1])
                 with ctrl1:
                     _sort_keys = list(_SORT_MODES.keys())
                     _default_idx = (_sort_keys.index("quality")
                                        if "quality" in _sort_keys else 0)
                     sort_mode = st.selectbox(
-                        "Sort by",
+                        _ws("Sort by"),
                         options=_sort_keys,
                         index=_default_idx,
-                        format_func=lambda k: _SORT_MODES[k]["label"],
+                        format_func=lambda k: _ws(_SORT_MODES[k]["label"]),
                         key="idea_sort_mode",
-                        help="Pick a sort mode. Some modes (Pareto, "
+                        help=_ws("Pick a sort mode. Some modes (Pareto, "
                              "diversity, lineage, …) have a fixed "
                              "natural order and ignore the direction "
-                             "toggle.",
+                             "toggle."),
                     )
-                    st.caption(_SORT_MODES[sort_mode]["description"])
+                    st.caption(_ws(_SORT_MODES[sort_mode]["description"]))
                 with ctrl2:
                     _is_directional = sort_mode in _DIRECTIONAL_MODES
                     sort_desc = st.toggle(
-                        "↓ descending",
+                        _ws("↓ descending"),
                         value=_SORT_MODES[sort_mode].get(
                             "default_desc", True,
                         ),
                         disabled=(not _is_directional),
                         key=f"idea_sort_desc_{sort_mode}",
-                        help=("Flip the order." if _is_directional else
-                                "This sort has a fixed natural order."),
+                        help=_ws("Flip the order." if _is_directional else
+                                 "This sort has a fixed natural order."),
                     )
                 with ctrl3:
                     group_by = st.selectbox(
-                        "Group by",
+                        _ws("Group by"),
                         options=list(_GROUP_MODES.keys()),
                         index=0,
-                        format_func=lambda k: _GROUP_MODES[k],
+                        format_func=lambda k: _ws(_GROUP_MODES[k]),
                         key="idea_group_by",
-                        help="Break the list into sections.",
+                        help=_ws("Break the list into sections."),
                     )
 
                 # ── Search box (full-text on title + method) ────────────
@@ -3625,34 +3647,36 @@ if results_ready:
                     "_idea_search_pending", None,
                 )
                 search_q = st.text_input(
-                    "🔎 Search ideas (matches title + method)",
+                    _ws("🔎 Search ideas (matches title + method)"),
                     value=_pending_q if _pending_q is not None
                           else st.session_state.get("idea_search", ""),
                     key="idea_search",
-                    placeholder="e.g. \"attention\", \"protein\", \"dialect\" — case-insensitive",
-                    help="Substring match against title + method text. "
-                         "Combines with the filters below (AND).",
+                    placeholder=_ws("e.g. \"attention\", \"protein\", \"dialect\" — case-insensitive"),
+                    help=_ws("Substring match against title + method text. "
+                         "Combines with the filters below (AND)."),
                 )
 
                 fctrl1, fctrl2, fctrl3 = st.columns([1, 1, 1])
                 with fctrl1:
                     filter_method = st.selectbox(
-                        "Methodology filter",
+                        _ws("Methodology filter"),
                         ["All"] + sorted(set(
                             (i.get("methodology_type") or "?")
                             .replace("_", " ").title() for i in ideas
                         )),
                         key="idea_filter_method",
+                        format_func=_ws,
                     )
                 with fctrl2:
                     filter_novelty = st.selectbox(
-                        "Novelty filter",
+                        _ws("Novelty filter"),
                         ["All", "Incremental", "Moderate", "Substantial"],
                         key="idea_filter_novelty",
+                        format_func=_ws,
                     )
                 with fctrl3:
                     filter_quality = st.slider(
-                        "Min quality", 0.0, 1.0, 0.0, 0.05,
+                        _ws("Min quality"), 0.0, 1.0, 0.0, 0.05,
                         key="idea_quality_filter",
                     )
 
@@ -3664,63 +3688,62 @@ if results_ready:
                     "<div style='font-size:11px;color:#64748b;"
                     "text-transform:uppercase;letter-spacing:0.06em;"
                     "margin:4px 0 -2px 0;font-weight:700'>"
-                    "Quick filters</div>",
+                    + _ws("Quick filters") + "</div>",
                     unsafe_allow_html=True,
                 )
                 _chip_cols = st.columns(6)
+                _chip_sets: Dict[str, Any] = {}      # applied at the top of the next page run
                 if _chip_cols[0].button(
-                    "🟢 High quality",
+                    _ws("🟢 High quality"),
                     key="chip_high_q",
                     use_container_width=True,
-                    help="Filter to ideas with quality ≥ 0.7.",
+                    help=_ws("Filter to ideas with quality ≥ 0.7."),
                 ):
-                    st.session_state["idea_quality_filter"] = 0.7
-                    st.rerun()
+                    _chip_sets["idea_quality_filter"] = 0.7
                 if _chip_cols[1].button(
-                    "🌟 Substantial",
+                    _ws("🌟 Substantial"),
                     key="chip_substantial",
                     use_container_width=True,
-                    help="Filter to ideas marked substantial novelty.",
+                    help=_ws("Filter to ideas marked substantial novelty."),
                 ):
-                    st.session_state["idea_filter_novelty"] = "Substantial"
-                    st.rerun()
+                    _chip_sets["idea_filter_novelty"] = "Substantial"
                 if _chip_cols[2].button(
-                    "♻️ Regenerated",
+                    _ws("♻️ Regenerated"),
                     key="chip_regen",
                     use_container_width=True,
-                    help="Show only ideas derived via Regenerate (any strategy).",
+                    help=_ws("Show only ideas derived via Regenerate (any strategy)."),
                 ):
                     st.session_state["_idea_chip_regen"] = True
-                    st.rerun()
                 if _chip_cols[3].button(
-                    "🧪 Lab-novel",
+                    _ws("🧪 Lab-novel"),
                     key="chip_lab_novel",
                     use_container_width=True,
-                    help="Ideas from Novelty Lab modes (M, H, P, etc.).",
+                    help=_ws("Ideas from Novelty Lab modes (M, H, P, etc.)."),
                 ):
                     st.session_state["_idea_chip_lab_novel"] = True
-                    st.rerun()
                 if _chip_cols[4].button(
-                    "💎 Pareto",
+                    _ws("💎 Pareto"),
                     key="chip_pareto",
                     use_container_width=True,
-                    help="Switch sort to Pareto front (Q × N).",
+                    help=_ws("Switch sort to Pareto front (Q × N)."),
                 ):
-                    st.session_state["idea_sort_mode"] = "pareto"
-                    st.rerun()
+                    _chip_sets["idea_sort_mode"] = "pareto"
                 if _chip_cols[5].button(
-                    "🧹 Clear all",
+                    _ws("🧹 Clear all"),
                     key="chip_clear",
                     use_container_width=True,
-                    help="Reset all filters + search + chips.",
+                    help=_ws("Reset all filters + search + chips."),
                 ):
-                    st.session_state["idea_search"] = ""
-                    st.session_state["idea_filter_method"] = "All"
-                    st.session_state["idea_filter_novelty"] = "All"
-                    st.session_state["idea_quality_filter"] = 0.0
+                    _chip_sets["idea_search"] = ""
+                    _chip_sets["idea_filter_method"] = "All"
+                    _chip_sets["idea_filter_novelty"] = "All"
+                    _chip_sets["idea_quality_filter"] = 0.0
                     st.session_state.pop("_idea_chip_regen", None)
                     st.session_state.pop("_idea_chip_lab_novel", None)
-                    st.session_state["idea_sort_mode"] = "quality"
+                    _chip_sets["idea_sort_mode"] = "quality"
+                if _chip_sets:
+                    st.session_state["_idea_chip_sets"] = _chip_sets
+                if _chip_sets or any(st.session_state.get(f"chip_{c}") for c in ("regen", "lab_novel", "clear")):
                     st.rerun()
             else:
                 # Fallback when idea_sorting isn't importable — keep the
@@ -3728,7 +3751,7 @@ if results_ready:
                 ctrl1, ctrl2, ctrl3, ctrl4 = st.columns(4)
                 with ctrl1:
                     sort_by = st.selectbox(
-                        "Sort by",
+                        _ws("Sort by"),
                         ["Quality ↓", "Quality ↑", "Novelty",
                           "Methodology", "Strategy"],
                         key="idea_sort",
@@ -3740,16 +3763,18 @@ if results_ready:
                             .replace("_", " ").title() for i in ideas
                         )),
                         key="idea_filter_method",
+                        format_func=_ws,
                     )
                 with ctrl3:
                     filter_novelty = st.selectbox(
-                        "Novelty",
+                        _ws("Novelty"),
                         ["All", "Incremental", "Moderate", "Substantial"],
                         key="idea_filter_novelty",
+                        format_func=_ws,
                     )
                 with ctrl4:
                     filter_quality = st.slider(
-                        "Min quality", 0.0, 1.0, 0.0, 0.05,
+                        _ws("Min quality"), 0.0, 1.0, 0.0, 0.05,
                         key="idea_quality_filter",
                     )
                 sort_mode = None
@@ -3809,7 +3834,7 @@ if results_ready:
                 elif sort_by == "Strategy":
                     filtered_ideas.sort(key=lambda x: x.get("source_strategy", ""))
 
-            st.caption(f"Showing {len(filtered_ideas)} of {len(ideas)} ideas")
+            st.caption(_ws('Showing {} of {} ideas', len(filtered_ideas), len(ideas)))
 
             # ── Friendly empty state when filters return 0 results ──────
             if not filtered_ideas and ideas:
@@ -3821,13 +3846,10 @@ if results_ready:
                     "<div style='font-size:48px;line-height:1'>🔍</div>"
                     "<div style='font-size:18px;font-weight:700;"
                     "color:#713f12;margin-top:8px'>"
-                    "No ideas match your filters</div>"
+                    + _ws("No ideas match your filters") + "</div>"
                     "<div style='font-size:13px;color:#78350f;margin-top:6px'>"
-                    f"You have <b>{len(ideas)}</b> idea(s) in this session, "
-                    "but none clear the current search + filters.</div>"
-                    "<div style='font-size:13px;color:#78350f;margin-top:6px'>"
-                    "Try the <b>🧹 Clear all</b> chip above, or relax the "
-                    "Min-quality slider.</div>"
+                    + _ws("None of the {} ideas here passes the current search and filters. "
+                          "Press <b>🧹 Clear all</b> above, or lower the minimum quality.", len(ideas)) + "</div>"
                     "</div>",
                     unsafe_allow_html=True,
                 )
@@ -3839,10 +3861,10 @@ if results_ready:
                 max_q = max(i.get("quality_score", 0) for i in filtered_ideas)
                 n_high = sum(1 for i in filtered_ideas if i.get("quality_score", 0) >= 0.6)
                 strategies = set(i.get("source_strategy", "?") for i in filtered_ideas)
-                qs1.metric("Avg Quality", f"{avg_q:.3f}")
-                qs2.metric("Max Quality", f"{max_q:.3f}")
-                qs3.metric("High Quality (≥0.6)", n_high)
-                qs4.metric("Strategies Used", ", ".join(sorted(strategies)))
+                qs1.metric(_ws("Avg Quality"), f"{avg_q:.3f}")
+                qs2.metric(_ws("Max Quality"), f"{max_q:.3f}")
+                qs3.metric(_ws("High Quality (≥0.6)"), n_high)
+                qs4.metric(_ws("Strategies Used"), ", ".join(sorted(strategies)))
 
                 # ── Inline quality distribution + methodology breakdown ──
                 try:
@@ -3850,7 +3872,7 @@ if results_ready:
                     from plotly.subplots import make_subplots
 
                     fig = make_subplots(rows=1, cols=2,
-                        subplot_titles=("Quality Distribution", "By Methodology"),
+                        subplot_titles=(_ws("Quality Distribution"), _ws("By Methodology")),
                         specs=[[{"type": "histogram"}, {"type": "pie"}]],
                     )
 
@@ -3865,7 +3887,7 @@ if results_ready:
                     # Methodology pie
                     from collections import Counter
                     method_counts = Counter(
-                        (i.get("methodology_type") or "?").replace("_", " ").title()
+                        _ws((i.get("methodology_type") or "?").replace("_", " ").title())
                         for i in filtered_ideas
                     )
                     fig.add_trace(go.Pie(
@@ -3876,7 +3898,7 @@ if results_ready:
                     ), row=1, col=2)
 
                     fig.update_layout(
-                        height=250, template="plotly_dark",
+                        height=250, template="plotly_white",
                         margin=dict(l=40, r=20, t=40, b=20),
                         showlegend=False,
                     )
@@ -3892,7 +3914,7 @@ if results_ready:
             # button. Collapsed by default to keep the list clean.
             if filtered_ideas:
                 with st.expander(
-                    f"📋 Copy titles ({len(filtered_ideas)} ideas)",
+                    _ws('📋 Copy titles ({} ideas)', len(filtered_ideas)),
                     expanded=False,
                 ):
                     _all_titles_blob = "\n".join(
@@ -3901,9 +3923,9 @@ if results_ready:
                     )
                     st.code(_all_titles_blob, language=None)
                     st.caption(
-                        "Click the **📋 icon** at the top-right of the box "
+                        _ws("Click the **📋 icon** at the top-right of the box "
                         "above to copy all titles. Or copy a single title "
-                        "from the same icon inside each idea below."
+                        "from the same icon inside each idea below.")
                     )
 
             # ── 🔮 Bayesian Surprise computation panel ────────────────────
@@ -3913,49 +3935,46 @@ if results_ready:
             # bayesian_score axes and can be sorted via the new sort modes.
             if filtered_ideas:
                 with st.expander(
-                    "🔮 Bayesian Surprise (Extension 3 — epistemic novelty)",
+                    _ws("🔮 Bayesian Surprise (Extension 3 — epistemic novelty)"),
                     expanded=False,
                 ):
                     st.caption(
-                        "Measures how much the LLM's belief about the "
+                        _ws("Measures how much the LLM's belief about the "
                         "field shifts when conditioned on each idea — a "
                         "principled alternative to LLM-as-judge novelty "
                         "scores that overvalue exotic-sounding ideas. "
                         "**Cost: ~7 LLM calls per idea**, results cached "
-                        "to disk by hypothesis hash."
+                        "to disk by hypothesis hash.")
                     )
                     _bs_cols = st.columns([1, 1, 2])
                     _bs_n = _bs_cols[0].number_input(
-                        "Samples per direction (N)",
+                        _ws("Samples per direction (N)"),
                         min_value=1, max_value=8,
                         value=int(st.session_state.get(
                             "_bs_n_samples", 3,
                         )),
                         step=1,
                         key="_bs_n_samples_input",
-                        help="Higher N = more reliable distribution "
-                              "estimate but more LLM calls.",
+                        help=_ws("Higher N = more reliable distribution "
+                              "estimate but more LLM calls."),
                     )
                     _bs_rate_pl = _bs_cols[1].checkbox(
-                        "Rate plausibility",
+                        _ws("Rate plausibility"),
                         value=True,
                         key="_bs_rate_pl",
-                        help="+1 LLM call per idea. Off = pure epistemic "
-                              "shift, no feasibility weighting.",
+                        help=_ws("+1 LLM call per idea. Off = pure epistemic "
+                              "shift, no feasibility weighting."),
                     )
                     _bs_max_ideas = _bs_cols[2].slider(
-                        "Limit to top N ideas (by quality)",
+                        _ws("Limit to top N ideas (by quality)"),
                         min_value=1,
                         max_value=max(2, min(50, len(filtered_ideas))),
                         value=max(1, min(10, len(filtered_ideas))),
                         key="_bs_max_ideas",
-                        help="Restrict compute cost. Use 50 to score all.",
+                        help=_ws("Restrict compute cost. Use 50 to score all."),
                     )
                     if st.button(
-                        f"🚀 Compute Bayesian Surprise "
-                        f"({_bs_max_ideas} ideas · "
-                        f"~{(2*int(_bs_n) + int(_bs_rate_pl)) * int(_bs_max_ideas)} "
-                        f"LLM calls)",
+                        _ws('🚀 Compute Bayesian Surprise ({} ideas · ~{} LLM calls)', _bs_max_ideas, (2 * int(_bs_n) + int(_bs_rate_pl)) * int(_bs_max_ideas)),
                         key="_bs_compute_btn",
                         type="primary",
                     ):
@@ -3996,9 +4015,7 @@ if results_ready:
                                     )
                                 _progress.progress((_bi + 1) / len(_by_q))
                             _log.success(
-                                f"✅ Computed for {_ok} idea(s); "
-                                f"{_fail} failed. Sort by **🔮 "
-                                f"Bayesian Surprise** above to rank."
+                                _ws('✅ Computed for {} idea(s); {} failed. Sort by **🔮 Bayesian Surprise** above to rank.', _ok, _fail)
                             )
                         except ImportError as _ie:
                             st.error(f"bayesian_surprise module missing: {_ie}")
@@ -4026,14 +4043,14 @@ if results_ready:
                         ]
                         _hist_cols = st.columns(3)
                         _hist_cols[0].metric(
-                            "Scored ideas", len(_scored),
+                            _ws("Scored ideas"), len(_scored),
                         )
                         _hist_cols[1].metric(
-                            "Mean epistemic shift",
+                            _ws("Mean epistemic shift"),
                             f"{sum(_surps)/max(1,len(_surps)):.2f}",
                         )
                         _hist_cols[2].metric(
-                            "Mean plausibility",
+                            _ws("Mean plausibility"),
                             f"{sum(_plaus)/max(1,len(_plaus)):.2f}",
                         )
 
@@ -4042,42 +4059,42 @@ if results_ready:
             # σ(τ · (Σ proposer − Σ critic)). Cost: 3T LLM calls / idea.
             if filtered_ideas:
                 with st.expander(
-                    "⚔️ Debate Fitness (Extension 1 — adversarial survival)",
+                    _ws("⚔️ Debate Fitness (Extension 1 — adversarial survival)"),
                     expanded=False,
                 ):
                     st.caption(
-                        "Run T rounds of Proposer-vs-Critic dialogue per "
+                        _ws("Run T rounds of Proposer-vs-Critic dialogue per "
                         "idea; fitness = σ(τ · (Σ proposer − Σ critic)). "
                         "Surfaces ideas that survive direct attack on "
                         "assumptions, baselines, and scaling. "
-                        "**Cost: ~3T LLM calls per idea.** Disk-cached."
+                        "**Cost: ~3T LLM calls per idea.** Disk-cached.")
                     )
                     _df_cols = st.columns([1, 1, 1, 1])
                     _df_T = _df_cols[0].number_input(
-                        "Rounds (T)",
+                        _ws("Rounds (T)"),
                         min_value=1, max_value=6,
                         value=2, step=1,
                         key="_df_T",
                     )
                     _df_tau = _df_cols[1].number_input(
-                        "Sigmoid temp (τ)",
+                        _ws("Sigmoid temp (τ)"),
                         min_value=0.5, max_value=5.0,
                         value=2.0, step=0.5,
                         key="_df_tau",
-                        help="Higher τ = sharper fitness; lower = softer.",
+                        help=_ws("Higher τ = sharper fitness; lower = softer."),
                     )
                     _df_max = _df_cols[2].slider(
-                        "Top N by quality",
+                        _ws("Top N by quality"),
                         min_value=1,
                         max_value=max(2, min(50, len(filtered_ideas))),
                         value=max(1, min(10, len(filtered_ideas))),
                         key="_df_max",
                     )
                     _df_est = 3 * int(_df_T) * int(_df_max)
-                    _df_cols[3].metric("Est. LLM calls", _df_est)
+                    _df_cols[3].metric(_ws("Est. LLM calls"), _df_est)
 
                     if st.button(
-                        f"⚔️ Run Debate Fitness on top {int(_df_max)} ideas",
+                        _ws('⚔️ Run Debate Fitness on top {} ideas', int(_df_max)),
                         key="_df_compute_btn",
                         type="primary",
                     ):
@@ -4111,10 +4128,7 @@ if results_ready:
                                     )
                                 _progress.progress((_bi + 1) / len(_by_q))
                             _log.success(
-                                f"✅ Computed for {_ok} idea(s); "
-                                f"{_fail} failed. Sort by **⚔️ Debate "
-                                f"Fitness** above to rank by adversarial "
-                                f"survival."
+                                _ws('✅ Computed for {} idea(s); {} failed. Sort by **⚔️ Debate Fitness** above to rank by adversarial survival.', _ok, _fail)
                             )
                         except ImportError as _ie:
                             st.error(f"debate_fitness module missing: {_ie}")
@@ -4140,13 +4154,13 @@ if results_ready:
                             for i in _df_scored
                         ]
                         _dfh_cols = st.columns(3)
-                        _dfh_cols[0].metric("Scored ideas", len(_df_scored))
+                        _dfh_cols[0].metric(_ws("Scored ideas"), len(_df_scored))
                         _dfh_cols[1].metric(
-                            "Mean fitness",
+                            _ws("Mean fitness"),
                             f"{sum(_fits)/max(1,len(_fits)):.2f}",
                         )
                         _dfh_cols[2].metric(
-                            "Mean margin",
+                            _ws("Mean margin"),
                             f"{sum(_margins)/max(1,len(_margins)):+.2f}",
                         )
 
@@ -4169,10 +4183,10 @@ if results_ready:
                         f"border-left:4px solid #0ea5e9;border-radius:6px;"
                         f"font-size:13px;font-weight:700;color:#0c4a6e;"
                         f"text-transform:uppercase;letter-spacing:0.05em'>"
-                        f"{_section_label} "
+                        f"{_ws(_section_label)} "
                         f"<span style='color:#64748b;font-weight:400;"
                         f"text-transform:none;letter-spacing:normal'>"
-                        f"· {len(_section_ideas)} idea(s)</span>"
+                        f"· {_ws('{} idea(s)', len(_section_ideas))}</span>"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
@@ -4194,7 +4208,7 @@ if results_ready:
                         _jump_title and _jump_title == title
                     )
                     _marker = "📍 " if _is_jump_target else ""
-                    label = f"{_marker}{color} #{i} {_grade} — {title} ({method} | {novelty})"
+                    label = f"{_marker}{color} #{i} {_grade} — {title} ({_ws(method)} | {_ws(novelty)})"
 
                     # Auto-expand: the top-ranked idea (i == 1) by default,
                     # OR the idea the user just jumped to from the chat tab.
@@ -4221,14 +4235,14 @@ if results_ready:
                                 f'<div style="flex:1">'
                                 f'<div style="display:flex;justify-content:space-between;align-items:center">'
                                 f'<span style="color:{_mat_color};font-weight:700;font-size:12px;'
-                                f'text-transform:uppercase;letter-spacing:0.04em">{_mat["label"]}</span>'
+                                f'text-transform:uppercase;letter-spacing:0.04em">{_ws(_mat["label"])}</span>'
                                 f'<span style="color:#64748b;font-size:11px">{_mat_pct:.0f}%</span>'
                                 f'</div>'
                                 f'<div style="background:#e2e8f0;border-radius:3px;height:4px;margin-top:4px">'
                                 f'<div style="background:{_mat_color};height:100%;width:{_mat_pct}%;'
                                 f'border-radius:3px"></div></div>'
                                 f'<div style="color:#64748b;font-size:10px;margin-top:3px">'
-                                f'Next: {_mat["next_step"][:55]}</div>'
+                                f'{_ws("Next: {}", _ws(_mat["next_step"])[:55])}</div>'
                                 f'</div>'
                                 f'</div>',
                                 unsafe_allow_html=True,
@@ -4238,10 +4252,10 @@ if results_ready:
 
                         # Header row with key metrics
                         c1, c2, c3, c4 = st.columns(4)
-                        c1.metric("Quality", f"{q:.3f}")
-                        c2.metric("Type", method[:15])
-                        c3.metric("Novelty", novelty)
-                        c4.metric("Strategy", {"A": "Frontier", "B": "Bridge", "C": "Gap-Fill"}.get(strategy, strategy))
+                        c1.metric(_ws("Quality"), f"{q:.3f}")
+                        c2.metric(_ws("Type"), _ws(method))
+                        c3.metric(_ws("Novelty"), _ws(novelty))
+                        c4.metric(_ws("Strategy"), _ws({"A": "Frontier", "B": "Bridge", "C": "Gap-Fill"}.get(strategy, strategy)))
 
                         # Probe scores as mini progress bars
                         scores = idea.get("probe_scores") or {}
@@ -4255,7 +4269,7 @@ if results_ready:
                                     probe_html += (
                                         f"<div style='flex:1;min-width:70px'>"
                                         f"<div style='font-size:10px;color:#64748b;margin-bottom:2px'>"
-                                        f"{pk.replace('_',' ').title()}</div>"
+                                        f"{_ws(pk.replace('_',' ').title())}</div>"
                                         f"<div style='background:#e0f2fe;border-radius:4px;height:6px;overflow:hidden'>"
                                         f"<div style='background:{bar_color};height:100%;width:{pct}%;border-radius:4px'></div>"
                                         f"</div>"
@@ -4270,7 +4284,7 @@ if results_ready:
                         with _radar_col:
                             try:
                                 from analytics import build_idea_radar
-                                _radar_fig = build_idea_radar(idea, title=f"Strength Radar")
+                                _radar_fig = build_idea_radar(idea, title=_ws("Strength Radar"), word=_ws)
                                 if _radar_fig:
                                     st.plotly_chart(_radar_fig, use_container_width=True, key=f"radar_{i}")
                             except Exception:
@@ -4285,7 +4299,7 @@ if results_ready:
                                 except Exception:
                                     pass
                             if _expl:
-                                st.markdown("**Quality Analysis**")
+                                st.markdown(_ws("**Quality Analysis**"))
                                 st.markdown(_expl)
                             # Claim verification
                             try:
@@ -4298,7 +4312,7 @@ if results_ready:
                                     _verifier = ClaimVerifier()
                                     _claims = _verifier.verify_against_dag(idea, _dag_papers)
                                     if _claims:
-                                        st.markdown("**Claim Verification**")
+                                        st.markdown(_ws("**Claim Verification**"))
                                         for _cl in _claims[:3]:
                                             _icon = "✅" if _cl["status"] == "supported" else "❓"
                                             st.caption(f"{_icon} {_cl['claim'][:80]}... — {_cl['evidence'][:60]}")
@@ -4308,33 +4322,33 @@ if results_ready:
                         # ── Idea details in two-column layout ──────────────
                         detail_left, detail_right = st.columns(2)
                         with detail_left:
-                            st.markdown("**Motivation**")
+                            st.markdown(_ws("**Motivation**"))
                             st.write(idea.get("motivation", "") or "—")
-                            st.markdown("**Method**")
+                            st.markdown(_ws("**Method**"))
                             st.write(idea.get("method", "") or "—")
-                            st.markdown("**Hypothesis**")
+                            st.markdown(_ws("**Hypothesis**"))
                             st.write(idea.get("hypothesis", "") or "—")
                         with detail_right:
-                            st.markdown("**Resources**")
+                            st.markdown(_ws("**Resources**"))
                             st.write(idea.get("resources", "") or "—")
-                            st.markdown("**Expected Outcome**")
+                            st.markdown(_ws("**Expected Outcome**"))
                             st.write(idea.get("expected_outcome", "") or "—")
-                            st.markdown("**Risk Assessment**")
+                            st.markdown(_ws("**Risk Assessment**"))
                             st.write(idea.get("risk_assessment", "") or "—")
 
                         # Action buttons row: Bookmark + Share + Feedback
                         bk_col1, bk_col2, bk_fb_up, bk_fb_down, bk_col3 = st.columns([1, 1, 0.5, 0.5, 2])
                         with bk_col1:
-                            if st.button("🔖 Bookmark", key=f"bk_{i}", type="secondary", use_container_width=True):
+                            if st.button(_ws("🔖 Bookmark"), key=f"bk_{i}", type="secondary", use_container_width=True):
                                 uid = st.session_state.get("user_id")
                                 if uid:
                                     db.bookmark_idea(uid, title, idea)
                                     db_cache.invalidate_user_bookmarks()
-                                    st.success("Bookmarked!")
+                                    st.success(_ws("Bookmarked!"))
                                 else:
-                                    st.warning("Log in to bookmark")
+                                    st.warning(_ws("Log in to bookmark"))
                         with bk_col2:
-                            if st.button("🔗 Share", key=f"sh_{i}", type="primary", use_container_width=True):
+                            if st.button(_ws("🔗 Share"), key=f"sh_{i}", type="primary", use_container_width=True):
                                 uid = st.session_state.get("user_id")
                                 if uid:
                                     try:
@@ -4345,31 +4359,31 @@ if results_ready:
                                         _show_error(st, "Share error", e)
                         with bk_fb_up:
                             if st.button("👍", key=f"fb_up_{i}", use_container_width=True,
-                                         help="Mark as useful"):
+                                         help=_ws("Mark as useful")):
                                 _fb_uid = st.session_state.get("user_id")
                                 if _fb_uid:
                                     db.save_idea_feedback(_fb_uid, title, "useful")
-                                    st.success("Thanks!")
+                                    st.success(_ws("Thanks!"))
                         with bk_fb_down:
                             if st.button("👎", key=f"fb_down_{i}", use_container_width=True,
-                                         help="Mark as not useful"):
+                                         help=_ws("Mark as not useful")):
                                 _fb_uid = st.session_state.get("user_id")
                                 if _fb_uid:
                                     db.save_idea_feedback(_fb_uid, title, "not_useful")
-                                    st.caption("Noted")
+                                    st.caption(_ws("Noted"))
                         with bk_col3:
                             if st.session_state.get(f"_share_url_{i}"):
                                 from sharing import render_owner_link
                                 render_owner_link(int(st.session_state.get("user_id") or 0),
                                                   f"_share_url_{i}", _ui_lang)
                             else:
-                                bk_note = st.text_input("Note", key=f"bk_note_{i}", placeholder="Add a note...", label_visibility="collapsed", autocomplete="off")
-                                if bk_note and st.button("Save note", key=f"bk_save_{i}"):
+                                bk_note = st.text_input(_ws("Note"), key=f"bk_note_{i}", placeholder=_ws("Add a note..."), label_visibility="collapsed", autocomplete="off")
+                                if bk_note and st.button(_ws("Save note"), key=f"bk_save_{i}"):
                                     uid = st.session_state.get("user_id")
                                     if uid:
                                         db.bookmark_idea(uid, title, idea, note=bk_note)
                                         db_cache.invalidate_user_bookmarks()
-                                        st.success("Saved!")
+                                        st.success(_ws("Saved!"))
 
                         # ── Idea Enhancements (Repro / FMEA / Domain / Adversarial) ──
                         _repro = idea.get("_reproducibility")
@@ -4392,11 +4406,11 @@ if results_ready:
                                         f'box-shadow:0 1px 3px rgba(0,0,0,0.04)">'
                                         f'<div style="font-size:18px;margin-bottom:2px">🔬</div>'
                                         f'<div style="font-size:9px;color:#0369a1;font-weight:700;'
-                                        f'text-transform:uppercase;letter-spacing:0.06em">Reproducibility</div>'
+                                        f'text-transform:uppercase;letter-spacing:0.06em">{_ws("Reproducibility")}</div>'
                                         f'<div style="font-size:22px;font-weight:800;color:{_rc};line-height:1.2">'
                                         f'{_rs:.0%}</div>'
                                         f'<div style="font-size:9px;color:#64748b">'
-                                        f'{len(_repro.get("missing", []))} specs missing</div>'
+                                        f'{_ws("{} specs missing", len(_repro.get("missing", [])))}</div>'
                                         f'</div>',
                                         unsafe_allow_html=True,
                                     )
@@ -4412,11 +4426,11 @@ if results_ready:
                                         f'box-shadow:0 1px 3px rgba(0,0,0,0.04)">'
                                         f'<div style="font-size:18px;margin-bottom:2px">⚠️</div>'
                                         f'<div style="font-size:9px;color:#991b1b;font-weight:700;'
-                                        f'text-transform:uppercase;letter-spacing:0.06em">Failure Modes</div>'
+                                        f'text-transform:uppercase;letter-spacing:0.06em">{_ws("Failure Modes")}</div>'
                                         f'<div style="font-size:22px;font-weight:800;color:{_fcolor};line-height:1.2">'
                                         f'{_fs.get("total", 0)}</div>'
                                         f'<div style="font-size:9px;color:#64748b">'
-                                        f'{_hrc} high-risk</div>'
+                                        f'{_ws("{} high-risk", _hrc)}</div>'
                                         f'</div>',
                                         unsafe_allow_html=True,
                                     )
@@ -4429,19 +4443,19 @@ if results_ready:
                                         f'box-shadow:0 1px 3px rgba(0,0,0,0.04)">'
                                         f'<div style="font-size:18px;margin-bottom:2px">🌍</div>'
                                         f'<div style="font-size:9px;color:#166534;font-weight:700;'
-                                        f'text-transform:uppercase;letter-spacing:0.06em">Domain</div>'
+                                        f'text-transform:uppercase;letter-spacing:0.06em">{_ws("Domain")}</div>'
                                         f'<div style="font-size:18px;font-weight:800;color:#15803d;line-height:1.2;'
                                         f'margin:2px 0">'
                                         f'{_domain.upper()}</div>'
                                         f'<div style="font-size:9px;color:#64748b">'
-                                        f'expert persona</div>'
+                                        f'{_ws("expert persona")}</div>'
                                         f'</div>',
                                         unsafe_allow_html=True,
                                     )
 
                             # FMEA expandable details
                             if _fmea and _fmea.get("failure_modes"):
-                                with st.expander(f"⚠️ {len(_fmea['failure_modes'])} Failure Modes & Mitigations"):
+                                with st.expander(_ws('⚠️ {} Failure Modes & Mitigations', len(_fmea['failure_modes']))):
                                     for fm in _fmea["failure_modes"]:
                                         _rpn = fm.get("risk_priority", 0)
                                         _color = "#dc2626" if _rpn >= 12 else "#f59e0b" if _rpn >= 8 else "#10b981"
@@ -4460,13 +4474,13 @@ if results_ready:
 
                             # Reproducibility missing items
                             if _repro and _repro.get("missing"):
-                                with st.expander(f"🔧 Missing Reproducibility Specs ({len(_repro['missing'])})"):
+                                with st.expander(_ws('🔧 Missing Reproducibility Specs ({})', len(_repro['missing']))):
                                     for _m in _repro["missing"]:
                                         st.markdown(f"- ❌ {_m.title()}")
 
                             # Adversarial twin
                             if _adv:
-                                with st.expander("🔄 Adversarial Twin (contrary version)"):
+                                with st.expander(_ws("🔄 Adversarial Twin (contrary version)")):
                                     st.markdown(f"**{_adv.get('title', '')}**")
                                     st.caption(_adv.get("hypothesis", ""))
 
@@ -4476,14 +4490,14 @@ if results_ready:
                             _recommender = IdeaRecommender()
                             _similar = _recommender.recommend(idea, sorted_ideas, n=3)
                             if _similar:
-                                st.caption("**Similar ideas you might like:**")
+                                st.caption(_ws("**Similar ideas you might like:**"))
                                 for _sim in _similar:
                                     _sim_q = _sim.get("quality_score", 0)
                                     _sim_color = "🟢" if _sim_q >= 0.6 else "🟡" if _sim_q >= 0.4 else "🔴"
                                     st.caption(
                                         f"  {_sim_color} {_sim.get('title','?')} "
-                                        f"(q={_sim_q:.2f}, match={_sim['_similarity']:.0%}) — "
-                                        f"{_sim['_recommendation_reason']}"
+                                        + _ws("(q={:.2f}, match={:.0%})", _sim_q, _sim["_similarity"]) + ": "
+                                        + _sim["_recommendation_reason"].replace("Shares concepts:", _ws("Shares concepts:"))
                                     )
                         except Exception:
                             pass
@@ -4516,12 +4530,12 @@ if results_ready:
                                     f"{hash(title) & 0xffff:04x}"
                                 )
                                 with st.expander(
-                                    "🎨 Visual abstract", expanded=False,
+                                    _ws("🎨 Visual abstract"), expanded=False,
                                 ):
                                     st.caption(
-                                        "Generate a paper-figure-style "
+                                        _ws("Generate a paper-figure-style "
                                         "illustration for this idea. "
-                                        "Cached on disk per (idea, style)."
+                                        "Cached on disk per (idea, style).")
                                     )
 
                                     # Style + N-sample selectors.
@@ -4546,7 +4560,7 @@ if results_ready:
                                         }
                                     _vc1, _vc2 = st.columns([2, 1])
                                     _style_choice = _vc1.selectbox(
-                                        "Style",
+                                        _ws("Style"),
                                         options=list(_STYLES.keys()) or [_DEFAULT_STYLE],
                                         index=(
                                             list(_STYLES.keys()).index(_DEFAULT_STYLE)
@@ -4557,25 +4571,25 @@ if results_ready:
                                         ),
                                         key=f"{_visual_key}_style",
                                         help=(
-                                            "Pick a visual style. Each "
+                                            _ws("Pick a visual style. Each "
                                             "produces a different look. "
                                             "Cache key includes style, "
                                             "so styles are independently "
-                                            "cached."
+                                            "cached.")
                                         ),
                                     )
                                     _n_samples = _vc2.number_input(
-                                        "N samples",
+                                        _ws("N samples"),
                                         min_value=1,
                                         max_value=8 if _n_samples_ok else 1,
                                         value=1, step=1,
                                         disabled=not _n_samples_ok,
                                         key=f"{_visual_key}_n",
                                         help=(
-                                            "Generate N variants in a "
+                                            _ws("Generate N variants in a "
                                             "row — pick the best. Each "
                                             "sample is a separate API "
-                                            "call (cost scales with N)."
+                                            "call (cost scales with N).")
                                         ),
                                     )
                                     for _locked_feat, _feat_ok in (
@@ -4590,9 +4604,7 @@ if results_ready:
                                     )
                                     _btn_cols = st.columns([2, 1, 1])
                                     if _btn_cols[0].button(
-                                        f"🎨 Generate "
-                                        f"({int(_n_samples)} sample"
-                                        f"{'s' if int(_n_samples) != 1 else ''})",
+                                        _ws('🎨 Generate ({} sample{})', int(_n_samples), 's' if int(_n_samples) != 1 else ''),
                                         type="primary",
                                         use_container_width=True,
                                         key=f"{_visual_key}_go",
@@ -4688,7 +4700,7 @@ if results_ready:
                                                             use_column_width=True,
                                                         )
                                                     if st.button(
-                                                        f"✓ Use #{_si + 1}",
+                                                        _ws('✓ Use #{}', _si + 1),
                                                         key=f"{_visual_key}_pick_{_si}",
                                                         use_container_width=True,
                                                     ):
@@ -4702,15 +4714,15 @@ if results_ready:
                                                         f"❌ {_sv.error or 'failed'}"
                                                     )
                                     if _cached_visual is not None and _btn_cols[1].button(
-                                        "↻ Re-roll",
+                                        _ws("↻ Re-roll"),
                                         use_container_width=True,
                                         key=f"{_visual_key}_force",
-                                        help="Bypass the cache and "
-                                              "call the API again.",
+                                        help=_ws("Bypass the cache and "
+                                              "call the API again."),
                                     ):
                                         try:
                                             _renderer = NanoBananaImageRenderer()
-                                            with st.spinner("Re-rendering…"):
+                                            with st.spinner(_ws("Re-rendering…")):
                                                 _v = _renderer.render(
                                                     idea, force=True,
                                                 )
@@ -4721,7 +4733,7 @@ if results_ready:
                                                 f"Re-render failed: {_ve}"
                                             )
                                     if _cached_visual is not None and _btn_cols[2].button(
-                                        "🗑️ Clear",
+                                        _ws("🗑️ Clear"),
                                         use_container_width=True,
                                         key=f"{_visual_key}_clear",
                                     ):
@@ -4758,7 +4770,7 @@ if results_ready:
                                                     else "image/png"
                                                 )
                                                 st.download_button(
-                                                    "📥 Download this visual",
+                                                    _ws("📥 Download this visual"),
                                                     data=_dl_bytes,
                                                     file_name=_dl_name,
                                                     mime=_dl_mime,
@@ -4826,20 +4838,19 @@ if results_ready:
                                             FIGURE_TEMPLATES.keys()
                                         )
                                         _figset_panels = st.multiselect(
-                                            "Panels to generate",
+                                            _ws("Panels to generate"),
                                             options=_panel_options,
                                             default=list(DEFAULT_FIGURE_SET),
                                             format_func=lambda k: (
                                                 FIGURE_TEMPLATES[k]["label"]
                                             ),
                                             key=f"{_figset_key}_panels",
-                                            help="Each panel uses its "
+                                            help=_ws("Each panel uses its "
                                                   "own focused prompt. "
-                                                  "Independently cached.",
+                                                  "Independently cached."),
                                         )
                                         if st.button(
-                                            f"📊 Generate {len(_figset_panels)} "
-                                            f"panel(s)",
+                                            _ws('📊 Generate {} panel(s)', len(_figset_panels)),
                                             type="primary",
                                             use_container_width=True,
                                             key=f"{_figset_key}_go",
@@ -4951,9 +4962,7 @@ if results_ready:
                                                             ).replace(".png", ".zip")
                                                         )
                                                         st.download_button(
-                                                            f"📦 Download all "
-                                                            f"{len(_ok_panels)} "
-                                                            f"panels as ZIP",
+                                                            _ws('📦 Download all {} panels as ZIP', len(_ok_panels)),
                                                             data=_zip_bytes,
                                                             file_name=_zip_name,
                                                             mime="application/zip",
@@ -5002,19 +5011,19 @@ if results_ready:
                                 )
                                 if _pa_report is not None:
                                     st.session_state[_pa_key] = _pa_report
-                            _pa_label = "🔎 Prior-art report"
+                            _pa_label = _ws("🔎 Prior-art report")
                             if _pa_report is not None and not _pa_report.error:
                                 _pa_label += f" — {_pa_report.verdict_label}"
                             with st.expander(_pa_label, expanded=False):
                                 st.caption(
-                                    "Finds the closest already-published works "
+                                    _ws("Finds the closest already-published works "
                                     "to this idea and links to them, so you can "
-                                    "verify the novelty claim yourself."
+                                    "verify the novelty claim yourself.")
                                 )
                                 if not _pa_allowed:
                                     st.info(
-                                        "Prior-art reports are not included in "
-                                        "your plan. Upgrade under Account → Plan."
+                                        _ws("Prior-art reports are not included in "
+                                        "your plan. Upgrade under Account → Plan.")
                                     )
                                 else:
                                     _pa_sources = (
@@ -5042,7 +5051,7 @@ if results_ready:
                                             "text similarity. No LLM cost."
                                         ),
                                     ):
-                                        with st.spinner("Searching the literature…"):
+                                        with st.spinner(_ws("Searching the literature…")):
                                             _pa_report = _pa_generate(
                                                 idea,
                                                 topic=(
@@ -5056,7 +5065,7 @@ if results_ready:
                                         st.rerun()
                                     if _pa_report is not None and _pa_full:
                                         _pa_c2.download_button(
-                                            "📥 Markdown",
+                                            _ws("📥 Markdown"),
                                             data=_pa_markdown(_pa_report),
                                             file_name=(
                                                 "prior_art_"
@@ -5077,7 +5086,7 @@ if results_ready:
                                         )
                                     # ── 🤝 Collaborator finder: authors of the close papers ──
                                     if _pa_report is not None and getattr(_pa_report, "hits", None):
-                                        with st.expander("🤝 Who's working next to this"):
+                                        with st.expander(_ws("🤝 Who's working next to this")):
                                             if _plan_allows("collaborator_finder"):
                                                 try:
                                                     import collaborator_finder as _cf
@@ -5088,9 +5097,9 @@ if results_ready:
                                                         unsafe_allow_html=True,
                                                     )
                                                     st.caption(
-                                                        "Ranked by how close and how recent their "
+                                                        _ws("Ranked by how close and how recent their "
                                                         "papers are. Names are matched by initial and "
-                                                        "surname, so check the profile before reaching out."
+                                                        "surname, so check the profile before reaching out.")
                                                     )
                                                 except Exception as _cf_e:
                                                     _show_error(st, "Couldn't rank authors", _cf_e)
@@ -5098,20 +5107,20 @@ if results_ready:
                                                 _plan_locked("collaborator_finder")
                                     if not _pa_full:
                                         st.caption(
-                                            "⭐ Pro adds Semantic Scholar + OpenAlex "
+                                            _ws("⭐ Pro adds Semantic Scholar + OpenAlex "
                                             "(250M works across all fields), 10 "
-                                            "results and Markdown export."
+                                            "results and Markdown export.")
                                         )
                                     # ── 🔗 Share the dated novelty check as a public page ──
                                     _ns_uid = st.session_state.get("user_id")
                                     if _pa_report is not None and _ns_uid:
                                         if st.button(
-                                            "🔗 Share this novelty check",
+                                            _ws("🔗 Share this novelty check"),
                                             key=f"{_pa_key}_share",
                                             use_container_width=True,
                                             help=(
-                                                "Creates a public page for this idea with the "
-                                                "report and the date it was run."
+                                                _ws("Creates a public page for this idea with the "
+                                                "report and the date it was run.")
                                             ),
                                         ):
                                             try:
@@ -5131,17 +5140,17 @@ if results_ready:
                                     _sw_uid = st.session_state.get("user_id")
                                     if _sw_uid and _plan_allows("scoop_watch"):
                                         if st.button(
-                                            "🔔 Watch for new papers like this",
+                                            _ws("🔔 Watch for new papers like this"),
                                             key=f"{_pa_key}_watch",
                                             use_container_width=True,
                                             help=(
-                                                "Searches again every day and alerts you in the "
-                                                "sidebar when a new close paper appears."
+                                                _ws("Searches again every day and alerts you in the "
+                                                "sidebar when a new close paper appears.")
                                             ),
                                         ):
                                             try:
                                                 import scoop_watch as _sw
-                                                with st.spinner("Recording what's published now…"):
+                                                with st.spinner(_ws("Recording what's published now…")):
                                                     _sw_res = _sw.watch_idea(
                                                         int(_sw_uid), idea,
                                                         topic=(
@@ -5153,8 +5162,7 @@ if results_ready:
                                                     st.warning(_sw_res["error"])
                                                 else:
                                                     st.success(
-                                                        f"Watching. {_sw_res['baseline']} existing "
-                                                        "papers recorded; you'll be alerted to new ones."
+                                                        _ws("Watching. {} existing papers recorded; you'll be alerted to new ones.", _sw_res['baseline'])
                                                     )
                                             except Exception as _sw_e:
                                                 _show_error(st, "Couldn't start the watch", _sw_e)
@@ -5204,16 +5212,16 @@ if results_ready:
                             )
 
                             with st.expander(
-                                f"💬 Chat to optimize this idea"
+                                _ws("💬 Chat to optimize this idea")
                                 + (f" ({_n_turns} turn{'s' if _n_turns != 1 else ''})"
                                     if _n_turns else ""),
                                 expanded=False,
                             ):
                                 st.caption(
-                                    "Talk to the LLM about THIS specific idea. "
+                                    _ws("Talk to the LLM about THIS specific idea. "
                                     "Switch **mode** to change the assistant's "
                                     "stance. Click **Crystallize** to save a "
-                                    "refined version (strategy `V`)."
+                                    "refined version (strategy `V`).")
                                 )
 
                                 # ── Mode selector ───────────────────────────────
@@ -5222,12 +5230,12 @@ if results_ready:
                                                 if _current_mode in _mode_options
                                                 else 0)
                                 _selected_mode = st.radio(
-                                    "Mode",
+                                    _ws("Mode"),
                                     options=_mode_options,
                                     index=_mode_idx,
                                     format_func=lambda k: (
-                                        f"{_CHAT_MODES[k]['label']} — "
-                                        f"{_CHAT_MODES[k]['description']}"
+                                        f"{_ws(_CHAT_MODES[k]['label'])}: "
+                                        f"{_ws(_CHAT_MODES[k]['description'])}"
                                     ),
                                     horizontal=False,
                                     key=f"{_chat_key}_mode_radio",
@@ -5270,10 +5278,7 @@ if results_ready:
                                     mode=_current_mode,
                                 )
                                 st.caption(
-                                    f"~{_tok['total_input']} input tokens "
-                                    f"queued · system {_tok['system']} · "
-                                    f"context {_tok['context']} · "
-                                    f"history {_tok['history']}"
+                                    _ws('~{} input tokens queued · system {} · context {} · history {}', _tok['total_input'], _tok['system'], _tok['context'], _tok['history'])
                                 )
 
                                 # ── Render the conversation so far ─────────────
@@ -5309,7 +5314,7 @@ if results_ready:
                                     "<div style='font-size:11px;color:#64748b;"
                                     "text-transform:uppercase;letter-spacing:"
                                     "0.06em;margin:6px 0 4px 0;font-weight:700'>"
-                                    "Quick prompts</div>",
+                                    + _ws("Quick prompts") + "</div>",
                                     unsafe_allow_html=True,
                                 )
                                 _chip_cols = st.columns(4)
@@ -5331,13 +5336,13 @@ if results_ready:
                                 ):
                                     _initial_value = _pending_prompt or ""
                                     _user_msg = st.text_area(
-                                        "Your message",
+                                        _ws("Your message"),
                                         value=_initial_value,
                                         key=f"{_chat_key}_input",
-                                        placeholder="e.g. The method is too "
+                                        placeholder=_ws("e.g. The method is too "
                                                       "expensive — suggest a "
                                                       "cheaper variant that "
-                                                      "still tests the hypothesis.",
+                                                      "still tests the hypothesis."),
                                         height=80,
                                         label_visibility="collapsed",
                                     )
@@ -5389,7 +5394,7 @@ if results_ready:
                                         max_turns=20, keep_recent=10,
                                     )
                                     with st.spinner(
-                                        f"Thinking ({_CHAT_MODES[_current_mode]['label']})…"
+                                        _ws('Thinking ({})…', _CHAT_MODES[_current_mode]['label'])
                                     ):
                                         _reply = _chat_turn(
                                             idea, _history_objs,
@@ -5416,7 +5421,7 @@ if results_ready:
                                                         content=m["content"])
                                         for m in st.session_state[_chat_key]
                                     ]
-                                    with st.spinner("Re-rolling last reply…"):
+                                    with st.spinner(_ws("Re-rolling last reply…")):
                                         _new_reply = _regenerate_last(
                                             idea, _history_objs,
                                             mode=_current_mode,
@@ -5466,8 +5471,7 @@ if results_ready:
                                 _diff_state = st.session_state.get(_last_diff_key)
                                 if _diff_state:
                                     with st.expander(
-                                        f"🔍 What changed in the last crystallize "
-                                        f"({len(_diff_state)} field(s))",
+                                        _ws('🔍 What changed in the last crystallize ({} field(s))', len(_diff_state)),
                                         expanded=False,
                                     ):
                                         for _f, _ba in _diff_state.items():
@@ -5495,7 +5499,7 @@ if results_ready:
                                                 unsafe_allow_html=True,
                                             )
                                         if st.button(
-                                            "Dismiss diff",
+                                            _ws("Dismiss diff"),
                                             key=f"{_chat_key}_dismiss_diff",
                                         ):
                                             st.session_state.pop(_last_diff_key, None)
@@ -5515,7 +5519,7 @@ if results_ready:
                                         if c.isalnum() or c in " -_"
                                     ).strip().replace(" ", "_") or "chat"
                                     st.download_button(
-                                        "📥 Download chat as Markdown",
+                                        _ws("📥 Download chat as Markdown"),
                                         data=_md,
                                         file_name=f"chat_{_safe_title}.md",
                                         mime="text/markdown",
@@ -5525,34 +5529,34 @@ if results_ready:
 
             # ── Bookmarks Section ─────────────────────────────────────────
             st.divider()
-            st.markdown("### My Bookmarks")
+            st.markdown(_ws("### My Bookmarks"))
             uid_bk = st.session_state.get("user_id")
             if uid_bk:
                 collections = db_cache.get_bookmark_collections(uid_bk)
                 if collections:
-                    col_filter = st.selectbox("Collection", ["All"] + collections, key="bk_collection_filter")
+                    col_filter = st.selectbox(_ws("Collection"), ["All"] + collections, key="bk_collection_filter")
                     bookmarks = db_cache.get_bookmarks(uid_bk, collection=None if col_filter == "All" else col_filter)
                 else:
                     bookmarks = db_cache.get_bookmarks(uid_bk)
 
                 # Search
-                bk_search = st.text_input("Search bookmarks", key="bk_search", placeholder="Search by title, note, or tag...", autocomplete="off")
+                bk_search = st.text_input(_ws("Search bookmarks"), key="bk_search", placeholder=_ws("Search by title, note, or tag..."), autocomplete="off")
                 if bk_search:
                     bookmarks = db.search_bookmarks(uid_bk, bk_search)
 
                 if bookmarks:
-                    st.caption(f"{len(bookmarks)} bookmarks")
+                    st.caption(_ws('{} bookmarks', len(bookmarks)))
                     for bk in bookmarks:
                         idea_data = bk.get("idea", {})
                         bk_q = idea_data.get("quality_score", 0)
                         bk_color = "🟢" if bk_q >= 0.6 else "🟡" if bk_q >= 0.4 else "🔴"
                         with st.expander(f"{bk_color} {bk.get('idea_title', '?')} — {bk.get('created_at', '')[:10]}"):
-                            st.metric("Quality", f"{bk_q:.3f}")
+                            st.metric(_ws("Quality"), f"{bk_q:.3f}")
                             if bk.get("note"):
-                                st.info(f"Note: {bk['note']}")
+                                st.info(_ws('Note: {}', bk['note']))
                             if bk.get("tags"):
-                                st.caption(f"Tags: {bk['tags']}")
-                            st.caption(f"Collection: {bk.get('collection', 'default')}")
+                                st.caption(_ws('Tags: {}', bk['tags']))
+                            st.caption(_ws('Collection: {}', bk.get('collection', 'default')))
                             st.write(idea_data.get("method", ""))
                             try:
                                 import lab_portfolio as _lab
@@ -5562,26 +5566,26 @@ if results_ready:
                                 )
                             except Exception:
                                 pass
-                            if st.button("Remove", key=f"rm_bk_{bk['id']}"):
+                            if st.button(_ws("Remove"), key=f"rm_bk_{bk['id']}"):
                                 db.delete_bookmark(bk["id"], uid_bk)
                                 db_cache.invalidate_user_bookmarks()
                                 st.rerun()
                 else:
-                    st.caption("No bookmarks yet. Click 'Bookmark' on any idea above.")
+                    st.caption(_ws("No bookmarks yet. Click 'Bookmark' on any idea above."))
             else:
                 st.info("Log in to use bookmarks.")
 
     # ── Tab 3: DAG ─────────────────────────────────────────────────────────
     for _tab in open_tab(tab_dag):
-        st.subheader("Knowledge DAG & Idea Explorer")
+        st.subheader(_ws("Knowledge DAG & Idea Explorer"))
 
         dag_col1, dag_col2, dag_col3 = st.columns(3)
         with dag_col1:
-            st.metric("Papers", dag_summary.get("node_count", 0))
+            st.metric(_ws("Papers"), dag_summary.get("node_count", 0))
         with dag_col2:
-            st.metric("Edges", dag_summary.get("edge_count", 0))
+            st.metric(_ws("Edges"), dag_summary.get("edge_count", 0))
         with dag_col3:
-            st.metric("Clusters", dag_summary.get("cluster_count", 0))
+            st.metric(_ws("Clusters"), dag_summary.get("cluster_count", 0))
 
         # ── Plotly Graph Explorer (new) ───────────────────────────────────
         try:
@@ -5592,7 +5596,7 @@ if results_ready:
 
             # Idea connection graph
             if ideas and len(ideas) >= 3:
-                st.markdown("##### Idea Connection Graph")
+                st.markdown(_ws("##### Idea Connection Graph"))
                 idea_fig = build_idea_connection_graph(ideas)
                 if idea_fig:
                     st.plotly_chart(idea_fig, use_container_width=True)
@@ -5605,22 +5609,22 @@ if results_ready:
             try:
                 from idea_evolution import build_quality_trajectory_chart, get_idea_history, diff_idea_versions
 
-                st.markdown("##### Quality Evolution Over Time")
+                st.markdown(_ws("##### Quality Evolution Over Time"))
                 evo_fig = build_quality_trajectory_chart(uid_evo)
                 if evo_fig:
                     st.plotly_chart(evo_fig, use_container_width=True)
                 else:
-                    st.caption("Run 2+ pipelines and save results to see quality evolution.")
+                    st.caption(_ws("Run 2+ pipelines and save results to see quality evolution."))
 
                 # Idea version history
                 history = get_idea_history(uid_evo)
                 if history:
-                    st.markdown("##### Idea Version History")
+                    st.markdown(_ws("##### Idea Version History"))
                     multi_version = {k: v for k, v in history.items() if len(v) >= 2}
                     if multi_version:
                         for key, versions in list(multi_version.items())[:5]:
                             title = versions[-1].get("title", key)
-                            with st.expander(f"📜 {title} ({len(versions)} versions)"):
+                            with st.expander(_ws('📜 {} ({} versions)', title, len(versions))):
                                 for vi, v in enumerate(versions):
                                     q = v.get("quality_score", 0)
                                     color = "🟢" if q >= 0.6 else "🟡" if q >= 0.4 else "🔴"
@@ -5632,12 +5636,12 @@ if results_ready:
                                 if len(versions) >= 2:
                                     diff = diff_idea_versions(versions[0], versions[-1])
                                     if diff:
-                                        st.markdown("**Changes (v1 → latest):**")
+                                        st.markdown(_ws("**Changes (v1 → latest):**"))
                                         for field, changes in diff.items():
                                             if isinstance(changes, dict) and "old" in changes and "new" in changes:
                                                 st.markdown(f"- **{field}**: {changes.get('old', '')[:80]} → {changes.get('new', '')[:80]}")
                     else:
-                        st.caption("Run the same topic multiple times to track idea evolution.")
+                        st.caption(_ws("Run the same topic multiple times to track idea evolution."))
             except Exception as e:
                 st.caption(f"Evolution timeline: {e}")
 
@@ -5685,8 +5689,8 @@ if results_ready:
                         html_content = hf.read()
                     os.unlink(f.name)
 
-                st.markdown("### Interactive Knowledge Graph")
-                st.caption("Stars = frontier papers, size = citation count, colors = clusters")
+                st.markdown(_ws("### Interactive Knowledge Graph"))
+                st.caption(_ws("Stars = frontier papers, size = citation count, colors = clusters"))
                 components.html(html_content, height=520)
             except ImportError:
                 st.caption("Install pyvis for interactive graph: `pip install pyvis`")
@@ -5695,20 +5699,20 @@ if results_ready:
 
         clusters = dag_summary.get("clusters", [])
         if clusters:
-            st.markdown("### Research Clusters")
+            st.markdown(_ws("### Research Clusters"))
             for cluster in clusters:
                 theme = cluster.get("theme", f"Cluster {cluster.get('cluster_id')}")
                 maturity = cluster.get("maturity", "")
                 n_papers = cluster.get("paper_count", 0)
                 oqs = cluster.get("open_questions", [])
 
-                with st.expander(f"Cluster {cluster.get('cluster_id')}: {theme} ({n_papers} papers, {maturity})"):
+                with st.expander(_ws('Cluster {}: {} ({} papers, {})', cluster.get('cluster_id'), theme, n_papers, maturity)):
                     if oqs:
-                        st.markdown("**Open Questions**")
+                        st.markdown(_ws("**Open Questions**"))
                         for oq in oqs:
                             st.markdown(f"- {oq}")
                     else:
-                        st.caption("No open questions annotated.")
+                        st.caption(_ws("No open questions annotated."))
         else:
             st.info("No cluster data available.")
 
@@ -5717,7 +5721,7 @@ if results_ready:
             p for p in dag_summary.get("papers", []) if p.get("frontier")
         ]
         if frontier_papers:
-            st.markdown("### Frontier Papers")
+            st.markdown(_ws("### Frontier Papers"))
             st.caption("These papers have no known successors — ideal starting points for new ideas.")
             for fp in frontier_papers[:15]:
                 st.markdown(
@@ -5736,7 +5740,7 @@ if results_ready:
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">💬</span>'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
-            'Chat with this result</span></div>',
+            '' + _ws("Chat with this result") + '</span></div>',
             unsafe_allow_html=True,
         )
         st.caption(
@@ -5768,7 +5772,7 @@ if results_ready:
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🔄</span>'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
-            'Regenerate Ideas</span></div>',
+            '' + _ws("Regenerate Ideas") + '</span></div>',
             unsafe_allow_html=True,
         )
         st.caption(
@@ -5793,12 +5797,12 @@ if results_ready:
                 _regen_fresh = None
 
             _regen_op_mode = st.radio(
-                "Operation",
+                _ws("Operation"),
                 options=["from_parent", "fresh_take"],
                 format_func=lambda k: (
-                    "🌳 From a parent — derive new ideas from one existing idea"
+                    _ws("🌳 From a parent — derive new ideas from one existing idea")
                     if k == "from_parent"
-                    else "🔀 Fresh take — same topic, different sources"
+                    else _ws("🔀 Fresh take — same topic, different sources")
                 ),
                 horizontal=False,
                 key="regen_op_mode",
@@ -5822,7 +5826,7 @@ if results_ready:
             _ftc1, _ftc2 = st.columns([2, 1])
             with _ftc1:
                 _ft_topic = st.text_input(
-                    "Topic",
+                    _ws("Topic"),
                     value=_topic,
                     help="Defaults to the topic of the current run. Edit to "
                          "broaden or narrow the framing.",
@@ -5831,7 +5835,7 @@ if results_ready:
                 )
             with _ftc2:
                 _ft_n = st.number_input(
-                    "How many fresh ideas",
+                    _ws("How many fresh ideas"),
                     min_value=1, max_value=8, value=3, step=1,
                     key="_regen_fresh_n",
                 )
@@ -5853,7 +5857,7 @@ if results_ready:
             )
 
             with st.expander(
-                f"📋 The {len(ideas)} existing ideas the LLM will avoid",
+                _ws('📋 The {} existing ideas the LLM will avoid', len(ideas)),
                 expanded=False,
             ):
                 for _i, _it in enumerate(
@@ -5871,7 +5875,7 @@ if results_ready:
 
             _ft_disabled = not _ft_topic.strip()
             if st.button(
-                f"🔀 Generate {_ft_n} fresh idea{'s' if _ft_n != 1 else ''}",
+                _ws('🔀 Generate {} fresh idea{}', _ft_n, 's' if _ft_n != 1 else ''),
                 type="primary", use_container_width=True,
                 key="regen_fresh_go_btn",
                 disabled=_ft_disabled,
@@ -5932,17 +5936,17 @@ if results_ready:
                         if _d.get("resources"):
                             st.markdown(f"**Resources.** {_d['resources']}")
                         _c1, _c2, _c3 = st.columns(3)
-                        _c1.metric("methodology",
+                        _c1.metric(_ws("methodology"),
                                     (_d.get("methodology_type") or "?")
                                     .replace("_", " "))
-                        _c2.metric("novelty",
+                        _c2.metric(_ws("novelty"),
                                     _d.get("novelty_level") or "?")
-                        _c3.metric("strategy", "F (Fresh)")
+                        _c3.metric(_ws("strategy"), "F (Fresh)")
 
                 # ── Save options: add-to-session / DB / JSON / Markdown ──
                 _save_c1, _save_c2 = st.columns([1, 1])
                 with _save_c1:
-                    if st.button("➕ Add to current session",
+                    if st.button(_ws("➕ Add to current session"),
                                   use_container_width=True,
                                   key="regen_fresh_add_btn",
                                   help="Inject these ideas into the active "
@@ -5960,7 +5964,7 @@ if results_ready:
                     _uid_save = st.session_state.get("user_id")
                     _save_disabled = not _uid_save
                     if st.button(
-                        "💾 Save as new run",
+                        _ws("💾 Save as new run"),
                         use_container_width=True,
                         key="regen_fresh_save_db_btn",
                         disabled=_save_disabled,
@@ -6012,7 +6016,7 @@ if results_ready:
                         ensure_ascii=False, indent=2,
                     )
                     st.download_button(
-                        "📥 Download JSON",
+                        _ws("📥 Download JSON"),
                         data=_fresh_json,
                         file_name=f"regenerated_fresh_{int(time.time())}.json",
                         mime="application/json",
@@ -6042,7 +6046,7 @@ if results_ready:
                                 )
                         _md_lines.append("")
                     st.download_button(
-                        "📄 Download Markdown",
+                        _ws("📄 Download Markdown"),
                         data="\n".join(_md_lines),
                         file_name=f"regenerated_fresh_{int(time.time())}.md",
                         mime="text/markdown",
@@ -6062,7 +6066,7 @@ if results_ready:
                     for i in _ideas_sorted
                 ]
                 _parent_idx = st.selectbox(
-                    "Parent idea",
+                    _ws("Parent idea"),
                     options=range(len(_idea_labels)),
                     format_func=lambda i: _idea_labels[i],
                     key="regen_parent_idx",
@@ -6073,7 +6077,7 @@ if results_ready:
                 with _r1:
                     _mode_keys = list(REGEN_MODES.keys())
                     _mode = st.selectbox(
-                        "Mode",
+                        _ws("Mode"),
                         options=_mode_keys,
                         format_func=lambda k: (
                             f"{REGEN_MODES[k]['label']}  —  "
@@ -6083,7 +6087,7 @@ if results_ready:
                     )
                 with _r2:
                     _n_variants = st.number_input(
-                        "Variants", min_value=1, max_value=5, value=2, step=1,
+                        _ws("Variants"), min_value=1, max_value=5, value=2, step=1,
                         key="regen_n",
                     )
 
@@ -6152,8 +6156,7 @@ if results_ready:
 
                 _btn_disabled = _requires_topic and not _target_topic.strip()
                 _btn_label = (
-                    f"🔄 Generate {_n_variants} variant"
-                    f"{'s' if _n_variants != 1 else ''}"
+                    _ws("🔄 Generate {} variant{}", _n_variants, "s" if _n_variants != 1 else "")
                     + (f" → {_target_topic.strip()[:40]}"
                         if _target_topic.strip() else "")
                 )
@@ -6231,12 +6234,12 @@ if results_ready:
                                         f"**Risks.** {_d['risk_assessment']}"
                                     )
                             with _c2:
-                                st.metric("methodology",
+                                st.metric(_ws("methodology"),
                                           (_d.get("methodology_type") or "?")
                                           .replace("_", " "))
-                                st.metric("novelty",
+                                st.metric(_ws("novelty"),
                                           _d.get("novelty_level") or "?")
-                                st.metric("generation",
+                                st.metric(_ws("generation"),
                                           _d.get("generation", 1),
                                           help="Generations from the original "
                                                "(parent generation + 1).")
@@ -6245,7 +6248,7 @@ if results_ready:
                     _save_pc1, _save_pc2 = st.columns([1, 1])
                     with _save_pc1:
                         if st.button(
-                            "➕ Add to current session",
+                            _ws("➕ Add to current session"),
                             use_container_width=True,
                             key="regen_add_btn",
                             help="Inject these ideas into the active session "
@@ -6264,7 +6267,7 @@ if results_ready:
                         _uid_save_p = st.session_state.get("user_id")
                         _save_disabled_p = not _uid_save_p
                         if st.button(
-                            "💾 Save as new run",
+                            _ws("💾 Save as new run"),
                             use_container_width=True,
                             key="regen_save_db_btn",
                             disabled=_save_disabled_p,
@@ -6321,7 +6324,7 @@ if results_ready:
                             ensure_ascii=False, indent=2,
                         )
                         st.download_button(
-                            "📥 Download JSON",
+                            _ws("📥 Download JSON"),
                             data=_regen_json,
                             file_name=(f"regen_{_mode}_"
                                         f"{int(time.time())}.json"),
@@ -6362,7 +6365,7 @@ if results_ready:
                                     )
                             _md_lines_p.append("")
                         st.download_button(
-                            "📄 Download Markdown",
+                            _ws("📄 Download Markdown"),
                             data="\n".join(_md_lines_p),
                             file_name=(f"regen_{_mode}_"
                                         f"{int(time.time())}.md"),
@@ -6404,7 +6407,7 @@ if results_ready:
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🧪</span>'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
-            'Novelty Lab</span></div>',
+            '' + _ws("Novelty Lab") + '</span></div>',
             unsafe_allow_html=True,
         )
         st.caption(
@@ -6445,7 +6448,7 @@ if results_ready:
             st.session_state["novelty_mode"] = _novelty_options[0]
 
         _novelty_mode = st.radio(
-            "Mode",
+            _ws("Mode"),
             options=_novelty_options,
             format_func=lambda k: {
                 "swarm": "🐝 Novelty Swarm — 12 agents in parallel, judged, cross-bred, ranked (one click)",
@@ -6504,7 +6507,7 @@ if results_ready:
                     reverse=True,
                 )
                 _adv_idx = st.selectbox(
-                    "Idea to attack",
+                    _ws("Idea to attack"),
                     options=range(len(_adv_ideas)),
                     format_func=lambda i: (
                         f"{_adv_ideas[i].get('title','Untitled')} "
@@ -6517,7 +6520,7 @@ if results_ready:
                 # (the critique). Users who want the revision can opt in
                 # — it ~doubles the wall-clock wait.
                 _adv_revise = st.checkbox(
-                    "🔁 Also revise the idea after critique",
+                    _ws("🔁 Also revise the idea after critique"),
                     value=False,
                     help="When on, runs a SECOND LLM call to produce a "
                          "revised idea that addresses each critique. "
@@ -6542,11 +6545,11 @@ if results_ready:
 
                 _btn_cols = st.columns([3, 1])
                 _go = _btn_cols[0].button(
-                    "🎯 Attack originality", type="primary",
+                    _ws("🎯 Attack originality"), type="primary",
                     use_container_width=True, key="adv_go_btn",
                 )
                 _force = _btn_cols[1].button(
-                    "↻ Re-run", use_container_width=True, key="adv_force_btn",
+                    _ws("↻ Re-run"), use_container_width=True, key="adv_force_btn",
                     help="Bypass the cache and call the LLM again.",
                     disabled=(_cache_key not in _adv_cache),
                 )
@@ -6659,15 +6662,15 @@ if results_ready:
                     if _crit.get("error"):
                         st.caption(f"⚠️ {_crit['error']}")
                     if _crit.get("critiques"):
-                        st.markdown("**🎯 Specific critiques**")
+                        st.markdown(_ws("**🎯 Specific critiques**"))
                         for _cc in _crit["critiques"]:
                             st.markdown(f"- {_cc}")
                     if _crit.get("similar_prior_work"):
-                        st.markdown("**📚 Similar prior work**")
+                        st.markdown(_ws("**📚 Similar prior work**"))
                         for _pp in _crit["similar_prior_work"]:
                             st.markdown(f"- {_pp}")
                     if _crit.get("pivots"):
-                        st.markdown("**💡 Suggested pivots toward novelty**")
+                        st.markdown(_ws("**💡 Suggested pivots toward novelty**"))
                         for _pv in _crit["pivots"]:
                             st.markdown(f"- {_pv}")
 
@@ -6695,11 +6698,11 @@ if results_ready:
                         )
                         _ms = _revised_d.get("execution_meta", {})
                         if _ms.get("pivots_applied"):
-                            st.markdown("**Pivots applied:**")
+                            st.markdown(_ws("**Pivots applied:**"))
                             for _pa in _ms["pivots_applied"]:
                                 st.markdown(f"- ✅ {_pa}")
 
-                        if st.button("➕ Add revised idea to session",
+                        if st.button(_ws("➕ Add revised idea to session"),
                                       use_container_width=True,
                                       key="adv_add_btn"):
                             ideas.append(_revised_d)
@@ -6721,14 +6724,14 @@ if results_ready:
 
             if extract_contradictions is not None:
                 _con_topic = st.text_input(
-                    "Topic",
+                    _ws("Topic"),
                     value=results.get("topic", ""),
                     help="Topic to mine for fundamental contradictions.",
                     key="_con_topic",
                     autocomplete="off",
                 )
                 _con_n = st.slider(
-                    "Number of contradictions to extract",
+                    _ws("Number of contradictions to extract"),
                     min_value=2, max_value=6, value=4, step=1,
                     key="_con_n",
                 )
@@ -6736,7 +6739,7 @@ if results_ready:
                 _cn_c1, _cn_c2 = st.columns(2)
                 with _cn_c1:
                     if st.button(
-                        "🔍 Extract contradictions only",
+                        _ws("🔍 Extract contradictions only"),
                         use_container_width=True,
                         disabled=not _con_topic.strip(),
                         key="con_extract_btn",
@@ -6752,7 +6755,7 @@ if results_ready:
                         st.session_state["_con_ideas"] = []
                 with _cn_c2:
                     if st.button(
-                        "⚔️ Extract + generate ideas",
+                        _ws("⚔️ Extract + generate ideas"),
                         type="primary",
                         use_container_width=True,
                         disabled=not _con_topic.strip(),
@@ -6833,7 +6836,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all contradiction-driven ideas to session",
+                    if st.button(_ws("➕ Add all contradiction-driven ideas to session"),
                                   use_container_width=True,
                                   key="con_add_btn"):
                         ideas.extend(_ideas_state)
@@ -6866,7 +6869,7 @@ if results_ready:
                         "dropped (the kept one is reported)."
                     )
                     _en_topic = st.text_input(
-                        "Topic",
+                        _ws("Topic"),
                         value=results.get("topic", ""),
                         key="_en_topic",
                         autocomplete="off",
@@ -6874,18 +6877,18 @@ if results_ready:
                     _en_c1, _en_c2 = st.columns(2)
                     with _en_c1:
                         _en_picked = st.multiselect(
-                            "Providers to use",
+                            _ws("Providers to use"),
                             options=_all_provs,
                             default=_all_provs,
                             key="_en_picked",
                         )
                         _en_n = st.slider(
-                            "Ideas per provider", min_value=1, max_value=3,
+                            _ws("Ideas per provider"), min_value=1, max_value=3,
                             value=1, step=1, key="_en_n",
                         )
                     with _en_c2:
                         _en_thresh = st.slider(
-                            "Similarity threshold",
+                            _ws("Similarity threshold"),
                             min_value=0.20, max_value=0.90, value=0.55,
                             step=0.05, key="_en_thresh",
                             help="Pairs above this Jaccard similarity are "
@@ -6893,14 +6896,14 @@ if results_ready:
                                  "is dropped. Lower = more aggressive filtering.",
                         )
                         _en_hint = st.text_input(
-                            "Optional framing hint",
+                            _ws("Optional framing hint"),
                             placeholder="e.g., focus on clinical applications",
                             key="_en_hint",
                             autocomplete="off",
                         )
 
                     if st.button(
-                        f"🧪 Generate via {len(_en_picked) or 0} provider(s)",
+                        _ws('🧪 Generate via {} provider(s)', len(_en_picked) or 0),
                         type="primary", use_container_width=True,
                         disabled=(not _en_topic.strip() or not _en_picked),
                         key="en_go_btn",
@@ -6935,12 +6938,12 @@ if results_ready:
                         _stats = _en_state.get("provider_stats") or {}
 
                         _m1, _m2, _m3, _m4 = st.columns(4)
-                        _m1.metric("Kept", len(_kept))
-                        _m2.metric("Generated", len(_all))
-                        _m3.metric("Filtered out", len(_rej))
-                        _m4.metric("Time", f"{_en_state.get('elapsed_s',0):.1f}s")
+                        _m1.metric(_ws("Kept"), len(_kept))
+                        _m2.metric(_ws("Generated"), len(_all))
+                        _m3.metric(_ws("Filtered out"), len(_rej))
+                        _m4.metric(_ws("Time"), f"{_en_state.get('elapsed_s',0):.1f}s")
 
-                        with st.expander("📊 Per-provider stats", expanded=False):
+                        with st.expander(_ws("📊 Per-provider stats"), expanded=False):
                             for _prov, _ps in _stats.items():
                                 st.markdown(
                                     f"- **{_prov}**: ok={_ps.get('ok',0)} · "
@@ -6949,7 +6952,7 @@ if results_ready:
                                 )
                         if _rej:
                             with st.expander(
-                                f"🚫 Filtered duplicates ({len(_rej)})",
+                                _ws('🚫 Filtered duplicates ({})', len(_rej)),
                                 expanded=False,
                             ):
                                 for _r in _rej:
@@ -6986,7 +6989,7 @@ if results_ready:
                                     )
 
                             if st.button(
-                                "➕ Add kept ideas to session",
+                                _ws("➕ Add kept ideas to session"),
                                 use_container_width=True,
                                 key="en_add_btn",
                             ):
@@ -7014,7 +7017,7 @@ if results_ready:
 
             if generate_with_constraints is not None:
                 _con_topic_cs = st.text_input(
-                    "Topic",
+                    _ws("Topic"),
                     value=results.get("topic", ""),
                     key="_cs_topic",
                     autocomplete="off",
@@ -7032,7 +7035,7 @@ if results_ready:
                     )
                     _cs_picks.extend(_picked)
                 _custom = st.text_area(
-                    "Custom constraints (one per line)",
+                    _ws("Custom constraints (one per line)"),
                     placeholder="e.g., Must be runnable inside a Jupyter notebook",
                     key="_cs_custom", height=80,
                 )
@@ -7053,7 +7056,7 @@ if results_ready:
                 _cs_btn1, _cs_btn2 = st.columns([1, 1])
                 with _cs_btn1:
                     if st.button(
-                        "💡 Suggest constraints for me",
+                        _ws("💡 Suggest constraints for me"),
                         use_container_width=True,
                         disabled=not _con_topic_cs.strip(),
                         key="cs_suggest_btn",
@@ -7065,7 +7068,7 @@ if results_ready:
                         st.session_state["_cs_suggested"] = _sugg
                 with _cs_btn2:
                     if st.button(
-                        f"🔒 Generate under {len(_all_constraints)} constraint(s)",
+                        _ws('🔒 Generate under {} constraint(s)', len(_all_constraints)),
                         type="primary", use_container_width=True,
                         disabled=(not _con_topic_cs.strip()
                                     or not _all_constraints),
@@ -7081,7 +7084,7 @@ if results_ready:
 
                 _sugg = st.session_state.get("_cs_suggested") or []
                 if _sugg:
-                    st.markdown("**Suggested constraints** (copy into custom):")
+                    st.markdown(_ws("**Suggested constraints** (copy into custom):"))
                     for _s in _sugg:
                         st.markdown(f"- 💡 {_s}")
 
@@ -7106,10 +7109,10 @@ if results_ready:
                     st.markdown(f"**Method.** {_d.get('method','')}")
                     st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
                     if _meta.get("constraints_satisfied"):
-                        st.markdown("**How each constraint is satisfied:**")
+                        st.markdown(_ws("**How each constraint is satisfied:**"))
                         for _cs in _meta["constraints_satisfied"]:
                             st.markdown(f"- ✅ {_cs}")
-                    if st.button("➕ Add to session",
+                    if st.button(_ws("➕ Add to session"),
                                   use_container_width=True,
                                   key="cs_add_btn"):
                         ideas.append(_cs_idea_state)
@@ -7130,7 +7133,7 @@ if results_ready:
 
             if imagine_future is not None:
                 _fb_topic = st.text_input(
-                    "Topic",
+                    _ws("Topic"),
                     value=results.get("topic", ""),
                     key="_fb_topic",
                     autocomplete="off",
@@ -7138,12 +7141,12 @@ if results_ready:
                 _fb_c1, _fb_c2 = st.columns(2)
                 with _fb_c1:
                     _fb_year = st.slider(
-                        "Year to imagine",
+                        _ws("Year to imagine"),
                         min_value=2030, max_value=2060,
                         value=2040, step=5, key="_fb_year",
                     )
                     _fb_scenarios = st.multiselect(
-                        "Scenarios",
+                        _ws("Scenarios"),
                         options=SCENARIOS,
                         default=["best_case", "surprising"],
                         format_func=lambda s: s.replace("_", " ").title(),
@@ -7151,13 +7154,13 @@ if results_ready:
                     )
                 with _fb_c2:
                     _fb_n = st.slider(
-                        "Visions / ideas to generate",
+                        _ws("Visions / ideas to generate"),
                         min_value=1, max_value=4, value=2, step=1,
                         key="_fb_n",
                     )
 
                 if st.button(
-                    f"🔮 Imagine {_fb_year} → generate {_fb_n} idea(s)",
+                    _ws('🔮 Imagine {} → generate {} idea(s)', _fb_year, _fb_n),
                     type="primary", use_container_width=True,
                     disabled=(not _fb_topic.strip() or not _fb_scenarios),
                     key="fb_go_btn",
@@ -7209,7 +7212,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all to session",
+                    if st.button(_ws("➕ Add all to session"),
                                   use_container_width=True,
                                   key="fb_add_btn"):
                         ideas.extend(_fb_state)
@@ -7234,20 +7237,20 @@ if results_ready:
                 )
             elif compute_frontier_concepts is not None:
                 _fr_topic = st.text_input(
-                    "Topic",
+                    _ws("Topic"),
                     value=results.get("topic", ""),
                     key="_fr_topic",
                     autocomplete="off",
                 )
                 _fr_n_gen = st.slider(
-                    "Frontier ideas to generate",
+                    _ws("Frontier ideas to generate"),
                     min_value=1, max_value=4, value=2, step=1, key="_fr_n",
                 )
 
                 _fr_b1, _fr_b2 = st.columns([1, 1])
                 with _fr_b1:
                     if st.button(
-                        "🔍 Analyze frontier only",
+                        _ws("🔍 Analyze frontier only"),
                         use_container_width=True,
                         disabled=not _fr_topic.strip(),
                         key="fr_analyze_btn",
@@ -7260,7 +7263,7 @@ if results_ready:
                         st.session_state["_fr_ideas"] = []
                 with _fr_b2:
                     if st.button(
-                        f"📐 Analyze + generate {_fr_n_gen} idea(s)",
+                        _ws('📐 Analyze + generate {} idea(s)', _fr_n_gen),
                         type="primary", use_container_width=True,
                         disabled=not _fr_topic.strip(),
                         key="fr_go_btn",
@@ -7300,8 +7303,8 @@ if results_ready:
                         )
                     _under = _fr_a.get("underexplored_concepts") or []
                     if _under:
-                        st.markdown("**🆕 Under-explored concepts** "
-                                      "(LLM-identified blind spots):")
+                        st.markdown(_ws("**🆕 Under-explored concepts** "
+                                      "(LLM-identified blind spots):"))
                         for _u in _under:
                             st.markdown(f"- {_u}")
                     if _fr_a.get("frontier_description"):
@@ -7314,7 +7317,7 @@ if results_ready:
                             unsafe_allow_html=True,
                         )
                     if _fr_a.get("frontier_seeds"):
-                        st.markdown("**Frontier seeds (what-if):**")
+                        st.markdown(_ws("**Frontier seeds (what-if):**"))
                         for _s in _fr_a["frontier_seeds"]:
                             st.markdown(f"- ❓ {_s}")
 
@@ -7343,7 +7346,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all to session",
+                    if st.button(_ws("➕ Add all to session"),
                                   use_container_width=True,
                                   key="fr_add_btn"):
                         ideas.extend(_fr_ideas_state)
@@ -7368,31 +7371,31 @@ if results_ready:
                 _ga_c1, _ga_c2, _ga_c3 = st.columns(3)
                 with _ga_c1:
                     _ga_n_gen = st.slider(
-                        "Generations", min_value=1, max_value=5, value=2,
+                        _ws("Generations"), min_value=1, max_value=5, value=2,
                         step=1, key="_ga_n_gen",
                         help="More generations = more diverse offspring, "
                              "more LLM calls.",
                     )
                     _ga_seed = st.number_input(
-                        "Random seed", min_value=0, max_value=9999,
+                        _ws("Random seed"), min_value=0, max_value=9999,
                         value=42, step=1, key="_ga_seed",
                     )
                 with _ga_c2:
                     _ga_crossover = st.slider(
-                        "Crossover rate", min_value=0.0, max_value=1.0,
+                        _ws("Crossover rate"), min_value=0.0, max_value=1.0,
                         value=0.6, step=0.05, key="_ga_crossover",
                     )
                     _ga_elite = st.slider(
-                        "Elite to keep", min_value=1, max_value=4,
+                        _ws("Elite to keep"), min_value=1, max_value=4,
                         value=2, step=1, key="_ga_elite",
                     )
                 with _ga_c3:
                     _ga_mutation = st.slider(
-                        "Mutation rate", min_value=0.0, max_value=1.0,
+                        _ws("Mutation rate"), min_value=0.0, max_value=1.0,
                         value=0.3, step=0.05, key="_ga_mutation",
                     )
                     _ga_pool_size = st.slider(
-                        "Initial pool (top-N ideas)",
+                        _ws("Initial pool (top-N ideas)"),
                         min_value=4, max_value=max(5, min(20, len(ideas))),
                         value=max(4, min(8, len(ideas))), step=1, key="_ga_pool",
                     )
@@ -7405,7 +7408,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🧬 Evolve {_ga_pool_size} ideas × {_ga_n_gen} generations",
+                    _ws('🧬 Evolve {} ideas × {} generations', _ga_pool_size, _ga_n_gen),
                     type="primary", use_container_width=True,
                     key="ga_go_btn",
                 ):
@@ -7442,10 +7445,10 @@ if results_ready:
                     st.markdown("---")
                     _h = _ga_state.get("fitness_history") or []
                     _m1, _m2, _m3, _m4 = st.columns(4)
-                    _m1.metric("Generations", _ga_state.get("n_generations", 0))
-                    _m2.metric("Crossovers", _ga_state.get("crossover_count", 0))
-                    _m3.metric("Mutations", _ga_state.get("mutation_count", 0))
-                    _m4.metric("Time", f"{_ga_state.get('elapsed_s',0):.1f}s")
+                    _m1.metric(_ws("Generations"), _ga_state.get("n_generations", 0))
+                    _m2.metric(_ws("Crossovers"), _ga_state.get("crossover_count", 0))
+                    _m3.metric(_ws("Mutations"), _ga_state.get("mutation_count", 0))
+                    _m4.metric(_ws("Time"), f"{_ga_state.get('elapsed_s',0):.1f}s")
 
                     if len(_h) >= 2:
                         try:
@@ -7513,7 +7516,7 @@ if results_ready:
                                 )
 
                         if st.button(
-                            "➕ Add top survivors to session",
+                            _ws("➕ Add top survivors to session"),
                             use_container_width=True,
                             key="ga_add_btn",
                         ):
@@ -7547,18 +7550,18 @@ if results_ready:
                     unsafe_allow_html=True,
                 )
                 _h_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_h_topic", autocomplete="off",
                 )
                 _h_n = st.slider(
-                    "Number of canonical beliefs to attack",
+                    _ws("Number of canonical beliefs to attack"),
                     min_value=2, max_value=5, value=3, step=1, key="_h_n",
                 )
 
                 _hb1, _hb2 = st.columns(2)
                 with _hb1:
                     if st.button(
-                        "🔍 Extract dominant beliefs only",
+                        _ws("🔍 Extract dominant beliefs only"),
                         use_container_width=True,
                         disabled=not _h_topic.strip(),
                         key="h_extract_btn",
@@ -7573,7 +7576,7 @@ if results_ready:
                         st.session_state["_h_ideas"] = []
                 with _hb2:
                     if st.button(
-                        f"🪖 Extract + falsify {_h_n} belief(s)",
+                        _ws('🪖 Extract + falsify {} belief(s)', _h_n),
                         type="primary", use_container_width=True,
                         disabled=not _h_topic.strip(),
                         key="h_batch_btn",
@@ -7651,7 +7654,7 @@ if results_ready:
                                 f"{_d.get('risk_assessment','')}"
                             )
 
-                    if st.button("➕ Add all heretic ideas to session",
+                    if st.button(_ws("➕ Add all heretic ideas to session"),
                                   use_container_width=True,
                                   key="h_add_btn"):
                         ideas.extend(_h_ideas_state)
@@ -7671,12 +7674,12 @@ if results_ready:
 
             if PERSONAS is not None:
                 _p_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_p_topic", autocomplete="off",
                 )
                 _persona_keys = list(PERSONAS.keys())
                 _picked_personas = st.multiselect(
-                    "Personas to generate under",
+                    _ws("Personas to generate under"),
                     options=_persona_keys,
                     default=["skeptic", "industry_practitioner",
                               "philosopher", "naive_outsider"],
@@ -7689,12 +7692,12 @@ if results_ready:
                 _pc1, _pc2 = st.columns(2)
                 with _pc1:
                     _p_n_per = st.slider(
-                        "Ideas per persona", min_value=1, max_value=3,
+                        _ws("Ideas per persona"), min_value=1, max_value=3,
                         value=1, step=1, key="_p_n_per",
                     )
                 with _pc2:
                     _p_thresh = st.slider(
-                        "Similarity threshold (diversity filter)",
+                        _ws("Similarity threshold (diversity filter)"),
                         min_value=0.20, max_value=0.90, value=0.55,
                         step=0.05, key="_p_thresh",
                         help="Pairs above this Jaccard similarity are "
@@ -7702,7 +7705,7 @@ if results_ready:
                     )
 
                 if st.button(
-                    f"🎭 Generate via {len(_picked_personas)} persona(s)",
+                    _ws('🎭 Generate via {} persona(s)', len(_picked_personas)),
                     type="primary", use_container_width=True,
                     disabled=(not _p_topic.strip() or not _picked_personas),
                     key="p_go_btn",
@@ -7735,13 +7738,13 @@ if results_ready:
                     _pstats = _p_state.get("persona_stats") or {}
 
                     _m1, _m2, _m3, _m4 = st.columns(4)
-                    _m1.metric("Kept", len(_kept))
-                    _m2.metric("Generated", len(_all))
-                    _m3.metric("Filtered out", len(_rej))
-                    _m4.metric("Time",
+                    _m1.metric(_ws("Kept"), len(_kept))
+                    _m2.metric(_ws("Generated"), len(_all))
+                    _m3.metric(_ws("Filtered out"), len(_rej))
+                    _m4.metric(_ws("Time"),
                                  f"{_p_state.get('elapsed_s',0):.1f}s")
 
-                    with st.expander("📊 Per-persona stats", expanded=False):
+                    with st.expander(_ws("📊 Per-persona stats"), expanded=False):
                         for _pid, _ps in _pstats.items():
                             st.markdown(
                                 f"- {PERSONAS.get(_pid,{}).get('label',_pid)}: "
@@ -7749,7 +7752,7 @@ if results_ready:
                             )
                     if _rej:
                         with st.expander(
-                            f"🚫 Filtered duplicates ({len(_rej)})",
+                            _ws('🚫 Filtered duplicates ({})', len(_rej)),
                             expanded=False,
                         ):
                             for _r in _rej:
@@ -7789,7 +7792,7 @@ if results_ready:
                                 st.markdown(
                                     f"**Hypothesis.** {_d.get('hypothesis','')}"
                                 )
-                        if st.button("➕ Add kept ideas to session",
+                        if st.button(_ws("➕ Add kept ideas to session"),
                                       use_container_width=True,
                                       key="p_add_btn"):
                             ideas.extend(_kept)
@@ -7825,11 +7828,11 @@ if results_ready:
                     unsafe_allow_html=True,
                 )
                 _cf_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_cf_topic", autocomplete="off",
                 )
                 _cf_kinds = st.multiselect(
-                    "Counterfactual literature kinds",
+                    _ws("Counterfactual literature kinds"),
                     options=LITERATURE_KINDS,
                     default=["abandoned_direction", "contrarian_buried",
                               "cross_field_orphan"],
@@ -7838,7 +7841,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🔍 Imagine {len(_cf_kinds)} entries → generate ideas",
+                    _ws('🔍 Imagine {} entries → generate ideas', len(_cf_kinds)),
                     type="primary", use_container_width=True,
                     disabled=(not _cf_topic.strip() or not _cf_kinds),
                     key="cf_go_btn",
@@ -7896,7 +7899,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all counterfactual ideas to session",
+                    if st.button(_ws("➕ Add all counterfactual ideas to session"),
                                   use_container_width=True,
                                   key="cf_add_btn"):
                         ideas.extend(_cf_state)
@@ -7922,11 +7925,11 @@ if results_ready:
                     "**M** (Morphism)."
                 )
                 _an_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_an_topic", autocomplete="off",
                 )
                 _an_domains = st.multiselect(
-                    "Source domains",
+                    _ws("Source domains"),
                     options=DEFAULT_DOMAINS,
                     default=DEFAULT_DOMAINS[:3],
                     key="_an_domains",
@@ -7934,7 +7937,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🌉 Bridge {len(_an_domains)} domain(s) → ideas",
+                    _ws('🌉 Bridge {} domain(s) → ideas', len(_an_domains)),
                     type="primary", use_container_width=True,
                     disabled=(not _an_topic.strip() or not _an_domains),
                     key="an_go_btn",
@@ -7989,7 +7992,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all analogy ideas to session",
+                    if st.button(_ws("➕ Add all analogy ideas to session"),
                                   use_container_width=True,
                                   key="an_add_btn"):
                         ideas.extend(_an_state)
@@ -8015,15 +8018,15 @@ if results_ready:
                     "to each. Strategy code **Y** (antibodY)."
                 )
                 _fm_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_fm_topic", autocomplete="off",
                 )
                 _fm_n = st.slider(
-                    "How many failure modes to attack?",
+                    _ws("How many failure modes to attack?"),
                     min_value=1, max_value=6, value=3, step=1,
                     key="_fm_n",
                 )
-                with st.expander("Reference failure-mode catalog",
+                with st.expander(_ws("Reference failure-mode catalog"),
                                   expanded=False):
                     st.markdown(
                         "The LLM may use, refine, or replace these:\n\n"
@@ -8033,7 +8036,7 @@ if results_ready:
                     )
 
                 if st.button(
-                    f"🛡️ Enumerate {_fm_n} failure mode(s) → immune ideas",
+                    _ws('🛡️ Enumerate {} failure mode(s) → immune ideas', _fm_n),
                     type="primary", use_container_width=True,
                     disabled=(not _fm_topic.strip()),
                     key="fm_go_btn",
@@ -8086,7 +8089,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all immune ideas to session",
+                    if st.button(_ws("➕ Add all immune ideas to session"),
                                   use_container_width=True,
                                   key="fm_add_btn"):
                         ideas.extend(_fm_state)
@@ -8110,7 +8113,7 @@ if results_ready:
                     "Strategy code **T** (exTremum)."
                 )
                 _ex_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_ex_topic", autocomplete="off",
                 )
                 _ex_pair_labels = [
@@ -8122,7 +8125,7 @@ if results_ready:
                     for ax in AXES for direction in AXES[ax]
                 }
                 _ex_selection = st.multiselect(
-                    "Axis / direction pairs",
+                    _ws("Axis / direction pairs"),
                     options=_ex_pair_labels,
                     default=[
                         "compute → minimal",
@@ -8134,7 +8137,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🚀 Push {len(_ex_selection)} axis/regime(s) → ideas",
+                    _ws('🚀 Push {} axis/regime(s) → ideas', len(_ex_selection)),
                     type="primary", use_container_width=True,
                     disabled=(not _ex_topic.strip() or not _ex_selection),
                     key="ex_go_btn",
@@ -8192,7 +8195,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all extremum ideas to session",
+                    if st.button(_ws("➕ Add all extremum ideas to session"),
                                   use_container_width=True,
                                   key="ex_add_btn"):
                         ideas.extend(_ex_state)
@@ -8216,11 +8219,11 @@ if results_ready:
                     "question. Strategy code **I** (Inversion)."
                 )
                 _iv_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_iv_topic", autocomplete="off",
                 )
                 _iv_tones = st.multiselect(
-                    "Answer tones",
+                    _ws("Answer tones"),
                     options=ANSWER_TONES,
                     default=["underdog_wins", "favourite_fails",
                               "tradeoff_inversion"],
@@ -8229,7 +8232,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🔄 Imagine {len(_iv_tones)} answer(s) → derive questions",
+                    _ws('🔄 Imagine {} answer(s) → derive questions', len(_iv_tones)),
                     type="primary", use_container_width=True,
                     disabled=(not _iv_topic.strip() or not _iv_tones),
                     key="iv_go_btn",
@@ -8285,7 +8288,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all inversion ideas to session",
+                    if st.button(_ws("➕ Add all inversion ideas to session"),
                                   use_container_width=True,
                                   key="iv_add_btn"):
                         ideas.extend(_iv_state)
@@ -8309,11 +8312,11 @@ if results_ready:
                     "criteria. Strategy code **Z** (Zero / null)."
                 )
                 _nr_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_nr_topic", autocomplete="off",
                 )
                 _nr_kinds = st.multiselect(
-                    "Null target categories",
+                    _ws("Null target categories"),
                     options=NULL_KINDS,
                     default=["transfer_failure", "cohort_invalidity",
                               "ablation_unimportant"],
@@ -8322,7 +8325,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🅾️ Test {len(_nr_kinds)} null target(s) → designs",
+                    _ws('🅾️ Test {} null target(s) → designs', len(_nr_kinds)),
                     type="primary", use_container_width=True,
                     disabled=(not _nr_topic.strip() or not _nr_kinds),
                     key="nr_go_btn",
@@ -8383,7 +8386,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Null hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all null-result designs to session",
+                    if st.button(_ws("➕ Add all null-result designs to session"),
                                   use_container_width=True,
                                   key="nr_add_btn"):
                         ideas.extend(_nr_state)
@@ -8409,11 +8412,11 @@ if results_ready:
                     "— to them. Strategy code **W** (Who-driven)."
                 )
                 _uc_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_uc_topic", autocomplete="off",
                 )
                 _uc_dims = st.multiselect(
-                    "Cohort dimensions",
+                    _ws("Cohort dimensions"),
                     options=COHORT_DIMENSIONS,
                     default=["linguistic", "infrastructural", "geopolitical"],
                     format_func=lambda k: k.replace("_", " ").title(),
@@ -8421,7 +8424,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🤝 Identify {len(_uc_dims)} cohort(s) → cohort-anchored ideas",
+                    _ws('🤝 Identify {} cohort(s) → cohort-anchored ideas', len(_uc_dims)),
                     type="primary", use_container_width=True,
                     disabled=(not _uc_topic.strip() or not _uc_dims),
                     key="uc_go_btn",
@@ -8478,7 +8481,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all cohort-anchored ideas to session",
+                    if st.button(_ws("➕ Add all cohort-anchored ideas to session"),
                                   use_container_width=True,
                                   key="uc_add_btn"):
                         ideas.extend(_uc_state)
@@ -8504,11 +8507,11 @@ if results_ready:
                     "dependency. Strategy code **D** (Downstream-composable)."
                 )
                 _cp_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_cp_topic", autocomplete="off",
                 )
                 _cp_kinds = st.multiselect(
-                    "Primitive kinds",
+                    _ws("Primitive kinds"),
                     options=PRIMITIVE_KINDS,
                     default=["evaluation_harness", "diagnostic_probe",
                               "compositional_block"],
@@ -8517,7 +8520,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🧩 Spec {len(_cp_kinds)} primitive(s) → designs",
+                    _ws('🧩 Spec {} primitive(s) → designs', len(_cp_kinds)),
                     type="primary", use_container_width=True,
                     disabled=(not _cp_topic.strip() or not _cp_kinds),
                     key="cp_go_btn",
@@ -8579,7 +8582,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all primitive designs to session",
+                    if st.button(_ws("➕ Add all primitive designs to session"),
                                   use_container_width=True,
                                   key="cp_add_btn"):
                         ideas.extend(_cp_state)
@@ -8605,21 +8608,21 @@ if results_ready:
                     "a hand-wave. Strategy code **S**."
                 )
                 _sp_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_sp_topic", autocomplete="off",
                 )
                 _sp_n = st.slider(
-                    "How many Pareto designs?",
+                    _ws("How many Pareto designs?"),
                     min_value=1, max_value=5, value=2, step=1,
                     key="_sp_n",
                 )
                 _sp_cast_size = st.slider(
-                    "Stakeholders per design",
+                    _ws("Stakeholders per design"),
                     min_value=2, max_value=min(6, len(DEFAULT_ROLES)),
                     value=3, step=1, key="_sp_cast_size",
                 )
                 _sp_roles = st.multiselect(
-                    "Roles pool to sample from",
+                    _ws("Roles pool to sample from"),
                     options=DEFAULT_ROLES,
                     default=DEFAULT_ROLES[:6],
                     format_func=lambda k: k.replace("_", " ").title(),
@@ -8628,7 +8631,7 @@ if results_ready:
                 )
 
                 if st.button(
-                    f"🤹 Generate {_sp_n} Pareto design(s)",
+                    _ws('🤹 Generate {} Pareto design(s)', _sp_n),
                     type="primary", use_container_width=True,
                     disabled=(
                         not _sp_topic.strip()
@@ -8704,7 +8707,7 @@ if results_ready:
                             st.markdown(f"**Method.** {_d.get('method','')}")
                             st.markdown(f"**Hypothesis.** {_d.get('hypothesis','')}")
 
-                    if st.button("➕ Add all Pareto designs to session",
+                    if st.button(_ws("➕ Add all Pareto designs to session"),
                                   use_container_width=True,
                                   key="sp_add_btn"):
                         ideas.extend(_sp_state)
@@ -8745,13 +8748,13 @@ if results_ready:
                 )
 
                 _ca_topic = st.text_input(
-                    "Topic", value=results.get("topic", ""),
+                    _ws("Topic"), value=results.get("topic", ""),
                     key="_ca_topic", autocomplete="off",
                 )
 
                 # ── Corpus source ───────────────────────────────────────
                 _ca_source = st.radio(
-                    "Reference corpus source",
+                    _ws("Reference corpus source"),
                     options=["archive", "seed_paste"],
                     format_func=lambda k: {
                         "archive": (
@@ -8777,8 +8780,8 @@ if results_ready:
                     )
                 else:
                     _seed_input = st.text_area(
-                        "Seed entries (one per line: 'Title. Abstract' "
-                        "or just 'Title')",
+                        _ws("Seed entries (one per line: 'Title. Abstract' "
+                        "or just 'Title')"),
                         height=140,
                         key="_ca_seed_input",
                         placeholder=(
@@ -8804,7 +8807,7 @@ if results_ready:
 
                 # ── Generator picker ────────────────────────────────────
                 _ca_gens = st.multiselect(
-                    "Generators (each contributes candidates to score)",
+                    _ws("Generators (each contributes candidates to score)"),
                     options=[
                         "persona", "analogy", "heretic",
                         "contradiction", "future_back", "counterfactual",
@@ -8819,24 +8822,24 @@ if results_ready:
 
                 _gc1, _gc2 = st.columns(2)
                 _ca_n_per = _gc1.slider(
-                    "Candidates per generator",
+                    _ws("Candidates per generator"),
                     min_value=1, max_value=5, value=2, step=1,
                     key="_ca_n_per",
                 )
                 _ca_keep = _gc2.slider(
-                    "Keep top N (after scoring)",
+                    _ws("Keep top N (after scoring)"),
                     min_value=1, max_value=10, value=5, step=1,
                     key="_ca_keep",
                 )
 
                 _tc1, _tc2 = st.columns(2)
                 _ca_min_nov = _tc1.slider(
-                    "Min novelty floor (0=keep all)",
+                    _ws("Min novelty floor (0=keep all)"),
                     min_value=0.0, max_value=0.95, value=0.0, step=0.05,
                     key="_ca_min_nov",
                 )
                 _ca_map_elites = _tc2.toggle(
-                    "MAP-Elites cell dedup",
+                    _ws("MAP-Elites cell dedup"),
                     value=True,
                     key="_ca_map_elites",
                     help="Keep at most one idea per "
@@ -8850,7 +8853,7 @@ if results_ready:
                     or len(_ca_corpus) == 0
                 )
                 if st.button(
-                    "🛰️ Generate + score against corpus",
+                    _ws("🛰️ Generate + score against corpus"),
                     type="primary", use_container_width=True,
                     disabled=_ca_disabled,
                     key="ca_go_btn",
@@ -8933,7 +8936,7 @@ if results_ready:
                             )
 
                     if st.button(
-                        "➕ Add all corpus-anchored ideas to session",
+                        _ws("➕ Add all corpus-anchored ideas to session"),
                         use_container_width=True,
                         key="ca_add_btn",
                     ):
@@ -8948,7 +8951,7 @@ if results_ready:
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🎬</span>'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
-            'Visual Simulation</span>'
+            '' + _ws("Visual Simulation") + '</span>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -8963,14 +8966,14 @@ if results_ready:
                 for i in _sim_sorted
             ]
             _sim_idx = st.selectbox(
-                "Pick an idea to simulate:",
+                _ws("Pick an idea to simulate:"),
                 range(len(_sim_labels)),
                 format_func=lambda i: _sim_labels[i],
                 key="simulate_idea_select",
             )
             _sim_idea = _sim_sorted[_sim_idx]
 
-            if st.button("🎬 Run Visual Simulation",
+            if st.button(_ws("🎬 Run Visual Simulation"),
                           type="primary", use_container_width=True,
                           key="run_sim_btn"):
                 st.session_state["_run_sim"] = True
@@ -9003,8 +9006,8 @@ if results_ready:
                     _VEO_STYLES = {}
 
                 with st.expander(
-                    "🎥 Animated explainer (Veo) — generate a short "
-                    "MP4 clip",
+                    _ws("🎥 Animated explainer (Veo) — generate a short "
+                    "MP4 clip"),
                     expanded=False,
                 ):
                     st.caption(
@@ -9020,7 +9023,7 @@ if results_ready:
                         "method_animation", "result_reveal",
                     ]
                     _veo_style = st.radio(
-                        "Animation style",
+                        _ws("Animation style"),
                         options=_style_keys,
                         format_func=lambda k: (
                             f"{_VEO_STYLES[k]['label']} — "
@@ -9031,7 +9034,7 @@ if results_ready:
                         horizontal=False,
                     )
                     _veo_model = st.selectbox(
-                        "Veo model",
+                        _ws("Veo model"),
                         options=VEO_VIDEO_MODELS,
                         index=0,
                         key=f"{_veo_key}_model",
@@ -9041,18 +9044,18 @@ if results_ready:
                               "supported here — use the API directly.",
                     )
                     _veo_duration = st.slider(
-                        "Duration (seconds)", 4, 8, 6, 1,
+                        _ws("Duration (seconds)"), 4, 8, 6, 1,
                         key=f"{_veo_key}_duration",
                     )
                     _veo_aspect = st.selectbox(
-                        "Aspect ratio",
+                        _ws("Aspect ratio"),
                         options=["16:9", "9:16", "1:1"],
                         index=0,
                         key=f"{_veo_key}_aspect",
                     )
 
                     if st.button(
-                        "🎥 Generate animated explainer (Veo)",
+                        _ws("🎥 Generate animated explainer (Veo)"),
                         type="primary",
                         use_container_width=True,
                         key=f"{_veo_key}_go",
@@ -9075,7 +9078,7 @@ if results_ready:
                                 _sim_idea, style=_veo_style,
                             )
                             with st.expander(
-                                "Prompt being sent", expanded=False,
+                                _ws("Prompt being sent"), expanded=False,
                             ):
                                 st.code(_veo_prompt, language=None)
                             with st.spinner(
@@ -9125,7 +9128,7 @@ if results_ready:
                                 )
                                 import requests as _req_v
                                 if st.button(
-                                    "📥 Fetch & save this video",
+                                    _ws("📥 Fetch & save this video"),
                                     use_container_width=True,
                                     key=f"{_veo_key}_fetch_btn",
                                     help="Downloads the .mp4 from "
@@ -9162,7 +9165,7 @@ if results_ready:
                                         media_type="video",
                                     )
                                     st.download_button(
-                                        "💾 Save .mp4 to your computer",
+                                        _ws("💾 Save .mp4 to your computer"),
                                         data=_veo_dl_bytes,
                                         file_name=_veo_dl_name,
                                         mime="video/mp4",
@@ -9195,7 +9198,7 @@ if results_ready:
                                     media_type="video",
                                 )
                                 st.download_button(
-                                    "💾 Save .mp4 to your computer",
+                                    _ws("💾 Save .mp4 to your computer"),
                                     data=_veo_state["video_bytes"],
                                     file_name=_veo_dl_name,
                                     mime=_veo_state.get(
@@ -9218,17 +9221,17 @@ if results_ready:
                     _stats = sim["outcome_stats"]
                     _res = sim["resource_stats"]
                     _hc1, _hc2, _hc3, _hc4 = st.columns(4)
-                    _hc1.metric("📈 Median Outcome", f"{_stats['p50']:.1f}%")
-                    _hc2.metric("✅ Success Rate", f"{_stats['success_pct']:.0f}%")
-                    _hc3.metric("💰 Est. Cost", f"${_res['cost_usd']:.0f}")
-                    _hc4.metric("⏱️ Duration", f"{_res['time_weeks']}w")
+                    _hc1.metric(_ws("📈 Median Outcome"), f"{_stats['p50']:.1f}%")
+                    _hc2.metric(_ws("✅ Success Rate"), f"{_stats['success_pct']:.0f}%")
+                    _hc3.metric(_ws("💰 Est. Cost"), f"${_res['cost_usd']:.0f}")
+                    _hc4.metric(_ws("⏱️ Duration"), f"{_res['time_weeks']}w")
 
                     st.markdown("---")
 
                     # ═══════════════════════════════════════════════════════
                     # 🎥 IDEA-TO-VIDEO  (NotebookLM-style narrated pitch)
                     # ═══════════════════════════════════════════════════════
-                    with st.expander("🎥 Convert idea to video (narrated pitch)", expanded=False):
+                    with st.expander(_ws("🎥 Convert idea to video (narrated pitch)"), expanded=False):
                         try:
                             from idea_video import (
                                 VIDEO_STYLES,
@@ -9241,7 +9244,7 @@ if results_ready:
 
                             _style_keys = list(VIDEO_STYLES.keys())
                             _style = st.selectbox(
-                                "🎨 Video style",
+                                _ws("🎨 Video style"),
                                 options=_style_keys,
                                 format_func=lambda k: (
                                     f"{VIDEO_STYLES[k]['label']}  —  "
@@ -9258,12 +9261,12 @@ if results_ready:
                             _style_cfg = VIDEO_STYLES[_style]
 
                             _vc1, _vc2, _vc3, _vc4 = st.columns(4)
-                            _vc1.metric("🎞️ Slides", len(_slides))
-                            _vc2.metric("⏱️ Duration",
+                            _vc1.metric(_ws("🎞️ Slides"), len(_slides))
+                            _vc2.metric(_ws("⏱️ Duration"),
                                         f"{_vid_total // 60}:{_vid_total % 60:02d}")
-                            _vc3.metric("⚡ Default Rate",
+                            _vc3.metric(_ws("⚡ Default Rate"),
                                         f"{_style_cfg['default_rate']:.2f}×")
-                            _vc4.metric("🎙️ Voice",
+                            _vc4.metric(_ws("🎙️ Voice"),
                                         "Web Speech")
 
                             _vid_embed = build_video_embed(
@@ -9299,7 +9302,7 @@ if results_ready:
                                 or "idea"
                             )
                             st.download_button(
-                                f"📥 Download {_style_cfg['label']} as standalone HTML",
+                                _ws('📥 Download {} as standalone HTML', _style_cfg['label']),
                                 data=_vid_html,
                                 file_name=f"{_safe_name}_{_style}_video.html",
                                 mime="text/html",
@@ -9307,7 +9310,7 @@ if results_ready:
                                 use_container_width=True,
                             )
 
-                            with st.expander("📜 View narration script", expanded=False):
+                            with st.expander(_ws("📜 View narration script"), expanded=False):
                                 for _i, _s in enumerate(_slides, 1):
                                     st.markdown(
                                         f"**{_i}. {_s['icon']} {_s['title']}** "
@@ -9360,7 +9363,7 @@ if results_ready:
                         f'<div style="background:#f0f9ff;border:1px solid #bae6fd;'
                         f'border-radius:10px;padding:14px 18px;margin-top:12px">'
                         f'<div style="font-size:13px;font-weight:700;color:#0369a1;'
-                        f'margin-bottom:6px">📋 Simulation Summary</div>'
+                        f'margin-bottom:6px">' + _ws("📋 Simulation Summary") + f'</div>'
                         f'<div style="font-size:13px;color:#0c4a6e;line-height:1.6">'
                         f'Based on {_stats["n_trials"]} Monte Carlo trials, this idea would '
                         f'<b>{_success_label}</b> with a median performance of '
@@ -9380,17 +9383,17 @@ if results_ready:
                     st.markdown("---")
                     st.markdown(
                         '<div style="font-size:14px;font-weight:700;color:#0c4a6e;'
-                        'margin:6px 0">🔬 Advanced Analytics</div>',
+                        'margin:6px 0">' + _ws("🔬 Advanced Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
 
                     # ── 1. What-If Sliders ──────────────────────────────
-                    with st.expander("🎚️ What-If Analysis (interactive sliders)"):
+                    with st.expander(_ws("🎚️ What-If Analysis (interactive sliders)")):
                         from idea_simulator import build_what_if_chart
                         _wi_c1, _wi_c2, _wi_c3 = st.columns(3)
                         with _wi_c1:
                             _whatif_compute = st.select_slider(
-                                "Compute",
+                                _ws("Compute"),
                                 options=[0.25, 0.5, 1.0, 2.0, 4.0],
                                 value=1.0,
                                 format_func=lambda x: f"{x}× baseline",
@@ -9398,13 +9401,13 @@ if results_ready:
                             )
                         with _wi_c2:
                             _whatif_data = st.slider(
-                                "Data Quality", -0.3, 0.3, 0.0, 0.05,
+                                _ws("Data Quality"), -0.3, 0.3, 0.0, 0.05,
                                 help="Negative = worse data; positive = better data",
                                 key=f"wi_data_{_sim_idx}",
                             )
                         with _wi_c3:
                             _whatif_novelty = st.slider(
-                                "Novelty Bet", -0.3, 0.3, 0.0, 0.05,
+                                _ws("Novelty Bet"), -0.3, 0.3, 0.0, 0.05,
                                 help="Higher = riskier, wider variance",
                                 key=f"wi_novelty_{_sim_idx}",
                             )
@@ -9438,7 +9441,7 @@ if results_ready:
                             st.caption(f"What-If error: {e}")
 
                     # ── 2. Sensitivity Tornado ──────────────────────────
-                    with st.expander("🌀 Sensitivity Analysis (which factor matters most)"):
+                    with st.expander(_ws("🌀 Sensitivity Analysis (which factor matters most)")):
                         try:
                             from idea_simulator import build_sensitivity_tornado, compute_sensitivity
                             _tornado = build_sensitivity_tornado(_sim_idea)
@@ -9456,7 +9459,7 @@ if results_ready:
                             st.caption(f"Sensitivity error: {e}")
 
                     # ── 3. Risk Waterfall ───────────────────────────────
-                    with st.expander("⛓️ Risk Waterfall (FMEA → success rate)"):
+                    with st.expander(_ws("⛓️ Risk Waterfall (FMEA → success rate)")):
                         try:
                             from idea_simulator import build_risk_waterfall
                             _waterfall = build_risk_waterfall(_sim_idea)
@@ -9471,7 +9474,7 @@ if results_ready:
                             st.caption(f"Waterfall error: {e}")
 
                     # ── 4. Multi-Idea Comparison ────────────────────────
-                    with st.expander("📊 Compare With Other Ideas (overlay 2-5)"):
+                    with st.expander(_ws("📊 Compare With Other Ideas (overlay 2-5)")):
                         _multi_options = [
                             f"{i.get('title','?')} (q={i.get('quality_score',0):.2f})"
                             for i in _sim_sorted
@@ -9480,7 +9483,7 @@ if results_ready:
                         if len(_sim_sorted) >= 2:
                             _multi_default.append(0 if _sim_idx != 0 else 1)
                         _multi_picked = st.multiselect(
-                            "Pick up to 5 ideas to overlay",
+                            _ws("Pick up to 5 ideas to overlay"),
                             options=list(range(len(_sim_sorted))),
                             default=_multi_default,
                             format_func=lambda i: _multi_options[i],
@@ -9529,7 +9532,7 @@ if results_ready:
                                 st.caption(f"Multi-overlay error: {e}")
 
                     # ── 5. Pareto Frontier ──────────────────────────────
-                    with st.expander("⭐ Pareto Frontier (cost vs quality across all ideas)"):
+                    with st.expander(_ws("⭐ Pareto Frontier (cost vs quality across all ideas)")):
                         try:
                             from idea_simulator import (
                                 build_pareto_scatter, compute_pareto_frontier,
@@ -9557,12 +9560,12 @@ if results_ready:
                     st.markdown("---")
                     st.markdown(
                         '<div style="font-size:14px;font-weight:700;color:#0c4a6e;'
-                        'margin:6px 0">🎬 Pro Analytics</div>',
+                        'margin:6px 0">' + _ws("🎬 Pro Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
 
                     # ── 1. Animated Execution Playback ──────────────────
-                    with st.expander("▶️ Execution Replay (CI/CD-style stage progress)"):
+                    with st.expander(_ws("▶️ Execution Replay (CI/CD-style stage progress)")):
                         try:
                             from idea_simulator import build_execution_playback
                             _playback = build_execution_playback(_sim_idea)
@@ -9574,7 +9577,7 @@ if results_ready:
                             st.caption(f"Playback error: {e}")
 
                     # ── 2. Confidence Cone ──────────────────────────────
-                    with st.expander("🌡️ Confidence Cone (uncertainty narrows over time)"):
+                    with st.expander(_ws("🌡️ Confidence Cone (uncertainty narrows over time)")):
                         try:
                             from idea_simulator import build_confidence_cone
                             _cone = build_confidence_cone(_sim_idea)
@@ -9589,7 +9592,7 @@ if results_ready:
                             st.caption(f"Cone error: {e}")
 
                     # ── 3. Budget Burn-Down ─────────────────────────────
-                    with st.expander("💰 Budget Burn-Down (cumulative spend over weeks)"):
+                    with st.expander(_ws("💰 Budget Burn-Down (cumulative spend over weeks)")):
                         try:
                             from idea_simulator import build_budget_burndown
                             _burn = build_budget_burndown(_sim_idea)
@@ -9604,7 +9607,7 @@ if results_ready:
                             st.caption(f"Burn-down error: {e}")
 
                     # ── 4. 3D Idea Space ────────────────────────────────
-                    with st.expander("🌐 3D Idea Space (cost × quality × novelty)"):
+                    with st.expander(_ws("🌐 3D Idea Space (cost × quality × novelty)")):
                         try:
                             from idea_simulator import build_3d_idea_space
                             # Find this idea's index in the unsorted ideas list
@@ -9625,7 +9628,7 @@ if results_ready:
                             st.caption(f"3D scatter error: {e}")
 
                     # ── 5. Probe Score Sunburst ─────────────────────────
-                    with st.expander("🎯 Probe Score Sunburst (10-D radial breakdown)"):
+                    with st.expander(_ws("🎯 Probe Score Sunburst (10-D radial breakdown)")):
                         try:
                             from idea_simulator import build_probe_sunburst
                             _sun = build_probe_sunburst(_sim_idea)
@@ -9647,12 +9650,12 @@ if results_ready:
                     st.markdown("---")
                     st.markdown(
                         '<div style="font-size:14px;font-weight:700;color:#0c4a6e;'
-                        'margin:6px 0">💎 Elite Analytics</div>',
+                        'margin:6px 0">' + _ws("💎 Elite Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
 
                     # ── 1. Carbon Footprint ─────────────────────────────
-                    with st.expander("🌍 Carbon Footprint (CO₂, energy, equivalents)"):
+                    with st.expander(_ws("🌍 Carbon Footprint (CO₂, energy, equivalents)")):
                         try:
                             from idea_simulator import build_carbon_footprint, estimate_carbon
                             _carbon_fig = build_carbon_footprint(_sim_idea)
@@ -9670,7 +9673,7 @@ if results_ready:
                             st.caption(f"Carbon error: {e}")
 
                     # ── 2. Citation Forecast ────────────────────────────
-                    with st.expander("📈 Citation Forecast (5-year projection)"):
+                    with st.expander(_ws("📈 Citation Forecast (5-year projection)")):
                         try:
                             from idea_simulator import build_citation_forecast, forecast_citations
                             _cite_fig = build_citation_forecast(_sim_idea)
@@ -9687,7 +9690,7 @@ if results_ready:
                             st.caption(f"Citation error: {e}")
 
                     # ── 3. Idea Similarity Network ──────────────────────
-                    with st.expander("🕸️ Idea Similarity Network (graph of all ideas)"):
+                    with st.expander(_ws("🕸️ Idea Similarity Network (graph of all ideas)")):
                         try:
                             from idea_simulator import build_similarity_network
                             _net_hl = -1
@@ -9710,7 +9713,7 @@ if results_ready:
                             st.caption(f"Network error: {e}")
 
                     # ── 4. Success Funnel ───────────────────────────────
-                    with st.expander("🎯 Success Funnel (P-success at each stage)"):
+                    with st.expander(_ws("🎯 Success Funnel (P-success at each stage)")):
                         try:
                             from idea_simulator import build_success_funnel
                             _funnel = build_success_funnel(_sim_idea)
@@ -9726,7 +9729,7 @@ if results_ready:
                             st.caption(f"Funnel error: {e}")
 
                     # ── 5. Stage Criticality ────────────────────────────
-                    with st.expander("🎚️ Stage Criticality (which failure hurts most?)"):
+                    with st.expander(_ws("🎚️ Stage Criticality (which failure hurts most?)")):
                         try:
                             from idea_simulator import build_stage_criticality
                             _crit = build_stage_criticality(_sim_idea)
@@ -9749,12 +9752,12 @@ if results_ready:
                         '<div style="font-size:14px;font-weight:700;'
                         'background:linear-gradient(90deg,#a855f7,#0ea5e9);'
                         '-webkit-background-clip:text;-webkit-text-fill-color:transparent;'
-                        'margin:6px 0">✨ Novelty Analytics</div>',
+                        'margin:6px 0">' + _ws("✨ Novelty Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
 
                     # ── 1. Novelty Constellation ────────────────────────
-                    with st.expander("🌟 Novelty Constellation (where your idea lives in concept space)"):
+                    with st.expander(_ws("🌟 Novelty Constellation (where your idea lives in concept space)")):
                         try:
                             from idea_simulator import build_novelty_constellation
                             _other_ideas = [i for i in ideas if i.get("title") != _sim_idea.get("title")]
@@ -9774,7 +9777,7 @@ if results_ready:
                             st.caption(f"Constellation error: {e}")
 
                     # ── 2. Idea DNA Fingerprint ─────────────────────────
-                    with st.expander("🧬 Idea DNA (unique fingerprint)"):
+                    with st.expander(_ws("🧬 Idea DNA (unique fingerprint)")):
                         try:
                             from idea_simulator import build_dna_fingerprint
                             _dna = build_dna_fingerprint(_sim_idea)
@@ -9790,7 +9793,7 @@ if results_ready:
                             st.caption(f"DNA error: {e}")
 
                     # ── 3. Time Machine ─────────────────────────────────
-                    with st.expander("⏳ Time Machine (recency of method components)"):
+                    with st.expander(_ws("⏳ Time Machine (recency of method components)")):
                         try:
                             from idea_simulator import build_time_machine, detect_techniques
                             _tm = build_time_machine(_sim_idea)
@@ -9816,7 +9819,7 @@ if results_ready:
                             st.caption(f"Time Machine error: {e}")
 
                     # ── 4. Reviewer Chat Simulator ──────────────────────
-                    with st.expander("💬 Reviewer Chat (predicted feedback from 3 reviewers)"):
+                    with st.expander(_ws("💬 Reviewer Chat (predicted feedback from 3 reviewers)")):
                         try:
                             from idea_simulator import simulate_reviewer_chat
                             _chat = simulate_reviewer_chat(_sim_idea)
@@ -9852,7 +9855,7 @@ if results_ready:
                             st.caption(f"Reviewer chat error: {e}")
 
                     # ── 5. Tarot Reading ────────────────────────────────
-                    with st.expander("🔮 Idea Tarot (Past · Present · Future)"):
+                    with st.expander(_ws("🔮 Idea Tarot (Past · Present · Future)")):
                         try:
                             from idea_simulator import generate_tarot, tarot_to_html
                             _cards = generate_tarot(_sim_idea)
@@ -9873,12 +9876,12 @@ if results_ready:
                         '<div style="font-size:14px;font-weight:700;'
                         'background:linear-gradient(90deg,#ec4899,#f59e0b,#10b981);'
                         '-webkit-background-clip:text;-webkit-text-fill-color:transparent;'
-                        'margin:6px 0">🃏 Mythic Analytics</div>',
+                        'margin:6px 0">' + _ws("🃏 Mythic Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
 
                     # ── 1. Idea Pokémon Card ────────────────────────────
-                    with st.expander("🃏 Idea Card (collectible stat block)"):
+                    with st.expander(_ws("🃏 Idea Card (collectible stat block)")):
                         try:
                             from idea_simulator import build_pokemon_card
                             _card_html = build_pokemon_card(_sim_idea)
@@ -9892,7 +9895,7 @@ if results_ready:
                             st.caption(f"Card error: {e}")
 
                     # ── 2. Idea Weather Forecast ────────────────────────
-                    with st.expander("☀️ Project Weather Forecast (7-week outlook)"):
+                    with st.expander(_ws("☀️ Project Weather Forecast (7-week outlook)")):
                         try:
                             from idea_simulator import build_weather_forecast, weather_to_html
                             _forecast = build_weather_forecast(_sim_idea)
@@ -9908,7 +9911,7 @@ if results_ready:
                             st.caption(f"Weather error: {e}")
 
                     # ── 3. Twin Universe ────────────────────────────────
-                    with st.expander("🌌 Twin Universe (parallel paths)"):
+                    with st.expander(_ws("🌌 Twin Universe (parallel paths)")):
                         try:
                             from idea_simulator import (
                                 build_twin_universe, twin_universe_summary,
@@ -9938,7 +9941,7 @@ if results_ready:
                             st.caption(f"Twin universe error: {e}")
 
                     # ── 4. Origin Story ─────────────────────────────────
-                    with st.expander("📖 Origin Story (3-paragraph myth)"):
+                    with st.expander(_ws("📖 Origin Story (3-paragraph myth)")):
                         try:
                             from idea_simulator import generate_origin_story
                             _story = generate_origin_story(_sim_idea)
@@ -9958,7 +9961,7 @@ if results_ready:
                             st.caption(f"Origin story error: {e}")
 
                     # ── 5. Probability Cloud ────────────────────────────
-                    with st.expander("🌫️ Probability Cloud (compute × data → success)"):
+                    with st.expander(_ws("🌫️ Probability Cloud (compute × data → success)")):
                         try:
                             from idea_simulator import build_probability_cloud
                             _cloud = build_probability_cloud(_sim_idea)
@@ -9982,12 +9985,12 @@ if results_ready:
                         '<div style="font-size:14px;font-weight:700;'
                         'background:linear-gradient(90deg,#a855f7,#ec4899,#f59e0b);'
                         '-webkit-background-clip:text;-webkit-text-fill-color:transparent;'
-                        'margin:6px 0">🎬 Cinematic Analytics</div>',
+                        'margin:6px 0">' + _ws("🎬 Cinematic Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
 
                     # ── 1. Movie Trailer ────────────────────────────────
-                    with st.expander("🎬 Movie Trailer (Hollywood pitch deck)"):
+                    with st.expander(_ws("🎬 Movie Trailer (Hollywood pitch deck)")):
                         try:
                             from idea_simulator import (
                                 generate_movie_trailer, trailer_to_html,
@@ -10005,7 +10008,7 @@ if results_ready:
                             st.caption(f"Trailer error: {e}")
 
                     # ── 2. Quest Log ────────────────────────────────────
-                    with st.expander("🏆 Quest Log (RPG-style next steps)"):
+                    with st.expander(_ws("🏆 Quest Log (RPG-style next steps)")):
                         try:
                             from idea_simulator import (
                                 generate_quest_log, quest_log_to_html,
@@ -10025,7 +10028,7 @@ if results_ready:
                             st.caption(f"Quest log error: {e}")
 
                     # ── 3. Conference Match ─────────────────────────────
-                    with st.expander("📅 Conference Match (target venue ranker)"):
+                    with st.expander(_ws("📅 Conference Match (target venue ranker)")):
                         try:
                             from idea_simulator import (
                                 match_conferences, conference_match_to_html,
@@ -10045,7 +10048,7 @@ if results_ready:
                             st.caption(f"Conference match error: {e}")
 
                     # ── 4. Idea Mosaic ──────────────────────────────────
-                    with st.expander("🎨 Idea Mosaic (stained-glass signature art)"):
+                    with st.expander(_ws("🎨 Idea Mosaic (stained-glass signature art)")):
                         try:
                             from idea_simulator import build_idea_mosaic
                             _mosaic = build_idea_mosaic(_sim_idea)
@@ -10062,7 +10065,7 @@ if results_ready:
                             st.caption(f"Mosaic error: {e}")
 
                     # ── 5. Acceptance Speech ────────────────────────────
-                    with st.expander("🎤 Acceptance Speech (best-paper preview)"):
+                    with st.expander(_ws("🎤 Acceptance Speech (best-paper preview)")):
                         try:
                             from idea_simulator import generate_acceptance_speech
                             _speech = generate_acceptance_speech(_sim_idea)
@@ -10087,7 +10090,7 @@ if results_ready:
                 except Exception as e:
                     _show_error(st, "Simulation error", e)
             else:
-                st.caption("Click **Run Visual Simulation** to generate the visualizations.")
+                st.caption(_ws("Click **Run Visual Simulation** to generate the visualizations."))
 
     # ── Execution-Aware Revision Tab ───────────────────────────────────────
     # Closes the probe → archive feedback loop the IdeaGraph paper notes as
@@ -10098,7 +10101,7 @@ if results_ready:
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🔁</span>'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
-            'Execution-Aware Revision Loop</span></div>',
+            '' + _ws("Execution-Aware Revision Loop") + '</span></div>',
             unsafe_allow_html=True,
         )
         st.caption(
@@ -10126,7 +10129,7 @@ if results_ready:
                 _ec1, _ec2, _ec3 = st.columns([2, 1, 1])
                 with _ec1:
                     _exec_n_samples = st.select_slider(
-                        "Proxy sample size",
+                        _ws("Proxy sample size"),
                         options=[100, 500, 1000, 2500, 10000, 25000, 100000],
                         value=DEFAULT_SAMPLE_SIZE,
                         help=f"Smaller = noisier, lower trust. Target run is "
@@ -10135,7 +10138,7 @@ if results_ready:
                     )
                 with _ec2:
                     _exec_n_seeds = st.number_input(
-                        "Seeds", min_value=1, max_value=20,
+                        _ws("Seeds"), min_value=1, max_value=20,
                         value=DEFAULT_N_SEEDS, step=1,
                         help="More seeds = lower variance, higher trust.",
                         key="exec_n_seeds",
@@ -10145,7 +10148,7 @@ if results_ready:
                         0.7, 0.4, n_samples=_exec_n_samples,
                         n_seeds=_exec_n_seeds,
                     )
-                    st.metric("Trust weight",
+                    st.metric(_ws("Trust weight"),
                                 f"{_trust_preview*100:.0f}%",
                                 help="How much the blended quality leans on the "
                                      "execution signal at this configuration.")
@@ -10159,7 +10162,7 @@ if results_ready:
                     st.info("No probe-passing ideas to revise.")
                 else:
                     st.markdown(f"**{len(_passing)} probe-passing ideas** ready for revision.")
-                    if st.button("🔁 Run execution-aware revision",
+                    if st.button(_ws("🔁 Run execution-aware revision"),
                                   type="primary", use_container_width=True,
                                   key="exec_revise_btn"):
                         st.session_state["_exec_revise_run"] = True
@@ -10189,18 +10192,18 @@ if results_ready:
                         _total_cost = sum(r["rev"].cost_usd for r in _results)
 
                         _m1, _m2, _m3, _m4 = st.columns(4)
-                        _m1.metric("📈 Boosted", _improved,
+                        _m1.metric(_ws("📈 Boosted"), _improved,
                                     help="Execution signal raised quality_score by ≥0.02")
-                        _m2.metric("📉 Demoted", _hurt,
+                        _m2.metric(_ws("📉 Demoted"), _hurt,
                                     help="Execution signal lowered quality_score by ≥0.02")
-                        _m3.metric("➖ Unchanged", _neutral,
+                        _m3.metric(_ws("➖ Unchanged"), _neutral,
                                     help="Δ within ±0.02")
-                        _m4.metric("💰 Cost",
+                        _m4.metric(_ws("💰 Cost"),
                                     f"${_total_cost:.3f}",
                                     f"{_used_llm}/{len(_results)} via LLM")
 
                         st.markdown("---")
-                        st.markdown("### Probe vs. Execution Signal")
+                        st.markdown(_ws("### Probe vs. Execution Signal"))
                         try:
                             import plotly.graph_objects as _go
                             _xs = list(range(1, len(_results) + 1))
@@ -10242,7 +10245,7 @@ if results_ready:
                             st.caption(f"Chart render error: {_e}")
 
                         st.markdown("---")
-                        st.markdown("### Per-idea revision details")
+                        st.markdown(_ws("### Per-idea revision details"))
                         # Sort by absolute delta to surface the biggest moves
                         _sorted_results = sorted(
                             _results,
@@ -10262,13 +10265,13 @@ if results_ready:
                                 expanded=False,
                             ):
                                 _c1, _c2, _c3, _c4 = st.columns(4)
-                                _c1.metric("Probe quality",
+                                _c1.metric(_ws("Probe quality"),
                                             f"{_rv.probe_quality:.2f}")
-                                _c2.metric("Execution signal",
+                                _c2.metric(_ws("Execution signal"),
                                             f"{_rv.execution_signal:.2f}")
-                                _c3.metric("Trust weight",
+                                _c3.metric(_ws("Trust weight"),
                                             f"{_rv.trust_weight*100:.0f}%")
-                                _c4.metric("Blended (posterior)",
+                                _c4.metric(_ws("Blended (posterior)"),
                                             f"{_rv.blended_quality:.2f}",
                                             f"{_rv.delta:+.3f}")
                                 if _rv.metric_name:
@@ -10284,7 +10287,7 @@ if results_ready:
                                         f"`{_rv.predicted_metric:.3f}`{_ci_str}"
                                     )
                                 if _rv.failure_modes:
-                                    st.markdown("**Likely failure modes:**")
+                                    st.markdown(_ws("**Likely failure modes:**"))
                                     for _fm in _rv.failure_modes:
                                         st.markdown(f"- {_fm}")
                                 if _rv.error:
@@ -10321,7 +10324,7 @@ if results_ready:
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">📜</span>'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
-            'Reviewer Lens — venue-aware acceptance prediction</span></div>',
+            '' + _ws("Reviewer Lens — venue-aware acceptance prediction") + '</span></div>',
             unsafe_allow_html=True,
         )
 
@@ -10363,7 +10366,7 @@ if results_ready:
                 _r1, _r2, _r3 = st.columns([2, 1, 1])
                 with _r1:
                     _venue = st.selectbox(
-                        "Target venue",
+                        _ws("Target venue"),
                         options=_all_venues,
                         index=0,
                         format_func=lambda v: (
@@ -10374,7 +10377,7 @@ if results_ready:
                     )
                 with _r2:
                     _mode = st.radio(
-                        "Scoring mode",
+                        _ws("Scoring mode"),
                         options=["heuristic", "llm"],
                         format_func=lambda m: (
                             "🧮 Heuristic (instant)" if m == "heuristic"
@@ -10385,7 +10388,7 @@ if results_ready:
                     )
                 with _r3:
                     _max_ideas = st.number_input(
-                        "Max ideas", min_value=1, max_value=50,
+                        _ws("Max ideas"), min_value=1, max_value=50,
                         value=min(15, len(ideas)), step=1,
                         key="rev_max_ideas",
                     )
@@ -10410,7 +10413,7 @@ if results_ready:
                         )
 
                 if st.button(
-                    f"📜 Score {min(int(_max_ideas), len(ideas))} ideas at {_venue}",
+                    _ws('📜 Score {} ideas at {}', min(int(_max_ideas), len(ideas)), _venue),
                     type="primary", use_container_width=True,
                     key="rev_score_btn",
                 ):
@@ -10446,11 +10449,11 @@ if results_ready:
 
                     st.markdown("---")
                     _h1, _h2, _h3, _h4, _h5 = st.columns(5)
-                    _h1.metric("✅ Predicted accept", n_accept)
-                    _h2.metric("⚖️ Borderline", n_borderline)
-                    _h3.metric("❌ Predicted reject", n_reject)
-                    _h4.metric("Mean p(accept)", f"{avg_p:.2f}")
-                    _h5.metric("LLM-scored",
+                    _h1.metric(_ws("✅ Predicted accept"), n_accept)
+                    _h2.metric(_ws("⚖️ Borderline"), n_borderline)
+                    _h3.metric(_ws("❌ Predicted reject"), n_reject)
+                    _h4.metric(_ws("Mean p(accept)"), f"{avg_p:.2f}")
+                    _h5.metric(_ws("LLM-scored"),
                                 f"{used_llm}/{n}",
                                 f"mode={st.session_state.get('_rev_mode_used','heuristic')}")
 
@@ -10473,22 +10476,22 @@ if results_ready:
                             expanded=(_i == 1),
                         ):
                             _c1, _c2, _c3 = st.columns(3)
-                            _c1.metric("Accept prob",
+                            _c1.metric(_ws("Accept prob"),
                                         f"{_r['accept_prob']:.2f}",
                                         help="Predicted probability of acceptance "
                                              "at this venue.")
-                            _c2.metric("Confidence",
+                            _c2.metric(_ws("Confidence"),
                                         f"{_r['confidence']*100:.0f}%",
                                         help="How far from the borderline (0.5) "
                                              "this prediction is.")
-                            _c3.metric("Decision", _dec.title())
+                            _c3.metric(_ws("Decision"), _dec.title())
 
                             if _r.get("top_strengths"):
-                                st.markdown("**What reviewers will likely praise**")
+                                st.markdown(_ws("**What reviewers will likely praise**"))
                                 for _s in _r["top_strengths"]:
                                     st.markdown(f"- ✅ {_s}")
                             if _r.get("top_weaknesses"):
-                                st.markdown("**What reviewers will likely push back on**")
+                                st.markdown(_ws("**What reviewers will likely push back on**"))
                                 for _w in _r["top_weaknesses"]:
                                     st.markdown(f"- ⚠️ {_w}")
                             if _r.get("error"):
@@ -10508,9 +10511,9 @@ if results_ready:
 
                     # ── Multi-venue comparison heatmap ─────────────────────
                     st.markdown("---")
-                    st.markdown("### Multi-venue comparison")
+                    st.markdown(_ws("### Multi-venue comparison"))
                     if st.button(
-                        "🔬 Compare top 5 ideas across all venues",
+                        _ws("🔬 Compare top 5 ideas across all venues"),
                         use_container_width=True,
                         key="rev_compare_venues_btn",
                     ):
@@ -10561,7 +10564,7 @@ if results_ready:
                         except Exception as _e:
                             st.caption(f"Heatmap unavailable: {_e}")
 
-                with st.expander("📋 How the score is computed", expanded=False):
+                with st.expander(_ws("📋 How the score is computed"), expanded=False):
                     st.markdown(
                         "**Heuristic mode** combines the 10 existing probe scores "
                         "with two venue-fit terms:\n"
@@ -10587,7 +10590,7 @@ if results_ready:
 
                 # ── 🧑‍⚖️ Mock review panel + rebuttal coach ─────────────────
                 st.markdown("---")
-                st.markdown("### 🧑‍⚖️ Mock review and rebuttal coach")
+                st.markdown(_ws("### 🧑‍⚖️ Mock review and rebuttal coach"))
                 if _plan_allows("mock_review"):
                     try:
                         import mock_review as _mr
@@ -10607,7 +10610,7 @@ if results_ready:
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🧬</span>'
             '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
-            'Idea Provenance & Trust-Calibration Study</span></div>',
+            '' + _ws("Idea Provenance & Trust-Calibration Study") + '</span></div>',
             unsafe_allow_html=True,
         )
         st.caption(
@@ -10637,7 +10640,7 @@ if results_ready:
 
             if extract_provenance is not None:
                 _prov_mode = st.radio(
-                    "Mode",
+                    _ws("Mode"),
                     options=["viewer", "study"],
                     format_func=lambda m: (
                         "🔍 Provenance viewer (single idea)"
@@ -10655,7 +10658,7 @@ if results_ready:
                         reverse=True,
                     )
                     _idx = st.selectbox(
-                        "Pick an idea to trace",
+                        _ws("Pick an idea to trace"),
                         options=range(len(_sorted_ideas)),
                         format_func=lambda i: (
                             f"{_sorted_ideas[i].get('title','Untitled')} "
@@ -10682,7 +10685,7 @@ if results_ready:
 
                     # Strategy distribution (group statistics)
                     st.markdown("---")
-                    st.markdown("**Strategy distribution across all ideas**")
+                    st.markdown(_ws("**Strategy distribution across all ideas**"))
                     _by_strat: Dict[str, int] = {}
                     for _i_other in ideas:
                         _s = (_i_other.get("source_strategy") or "?").upper()
@@ -10695,12 +10698,12 @@ if results_ready:
                             help=_meta["label"],
                         )
 
-                    with st.expander("📋 Sources used to construct this trace",
+                    with st.expander(_ws("📋 Sources used to construct this trace"),
                                        expanded=False):
                         for _src in _record.sources_used:
                             st.markdown(f"- `{_src}`")
                         if not _record.sources_used:
-                            st.caption("No sources recorded.")
+                            st.caption(_ws("No sources recorded."))
 
                 # ── BEHAVIORAL STUDY MODE ──────────────────────────────────
                 else:
@@ -10721,20 +10724,20 @@ if results_ready:
 
                     _r1, _r2 = st.columns([1, 1])
                     _study_n = _r1.slider(
-                        "Number of ideas to rate",
+                        _ws("Number of ideas to rate"),
                         min_value=4, max_value=max(6, min(20, len(ideas))),
                         value=max(4, min(8, len(ideas))), step=2,
                         key="prov_study_n",
                     )
                     _study_seed = _r2.number_input(
-                        "Randomization seed",
+                        _ws("Randomization seed"),
                         min_value=0, max_value=9999, value=42, step=1,
                         key="prov_study_seed",
                         help="Same seed = same idea selection and same A/B "
                              "assignment. Use a fresh seed for a fresh study.",
                     )
 
-                    if st.button("▶ Start study", type="primary",
+                    if st.button(_ws("▶ Start study"), type="primary",
                                   use_container_width=True,
                                   key="prov_study_start"):
                         # Pick top-2N ideas (so the rating sample is interesting),
@@ -10802,7 +10805,7 @@ if results_ready:
                                     )
 
                                 _rating = st.radio(
-                                    "How much do you trust this idea?",
+                                    _ws("How much do you trust this idea?"),
                                     options=[1, 2, 3, 4, 5],
                                     horizontal=True,
                                     format_func=lambda v: ["1 — None",
@@ -10814,7 +10817,7 @@ if results_ready:
                                     index=(_ratings[_ix] - 1
                                             if _ratings[_ix] else 2),
                                 )
-                                if st.button("Save rating",
+                                if st.button(_ws("Save rating"),
                                               key=f"prov_save_{_ix}"):
                                     _ratings[_ix] = int(_rating)
                                     st.session_state["_prov_study"]["ratings"] = _ratings
@@ -10823,7 +10826,7 @@ if results_ready:
 
                         if _completed >= len(_study_ideas):
                             st.markdown("---")
-                            st.markdown("### 📊 Study results")
+                            st.markdown(_ws("### 📊 Study results"))
 
                             _records = [
                                 {
@@ -10841,22 +10844,22 @@ if results_ready:
 
                             _h1, _h2, _h3, _h4 = st.columns(4)
                             _h1.metric(
-                                "Trust (with provenance)",
+                                _ws("Trust (with provenance)"),
                                 f"{_summary['mean_trust_with']:.2f}",
                                 help=f"N = {_summary['n_with']}",
                             )
                             _h2.metric(
-                                "Trust (without provenance)",
+                                _ws("Trust (without provenance)"),
                                 f"{_summary['mean_trust_without']:.2f}",
                                 help=f"N = {_summary['n_without']}",
                             )
                             _h3.metric(
-                                "Δ trust",
+                                _ws("Δ trust"),
                                 f"{_summary['trust_delta']:+.2f}",
                                 help="Positive = provenance increased trust.",
                             )
                             _h4.metric(
-                                "Δ calibration",
+                                _ws("Δ calibration"),
                                 f"{_summary['calibration_delta']:+.2f}",
                                 help="Pearson correlation between your trust "
                                      "ratings and the system's quality_score, "
@@ -10886,17 +10889,17 @@ if results_ready:
                                     "in this small sample."
                                 )
 
-                            with st.expander("Raw data", expanded=False):
+                            with st.expander(_ws("Raw data"), expanded=False):
                                 st.json(_records)
 
-                            if st.button("🔄 Restart study",
+                            if st.button(_ws("🔄 Restart study"),
                                           key="prov_study_reset"):
                                 del st.session_state["_prov_study"]
                                 st.rerun()
 
     # ── Compare Tab ────────────────────────────────────────────────────────
     for _tab in open_tab(tab_compare):
-        st.subheader("Idea Comparison")
+        st.subheader(_ws("Idea Comparison"))
         st.caption("Compare 2-5 ideas side-by-side. The system picks a winner per dimension.")
 
         if not ideas or len(ideas) < 2:
@@ -10909,7 +10912,7 @@ if results_ready:
             ]
 
             selected = st.multiselect(
-                "Select 2-5 ideas to compare:",
+                _ws("Select 2-5 ideas to compare:"),
                 options=list(range(len(compare_options))),
                 format_func=lambda x: compare_options[x],
                 max_selections=5,
@@ -10934,7 +10937,7 @@ if results_ready:
                         f'margin-bottom:12px;text-align:center">'
                         f'<div style="font-size:24px;margin-bottom:2px">🏆</div>'
                         f'<div style="font-size:11px;color:#a16207;font-weight:700;'
-                        f'text-transform:uppercase;letter-spacing:0.06em">Overall Winner</div>'
+                        f'text-transform:uppercase;letter-spacing:0.06em">' + _ws("Overall Winner") + f'</div>'
                         f'<div style="font-size:16px;font-weight:700;color:#92400e">'
                         f'{_winner_title}</div>'
                         f'<div style="font-size:11px;color:#a16207;margin-top:3px">'
@@ -10991,7 +10994,7 @@ if results_ready:
                     st.markdown(_table_html, unsafe_allow_html=True)
 
                     # Wins bar chart
-                    st.markdown("**Wins per idea:**")
+                    st.markdown(_ws("**Wins per idea:**"))
                     for n, (title, wins) in enumerate(zip(_summary["titles"],
                                                            _summary["wins_per_idea"])):
                         _pct = int(wins / max(len(_mtx["headers"]), 1) * 100)
@@ -11029,14 +11032,14 @@ if results_ready:
                         q = idea.get("quality_score", 0)
                         color = "🟢" if q >= 0.7 else "🟡" if q >= 0.5 else "🔴"
                         st.markdown(f"### {color} {idea.get('title', '')}")
-                        st.metric("Quality", f"{q:.3f}")
+                        st.metric(_ws("Quality"), f"{q:.3f}")
                         st.caption(f"**Type:** {(idea.get('methodology_type') or '?').replace('_', ' ').title()}")
                         st.caption(f"**Novelty:** {(idea.get('novelty_level') or '?').capitalize()}")
                         st.caption(f"**Strategy:** {idea.get('source_strategy', '?')}")
 
                         scores = idea.get("probe_scores") or {}
                         if scores:
-                            st.markdown("**Probe Scores:**")
+                            st.markdown(_ws("**Probe Scores:**"))
                             for k, v in scores.items():
                                 if isinstance(v, (int, float)):
                                     bar = "█" * int(v * 10) + "░" * (10 - int(v * 10))
@@ -11058,13 +11061,13 @@ if results_ready:
                     from analytics import build_quality_ranking_bar
                     rank_bar = build_quality_ranking_bar(ideas, top_n=10)
                     if rank_bar:
-                        st.markdown("### Quality Rankings")
+                        st.markdown(_ws("### Quality Rankings"))
                         st.plotly_chart(rank_bar, use_container_width=True)
                 except Exception:
                     pass
 
                 # ── Detailed comparison table ─────────────────────────────
-                st.markdown("### Detailed Comparison")
+                st.markdown(_ws("### Detailed Comparison"))
                 fields = ["motivation", "method", "hypothesis", "resources", "expected_outcome", "risk_assessment"]
                 for field_name in fields:
                     st.markdown(f"**{field_name.replace('_', ' ').title()}**")
@@ -11078,7 +11081,7 @@ if results_ready:
 
     # ── Mashup Tab ─────────────────────────────────────────────────────────
     for _tab in open_tab(tab_mashup):
-        st.subheader("Idea Mashup Generator")
+        st.subheader(_ws("Idea Mashup Generator"))
         st.caption("Select 2 ideas → AI generates a novel hybrid combining the best of both.")
 
         if not ideas or len(ideas) < 2:
@@ -11089,12 +11092,12 @@ if results_ready:
 
             mash_col1, mash_col2 = st.columns(2)
             with mash_col1:
-                idx_a = st.selectbox("Idea A", range(len(mashup_labels)), format_func=lambda i: mashup_labels[i], key="mash_a")
+                idx_a = st.selectbox(_ws("Idea A"), range(len(mashup_labels)), format_func=lambda i: mashup_labels[i], key="mash_a")
             with mash_col2:
-                idx_b = st.selectbox("Idea B", range(len(mashup_labels)), index=min(1, len(mashup_labels)-1), format_func=lambda i: mashup_labels[i], key="mash_b")
+                idx_b = st.selectbox(_ws("Idea B"), range(len(mashup_labels)), index=min(1, len(mashup_labels)-1), format_func=lambda i: mashup_labels[i], key="mash_b")
 
             if idx_a != idx_b:
-                if st.button("🧬 Generate Mashup", type="primary", use_container_width=True):
+                if st.button(_ws("🧬 Generate Mashup"), type="primary", use_container_width=True):
                     with st.spinner("Creating hybrid idea..."):
                         try:
                             from creative_features import IdeaMashupGenerator
@@ -11117,7 +11120,7 @@ if results_ready:
                                     try:
                                         from creative_features import generate_visual_abstract
                                         poster = generate_visual_abstract(hybrid, results.get("topic", ""))
-                                        st.download_button("📊 Download Visual Abstract", data=poster,
+                                        st.download_button(_ws("📊 Download Visual Abstract"), data=poster,
                                             file_name="mashup_poster.html", mime="text/html")
                                     except Exception:
                                         pass
@@ -11130,7 +11133,7 @@ if results_ready:
 
     # ── Trends Tab ────────────────────────────────────────────────────────
     for _tab in open_tab(tab_trends):
-        st.subheader("Research Trend Predictor")
+        st.subheader(_ws("Research Trend Predictor"))
         st.caption("AI predicts which topics will be hot based on quality, engagement, and novelty patterns.")
 
         try:
@@ -11162,7 +11165,7 @@ if results_ready:
                                 unsafe_allow_html=True,
                             )
                         with tc2:
-                            st.metric("Score", f"{score:.2f}")
+                            st.metric(_ws("Score"), f"{score:.2f}")
             else:
                 st.info("Run more pipelines and share ideas to generate trend predictions.")
         except Exception as e:
@@ -11170,7 +11173,7 @@ if results_ready:
 
     # ── Collab Tab ────────────────────────────────────────────────────────
     for _tab in open_tab(tab_collab):
-        st.subheader("Collaborative Workspace")
+        st.subheader(_ws("Collaborative Workspace"))
         st.caption("Create shared rooms where your team works on the same research topic together.")
 
         uid_collab = st.session_state.get("user_id")
@@ -11187,18 +11190,18 @@ if results_ready:
                 # Create or join
                 cw_col1, cw_col2 = st.columns(2)
                 with cw_col1:
-                    with st.expander("Create New Workspace"):
-                        ws_name = st.text_input("Workspace name", key="ws_name", placeholder="My Research Team", autocomplete="off")
-                        ws_topic = st.text_input("Research topic", key="ws_topic", placeholder="Optional focus area", autocomplete="off")
-                        if st.button("Create", key="ws_create", type="primary"):
+                    with st.expander(_ws("Create New Workspace")):
+                        ws_name = st.text_input(_ws("Workspace name"), key="ws_name", placeholder="My Research Team", autocomplete="off")
+                        ws_topic = st.text_input(_ws("Research topic"), key="ws_topic", placeholder="Optional focus area", autocomplete="off")
+                        if st.button(_ws("Create"), key="ws_create", type="primary"):
                             if ws_name:
                                 ws = create_workspace(uid_collab, ws_name, ws_topic)
                                 st.success(f"Created! Invite code: **{ws['invite_code']}**")
                                 st.code(ws["invite_code"])
                 with cw_col2:
-                    with st.expander("Join Workspace"):
-                        invite = st.text_input("Invite code", key="ws_invite", autocomplete="off")
-                        if st.button("Join", key="ws_join", type="primary"):
+                    with st.expander(_ws("Join Workspace")):
+                        invite = st.text_input(_ws("Invite code"), key="ws_invite", autocomplete="off")
+                        if st.button(_ws("Join"), key="ws_join", type="primary"):
                             if invite:
                                 ws = join_workspace(uid_collab, invite.strip())
                                 if ws:
@@ -11209,7 +11212,7 @@ if results_ready:
                 # List workspaces
                 workspaces = get_user_workspaces(uid_collab)
                 if workspaces:
-                    st.markdown("### Your Workspaces")
+                    st.markdown(_ws("### Your Workspaces"))
                     for ws in workspaces:
                         with st.expander(f"📁 {ws['name']} ({ws.get('role', 'member')})"):
                             st.caption(f"Topic: {ws.get('topic', '—')} | Invite: `{ws.get('invite_code', '')}`")
@@ -11221,7 +11224,7 @@ if results_ready:
                             # Ideas in workspace
                             ws_ideas = get_workspace_ideas(ws["id"])
                             if ws_ideas:
-                                st.markdown("**Shared Ideas:**")
+                                st.markdown(_ws("**Shared Ideas:**"))
                                 for wi in ws_ideas[:10]:
                                     idea_data = wi.get("idea", {})
                                     q = idea_data.get("quality_score", 0)
@@ -11240,21 +11243,21 @@ if results_ready:
                             # Add idea from current results
                             if ideas:
                                 add_opts = [f"{i.get('title', '?')}" for i in ideas[:10]]
-                                sel_idea = st.selectbox("Add idea to workspace", range(len(add_opts)),
+                                sel_idea = st.selectbox(_ws("Add idea to workspace"), range(len(add_opts)),
                                     format_func=lambda i: add_opts[i], key=f"ws_add_{ws['id']}")
-                                add_comment = st.text_input("Comment", key=f"ws_cmt_{ws['id']}", placeholder="Why this idea...", autocomplete="off")
-                                if st.button("Share to Workspace", key=f"ws_share_{ws['id']}"):
+                                add_comment = st.text_input(_ws("Comment"), key=f"ws_cmt_{ws['id']}", placeholder="Why this idea...", autocomplete="off")
+                                if st.button(_ws("Share to Workspace"), key=f"ws_share_{ws['id']}"):
                                     add_idea_to_workspace(ws["id"], uid_collab, ideas[sel_idea], add_comment)
                                     st.success("Idea shared!")
                                     st.rerun()
 
                             # Chat
-                            st.markdown("**Team Chat:**")
+                            st.markdown(_ws("**Team Chat:**"))
                             chat_msgs = get_workspace_chat(ws["id"], limit=10)
                             for msg in chat_msgs:
                                 st.caption(f"**{msg['username']}**: {msg['message']} ({msg['created_at'][:16]})")
-                            chat_input = st.text_input("Message", key=f"ws_chat_{ws['id']}", placeholder="Say something...", autocomplete="off")
-                            if chat_input and st.button("Send", key=f"ws_send_{ws['id']}"):
+                            chat_input = st.text_input(_ws("Message"), key=f"ws_chat_{ws['id']}", placeholder="Say something...", autocomplete="off")
+                            if chat_input and st.button(_ws("Send"), key=f"ws_send_{ws['id']}"):
                                 post_workspace_chat(ws["id"], uid_collab, chat_input)
                                 st.rerun()
                 else:
@@ -11270,7 +11273,7 @@ if results_ready:
         if not tournament_data:
             st.info("No debate data yet. Enable **Debate Arena** in the sidebar and run a pipeline, or run a tournament on your saved ideas.")
         else:
-            st.subheader("Tournament Debate Arena")
+            st.subheader(_ws("Tournament Debate Arena"))
             champion = tournament_data.get("champion_title", "")
             if champion:
                 st.success(f"Champion: **{champion}**")
@@ -11292,7 +11295,7 @@ if results_ready:
                     winner_label = title_a if winner == "a" else title_b
 
                     with st.expander(
-                        f"Match {match_idx+1}: {title_a} vs {title_b} — Winner: {winner_label}"
+                        _ws('Match {}: {} vs {} — Winner: {}', match_idx + 1, title_a, title_b, winner_label)
                     ):
                         mc1, mc2 = st.columns(2)
                         with mc1:
@@ -11302,7 +11305,7 @@ if results_ready:
                             st.markdown(f"**Idea B:** {title_b}")
                             st.caption(f"Advocate: {(match.get('advocate_b_role') or '?').capitalize()}")
 
-                        st.markdown("**Debate Exchanges:**")
+                        st.markdown(_ws("**Debate Exchanges:**"))
                         for ex in match.get("exchanges", []):
                             side_label = "A" if ex.get("side") == "a" else "B"
                             role = ex.get("role", "").capitalize()
@@ -11313,14 +11316,14 @@ if results_ready:
                             st.divider()
 
                         if verdict:
-                            st.markdown("**Judge Verdict:**")
+                            st.markdown(_ws("**Judge Verdict:**"))
                             st.write(verdict.get("reasoning", ""))
                             scores_col1, scores_col2 = st.columns(2)
-                            scores_col1.metric("Score A", f"{verdict.get('score_a', 0):.2f}")
-                            scores_col2.metric("Score B", f"{verdict.get('score_b', 0):.2f}")
+                            scores_col1.metric(_ws("Score A"), f"{verdict.get('score_a', 0):.2f}")
+                            scores_col2.metric(_ws("Score B"), f"{verdict.get('score_b', 0):.2f}")
 
                             # Consensus synthesis button
-                            if st.button(f"Synthesize Consensus", key=f"consensus_{round_idx}_{match_idx}"):
+                            if st.button(_ws('Synthesize Consensus'), key=f"consensus_{round_idx}_{match_idx}"):
                                 with st.spinner("Synthesizing..."):
                                     try:
                                         from agents.debate_arena import DebateArena
@@ -11334,7 +11337,7 @@ if results_ready:
 
             # Refine Losers button
             st.divider()
-            if st.button("Refine Losing Ideas (Gen 1)", type="secondary", key="refine_losers_btn"):
+            if st.button(_ws("Refine Losing Ideas (Gen 1)"), type="secondary", key="refine_losers_btn"):
                 with st.spinner("Refining losing ideas with debate feedback..."):
                     try:
                         from agents.debate_arena import DebateArena
@@ -11353,8 +11356,8 @@ if results_ready:
 
     # ── Papers Tab ────────────────────────────────────────────────────────
     for _tab in open_tab(tab_papers):
-        st.subheader("Paper Generator")
-        st.caption("Generate a full academic paper draft from any idea.")
+        st.subheader(_ws("Paper Generator"))
+        st.caption(_ws("Generate a full academic paper draft from any idea."))
 
         if not ideas:
             st.info("No ideas available. Run a pipeline first.")
@@ -11366,16 +11369,16 @@ if results_ready:
 
             # Single paper generation
             selected_paper_idx = st.selectbox(
-                "Select an idea to generate a paper:", range(len(paper_idea_titles)),
+                _ws("Select an idea to generate a paper:"), range(len(paper_idea_titles)),
                 format_func=lambda i: paper_idea_titles[i],
                 key="paper_idea_select",
             )
 
             # Batch paper generation
             st.divider()
-            st.markdown("### Batch Generation")
-            batch_n = st.slider("Generate papers for top N ideas:", 1, min(10, len(ideas)), 3, key="batch_n")
-            if st.button(f"Batch Generate Top {batch_n} Papers", key="batch_papers_btn"):
+            st.markdown(_ws("### Batch Generation"))
+            batch_n = st.slider(_ws("Generate papers for top N ideas:"), 1, min(10, len(ideas)), 3, key="batch_n")
+            if st.button(_ws('Batch Generate Top {} Papers', batch_n), key="batch_papers_btn"):
                 progress = st.progress(0)
                 status = st.empty()
                 for bi in range(batch_n):
@@ -11409,7 +11412,7 @@ if results_ready:
 
             st.divider()
 
-            if st.button("Generate Paper Draft", type="primary", key="gen_paper_btn"):
+            if st.button(_ws("Generate Paper Draft"), type="primary", key="gen_paper_btn"):
                 with st.spinner("Generating paper (6 sections)..."):
                     try:
                         import config as _cfg
@@ -11444,7 +11447,7 @@ if results_ready:
                             db_cache.invalidate_user_papers()
 
                         st.download_button(
-                            "Download Paper (.md)", paper_md,
+                            _ws("Download Paper (.md)"), paper_md,
                             file_name=f"paper_{idea_obj.title[:30].replace(' ', '_')}.md",
                             mime="text/markdown",
                         )
@@ -11457,21 +11460,21 @@ if results_ready:
             saved_papers = db_cache.get_user_papers(user_id)
             if saved_papers:
                 st.divider()
-                st.markdown("### Saved Papers")
+                st.markdown(_ws("### Saved Papers"))
                 for p in saved_papers:
                     with st.expander(f"{p['idea_title']} — {p['created_at'][:16]}"):
                         paper_content = db_cache.load_paper(p["id"], user_id)
                         if paper_content:
                             st.markdown(paper_content[:2000] + ("..." if len(paper_content) > 2000 else ""))
                             st.download_button(
-                                "Download", paper_content,
+                                _ws("Download"), paper_content,
                                 file_name=f"paper_{p['id']}.md",
                                 mime="text/markdown", key=f"dl_paper_{p['id']}",
                             )
 
     # ── Recommend Tab ─────────────────────────────────────────────────────
     for _tab in open_tab(tab_recommend):
-        st.subheader("Smart Topic Recommender")
+        st.subheader(_ws("Smart Topic Recommender"))
         st.caption("AI-powered suggestions for your next research direction based on your portfolio.")
 
         user_id = st.session_state.get("user_id")
@@ -11484,7 +11487,7 @@ if results_ready:
             else:
                 st.markdown(f"**Your portfolio:** {len(all_user_ideas)} ideas across {len(past_topics)} topics")
 
-                if st.button("Get Recommendations", type="primary", key="recommend_tab_btn"):
+                if st.button(_ws("Get Recommendations"), type="primary", key="recommend_tab_btn"):
                     with st.spinner("Analyzing your portfolio and finding opportunities..."):
                         try:
                             from agents.topic_recommender import TopicRecommender
@@ -11511,7 +11514,7 @@ if results_ready:
                             if builds_on:
                                 st.caption(f"**Builds on:** {builds_on}")
 
-                            if st.button(f"Use this topic", key=f"use_topic_{i}"):
+                            if st.button(_ws('Use this topic'), key=f"use_topic_{i}"):
                                 st.session_state["_prefill_topic"] = topic
                                 st.success(f"Topic set! Go to sidebar and click Run Automated Scientist.")
         else:
@@ -11519,7 +11522,7 @@ if results_ready:
 
     # ── Cross-Domain Tab ──────────────────────────────────────────────────
     for _tab in open_tab(tab_cross):
-        st.subheader("Cross-Domain Synthesis")
+        st.subheader(_ws("Cross-Domain Synthesis"))
         st.caption("Combine ideas from different research domains to generate novel hybrid ideas.")
 
         user_id = st.session_state.get("user_id")
@@ -11533,7 +11536,7 @@ if results_ready:
                     for r in saved_results
                 ]
                 selected_indices = st.multiselect(
-                    "Select 2-3 saved runs to cross-pollinate:",
+                    _ws("Select 2-3 saved runs to cross-pollinate:"),
                     range(len(result_labels)),
                     format_func=lambda i: result_labels[i],
                     max_selections=3,
@@ -11541,7 +11544,7 @@ if results_ready:
                 )
 
                 if len(selected_indices) >= 2 and st.button(
-                    "Run Cross-Domain Synthesis", type="primary", key="cross_domain_btn"
+                    _ws("Run Cross-Domain Synthesis"), type="primary", key="cross_domain_btn"
                 ):
                     with st.spinner("Synthesizing across domains..."):
                         try:
@@ -11559,7 +11562,7 @@ if results_ready:
 
                             # Display results
                             if cd_result.hybrid_ideas:
-                                st.markdown("### Hybrid Ideas")
+                                st.markdown(_ws("### Hybrid Ideas"))
                                 for hi in cd_result.hybrid_ideas:
                                     with st.expander(f"{hi.get('title', 'Hybrid Idea')}"):
                                         st.write(f"**Method:** {hi.get('method', '')}")
@@ -11567,15 +11570,15 @@ if results_ready:
                                         st.write(f"**Motivation:** {hi.get('motivation', '')}")
 
                             if cd_result.challenge_exchanges:
-                                st.markdown("### Cross-Domain Challenges")
+                                st.markdown(_ws("### Cross-Domain Challenges"))
                                 for ce in cd_result.challenge_exchanges:
                                     with st.expander(
                                         f"{ce.get('challenger_domain', '')[:25]} challenges "
                                         f"\"{ce.get('idea_title', '')}\""
                                     ):
-                                        st.markdown("**Challenge:**")
+                                        st.markdown(_ws("**Challenge:**"))
                                         st.write(ce.get("challenge", ""))
-                                        st.markdown("**Defense:**")
+                                        st.markdown(_ws("**Defense:**"))
                                         st.write(ce.get("defense", ""))
                         except Exception as e:
                             _show_error(st, "Cross-domain synthesis failed", e)
@@ -11584,8 +11587,8 @@ if results_ready:
 
     # ── History Tab ────────────────────────────────────────────────────────
     for _tab in open_tab(tab_history):
-        st.subheader("Pipeline Run History")
-        st.caption("Compare quality across runs and track improvement over time.")
+        st.subheader(_ws("Pipeline Run History"))
+        st.caption(_ws("Compare quality across runs and track improvement over time."))
 
         user_id_hist = st.session_state.get("user_id")
         if user_id_hist:
@@ -11624,7 +11627,7 @@ if results_ready:
                         ))
                         fig.update_layout(
                             title="Run History: Coverage & Ideas Over Time",
-                            template="plotly_dark", height=350,
+                            template="plotly_white", height=350,
                             yaxis=dict(title="Coverage %"),
                             yaxis2=dict(title="Ideas", overlaying="y", side="right"),
                             legend=dict(orientation="h", y=1.1),
@@ -11635,9 +11638,9 @@ if results_ready:
                         pass
 
                 # Load & compare past runs
-                st.markdown("### Compare Past Runs")
+                st.markdown(_ws("### Compare Past Runs"))
                 compare_runs = st.multiselect(
-                    "Select 2 runs to compare:",
+                    _ws("Select 2 runs to compare:"),
                     options=list(range(len(past_runs[:10]))),
                     format_func=lambda i: f"{past_runs[i]['topic'][:40]} ({past_runs[i].get('created_at', '')[:10]})",
                     max_selections=2,
@@ -11651,26 +11654,26 @@ if results_ready:
                         for col, run_data, run_meta in [(hc1, run_a, past_runs[compare_runs[0]]), (hc2, run_b, past_runs[compare_runs[1]])]:
                             with col:
                                 st.markdown(f"**{run_meta['topic'][:40]}**")
-                                st.metric("Coverage", f"{run_data.get('coverage', 0):.1%}")
+                                st.metric(_ws("Coverage"), f"{run_data.get('coverage', 0):.1%}")
                                 st.metric("Ideas", len(run_data.get("ideas", [])))
                                 run_stats = run_data.get("stats", {})
-                                st.metric("Quality", f"{run_stats.get('quality_mean', 0):.3f}")
-                                st.metric("Cost", f"${run_stats.get('estimated_cost_usd', 0):.4f}")
+                                st.metric(_ws("Quality"), f"{run_stats.get('quality_mean', 0):.3f}")
+                                st.metric(_ws("Cost"), f"${run_stats.get('estimated_cost_usd', 0):.4f}")
         else:
             st.info("Log in to see your pipeline history.")
 
     # ── Log Tab ───────────────────────────────────────────────────────────
     # ── Tab: Research Proposal ──────────────────────────────────────────────
     for _tab in open_tab(tab_proposal):
-        st.subheader("Research Proposal Export")
+        st.subheader(_ws("Research Proposal Export"))
         if ideas:
             # Let user pick which idea to generate a proposal for
             idea_titles = [f"{i+1}. {idea.get('title', '?')}" for i, idea in enumerate(ideas)]
-            selected_idx = st.selectbox("Select idea for proposal", range(len(idea_titles)),
+            selected_idx = st.selectbox(_ws("Select idea for proposal"), range(len(idea_titles)),
                                         format_func=lambda i: idea_titles[i], key="proposal_idea_select")
             selected_idea = ideas[selected_idx]
 
-            if st.button("Generate Proposal", type="primary", key="gen_proposal_btn"):
+            if st.button(_ws("Generate Proposal"), type="primary", key="gen_proposal_btn"):
                 try:
                     from growth import generate_proposal_markdown, export_proposal_docx
                     _dag_papers = []
@@ -11693,7 +11696,7 @@ if results_ready:
                 dl_col1, dl_col2 = st.columns(2)
                 with dl_col1:
                     st.download_button(
-                        "Download Markdown",
+                        _ws("Download Markdown"),
                         st.session_state["_proposal_md"],
                         file_name="research_proposal.md",
                         mime="text/markdown",
@@ -11709,7 +11712,7 @@ if results_ready:
                         )
                         if _docx_bytes:
                             st.download_button(
-                                "Download DOCX",
+                                _ws("Download DOCX"),
                                 _docx_bytes,
                                 file_name="research_proposal.docx",
                                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -11720,31 +11723,31 @@ if results_ready:
 
             # ── 🏛️ Funder-shaped grant proposal with a budget skeleton ──
             st.divider()
-            st.markdown("### 🏛️ Grant proposal for a funder")
+            st.markdown(_ws("### 🏛️ Grant proposal for a funder"))
             if _plan_allows("grant_proposal"):
                 try:
                     import grant_proposal as _gp
                     _g1, _g2, _g3 = st.columns([2, 1, 1])
                     _gp_funder = _g1.selectbox(
-                        "Funder", list(_gp.FUNDERS),
+                        _ws("Funder"), list(_gp.FUNDERS),
                         format_func=lambda k: _gp.FUNDERS[k]["label"], key="gp_funder",
                     )
-                    _gp_years = _g2.number_input("Years", 1, 10, 3, key="gp_years")
+                    _gp_years = _g2.number_input(_ws("Years"), 1, 10, 3, key="gp_years")
                     _gp_total = _g3.number_input(
-                        "Total budget ($, 0 = leave blank)", min_value=0, value=0,
+                        _ws("Total budget ($, 0 = leave blank)"), min_value=0, value=0,
                         step=10000, key="gp_total",
                     )
                     _gp_rate = None
                     if _gp.FUNDERS[_gp_funder]["overhead_rate"] is None:
                         _gp_rate_pct = st.number_input(
-                            "Your institution's overhead rate (%, 0 = leave blank)",
+                            _ws("Your institution's overhead rate (%, 0 = leave blank)"),
                             min_value=0.0, max_value=100.0, value=0.0, step=1.0, key="gp_rate",
                         )
                         _gp_rate = (_gp_rate_pct / 100.0) or None
                     _gp_polish = st.checkbox(
-                        "Polish the wording with the AI model (1 call)", key="gp_polish",
+                        _ws("Polish the wording with the AI model (1 call)"), key="gp_polish",
                     )
-                    if st.button("Draft grant proposal", type="primary", key="gp_btn"):
+                    if st.button(_ws("Draft grant proposal"), type="primary", key="gp_btn"):
                         _gp_client = None
                         if _gp_polish:
                             try:
@@ -11772,17 +11775,17 @@ if results_ready:
                             + (f" · ⚠️ {_gp_res.error}" if _gp_res.error else "")
                         )
                         _gp_md = _gp_res.to_markdown()
-                        with st.expander("Preview", expanded=True):
+                        with st.expander(_ws("Preview"), expanded=True):
                             st.markdown(_gp_md)
                         _gd1, _gd2 = st.columns(2)
                         _gd1.download_button(
-                            "📥 Markdown", _gp_md, file_name=f"grant_{_gp_res.funder}.md",
+                            _ws("📥 Markdown"), _gp_md, file_name=f"grant_{_gp_res.funder}.md",
                             mime="text/markdown", key="gp_dl_md", use_container_width=True,
                         )
                         _gp_docx = _gp.to_docx(_gp_res)
                         if _gp_docx:
                             _gd2.download_button(
-                                "📥 Word (.docx)", _gp_docx, file_name=f"grant_{_gp_res.funder}.docx",
+                                _ws("📥 Word (.docx)"), _gp_docx, file_name=f"grant_{_gp_res.funder}.docx",
                                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                                 key="gp_dl_docx", use_container_width=True,
                             )
@@ -11795,13 +11798,13 @@ if results_ready:
 
     # ── Tab: Idea Evolution Tree ─────────────────────────────────────────────
     for _tab in open_tab(tab_evolution):
-        st.subheader("Idea Evolution Tree")
+        st.subheader(_ws("Idea Evolution Tree"))
         if ideas:
             try:
                 from growth import build_evolution_tree, render_evolution_tree_plotly
                 _tree = build_evolution_tree(ideas)
-                st.metric("Total Ideas", _tree["total_ideas"])
-                st.metric("Root Ideas", _tree["total_roots"])
+                st.metric(_ws("Total Ideas"), _tree["total_ideas"])
+                st.metric(_ws("Root Ideas"), _tree["total_roots"])
 
                 _tree_fig = render_evolution_tree_plotly(ideas)
                 if _tree_fig:
@@ -11812,7 +11815,7 @@ if results_ready:
                 # Show lineage for ideas with parents
                 _children = [i for i in ideas if i.get("parent_title")]
                 if _children:
-                    st.markdown("**Idea Lineage:**")
+                    st.markdown(_ws("**Idea Lineage:**"))
                     for c in _children:
                         _parent = c.get("parent_title", "?")
                         _child = c.get("title", "?")
@@ -11828,7 +11831,7 @@ if results_ready:
 
     # ── Tab: Community (Trending Feed) ───────────────────────────────────────
     for _tab in open_tab(tab_community):
-        st.subheader("Community Trending Feed")
+        st.subheader(_ws("Community Trending Feed"))
         try:
             from growth import render_trending_feed
             render_trending_feed(st)
@@ -11836,14 +11839,14 @@ if results_ready:
             _show_error(st, "Trending feed error", e)
 
     for _tab in open_tab(tab_log):
-        st.subheader("Progress Log")
+        st.subheader(_ws("Progress Log"))
         log_text = "\n".join(st.session_state.progress_log)
         # `label_visibility="collapsed"` keeps the visual layout but
         # gives screen readers + Chrome a non-empty label to work with.
         # (st.text_area doesn't support `autocomplete`; that's a text_input
         # parameter only — see Streamlit's API.)
         st.text_area(
-            "Pipeline progress log",
+            _ws("Pipeline progress log"),
             value=log_text,
             height=400,
             disabled=True,
@@ -11880,7 +11883,7 @@ if results_ready:
     st.markdown(
         '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
         '<span style="font-size:20px">📦</span>'
-        '<span style="font-size:18px;font-weight:700;color:#0c4a6e">Export & Save</span>'
+        '<span style="font-size:18px;font-weight:700;color:#0c4a6e">' + _ws("Export & Save") + '</span>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -11901,15 +11904,15 @@ if results_ready:
     row1_c1, row1_c2, row1_c3 = st.columns(3)
     with row1_c1:
         if st.session_state.get("result_saved"):
-            st.success("Saved!")
+            st.success(_ws("Saved!"))
         else:
-            if st.button("Save to My results", type="primary", use_container_width=True):
+            if st.button(_ws("Save to My results"), type="primary", use_container_width=True):
                 # The rerun tries again through the auto-save above.
                 if st.session_state.get("user_id"):
                     st.rerun()
     with row1_c2:
         st.download_button(
-            label="Download JSON",
+            label=_ws("Download JSON"),
             data=json_str,
             file_name=f"ideagraph_{_topic_slug}.json",
             mime="application/json",
@@ -11927,13 +11930,13 @@ if results_ready:
                     ),
                 )
                 st.download_button(
-                    "Export Report (.docx)", docx_bytes,
+                    _ws("Export Report (.docx)"), docx_bytes,
                     file_name=f"ideagraph_report_{_topic_slug}.docx",
                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     type="secondary", use_container_width=True,
                 )
             else:
-                st.caption("Install python-docx for DOCX export")
+                st.caption(_ws("Install python-docx for DOCX export"))
         except Exception as e:
             st.caption(f"Report: {e}")
 
@@ -11955,7 +11958,7 @@ if results_ready:
 
         # Row 1: PDF exports (primary)
         if HAS_REPORTLAB and ideas:
-            st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">📄 PDF Downloads</div>', unsafe_allow_html=True)
+            st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("📄 PDF Downloads") + '</div>', unsafe_allow_html=True)
             pdf1, pdf2 = st.columns(2)
             from export import generate_ideas_pdf, generate_paper_pdf
 
@@ -11965,7 +11968,7 @@ if results_ready:
                         st.session_state, _dl_fp_wm, "ideas_pdf",
                         lambda: generate_ideas_pdf(ideas, _topic_name, stats, watermark=_wm))
                     st.download_button(
-                        "Ideas Report (.pdf)",
+                        _ws("Ideas Report (.pdf)"),
                         data=ideas_pdf,
                         file_name=f"ideas_report_{_topic_slug}.pdf",
                         mime="application/pdf",
@@ -11982,7 +11985,7 @@ if results_ready:
                             st.session_state, _dl_fp_wm, "paper_pdf",
                             lambda: generate_paper_pdf(final_paper_exp, _topic_name, watermark=_wm))
                         st.download_button(
-                            "Paper (.pdf)",
+                            _ws("Paper (.pdf)"),
                             data=paper_pdf,
                             file_name=f"paper_{_topic_slug}.pdf",
                             mime="application/pdf",
@@ -11991,10 +11994,10 @@ if results_ready:
                     except Exception as e:
                         st.caption(f"Paper PDF error: {e}")
                 else:
-                    st.caption("No paper to export")
+                    st.caption(_ws("No paper to export"))
 
         # Row 2: Other formats
-        st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">📋 Other Formats</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("📋 Other Formats") + '</div>', unsafe_allow_html=True)
         row2_c1, row2_c2, row2_c3, row2_c4 = st.columns(4)
 
         with row2_c1:
@@ -12002,7 +12005,7 @@ if results_ready:
                 st.session_state, _dl_fp_wm, "ideas_html",
                 lambda: export_ideas_html(ideas, _topic_name, stats, watermark=_wm))
             st.download_button(
-                "Ideas (.html)",
+                _ws("Ideas (.html)"),
                 data=html_report,
                 file_name=f"ideas_report_{_topic_slug}.html",
                 mime="text/html",
@@ -12014,7 +12017,7 @@ if results_ready:
                 st.session_state, _dl_fp_wm, "ideas_md",
                 lambda: export_ideas_markdown(ideas, _topic_name, stats, watermark=_wm))
             st.download_button(
-                "Ideas (.md)",
+                _ws("Ideas (.md)"),
                 data=md_report,
                 file_name=f"ideas_report_{_topic_slug}.md",
                 mime="text/markdown",
@@ -12026,7 +12029,7 @@ if results_ready:
                 st.session_state, _dl_fp_wm, "full_zip",
                 lambda: export_full_zip(results, _topic_name, watermark=_wm))
             st.download_button(
-                "Full Export (.zip)",
+                _ws("Full Export (.zip)"),
                 data=zip_data,
                 file_name=f"ideagraph_full_{_topic_slug}.zip",
                 mime="application/zip",
@@ -12040,7 +12043,7 @@ if results_ready:
                     st.session_state, _dl_fp_wm, "paper_html",
                     lambda: export_paper_html(final_paper_html, _topic_name, watermark=_wm))
                 st.download_button(
-                    "Paper (.html)",
+                    _ws("Paper (.html)"),
                     data=paper_html,
                     file_name=f"paper_{_topic_slug}.html",
                     mime="text/html",
@@ -12048,7 +12051,7 @@ if results_ready:
                 )
             else:
                 st.download_button(
-                    "JSON (raw)",
+                    _ws("JSON (raw)"),
                     data=json.dumps(results.get("stats", {}), indent=2, default=str),
                     file_name=f"stats_{_topic_slug}.json",
                     mime="application/json",
@@ -12057,7 +12060,7 @@ if results_ready:
 
         # ── Row 3: Research tool exports (Zotero + Notion) ───────────────
         if ideas:
-            st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">🔬 Research Tools</div>', unsafe_allow_html=True)
+            st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("🔬 Research Tools") + '</div>', unsafe_allow_html=True)
             row3_c1, row3_c2 = st.columns(2)
             try:
                 from export import export_ideas_bibtex, export_ideas_notion
@@ -12066,34 +12069,34 @@ if results_ready:
                     bibtex = export_ideas_bibtex(ideas, _topic_name)
                     if "@" in bibtex:
                         st.download_button(
-                            "📚 Closest papers (.bib)",
+                            _ws("📚 Closest papers (.bib)"),
                             data=bibtex,
                             file_name=f"ideagraph_{_topic_slug}_closest_papers.bib",
                             mime="application/x-bibtex",
                             type="secondary", use_container_width=True,
-                            help="The real papers closest to these ideas, for Zotero or Mendeley. "
-                                 "The ideas themselves are not papers and are not included.",
+                            help=_ws("The real papers closest to these ideas, for Zotero or Mendeley. "
+                                 "The ideas themselves are not papers and are not included."),
                         )
                     else:
-                        st.caption("📚 No citations yet: these ideas have not been checked against papers.")
+                        st.caption(_ws("📚 No citations yet: these ideas have not been checked against papers."))
 
                 with row3_c2:
                     notion_md = _dl_cache.cached(
                     st.session_state, _dl_fp, "notion_md",
                     lambda: export_ideas_notion(ideas, _topic_name, stats))
                     st.download_button(
-                        "📝 Notion (.md)",
+                        _ws("📝 Notion (.md)"),
                         data=notion_md,
                         file_name=f"ideagraph_{_topic_slug}_notion.md",
                         mime="text/markdown",
                         type="secondary", use_container_width=True,
-                        help="Import into Notion as a formatted page",
+                        help=_ws("Import into Notion as a formatted page"),
                     )
             except Exception as e:
                 st.caption(f"Tool export: {e}")
 
         # ── Row 4: LaTeX export ──────────────────────────────────────────
-        st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">🎓 Academic Exports</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("🎓 Academic Exports") + '</div>', unsafe_allow_html=True)
         _latex_col1, _latex_col2 = st.columns(2)
         with _latex_col1:
             try:
@@ -12109,12 +12112,12 @@ if results_ready:
                     ),
                 )
                 st.download_button(
-                    "LaTeX (.tex)",
+                    _ws("LaTeX (.tex)"),
                     latex_src,
                     file_name=f"ideagraph_{_topic_slug}.tex",
                     mime="text/x-tex",
                     type="secondary", use_container_width=True,
-                    help="Compilable LaTeX — import directly into Overleaf",
+                    help=_ws("Compilable LaTeX — import directly into Overleaf"),
                 )
             except Exception as e:
                 st.caption(f"LaTeX: {e}")
@@ -12125,12 +12128,12 @@ if results_ready:
                 _prop_md = generate_proposal_markdown(
                     _best_idea, (results.get("dag_summary") or {}).get("papers"), topic=_topic_name)
                 st.download_button(
-                    "Proposal (.md)",
+                    _ws("Proposal (.md)"),
                     _prop_md,
                     file_name=f"proposal_{_topic_slug}.md",
                     mime="text/markdown",
                     type="secondary", use_container_width=True,
-                    help="2-page research proposal for your best idea",
+                    help=_ws("2-page research proposal for your best idea"),
                 )
             except Exception:
                 pass
@@ -12144,13 +12147,13 @@ if results_ready:
         '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;'
         'padding:16px 20px;margin:4px 0 12px 0">'
         '<div style="color:#0369a1;font-size:14px;margin-bottom:8px">'
-        '💡 Want to explore further? Adjust settings in the sidebar and run again.</div>'
+        '💡 ' + _ws("Want to explore further? Adjust settings in the sidebar and run again.") + '</div>'
         '</div>',
         unsafe_allow_html=True,
     )
     _ra_col1, _ra_col2, _ra_col3 = st.columns([1, 1, 2])
     with _ra_col1:
-        if st.button("🔄 Run Again", type="primary", use_container_width=True, key="run_again_btn"):
+        if st.button(_ws("🔄 Run Again"), type="primary", use_container_width=True, key="run_again_btn"):
             st.session_state.done = False
             st.session_state.results = None
             st.session_state.result_saved = False
@@ -12158,7 +12161,7 @@ if results_ready:
             st.session_state.progress_log = []
             st.rerun()
     with _ra_col2:
-        if st.button("🏠 Home", type="secondary", use_container_width=True, key="home_btn"):
+        if st.button(_ws("🏠 Home"), type="secondary", use_container_width=True, key="home_btn"):
             st.session_state.done = False
             st.session_state.results = None
             st.rerun()
@@ -12250,6 +12253,15 @@ elif not st.session_state.running and not st.session_state.done:
         _s_streak = stats.get("current_streak", 0)
         _s_ideas = stats.get("total_ideas", 0)
         _s_runs = stats.get("total_runs", 0)
+        # The stats table counts full pipeline runs only; quick runs use the
+        # plan too and are in the saved list.
+        try:
+            import billing as _billing_hub
+            _saved_runs = _idea_runs(_uid_hub)
+            _s_runs = max(_s_runs, len(_saved_runs), int(_billing_hub.get_plan(_uid_hub).get("runs_this_month") or 0))
+            _s_ideas = max(_s_ideas, sum(int(r.get("ideas_count") or 0) for r in _saved_runs))
+        except Exception:  # noqa: BLE001 - the tiles then show the stats table alone
+            pass
         _stats_items = [
             ("🏆", _i18n.t("st_level", _ui_lang), str(_s_level)),
             ("⭐", "XP", f"{_s_xp:,}"),
@@ -12973,7 +12985,7 @@ elif not st.session_state.running and not st.session_state.done:
                             fig.add_trace(go.Bar(name="Satisfaction", x=persona_names, y=avg_satisfactions, marker_color="#2ecc71"))
                             fig.update_layout(
                                 barmode="group", height=350,
-                                template="plotly_dark",
+                                template="plotly_white",
                                 title="Quality vs Satisfaction per Persona",
                                 xaxis=dict(tickangle=-30),
                                 margin=dict(l=40, r=20, t=50, b=80),

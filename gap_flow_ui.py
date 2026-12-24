@@ -60,9 +60,10 @@ TEXT = {
                          "words {words}. Read it before building on this gap.",
         "st_later_kw": "🟠 A newer paper has similar wording: {link} (shared words: {words}). It may already work on this.",
         "cited_none": "Later work: cited by {n} later papers; none of the most cited ones shares this gap's wording.",
-        "cited_zero": "Later work: no paper cites this one yet.",
+        "cited_zero": "Later work: no paper citing this one was found yet.",
         "later_unchecked": "Later work: not checked (no citation record for this paper).",
-        "missing_word": "⚠️ The source paper does not mention {words}, so it may be off your topic.",
+        "missing_word": "⚠️ The part of the source paper that was read does not mention {words}, so it may be off "
+                        "your topic.",
         "review": "review",
         "model_none": "Titles need a real AI model. The built-in demo model cannot write them; connect Claude, "
                       "DeepSeek or a local model in the sidebar settings to get titles, each checked against the "
@@ -89,12 +90,13 @@ TEXT = {
         "t_old": "Old gap: {year}", "t_many": "Stated by {n} papers",
         "fulltext": "full text, {lic}", "fulltext_nolic": "full text",
         "age_this": "Stated this year", "age_one": "Stated last year", "age_n": "Stated {n} years ago",
-        "cite_n": "{n} later papers cite it", "cite_one": "1 later paper cites it",
-        "cite_zero": "no later paper cites it yet", "cite_unknown": "later papers not checked",
+        "cite_n": "{n} citing papers found", "cite_one": "1 citing paper found",
+        "cite_zero": "no citing paper found yet", "cite_unknown": "later papers not checked",
         "s_read": "🟠 Read first: {link}, a later paper that cites this one.",
         "s_read_kw": "🟠 Read first: {link}, a newer paper with similar wording.",
-        "s_none": "🟢 No later paper on this among the {n} checked that cite it.",
-        "s_zero": "🟢 Nothing cites this paper yet, so nobody has built on it.",
+        "s_none": "⚪ Citing papers checked: {n}. None matches this gap by its wording; only titles and abstracts "
+                  "were compared.",
+        "s_zero": "⚪ No paper citing this one was found yet, so it is too early to tell whether someone works on this.",
         "s_background": "🟡 This paper itself may fill part of it.",
         "s_old": "🟠 Old and much cited: look for newer work before building on it.",
         "s_timeout": "⚪ Later work not checked: the paper site was slow. Search again in a minute.",
@@ -110,13 +112,13 @@ TEXT = {
         "r_restates_topic": "Adds little beyond the topic itself.",
         "r_advice": "Reads as advice for policy or practice, not a research question.",
         "r_own_limit": "A limit of that paper's own study, not a gap in the field.",
-        "r_filled": "The paper says it fills this gap itself.",
+        "r_filled": "The paper seems to say that it fills this gap itself; read it first.",
         "r_finding": "Reads as a result, not a gap.",
         "r_own_next": "Reads like the authors' own next step or limit, not a gap for someone else.",
         "r_own_aim": "This paper probably works on this gap itself; read its results first.",
         "r_dangling": "Points at something an earlier sentence named; read it in the paper.",
         "r_stale": "Old and much cited, so probably worked on since.",
-        "r_off_topic_facet": "The paper never mentions part of your topic.",
+        "r_off_topic_facet": "The part of the paper that was read does not mention part of your topic.",
         "r_abbr": "Short forms in the quote: {pairs}.",
         "summary_fold": " · {n} broader ones folded below",
         "searched_as": "Searched as: **{q}**",
@@ -192,7 +194,8 @@ TEXT = {
         "closest": "أقرب بحث",
         "template": "لا يوجد نموذج ذكاء اصطناعي متصل، لذا بُنيت العناوين من كلمات الفجوة نفسها.",
         "copy": "📋 نسخ كل العناوين",
-        "trust": "كل فجوة تقتبس جملة من بحث حقيقي؛ افتح الرابط للتحقق.",
+        "trust": "كل فجوة تقتبس جملة من بحث حقيقي؛ افتح الرابط للتحقق. وعبارة «لم نجد بحثاً قريباً» تعني أننا لم "
+                 "نجده في المصادر التي بحثنا فيها اليوم، لا أن أحداً لم ينفّذه.",
         "again": "ابحث مجدداً",
         "about": "عن",
         "w_limitations": "قسم القيود", "w_future": "قسم العمل المستقبلي", "w_conclusion": "الخاتمة",
@@ -201,12 +204,12 @@ TEXT = {
         "t_old": "فجوة قديمة: {year}", "t_many": "ذكرتها {waraqa}",
         "fulltext": "النص الكامل، {lic}", "fulltext_nolic": "النص الكامل",
         "age_this": "ذُكرت هذا العام", "age_one": "ذُكرت العام الماضي", "age_n": "ذُكرت قبل {sana}",
-        "cite_n": "أوراق لاحقة تستشهد بها: {n}", "cite_one": "تستشهد بها ورقة لاحقة واحدة",
-        "cite_zero": "لا تستشهد بها أي ورقة لاحقة بعد", "cite_unknown": "لم تُفحص الأوراق اللاحقة",
+        "cite_n": "الأوراق المستشهِدة بها التي وُجدت: {n}", "cite_one": "وُجدت ورقة واحدة تستشهد بها",
+        "cite_zero": "لم نجد بعد ورقة تستشهد بها", "cite_unknown": "لم تُفحص الأوراق اللاحقة",
         "s_read": "🟠 اقرأ أولاً: {link}، ورقة لاحقة تستشهد بهذه الورقة.",
         "s_read_kw": "🟠 اقرأ أولاً: {link}، ورقة أحدث بصياغة مشابهة.",
-        "s_none": "🟢 لا توجد ورقة لاحقة عن هذا بين الأوراق المستشهِدة التي فُحصت ({n}).",
-        "s_zero": "🟢 لم يستشهد أحد بهذه الورقة بعد، فلم يَبنِ عليها أحد.",
+        "s_none": "⚪ عدد الأوراق المستشهِدة التي فُحصت: {n}. لا تطابق أيٌّ منها صياغة هذه الفجوة؛ قارنّا العناوين والملخصات فقط.",
+        "s_zero": "⚪ لم نجد بعد ورقة تستشهد بهذه الورقة، فمن المبكر معرفة ما إذا كان أحد يعمل على هذه الفجوة.",
         "s_background": "🟡 قد تسدّ هذه الورقة نفسها جزءاً منها.",
         "s_old": "🟠 قديمة وكثيرة الاستشهاد: ابحث عن أعمال أحدث قبل البناء عليها.",
         "s_timeout": "⚪ لم تُفحص الأعمال اللاحقة: موقع الأبحاث كان بطيئاً. أعد البحث بعد دقيقة.",
@@ -221,13 +224,13 @@ TEXT = {
         "r_restates_topic": "لا تضيف كثيراً على الموضوع نفسه.",
         "r_advice": "تبدو نصيحة للسياسات أو الممارسة، لا سؤالاً بحثياً.",
         "r_own_limit": "قيد في دراسة تلك الورقة نفسها، لا فجوة في المجال.",
-        "r_filled": "تقول الورقة إنها تسدّ هذه الفجوة بنفسها.",
+        "r_filled": "يبدو أن الورقة تقول إنها تسدّ هذه الفجوة بنفسها؛ اقرأها أولاً.",
         "r_finding": "تبدو نتيجة لا فجوة.",
         "r_own_next": "تبدو خطوة المؤلفين التالية أو قيداً في عملهم، لا فجوة لغيرهم.",
         "r_own_aim": "الأرجح أن هذه الورقة نفسها تعمل على هذه الفجوة؛ اقرأ نتائجها أولاً.",
         "r_dangling": "تشير إلى شيء ذكرته جملة سابقة؛ اقرأها في الورقة.",
         "r_stale": "قديمة وكثيرة الاستشهاد، فالأرجح أنها بُحثت بعد ذلك.",
-        "r_off_topic_facet": "الورقة لا تذكر جزءاً من موضوعك.",
+        "r_off_topic_facet": "الجزء المقروء من الورقة لا يذكر جزءاً من موضوعك.",
         "r_abbr": "اختصارات في الاقتباس: {pairs}.",
         "summary_fold": " · {fajwa} أعمّ في القائمة المطوية",
         "searched_as": "بحثنا عن: **{q}**",
@@ -256,9 +259,9 @@ TEXT = {
         "st_later_full": "🟠 ربما يعالجها بحث أحدث: {link}، وهو يستشهد بهذا البحث ويشاركه الكلمات {words}. اقرأه قبل البناء على هذه الفجوة.",
         "st_later_kw": "🟠 بحث أحدث بصياغة مشابهة: {link} (كلمات مشتركة: {words}). ربما يعالج هذه الفجوة.",
         "cited_none": "أعمال لاحقة: عدد الأبحاث اللاحقة التي تستشهد به {n}؛ لا يشارك أيٌّ من أكثرها استشهاداً صياغة هذه الفجوة.",
-        "cited_zero": "أعمال لاحقة: لم يستشهد أي بحث بهذا البحث بعد.",
+        "cited_zero": "أعمال لاحقة: لم نجد بعد بحثاً يستشهد بهذا البحث.",
         "later_unchecked": "أعمال لاحقة: لم تُفحص (لا يوجد سجل استشهادات لهذا البحث).",
-        "missing_word": "⚠️ البحث المصدر لا يذكر {words}، فقد يكون خارج موضوعك.",
+        "missing_word": "⚠️ الجزء المقروء من البحث المصدر لا يذكر {words}، فقد يكون خارج موضوعك.",
         "review": "مراجعة",
         "no_title": "لم يعطِ النموذج عنواناً صالحاً لهذه الفجوة.",
         "model_none": "لا عناوين بعد: النموذج المتصل لم يُرجع شيئاً صالحاً. النموذج التجريبي لا يكتب عناوين؛ صِل نموذجاً حقيقياً من الإعدادات للحصول على عناوين مفحوصة. الفجوات وأبحاثها أعلاه حقيقية.",
@@ -288,8 +291,8 @@ TEXT = {
         "check_box": "الفجوة المدّعاة",
         "check_field": "المجال (اختياري)",
         "check_go": "تحقّق من هذه الفجوة",
-        "v_addressed": "🔴 يوجد بحث قريب جداً من هذا. اقرأه قبل قبول الفجوة.",
-        "v_still_stated": "🟢 مؤلفو الأبحاث أنفسهم يذكرون هذه الفجوة، ولم نجد بحثاً قريباً جداً.",
+        "v_addressed": "🔴 يوجد بحث قريب جداً من هذا الادعاء في صياغته. اقرأه قبل قبول الفجوة؛ فقد يدرس فئة أو بيئة مختلفة.",
+        "v_still_stated": "🟢 مؤلفو الأبحاث أدناه يذكرون فجوة مشابهة، ولم نجد بحثاً قريباً جداً. راجع سنة كل اقتباس.",
         "v_no_close_work": "🟡 لا يوجد بحث قريب ولا أحد يذكر هذه الفجوة فيما وجدناه. قد تكون مفتوحة أو تختلف صياغتها؛ جرّب كلمات أخرى.",
         "v_unchecked": "⚪ لم يُجب أي موقع أبحاث، فلا يمكن الحكم الآن. حاول بعد دقيقة.",
         "closest_papers": "أقرب الأبحاث",
@@ -527,6 +530,25 @@ def plain_reasons(g: Dict[str, Any], lang: str = "en") -> List[str]:
     return out
 
 
+_CAVEAT_AR = (
+    (r"Stated in the background of this paper( \(\d{4}\))?; the paper itself may address part of it\.",
+     r"وردت في مقدمة هذه الورقة\1؛ وقد تعالج الورقة نفسها جزءاً منها."),
+    (r"Named by a review( \(\d{4}\))? as missing from the literature\.", r"ذكرت مراجعة\1 أن هذا ناقص في الأدبيات."),
+    (r"Stated by the authors as still open( \(\d{4}\))?\.", r"وصفها المؤلفون بأنها ما زالت مفتوحة\1."),
+    (r"Stated in the .{1,60}? of this paper's full text( \(\d{4}\))?\.", r"وردت في النص الكامل لهذه الورقة\1."),
+    (r"Later work may have filled it\.", "ربما سدّتها أعمال لاحقة."),
+    (r"Source is an unreviewed repository upload\.", "المصدر ملف غير محكَّم."),
+)
+
+
+def _caveat(text: str, lang: str) -> str:
+    """The search's own English note on a gap, in the viewer's language."""
+    if lang == "ar":
+        for en, ar in _CAVEAT_AR:
+            text = re.sub(en, ar, text)
+    return text
+
+
 def gap_details(g: Dict[str, Any], lang: str = "en") -> str:
     """What sits behind the status: shared words, section, order, warnings."""
     lines = []
@@ -542,7 +564,7 @@ def gap_details(g: Dict[str, Any], lang: str = "en") -> str:
         lines.append(_tx(lang, "missing_word", words=md(miss.group(1))))
     lines.extend(plain_reasons(g, lang))
     if g.get("caveat"):
-        lines.append(f"_{md(re.sub(r' The source paper does not mention .*$', '', str(g['caveat'])))}_")
+        lines.append(f"_{md(_caveat(re.sub(r' The source paper does not mention .*$', '', str(g['caveat'])), lang))}_")
     return "\n\n".join(lines)
 
 
@@ -567,7 +589,7 @@ def gap_markdown(g: Dict[str, Any], i: int, lang: str = "en") -> str:
     if status:
         lines.append(status)
     elif g.get("caveat") and not g.get("status"):
-        lines.append(f"_{md(g['caveat'])}_")
+        lines.append(f"_{md(_caveat(str(g['caveat']), lang))}_")
     return "\n\n".join(lines)
 
 

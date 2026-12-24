@@ -190,7 +190,7 @@ def test_later_work_names_nothing_when_citing_papers_only_share_the_topic():
     lw = gap_flow.later_work(tool, _GAP, "microplastics in freshwater fish", tool.ids)
     assert lw == {"checked": True, "citing_count": 3, "paper": None}
     g = dict(_GAP, later_checked=True, citing_count=3, status="open")
-    assert "3 later papers" in ui.gap_markdown(g, 1)
+    assert "3 citing papers" in ui.gap_markdown(g, 1)
 
 
 def test_later_work_without_a_phrase_or_a_citation_record_is_marked_unchecked():
