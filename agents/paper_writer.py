@@ -5,9 +5,41 @@ Produces complete academic papers with 8 sections, figures, tables, and referenc
 """
 
 from __future__ import annotations
+import re
 from typing import Any, Callable, Dict, List, Optional
 
 from agents.base_agent import BaseAgent
+
+
+# "We achieve 92%", "our method outperforms ...", "results show ...": claims a
+# proposal cannot make. Plans ("we will show", "should improve") are kept.
+_CLAIM = re.compile(
+    r"\b(we|our|the proposed|results?|experiments?|evaluations?)\b[^.!?]*\b("
+    r"achiev(?:e|es|ed)|outperform(?:s|ed)?|surpass(?:es|ed)?|obtain(?:s|ed)?|"
+    r"observ(?:e|es|ed)|found|find|show(?:s|ed|n)?|demonstrat(?:e|es|ed)|"
+    r"improv(?:es|ed)|reduc(?:es|ed)|reach(?:es|ed)|yield(?:s|ed)?|attain(?:s|ed)?|confirm(?:s|ed)?)\b",
+    re.IGNORECASE,
+)
+_PLAN = re.compile(
+    r"\b(will|would|should|could|may|might|plan|aim|expect\w*|hypothes\w+|propose|whether)\b"
+    r"|\bto\s+(?:\w+ly\s+)?\w+$",
+    re.IGNORECASE,
+)
+
+
+def _drop_result_claims(text: str) -> str:
+    """Remove sentences that report a result nobody measured."""
+    def keep(sentence: str) -> bool:
+        m = _CLAIM.search(sentence)
+        return not m or bool(_PLAN.search(sentence[:m.end()]))
+
+    lines = []
+    for line in str(text or "").split("\n"):
+        parts = re.split(r"(?<=[.!?])\s+", line)
+        kept = [p for p in parts if keep(p)]
+        if kept or not line.strip():
+            lines.append(line if len(kept) == len(parts) else " ".join(kept))
+    return "\n".join(lines)
 
 
 class PaperWriter(BaseAgent):
@@ -41,13 +73,22 @@ class PaperWriter(BaseAgent):
         if on_progress:
             on_progress(f"Writing paper: {idea.get('title', '')[:50]}")
 
+        # Without a finished experiment nothing was measured: the sections that
+        # would carry results are written here, not by the model.
+        no_results = not analysis.get("execution_success")
+        fixed = self._sections_without_results(idea, experiment_plan, analysis) if no_results else {}
+
         sections = {}
         for section_name in self.SECTIONS:
+            if section_name in fixed:
+                sections[section_name] = fixed[section_name]
+                continue
             if on_progress:
                 on_progress(f"  Writing section: {section_name}...")
-            sections[section_name] = self._write_section(
+            text = self._write_section(
                 section_name, idea, experiment_plan, analysis, dag_summary
             )
+            sections[section_name] = _drop_result_claims(text) if no_results else text
 
         # Build references from DAG
         references = self._build_references(dag_summary)
@@ -65,6 +106,35 @@ class PaperWriter(BaseAgent):
             "markdown": markdown,
             "title": title,
             "sections": sections,
+        }
+
+    @staticmethod
+    def _sections_without_results(idea: Dict, plan: Dict, analysis: Dict) -> Dict[str, str]:
+        """Abstract, results, discussion and conclusion of a proposal whose
+        experiment has not produced results. Only the idea's own text is used."""
+        why = str(analysis.get("summary") or "The experiment has not produced results.")
+        hypothesis = str(plan.get("hypothesis") or idea.get("hypothesis") or "")
+
+        def paras(*parts: str) -> str:
+            return "\n\n".join(p for p in parts if p)
+
+        return {
+            "abstract": paras(
+                str(idea.get("motivation") or ""),
+                f"Proposed method: {idea.get('method')}" if idea.get("method") else "",
+                f"Hypothesis, not yet tested: {hypothesis}" if hypothesis else "", why,
+            ),
+            "results": f"{why} This section is left empty on purpose.",
+            "discussion": paras(
+                why,
+                f"Expected outcome, not measured: {idea.get('expected_outcome')}"
+                if idea.get("expected_outcome") else "",
+                f"Main risks: {idea.get('risk_assessment')}" if idea.get("risk_assessment") else "",
+            ),
+            "conclusion": (
+                "This paper proposes a method and an experiment to test it. " + why
+                + " The next step is to run the experiment and report what it measures."
+            ),
         }
 
     def _write_section(
@@ -92,6 +162,17 @@ class PaperWriter(BaseAgent):
             "where appropriate (Figure 1, Table 1, etc.).\n\n"
             "Output the section content directly (no section header)."
         )
+        if analysis.get("execution_success"):
+            system += (
+                "\n\nReport only numbers listed under METRICS, KEY FINDINGS or SUMMARY. "
+                "If a number is not listed, say it was not measured."
+            )
+        else:
+            system += (
+                "\n\nNO EXPERIMENT HAS PRODUCED RESULTS. Write this as a proposal, in the "
+                "future tense. Do not state or imply any result, measurement or comparison, "
+                "and do not refer to figures or tables."
+            )
 
         user = (
             f"SECTION: {section_name.replace('_', ' ').title()}\n"
@@ -141,9 +222,13 @@ class PaperWriter(BaseAgent):
 
         if section in ("results", "discussion"):
             metrics = analysis.get("raw_metrics", {})
-            metrics_str = "\n".join(f"  {k}: {v}" for k, v in metrics.items() if isinstance(v, (int, float)))
+            metrics_str = "\n".join(
+                [f"  {k}: {v}" for k, v in metrics.items() if isinstance(v, (int, float))]
+                + [f"  {k}.{kk}: {vv}" for k, v in metrics.items() if isinstance(v, dict)
+                   for kk, vv in v.items() if isinstance(vv, (int, float))]
+            )
             base += (
-                f"METRICS:\n{metrics_str}\n"
+                f"METRICS:\n{metrics_str or '  none were reported by the experiment'}\n"
                 f"SUPPORTS HYPOTHESIS: {analysis.get('supports_hypothesis', 'unknown')}\n"
                 f"LIMITATIONS: {', '.join(analysis.get('limitations', []))}\n"
             )

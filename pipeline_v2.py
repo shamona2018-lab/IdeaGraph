@@ -22,6 +22,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 import config
+from run_context import scoped_run
 from agents.base_agent import (
     get_call_metrics, get_token_usage, estimate_cost_usd,
     set_annealing_iteration, get_annealed_temperature,
@@ -112,6 +113,7 @@ class AutomatedScientist:
         # Systems/reliability optimization
         self.systems = SystemsOptimizer(enable_all=enable_optimizations) if enable_optimizations else None
 
+    @scoped_run   # budget, user and counters belong to this run, through every stage
     def run(
         self,
         topic: str,
@@ -132,12 +134,6 @@ class AutomatedScientist:
 
         # CRITICAL: Clear all caches from previous runs
         reset_caches()
-
-        # ── Set run context on config so base_agent can enforce cost limits ──
-        import uuid as _uuid
-        config._current_run_id = _uuid.uuid4().hex[:12]
-        config._current_budget_usd = budget_usd
-        config._current_user_id = user_id
 
         # Auto-retry engine for resilient stage execution
         retry_engine = AutoRetryEngine(on_progress=on_progress)
@@ -335,7 +331,8 @@ class AutomatedScientist:
 
             # Token budget projector: early stop check
             if self.deep and self.deep.budget_projector:
-                self.deep.budget_projector.record_spend(estimate_cost_usd())
+                self.deep.budget_projector.record_spend(   # takes the new spend, not the total
+                    estimate_cost_usd() - self.deep.budget_projector.total_spent)
                 if self.deep.budget_projector.should_early_stop():
                     if on_progress:
                         on_progress("  [BUDGET] Early stop recommended — <10% budget remaining")
@@ -373,6 +370,7 @@ class AutomatedScientist:
                 if self.infra and self.infra.cost_attributor:
                     self.infra.cost_attributor.set_context(stage="ideation")
                 ideation_budget = self.budget_allocator.get_stage_budget("ideation")
+                _prompt_before = get_token_usage().get("prompt", 0)
                 ideation_results = self.ideation.run(
                     topic=topic,
                     budget_usd=ideation_budget,
@@ -410,11 +408,11 @@ class AutomatedScientist:
                 if self.optimizer:
                     self.optimizer.record_stage("ideation", time.time() - stage_start, quality=ideation_quality)
                 self.budget_allocator.record_stage_result(
-                    "ideation", tokens_used=get_token_usage().get("prompt", 0),
+                    "ideation", tokens_used=get_token_usage().get("prompt", 0) - _prompt_before,
                     quality=ideation_quality,
                 )
                 cost_so_far = estimate_cost_usd()
-                self.budget_allocator.record_spend(cost_so_far)
+                self.budget_allocator.record_spend(cost_so_far - self.budget_allocator.spent)   # new spend only
 
                 if not ideas:
                     if on_progress:
@@ -870,11 +868,11 @@ class AutomatedScientist:
                     self.optimizer.record_stage(
                         "execution", time.time() - stage_start,
                         quality=1.0 if run_result.success else 0.0,
-                        failed=not run_result.success,
+                        failed=not run_result.success and not run_result.not_run,
                     )
 
                 # Rollback detection + reward shaping on execution failure
-                if not run_result.success and self.deep:
+                if not run_result.success and not run_result.not_run and self.deep:
                     # Attention rollback: identify which upstream stage to blame
                     if self.deep.rollback:
                         self.deep.rollback.record_quality("code_generation", quality_score)
@@ -924,9 +922,12 @@ class AutomatedScientist:
                 )
 
                 # Self-reflect on results
-                if on_progress:
-                    on_progress("  Self-reflecting on analysis...")
-                results_reflection = self.reflection.reflect_on_results(analysis, experiment_plan)
+                # (only of a finished experiment: without one there is nothing to improve)
+                results_reflection = {}
+                if run_result.success:
+                    if on_progress:
+                        on_progress("  Self-reflecting on analysis...")
+                    results_reflection = self.reflection.reflect_on_results(analysis, experiment_plan)
                 if results_reflection.get("improved_summary"):
                     analysis["summary"] = results_reflection["improved_summary"]
                 analysis["alternative_explanations"] = results_reflection.get("alternative_explanations", [])
@@ -947,6 +948,7 @@ class AutomatedScientist:
                     "findings_count": len(analysis.get("key_findings", [])),
                     "supports_hypothesis": analysis.get("supports_hypothesis", "unknown"),
                     "execution_success": analysis.get("execution_success", False),
+                    "not_run": bool(analysis.get("not_run")),
                     "reflection_confidence": results_reflection.get("confidence", 0),
                 }
 
