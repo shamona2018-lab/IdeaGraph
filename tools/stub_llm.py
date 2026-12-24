@@ -62,6 +62,8 @@ def _topic_of(text: str) -> str:
     topic = re.sub(r"\s*\(angle:.*$", "", topic)
     # …and the obvious-idea fence appends "(avoid the obvious: …)".
     topic = re.sub(r"\s*\(avoid the obvious:.*$", "", topic)
+    # …and the notes on language and quality (novelty_swarm.language_note, quality_note).
+    topic = re.sub(r"\s*\((?:write every field of your answer in|Quality bar for every idea:).*$", "", topic)
     return topic[:80]
 
 
