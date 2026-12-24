@@ -67,8 +67,12 @@ TEXT = {
         "model_none": "Titles need a real AI model. The built-in demo model cannot write them; connect Claude, "
                       "DeepSeek or a local model in the sidebar settings to get titles, each checked against the "
                       "literature. The gaps and their papers above are real.",
-        "other_script": "Gap finding reads English abstracts for now. Type the topic in English (its usual English "
-                        "term) and try again.",
+        "other_script": "Gap finding reads English abstracts, so it needs the English name of your topic. Write its "
+                        "usual English term in the box below; everything else stays in your language.",
+        "en_term": "The topic in English",
+        "en_term_ph": "e.g. microplastics in freshwater fish",
+        "check_empty": "Write the claimed gap in the box first.",
+        "check_english": "The check reads English papers. Paste the gap in English.",
         "off_topic": "The paper sites returned nothing that matches “{topic}”. Check the spelling, or use the "
                      "field's usual words.",
         "few_papers": "Only {n} matched this topic, and no gap is named there. Try a broader topic.",
@@ -154,9 +158,9 @@ TEXT = {
     "ar": {
         "head": "#### 🔎 فجوات في الأدبيات، وعناوين تسدّها",
         "searching": "نبحث في أبحاث حقيقية عن «{topic}»…",
-        "found_papers": "قرأنا {n} بحثاً. نبحث عن فجوات يذكرها مؤلفوها…",
+        "found_papers": "قرأنا {bahth_obj}. نبحث عن فجوات يذكرها مؤلفوها…",
         "no_papers": "لم يُجب أي موقع أبحاث لهذا الموضوع الآن. حاول بعد دقيقة أو بكلمات أخرى.",
-        "no_gaps": "لا يذكر أيٌّ من أهم {n} أبحاث فجوةً في ملخصه. جرّب موضوعاً أضيق (فئة أو مكان أو طريقة).",
+        "no_gaps": "لا يذكر أيٌّ من الأبحاث المقروءة ({n}) فجوةً. جرّب كلمات أخرى أو موضوعاً أوسع.",
         "gap": "الفجوة {i}",
         "said_by": "مذكورة في",
         "later": "ربما عالجها",
@@ -170,14 +174,14 @@ TEXT = {
         "w_limitations": "قسم القيود", "w_future": "قسم العمل المستقبلي", "w_conclusion": "الخاتمة",
         "w_discussion": "المناقشة", "w_abstract": "الملخّص",
         "t_open": "مذكورة كفجوة مفتوحة", "t_background": "نقطة انطلاق الورقة نفسها", "t_review": "ذكرتها مراجعة",
-        "t_old": "فجوة قديمة: {year}", "t_many": "ذكرتها {n} أوراق",
+        "t_old": "فجوة قديمة: {year}", "t_many": "ذكرتها {waraqa}",
         "fulltext": "النص الكامل، {lic}", "fulltext_nolic": "النص الكامل",
-        "age_this": "ذُكرت هذا العام", "age_one": "ذُكرت العام الماضي", "age_n": "ذُكرت قبل {n} سنوات",
-        "cite_n": "تستشهد بها {n} أوراق لاحقة", "cite_one": "تستشهد بها ورقة لاحقة واحدة",
+        "age_this": "ذُكرت هذا العام", "age_one": "ذُكرت العام الماضي", "age_n": "ذُكرت قبل {sana}",
+        "cite_n": "أوراق لاحقة تستشهد بها: {n}", "cite_one": "تستشهد بها ورقة لاحقة واحدة",
         "cite_zero": "لا تستشهد بها أي ورقة لاحقة بعد", "cite_unknown": "لم تُفحص الأوراق اللاحقة",
         "s_read": "🟠 اقرأ أولاً: {link}، ورقة لاحقة تستشهد بهذه الورقة.",
         "s_read_kw": "🟠 اقرأ أولاً: {link}، ورقة أحدث بصياغة مشابهة.",
-        "s_none": "🟢 لا توجد ورقة لاحقة عن هذا بين {n} ورقة مستشهِدة فُحصت.",
+        "s_none": "🟢 لا توجد ورقة لاحقة عن هذا بين الأوراق المستشهِدة التي فُحصت ({n}).",
         "s_zero": "🟢 لم يستشهد أحد بهذه الورقة بعد، فلم يَبنِ عليها أحد.",
         "s_background": "🟡 قد تسدّ هذه الورقة نفسها جزءاً منها.",
         "s_old": "🟠 قديمة وكثيرة الاستشهاد: ابحث عن أعمال أحدث قبل البناء عليها.",
@@ -201,7 +205,7 @@ TEXT = {
         "r_stale": "قديمة وكثيرة الاستشهاد، فالأرجح أنها بُحثت بعد ذلك.",
         "r_off_topic_facet": "الورقة لا تذكر جزءاً من موضوعك.",
         "r_abbr": "اختصارات في الاقتباس: {pairs}.",
-        "summary_fold": " · {n} أعمّ مطوية في الأسفل",
+        "summary_fold": " · {fajwa} أعمّ في القائمة المطوية",
         "searched_as": "بحثنا عن: **{q}**",
         "check_quote": "اعثر على الاقتباس في الورقة",
         "download": "⬇️ نزّل الفجوات مع مصادرها (.md)",
@@ -209,8 +213,8 @@ TEXT = {
         "stored": " تُحفظ عمليات البحث على هذا الخادم حتى 7 أيام للإجابة عن التكرار أسرع.",
         "summary": "المعروض: {g}{f} · من {p} · الأكثر تحديداً أولاً",
         "summary_ft": " · {n} من النصوص الكاملة",
-        "one_gap": "فجوة واحدة", "n_gaps": "{n} فجوات",
-        "more_gaps": "{n} فجوات أعمّ أو أقل يقيناً",
+        "one_gap": "فجوة واحدة", "n_gaps": "{fajwa}",
+        "more_gaps": "فجوات أعمّ أو أقل يقيناً ({n})",
         "one_more_gap": "فجوة واحدة أعمّ أو أقل يقيناً",
         "fold_why_vague": "عامة", "fold_why_topic": "قد يكون المصدر خارج موضوعك",
         "reading_ft": "نقرأ قسمَي القيود والعمل المستقبلي في النصوص الكاملة المفتوحة…",
@@ -222,23 +226,27 @@ TEXT = {
         "need_model": "لا يوجد عنوان مقترح: تحتاج هذه الفجوة إلى نموذج ذكاء اصطناعي لصياغة عنوان جيد.",
         "draft": "مسودة",
         "pool_only": "قورن بأبحاث هذا الموضوع فقط",
-        "papers_read": "📚 الأبحاث الـ{n} التي قُرئت",
-        "limit": "أجريت {n} عملية بحث عن الفجوات في الساعة الأخيرة وهو الحد الأقصى. نتيجتك الأخيرة في الأسفل.",
+        "papers_read": "📚 الأبحاث التي قُرئت ({n})",
+        "limit": "بلغت الحد الأقصى لعمليات البحث عن الفجوات في الساعة الواحدة ({n}). نتيجتك الأخيرة في الأسفل.",
         "st_review": "🟢 مراجعة علمية تذكر أن هذا ناقص في الأدبيات",
         "st_later_full": "🟠 ربما يعالجها بحث أحدث: {link}، وهو يستشهد بهذا البحث ويشاركه الكلمات {words}. اقرأه قبل البناء على هذه الفجوة.",
         "st_later_kw": "🟠 بحث أحدث بصياغة مشابهة: {link} (كلمات مشتركة: {words}). ربما يعالج هذه الفجوة.",
-        "cited_none": "أعمال لاحقة: استشهد به {n} بحثاً لاحقاً؛ لا يشارك أيٌّ من أكثرها استشهاداً صياغة هذه الفجوة.",
+        "cited_none": "أعمال لاحقة: عدد الأبحاث اللاحقة التي تستشهد به {n}؛ لا يشارك أيٌّ من أكثرها استشهاداً صياغة هذه الفجوة.",
         "cited_zero": "أعمال لاحقة: لم يستشهد أي بحث بهذا البحث بعد.",
         "later_unchecked": "أعمال لاحقة: لم تُفحص (لا يوجد سجل استشهادات لهذا البحث).",
         "missing_word": "⚠️ البحث المصدر لا يذكر {words}، فقد يكون خارج موضوعك.",
         "review": "مراجعة",
         "no_title": "لم يعطِ النموذج عنواناً صالحاً لهذه الفجوة.",
         "model_none": "لا عناوين بعد: النموذج المتصل لم يُرجع شيئاً صالحاً. النموذج التجريبي لا يكتب عناوين؛ صِل نموذجاً حقيقياً من الإعدادات للحصول على عناوين مفحوصة. الفجوات وأبحاثها أعلاه حقيقية.",
-        "other_script": "البحث عن الفجوات يقرأ الملخصات الإنجليزية حالياً. اكتب الموضوع بالإنجليزية (بمصطلحه المعتاد) وحاول مجدداً.",
+        "other_script": "يقرأ البحث عن الفجوات ملخصات إنجليزية، لذا يحتاج إلى اسم موضوعك بالإنجليزية. اكتب المصطلح الإنجليزي المعتاد في المربع أدناه، وتبقى الواجهة بالعربية.",
+        "en_term": "الموضوع بالإنجليزية",
+        "en_term_ph": "مثال: microplastics in freshwater fish",
+        "check_empty": "اكتب الفجوة المدّعاة في المربع أولاً.",
+        "check_english": "يعتمد التحقق على أبحاث بالإنجليزية. الصق الفجوة بالإنجليزية.",
         "off_topic": "لم تُرجع مواقع الأبحاث شيئاً يطابق «{topic}». راجع الإملاء أو استخدم المصطلحات المعتادة في المجال.",
-        "few_papers": "طابق هذا الموضوعَ {n} فقط ولا تُذكر فيه فجوة. جرّب موضوعاً أوسع.",
+        "few_papers": "لم نجد لهذا الموضوع سوى {n}، بلا فجوة مذكورة. جرّب موضوعاً أوسع.",
         "one_paper": "بحث واحد",
-        "n_papers": "{n} أبحاث",
+        "n_papers": "{bahth}",
         "degraded": "⚠️ لم يُجب أي موقع أبحاث الآن. هذه الأبحاث من الفهرس الصغير المدمج وقد تكون خارج الموضوع؛ حاول بعد دقيقة.",
         "sent_to": "يُرسل موضوعك كاستعلام بحث إلى OpenAlex وPubMed وarXiv وCrossref وSemantic Scholar{model}؛ وتُجلب النصوص الكاملة المفتوحة من PubMed Central. لا يُرسل شيء آخر عنك.",
         "sent_model": "، وإلى نموذج الذكاء الاصطناعي المتصل لكتابة العناوين",
@@ -265,6 +273,9 @@ TEXT = {
 
 def _tx(lang: str, key: str, **fmt: Any) -> str:
     s = TEXT.get(lang, TEXT["en"]).get(key) or TEXT["en"][key]
+    if lang == "ar" and "n" in fmt:
+        import i18n
+        fmt = {**i18n.ar_counts(fmt["n"]), **fmt}
     return s.format(**fmt) if fmt else s
 
 
@@ -569,6 +580,8 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
     if reason == "other_script":
         st.info(_tx(lang, "other_script"))
         return
+    if res.get("searched_as"):
+        st.markdown(_tx(lang, "searched_as", q=md(res["searched_as"])))
     if reason == "off_topic":
         st.info(_tx(lang, "off_topic", topic=md(res.get("topic"))))
         return
@@ -587,8 +600,6 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
     main = [(i, g) for i, g in enumerate(gaps) if not g.get("fold")]
     folded = [g for g in gaps if g.get("fold")]
     n_ft = sum(1 for _, g in main if any(sx.get("fulltext") for sx in g.get("sources") or []))
-    if res.get("searched_as"):
-        st.markdown(_tx(lang, "searched_as", q=md(res["searched_as"])))
     summary = _tx(lang, "summary", g=_tx(lang, "one_gap") if len(main) == 1 else _tx(lang, "n_gaps", n=len(main)),
                   f=_tx(lang, "summary_fold", n=len(folded)) if folded else "", p=_count(lang, len(papers)))
     if n_ft:
@@ -769,13 +780,16 @@ def _allow(st: Any) -> bool:
 _OVERRIDE = "_gapflow_topic_run"
 
 
-def _another_topic(st: Any, base_topic: str, lang: str) -> None:
+def _another_topic(st: Any, base_topic: str, lang: str, english: bool = False) -> None:
     """A topic box under the result, so a second topic does not need the
-    page closed and retyped (Round 4 new-user test)."""
+    page closed and retyped (Round 4 new-user test). With english=True it
+    asks for the English term of a topic typed in another script."""
     try:
-        with st.form("_gapflow_again", border=False):
-            c1, c2 = st.columns([4, 1])
-            new = c1.text_input(_tx(lang, "another"), key="_gapflow_again_topic", max_chars=MAX_TOPIC_CHARS)
+        with st.form("_gapflow_english" if english else "_gapflow_again", border=False):
+            c1, c2 = st.columns([3, 1.3], vertical_alignment="bottom")
+            new = c1.text_input(_tx(lang, "en_term" if english else "another"),
+                                key="_gapflow_english_topic" if english else "_gapflow_again_topic",
+                                max_chars=MAX_TOPIC_CHARS, placeholder=_tx(lang, "en_term_ph") if english else None)
             go = c2.form_submit_button(_tx(lang, "another_go"), use_container_width=True)
         if go and str(new or "").strip():
             st.session_state[_OVERRIDE] = (base_topic, re.sub(r"\s+", " ", str(new)).strip()[:MAX_TOPIC_CHARS])
@@ -807,7 +821,7 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
     cached = st.session_state.get(_STATE)
     if isinstance(cached, dict) and cached.get("topic") == topic:
         _render_result(st, cached, lang)
-        _another_topic(st, base_topic, lang)
+        _another_topic(st, base_topic, lang, english=cached.get("reason") == "other_script")
         return cached
     import gap_flow
     import literature
@@ -863,7 +877,7 @@ def render_gap_finder(st: Any, topic: str, lang: str = "en", tool: Any = None,
     live.empty()
     st.session_state[_STATE] = res
     _render_result(st, res, lang)
-    _another_topic(st, base_topic, lang)
+    _another_topic(st, base_topic, lang, english=res.get("reason") == "other_script")
     return res
 
 
@@ -871,14 +885,23 @@ def render_gap_check(st: Any, lang: str = "en", tool: Any = None, field: str = "
     """"Check a gap you already have": paste a claimed gap, get a verdict
     and the papers it rests on."""
     opened = bool(str(st.session_state.get("_gapcheck_claim") or "").strip()
-                  or st.session_state.get("_gapcheck_result"))
+                  or st.session_state.get("_gapcheck_result")
+                  or st.session_state.get("_gapcheck_go") or st.session_state.get("_gapcheck_open"))
+    # The papers are in English: suggest the English phrase the gap finder used.
+    found = st.session_state.get(_STATE)
+    if not re.search(r"[A-Za-z]", field) and isinstance(found, dict):
+        field = str(found.get("searched_as") or "")
     with st.expander(_tx(lang, "check_head"), expanded=opened):
         st.caption(_tx(lang, "check_help") + " " + _tx(lang, "sent_to", model=""))
         claim = st.text_area(_tx(lang, "check_box"), key="_gapcheck_claim", max_chars=600, height=90)
         fld = st.text_input(_tx(lang, "check_field"), key="_gapcheck_field", value=field[:200], max_chars=200)
         go = st.button(_tx(lang, "check_go"), key="_gapcheck_go")
         res = st.session_state.get("_gapcheck_result")
-        if go and str(claim or "").strip():
+        if go:
+            st.session_state["_gapcheck_open"] = True        # a press never folds the panel away
+        if go and not re.search(r"[A-Za-z]{3}", str(claim or "")):
+            st.warning(_tx(lang, "check_english" if str(claim or "").strip() else "check_empty"))
+        elif go:
             if not _allow(st):
                 st.warning(_tx(lang, "limit", n=runs_per_hour()))
             else:
@@ -888,7 +911,7 @@ def render_gap_check(st: Any, lang: str = "en", tool: Any = None, field: str = "
                     tool = literature.LiteratureTool(None, web_budget=0, per_source=8)
                 with st.spinner(_tx(lang, "searching", topic=md(str(claim)[:80]))):
                     try:
-                        res = gap_flow.check_gap(tool, claim, fld)
+                        res = gap_flow.check_gap(tool, claim, fld if re.search(r"[A-Za-z]", str(fld or "")) else "")
                     except Exception as e:  # noqa: BLE001
                         st.warning(f"Gap check failed: {type(e).__name__}")
                         res = None
