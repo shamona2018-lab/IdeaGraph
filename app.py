@@ -1956,6 +1956,8 @@ with st.sidebar:
 
     # Add kimi to the api-key map so its key-presence shows correctly.
     _api_key_map["kimi"] = getattr(_cfg, "KIMI_API_KEY", "")
+    # A model on this computer: no key, config always holds a placeholder.
+    _api_key_map["local"] = getattr(_cfg, "LOCAL_LLM_API_KEY", "")
 
     # Friendly display names + brand emoji per provider. Emoji is just
     # decoration; the canonical text label drives identification because
@@ -1973,12 +1975,13 @@ with st.sidebar:
         # inference; xAI Grok = Elon's Grok chat). Labels make the
         # distinction visible in the dropdown.
         "xai":       ("xAI Grok (Elon's Grok)", "🚀"),
+        "local":     ("Local model (Ollama, LM Studio)", "💻"),
     }
 
     def _provider_label(p: str) -> str:
         has_key = bool(_api_key_map.get(p))
         name, emoji = _provider_meta.get(p, (p.capitalize(), "•"))
-        status = "✓" if has_key else "(no key)"
+        status = "✓" if has_key or p == "local" else "(no key)"
         # Put the name FIRST so unrenderable emojis can't hide the entry.
         return f"{name} {emoji} {status}"
 
@@ -1993,6 +1996,8 @@ with st.sidebar:
     )
 
     default_model = _cfg._DEFAULT_MODELS.get(provider_select, "")
+    if provider_select == "local" and _cfg.PROVIDER == "local":
+        default_model = _cfg.MODEL or default_model   # the model this computer was set up with
 
     # For Anthropic: show curated Claude model dropdown instead of free-text
     if provider_select == "anthropic":
@@ -2022,7 +2027,9 @@ with st.sidebar:
             "Model",
             value=default_model,
             key=f"model_input_{provider_select}",
-            help="Model name (auto-filled from provider default, editable).",
+            help=("The name of a model you have installed. `ollama list` shows them."
+                  if provider_select == "local"
+                  else "Model name (auto-filled from provider default, editable)."),
             disabled=st.session_state.running,
             autocomplete="off",
         )
