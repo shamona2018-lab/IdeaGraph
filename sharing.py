@@ -11,6 +11,7 @@ Provides:
 from __future__ import annotations
 
 import html
+import re
 from typing import Any, Dict, Optional
 
 import streamlit as st
@@ -56,6 +57,19 @@ def render_owner_link(user_id: int, url_key: str, lang: str = "en") -> None:
         st.session_state.pop(url_key, None)
         st.toast("أُزيل الرابط." if ar else "Link removed.")
         st.rerun()
+
+
+def _shown(text: Any) -> str:
+    """Idea text on the public page: a stranger wrote it, so no images, links
+    or HTML. Paragraphs, bold words and list marks keep their look."""
+    from gap_flow_ui import md
+    if isinstance(text, dict):
+        text = "\n".join(f"{k}: {v}" for k, v in text.items())
+    elif isinstance(text, (list, tuple)):
+        text = "\n".join(f"- {v}" for v in text)
+    lines = [md(ln) for ln in str(text or "").replace("\r", "\n").split("\n")]
+    out = [re.sub(r"^\\([-*+] )", r"\1", ln).replace("\\*\\*", "**") for ln in lines]
+    return "\n\n".join(ln for ln in out if ln) or "N/A"
 
 
 def render_shared_idea_page(token: str) -> bool:
@@ -114,7 +128,7 @@ def render_shared_idea_page(token: str) -> bool:
             st.markdown(f'<div style="font-size:15px;margin:2px 0 8px 0"><b>Why this is new.</b> '
                         f'{html.escape(why)}</div>', unsafe_allow_html=True)
         if idea.get("plain_summary"):
-            st.markdown(str(idea["plain_summary"]))
+            st.markdown(_shown(idea["plain_summary"]))
         if idea.get("method_routes"):
             st.markdown(routes_html(list(idea["method_routes"])), unsafe_allow_html=True)
     except Exception:  # noqa: BLE001 — the rest of the page still renders
@@ -128,13 +142,13 @@ def render_shared_idea_page(token: str) -> bool:
 
     # Content sections
     st.markdown("### 💡 Motivation")
-    st.write(idea.get("motivation", "N/A"))
+    st.markdown(_shown(idea.get("motivation")))
 
     st.markdown("### 🔬 Method")
-    st.write(idea.get("method", "N/A"))
+    st.markdown(_shown(idea.get("method")))
 
     st.markdown("### 🎯 Hypothesis")
-    st.write(idea.get("hypothesis", "N/A"))
+    st.markdown(_shown(idea.get("hypothesis")))
 
     # Novelty check: the prior-art report stamped on the idea, with its date,
     # so a shared link doubles as a dated record of what existed then.
@@ -149,11 +163,11 @@ def render_shared_idea_page(token: str) -> bool:
 
     with st.expander("See more details"):
         st.markdown("**Resources**")
-        st.write(idea.get("resources", "N/A"))
+        st.markdown(_shown(idea.get("resources")))
         st.markdown("**Expected Outcome**")
-        st.write(idea.get("expected_outcome", "N/A"))
+        st.markdown(_shown(idea.get("expected_outcome")))
         st.markdown("**Risk Assessment**")
-        st.write(idea.get("risk_assessment", "N/A"))
+        st.markdown(_shown(idea.get("risk_assessment")))
 
     # Like button
     st.divider()

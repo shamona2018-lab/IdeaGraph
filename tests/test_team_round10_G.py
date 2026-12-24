@@ -7,6 +7,23 @@ import pytest
 PW = "Passw0rdlong12"
 
 
+@pytest.fixture()
+def tmp_db(tmp_path, monkeypatch):
+    import db
+    def drop():
+        w = getattr(db._conn_local, "wrapped", None)
+        if w is not None:
+            object.__getattribute__(w, "_conn").close()
+            del db._conn_local.wrapped
+    monkeypatch.setattr(db, "_DB_DIR", str(tmp_path))
+    monkeypatch.setattr(db, "_DB_PATH", str(tmp_path / "t.db"))
+    drop()
+    db.init_db()
+    db.migrate_db()
+    yield db
+    drop()
+
+
 # ── 1. No invented results in a paper whose experiment never ran ─────────────
 
 @pytest.mark.parametrize("s", [
@@ -296,7 +313,7 @@ def test_a_strangers_shared_idea_is_no_daily_pick_unless_the_showcase_is_on(tmp_
     monkeypatch.setenv("IDEAGRAPH_PUBLIC_SHOWCASE", "1")
     assert engagement.generate_daily_pick(other)["title"] == EVIL
     monkeypatch.delenv("IDEAGRAPH_PUBLIC_SHOWCASE")
-    tmp_db.save_result(other, "mine", {"ideas": [{"title": "Mine", "quality_score": 0.8}]})
+    tmp_db.save_result(other, "mine", 0.5, 1, {"ideas": [{"title": "Mine", "quality_score": 0.8}]})
     assert engagement.generate_daily_pick(other)["title"] == "Mine"
     assert engagement.generate_daily_pick(other)["title"] == "Mine"
 
@@ -320,3 +337,58 @@ def test_app_gates_trends_and_escapes_the_daily_pick():
     assert "get_top_shared_ideas(limit=30) if _sharing.showcase_enabled() else []" in src
     assert src.count("get_top_shared_ideas(") == 1
     assert '_html_hub.escape(str(pick.get("title")' in src and '{pick.get("title"' not in src
+
+
+# ── 7. Text from papers, the topic and strangers' ideas stays text ───────────
+
+BAD = ("<img src=x onerror=alert(1)> [Click](javascript:alert(2)) ![p](https://t.example/p.gif)\n# Head "
+       "https://evil.example \u202eevil")
+
+
+def _harmless(text):
+    from markdown_it import MarkdownIt
+    page = MarkdownIt("commonmark", {"html": True}).render(text)
+    return "<img" not in page and "javascript:alert(2)\"" not in page and "evil.example\"" not in page \
+        and "<script" not in page and "\u202e" not in text
+
+
+def test_the_markdown_files_hold_no_live_markup_from_papers_or_the_topic():
+    import gap_flow_ui as ui, gap_report as gr
+    pytest.importorskip("markdown_it")
+    bad = {"title": BAD, "year": 2020, "doi": "10.1/x"}
+    res = {"topic": "t</h1><script>x</script>" + BAD, "searched_as": BAD, "papers": [bad],
+           "gaps": [{"statement": BAD, "sources": [dict(bad, section=BAD)], "judge": {"why": BAD}, "later_work": bad}],
+           "titles": [{"title": BAD, "gap_index": 0, "label": "known", "closest": bad}]}
+    text = ui.result_markdown(res)
+    assert _harmless(text) and "https://doi.org/10.1/x" in text
+    assert text.splitlines()[0].startswith("# Research gaps: t") and not any(ln.startswith("# Head") for ln in text.splitlines())
+    assert _harmless(gr.blocks_markdown(gr.draft_blocks(res, res["titles"][0]), ui.md_file))
+
+
+@pytest.mark.parametrize("t", [
+    "COVID-19 in low- and middle-income countries: a review (2020-2024)", "Is p > 0.05 enough? R&D + AI, 50% more!",
+    "أثر السهر على الممرضات: دراسة 2024"])
+def test_a_normal_title_is_left_as_it_is_in_a_file(t):
+    import gap_flow_ui as ui
+    assert ui.md_file(t) == t
+
+
+def _share_page():
+    import streamlit as st
+    from sharing import render_shared_idea_page
+    render_shared_idea_page(st.session_state["tok"])
+
+
+def test_the_shared_page_shows_no_images_or_links_from_the_idea(tmp_db):
+    from streamlit.testing.v1 import AppTest
+    pytest.importorskip("markdown_it")
+    fields = ("plain_summary", "motivation", "method", "hypothesis", "resources", "expected_outcome", "risk_assessment")
+    idea = {"title": "x", **{k: "**Step one**\n- point\n" + BAD for k in fields}}
+    at = AppTest.from_function(_share_page, default_timeout=60)
+    at.session_state["tok"] = tmp_db.create_share_token(_user(tmp_db, "sharer_g"), idea, "t")
+    at.run()
+    assert not at.exception
+    shown = [m.value for m in at.markdown if "Step one" in m.value]
+    assert len(shown) == len(fields)
+    for text in shown:
+        assert _harmless(text) and "**Step one**" in text and "\n- point" in text

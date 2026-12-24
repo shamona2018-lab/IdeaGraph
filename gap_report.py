@@ -450,7 +450,7 @@ def blocks_markdown(blocks: Sequence[Block], esc: Callable[[Any], str] = str, to
     def run(r: Run) -> str:
         text, style, link = r
         lead, tail = text[: len(text) - len(text.lstrip())], text[len(text.rstrip()):]
-        body = esc(text.strip())
+        body = text.strip() if style == "blank" else esc(text.strip())      # a blank is the app's own words
         if link:
             body = f"[{body}]({link.replace('(', '%28').replace(')', '%29')})"
         if body and style in ("b", "blank"):
