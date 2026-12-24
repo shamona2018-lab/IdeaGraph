@@ -30,13 +30,14 @@ import json
 import os
 import re
 import threading
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 SEED_PATH = os.path.join(_HERE, "data", "crossval", "crossval_published.jsonl")
 MIN_SIMILARITY = 0.05      # below this a "neighbour" shares only filler words
 _lock = threading.Lock()
 _seed_cache: Optional[List[Dict[str, Any]]] = None
+_titles: Dict[str, Tuple[Optional[Tuple[int, int, int]], Set[str]]] = {}   # file → (its stamp, known titles)
 
 
 def default_path() -> str:
@@ -116,28 +117,51 @@ def load(path: Optional[str] = None) -> List[Dict[str, Any]]:
     return out
 
 
+def _known_titles(p: str) -> Set[str]:
+    """Normalised titles of the seed and of file `p`. Kept in memory and read
+    again only when the file's size or time changed. Call with _lock held."""
+    try:
+        s = os.stat(p)
+        stamp = (s.st_size, s.st_mtime_ns, s.st_ino)
+    except OSError:
+        stamp = None
+    kept = _titles.get(p)
+    if kept is None or kept[0] != stamp:
+        kept = _titles[p] = (stamp, {_norm(d["title"]) for d in load(p)})
+    return kept[1]
+
+
 def remember(hits: Iterable[Any], path: Optional[str] = None) -> int:
     """Append live prior-art hits (PriorArtHit or dict) the index lacks.
     Returns how many were added. Never raises."""
     p = path or default_path()
     try:
         with _lock:
-            known = {_norm(d["title"]) for d in load(p)}
-            rows = []
+            known = _known_titles(p)
+            rows, new = [], set()
             for h in hits:
                 d = h.to_dict() if hasattr(h, "to_dict") else dict(h or {})
                 title = str(d.get("title") or "").strip()
-                if not title or _norm(title) in known:
+                if not title or _norm(title) in known or _norm(title) in new:
                     continue
-                known.add(_norm(title))
+                new.add(_norm(title))
                 rows.append({"title": title, "abstract": str(d.get("abstract") or "")[:1500],
                              "venue": d.get("venue") or "", "year": d.get("year"),
                              "url": d.get("url") or "", "source": d.get("source") or "live"})
             if rows:
                 os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
-                with open(p, "a", encoding="utf-8") as fh:
-                    for r in rows:
-                        fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+                data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8")
+                before = _titles[p][0]
+                with open(p, "ab") as fh:
+                    fh.write(data)
+                    fh.flush()
+                    s = os.fstat(fh.fileno())
+                # Only our own lines were added: keep the set. If another
+                # process wrote too, the size differs and the next call reads
+                # the file again.
+                if s.st_size == (before[0] if before else 0) + len(data):
+                    known |= new
+                    _titles[p] = ((s.st_size, s.st_mtime_ns, s.st_ino), known)
             return len(rows)
     except Exception:
         return 0

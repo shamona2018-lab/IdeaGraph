@@ -16,6 +16,12 @@ enableCORS = true
 maxUploadSize = 20              # MB; the app has no large uploads, keep the attack surface small
 maxMessageSize = 200            # MB; websocket payloads (large idea graphs / reports)
 
+[runner]
+magicEnabled = false            # the app never prints bare expressions; skipping that rewrite makes the first page faster
+
+[global]
+disableWidgetStateDuplicationWarning = true   # open_tabs.py sets values again on purpose, so typed text survives a tab change
+
 [browser]
 gatherUsageStats = false
 

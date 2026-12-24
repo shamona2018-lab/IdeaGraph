@@ -414,6 +414,10 @@ def show_user_menu() -> None:
         st.rerun()
 
 
+RESULTS_PAGE = 10      # saved runs listed at first
+SHOW_MORE_STEP = 20    # added by each "Show more"
+
+
 def show_saved_results_sidebar() -> None:
     """Render 'My Results' section in sidebar with modern cards + search."""
     user_id = st.session_state.get("user_id")
@@ -479,7 +483,9 @@ def show_saved_results_sidebar() -> None:
     else:
         results_list = db.get_user_results(user_id)
 
-    for r in results_list:
+    # Newest first, a few at a time: every card costs time on every click.
+    show_n = int(st.session_state.get("_results_show_n", RESULTS_PAGE))
+    for r in results_list[:show_n]:
         rid = r["id"]
         topic = r["topic"][:55]
         coverage = r["coverage"]
@@ -535,3 +541,9 @@ def show_saved_results_sidebar() -> None:
             if st.button("🗑️", key=f"del_{rid}", help="Delete this result", use_container_width=True):
                 db.delete_result(rid, user_id)
                 st.rerun()
+
+    if len(results_list) > show_n:
+        if st.button(f"Show more ({len(results_list) - show_n} left)",
+                     key="_results_show_more", use_container_width=True):
+            st.session_state["_results_show_n"] = show_n + SHOW_MORE_STEP
+            st.rerun()

@@ -42,6 +42,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -86,6 +87,46 @@ def cache_ttl_s() -> float:
         return max(0.0, float(os.getenv("IDEAGRAPH_LIT_CACHE_TTL_H", "168"))) * 3600.0
     except ValueError:
         return 168 * 3600.0
+
+
+SWEEP_EVERY_S = 6 * 3600.0       # look for expired cache files at most this often
+SWEEP_MAX_FILES = 2000           # files looked at in one go
+_CACHE_FILE = re.compile(r"[0-9a-f]{40}\.json(\.\d+\.tmp)?")   # the only names this cache writes
+_last_sweep: Dict[str, float] = {}
+_sweep_lock = threading.Lock()
+
+
+def sweep_cache(now: Optional[float] = None) -> int:
+    """Delete this cache's own files that are past their lifetime; returns
+    how many. Looks at a random part of a very large folder, so one call
+    never takes long and repeated calls reach every file. Never raises."""
+    now, ttl, gone = time.time() if now is None else now, cache_ttl_s(), 0
+    try:
+        with os.scandir(cache_dir()) as it:
+            names = [e.name for e in it if _CACHE_FILE.fullmatch(e.name)]
+        if len(names) > SWEEP_MAX_FILES:
+            names = random.sample(names, SWEEP_MAX_FILES)
+        for n in names:
+            p = os.path.join(cache_dir(), n)
+            try:
+                # At least an hour old, so a file being written is never touched.
+                if now - os.lstat(p).st_mtime > max(ttl, 3600.0):
+                    os.unlink(p)
+                    gone += 1
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return gone
+
+
+def _sweep_if_due() -> None:
+    d, now = cache_dir(), time.monotonic()
+    with _sweep_lock:
+        if d in _last_sweep and now - _last_sweep[d] < SWEEP_EVERY_S:
+            return
+        _last_sweep[d] = now
+    sweep_cache()
 
 
 def _norm_query(q: str) -> str:
@@ -213,6 +254,7 @@ class LiteratureTool:
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump({"query": query, "saved_at": time.time(), "papers": papers}, fh, ensure_ascii=False)
             os.replace(tmp, p)
+            _sweep_if_due()
         except OSError:
             pass
 
