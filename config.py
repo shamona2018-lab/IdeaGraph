@@ -257,8 +257,9 @@ _DEFAULT_MODELS = {
     # higher account tier.
     "xai": "deepseek-v4-pro",
     # Local OpenAI-compatible server (Ollama by default). Use the name of
-    # a model you've pulled, e.g. `ollama pull llama3.1`.
-    "local": "llama3.1",
+    # a model you've pulled, e.g. `ollama pull qwen3.5:9b`. Only used when
+    # IDEAGRAPH_MODEL is not set.
+    "local": "qwen3.5:9b",
 }
 MODEL: str = os.getenv("IDEAGRAPH_MODEL", _DEFAULT_MODELS.get(PROVIDER, "deepseek-chat"))
 
@@ -445,8 +446,9 @@ ENABLE_INFRA_OPTIMIZATION: bool = os.getenv("ENABLE_INFRA_OPTIMIZATION", "true")
 # "false" in .env if you need strictly fresh responses every run.
 ENABLE_DISK_CACHE: bool = os.getenv("ENABLE_DISK_CACHE", "true").lower() == "true"
 # Semantic cache matches near-duplicate prompts via n-gram Jaccard similarity.
-# Safer than exact-match for prompts with small wording variations.
-ENABLE_SEMANTIC_CACHE: bool = os.getenv("ENABLE_SEMANTIC_CACHE", "true").lower() == "true"
+# Off by default: prompts share most of their template text, so two different
+# topics count as "near duplicates" and the second gets the first one's idea.
+ENABLE_SEMANTIC_CACHE: bool = os.getenv("ENABLE_SEMANTIC_CACHE", "false").lower() == "true"
 ENABLE_PROVIDER_ROUTER: bool = os.getenv("ENABLE_PROVIDER_ROUTER", "true").lower() == "true"
 ENABLE_ERROR_CLASSIFIER: bool = os.getenv("ENABLE_ERROR_CLASSIFIER", "true").lower() == "true"
 ENABLE_COST_ATTRIBUTION: bool = os.getenv("ENABLE_COST_ATTRIBUTION", "true").lower() == "true"

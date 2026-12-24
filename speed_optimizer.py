@@ -102,7 +102,10 @@ def route_for_stage(stage: str, prefer_provider: Optional[str] = None) -> tuple:
             if prov == prefer_provider:
                 if _has_key(prov):
                     return (prov, model)
-        # Fall back to user's default model on their preferred provider
+        # The provider in use: the model the user chose. The provider's
+        # built-in default is only for a provider they did not set up.
+        if prefer_provider == getattr(_cfg, "PROVIDER", "") and getattr(_cfg, "MODEL", ""):
+            return (prefer_provider, _cfg.MODEL)
         return (prefer_provider, _cfg._DEFAULT_MODELS.get(prefer_provider, _cfg.MODEL))
 
     # No preference — pick the first tier candidate with a configured key

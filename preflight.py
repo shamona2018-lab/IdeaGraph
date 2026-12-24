@@ -142,8 +142,21 @@ def _app_resolved_key(provider: str) -> str:
         return ""
 
 
+DEFAULT_LOCAL_MODEL = "qwen3.5:9b"   # mirrors config._DEFAULT_MODELS["local"]
+
+
+def _installed_models(resp: Any) -> Optional[List[str]]:
+    """Model names in a /models answer; None when it cannot be read."""
+    try:
+        return [str(m["id"]) for m in resp.json()["data"]]
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def check_local_server(env: Mapping[str, str], get: Any = None) -> Check:
-    """IDEAGRAPH_PROVIDER=local: is an OpenAI-compatible server answering?"""
+    """IDEAGRAPH_PROVIDER=local: is an OpenAI-compatible server answering,
+    and does it have the chosen model?"""
+    model = (env.get("IDEAGRAPH_MODEL") or "").strip() or DEFAULT_LOCAL_MODEL
     base = (env.get("LOCAL_LLM_BASE_URL") or "http://localhost:11434/v1").rstrip("/")
     try:
         if get is None:
@@ -151,12 +164,18 @@ def check_local_server(env: Mapping[str, str], get: Any = None) -> Check:
             get = requests.get
         r = get(f"{base}/models", timeout=3)
         if getattr(r, "status_code", None) == 200:
+            names = _installed_models(r)
+            # Ollama lists `name` as `name:latest`.
+            if names is not None and not {model.lower(), f"{model}:latest".lower()} & {n.lower() for n in names}:
+                return Check("provider", WARN, f"Model '{model}' is not installed on the local server",
+                             f"Installed: {', '.join(names[:8]) or 'none'}",
+                             f"With Ollama: `ollama pull {model}`, or set IDEAGRAPH_MODEL to an installed name")
             return Check("provider", PASS, f"Local model server reachable at {base}")
         detail = f"HTTP {getattr(r, 'status_code', '?')} from {base}/models"
     except Exception as e:
         detail = f"{type(e).__name__} reaching {base}/models"
     return Check("provider", WARN, "Local model server not reachable", detail,
-                 "Start it (for Ollama: `ollama serve`, then `ollama pull llama3.1`) "
+                 f"Start it (for Ollama: `ollama serve`, then `ollama pull {model}`) "
                  "or set LOCAL_LLM_BASE_URL")
 
 

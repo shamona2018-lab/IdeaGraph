@@ -97,7 +97,7 @@ import re
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait as _fut_wait
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, replace
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 _AUTOLOAD = object()
@@ -421,6 +421,29 @@ def _client_ready(client: Any) -> bool:
         except Exception:
             return False
     return True
+
+
+# One model on the user's own computer answers one or two requests at a time.
+LOCAL_MAX_WORKERS = 2
+LOCAL_AGENT_S = 600.0       # share of the scouting budget each agent adds
+LOCAL_STAGE_S = 1800.0
+
+
+def _limits_for(client: Any, cfg: SwarmConfig, n_agents: int) -> SwarmConfig:
+    """For a local model: fewer agents at once and longer time budgets, or
+    twelve agents wait in one queue and all time out with nothing. A limit
+    the caller changed from the default is kept."""
+    if getattr(client, "provider_name", None) != "local":
+        return cfg
+    new: Dict[str, Any] = {}
+    if cfg.max_workers == SwarmConfig.max_workers:
+        new["max_workers"] = LOCAL_MAX_WORKERS
+    if cfg.skill_timeout_s == SwarmConfig.skill_timeout_s:
+        rows = -(-n_agents // max(1, int(new.get("max_workers", cfg.max_workers))))
+        new["skill_timeout_s"] = LOCAL_AGENT_S * max(1, rows)
+    if cfg.stage_timeout_s == SwarmConfig.stage_timeout_s:
+        new["stage_timeout_s"] = LOCAL_STAGE_S
+    return replace(cfg, **new)
 
 
 def composite_score(scores: Dict[str, float], weights: Optional[Dict[str, float]] = None) -> float:
@@ -1745,6 +1768,8 @@ def run_swarm(
             "No LLM provider is configured. Set IDEAGRAPH_PROVIDER and the "
             "matching API key in .env (or Admin → LLM Provider), then rerun."
         )
+    cfg = _limits_for(client, cfg, len(skills))
+    result.config = cfg.to_dict()
     _ensure_headroom(client, cfg)
     calls_before = getattr(client, "_calls_made", None)
     lit_tool = None
