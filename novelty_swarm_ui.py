@@ -620,7 +620,8 @@ def _share_row(st: Any, d: Dict[str, Any], c: Dict[str, Any], key: str) -> None:
         except Exception as e:  # noqa: BLE001
             st.warning(friendly_error(e))
     if st.session_state.get(f"{key}_url"):
-        st.code(st.session_state[f"{key}_url"], language=None)
+        import sharing
+        sharing.render_owner_link(int(uid or 0), f"{key}_url", L)
 
 
 def _render_card_top(st: Any, d: Dict[str, Any], c: Dict[str, Any], i: int) -> None:
@@ -704,7 +705,9 @@ def _render_best_idea(st: Any, d: Dict[str, Any]) -> None:
         except Exception as e:  # noqa: BLE001
             st.warning(friendly_error(e))
     if st.session_state.get("_swarm_best_url"):
-        st.code(st.session_state["_swarm_best_url"], language=None)
+        import sharing
+        from i18n import lang as _lang
+        sharing.render_owner_link(int(uid or 0), "_swarm_best_url", _lang(st))
 
 
 # ── Panel ────────────────────────────────────────────────────────────────────

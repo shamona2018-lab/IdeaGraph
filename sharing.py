@@ -3,6 +3,7 @@ sharing.py - Public share links for research ideas.
 
 Provides:
   - create_share_url(): generates a public token + URL for an idea
+  - render_owner_link(): shows that link to its owner, who can remove it
   - render_shared_idea_page(): beautiful public display page
   - build_share_meta(): OpenGraph meta tags for social sharing
 """
@@ -29,6 +30,32 @@ def create_share_url(user_id: int, idea: Dict[str, Any], topic: str = "") -> str
     token = db.create_share_token(user_id, idea, topic)
     base = get_base_url()
     return f"{base}/?share={token}"
+
+
+def showcase_enabled() -> bool:
+    """May shared ideas be listed on the public front page? Off unless the
+    deployment says so (IDEAGRAPH_PUBLIC_SHOWCASE=1): a share link is meant for
+    the people its owner sends it to."""
+    import os
+    return os.getenv("IDEAGRAPH_PUBLIC_SHOWCASE", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def render_owner_link(user_id: int, url_key: str, lang: str = "en") -> None:
+    """The link kept in st.session_state[url_key], with a button that removes it."""
+    url = st.session_state.get(url_key)
+    if not url:
+        return
+    ar = lang == "ar"
+    st.code(url, language=None)
+    if showcase_enabled():
+        st.caption("قد تظهر الأفكار المشاركة أيضًا في الصفحة الأولى العامة." if ar
+                   else "Shared ideas can also appear on the public front page.")
+    if st.button("إزالة هذا الرابط" if ar else "Remove this link", key=f"{url_key}_remove"):
+        token = str(url).rpartition("share=")[2]
+        db.delete_share_token(token, int(user_id))
+        st.session_state.pop(url_key, None)
+        st.toast("أُزيل الرابط." if ar else "Link removed.")
+        st.rerun()
 
 
 def render_shared_idea_page(token: str) -> bool:
