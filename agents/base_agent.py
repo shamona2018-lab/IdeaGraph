@@ -24,6 +24,7 @@ from typing import Any, Dict, Optional
 
 import openai
 import config
+import run_context
 from optimization import CircuitBreaker, PromptCompressor
 
 
@@ -123,13 +124,20 @@ def get_annealed_temperature(stage: str = "") -> float:
 
 
 def get_token_usage() -> Dict[str, int]:
-    """Return a snapshot of cumulative token counts (thread-safe)."""
+    """Token counts of the active run, or the process totals outside a run."""
+    run = run_context.current()
+    if run is not None:
+        return run.usage()
     with _TOKEN_LOCK:
         return dict(_TOKEN_USAGE)
 
 
 def get_call_metrics() -> Dict[str, int]:
-    """Return call metrics: total calls, cache hits, errors, retries."""
+    """Return call metrics: total calls, cache hits, errors, retries
+    (of the active run, or of the process outside a run)."""
+    run = run_context.current()
+    if run is not None:
+        return run.metrics()
     with _METRICS_LOCK:
         return dict(_CALL_METRICS)
 
@@ -142,11 +150,16 @@ def estimate_cost_usd(usage: Optional[Dict[str, int]] = None) -> float:
 
 
 def _record_usage(api_usage) -> None:
-    """Add one API response's token counts to the module-level totals."""
+    """Add one API response's token counts to the active run's totals, or
+    to the module-level totals outside a run."""
     if api_usage is None:
         return
     prompt_tokens = getattr(api_usage, "prompt_tokens", 0) or 0
     completion_tokens = getattr(api_usage, "completion_tokens", 0) or 0
+    run = run_context.current()
+    if run is not None:
+        run.add_usage(prompt_tokens, completion_tokens)
+        return
     with _TOKEN_LOCK:
         _TOKEN_USAGE["prompt"] += prompt_tokens
         _TOKEN_USAGE["completion"] += completion_tokens
@@ -154,6 +167,10 @@ def _record_usage(api_usage) -> None:
 
 def _record_metric(key: str, increment: int = 1) -> None:
     """Increment a call metric counter."""
+    run = run_context.current()
+    if run is not None:
+        run.add_metric(key, increment)
+        return
     with _METRICS_LOCK:
         _CALL_METRICS[key] = _CALL_METRICS.get(key, 0) + increment
 
@@ -170,7 +187,8 @@ def reset_caches() -> None:
     with _CACHE_LOCK:
         _RESPONSE_CACHE.clear()
 
-    # 2. Token counters
+    # 2. Token counters. These are the process totals; a run counts its own
+    #    tokens and metrics in its run_context, which starts at zero.
     with _TOKEN_LOCK:
         _TOKEN_USAGE["prompt"] = 0
         _TOKEN_USAGE["completion"] = 0
@@ -486,6 +504,11 @@ class BaseAgent:
                 if _get_cost_tracker().should_abort(_run_id, _budget):
                     _record_metric("errors")
                     return ""
+            # Also covers the outer run of a nested one, at the run's own rates.
+            _run = run_context.current()
+            if _run is not None and _run.over_budget(estimate_cost_usd):
+                _record_metric("errors")
+                return ""
 
         messages = [
             {"role": "system", "content": system},

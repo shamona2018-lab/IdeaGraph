@@ -425,3 +425,12 @@ def build_enhancement_prompt_suffix(knobs: IdeationKnobs, topic: str = "") -> st
         parts.append(REPRODUCIBILITY_PROMPT_INJECT)
     parts.append(domain_persona_prompt(knobs.domain_persona, topic))
     return "\n".join(parts)
+
+
+def knob_prompt_suffix(knobs: Optional[IdeationKnobs], topic: str = "") -> str:
+    """The suffix for the idea prompts, or "" while the knobs that change the
+    prompt still hold their default values (the prompts then stay as they were)."""
+    if knobs is None:
+        return ""
+    suffix = build_enhancement_prompt_suffix(knobs, topic)
+    return "" if suffix == build_enhancement_prompt_suffix(IdeationKnobs(), topic) else suffix
