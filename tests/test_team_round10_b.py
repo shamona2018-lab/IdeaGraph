@@ -344,6 +344,19 @@ def test_api_caps_limits_and_run_only_model(client):
     assert all(c.get(f"/api/status/{rid}", headers=h).status_code == 200 for _ in range(60))
 
 
+def test_api_provider_alone_gets_its_own_default_model(client, monkeypatch):
+    c, seen, api = client
+    api.get_rate_limiter()._ip_hits.clear()
+    api.get_rate_limiter()._buckets.clear()
+    monkeypatch.setattr(config, "PROVIDER", "deepseek")
+    monkeypatch.setattr(config, "MODEL", "deepseek-chat")
+    h = {"Authorization": "Bearer op-local-test"}
+    r = c.post("/api/run", headers=h, json={"topic": "bees and crops", "provider": "openai"})
+    assert r.status_code == 200, r.text
+    _wait(c, r.json()["run_id"], h)
+    assert (seen["provider"], seen["model"]) == ("openai", config._DEFAULT_MODELS["openai"])
+
+
 def test_api_ignores_forwarded_for_without_a_proxy(client, monkeypatch):
     _, _, api = client
     fn = next(r.endpoint for r in api.app.routes if r.path == "/api/run").__globals__["_client_ip"]

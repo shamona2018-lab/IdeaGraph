@@ -231,6 +231,7 @@ if HAS_FASTAPI:
     def _run_pipeline_bg(run_id: str, params: dict) -> None:
         """Run pipeline in background thread."""
         try:
+            import config
             from run_context import run_settings
             from pipeline_v2 import AutomatedScientist
 
@@ -246,7 +247,10 @@ if HAS_FASTAPI:
 
             scientist = AutomatedScientist()
             # The provider and model apply to this run only.
-            with run_settings(params.get("provider", ""), params.get("model", "")):
+            provider, model = params.get("provider") or "", params.get("model") or ""
+            if provider and not model and provider != config.PROVIDER:
+                model = config._DEFAULT_MODELS.get(provider, "")   # the server's model belongs to its own provider
+            with run_settings(provider, model):
                 results = scientist.run(
                     topic=params["topic"],
                     budget_usd=params.get("budget_usd", 2.0),
