@@ -224,7 +224,7 @@ def test_no_arabic_gap_text_puts_a_fixed_plural_after_a_number():
         if "{" in v and "{n}" not in v:
             gui._tx("ar", k, **{f: 5 if f == "n" else "x" for f in
                                 ("n", "topic", "i", "year", "q", "g", "f", "p", "lic", "link", "words", "title",
-                                 "reasons", "pairs", "why", "model")})
+                                 "reasons", "pairs", "why", "model", "date")})
 
 
 # ── 4, 5, 6. presets, Guided mode, home ──────────────────────────────────────
