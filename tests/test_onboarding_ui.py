@@ -118,7 +118,7 @@ def _harness(**state):
     return at.run()
 
 
-START = "What do you want new ideas about?"
+START = "What do you want gaps and new ideas about?"
 
 
 def _md(at) -> str:

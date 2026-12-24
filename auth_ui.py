@@ -18,6 +18,7 @@ import streamlit as st
 
 import db
 import gap_flow
+from i18n import lang as _lang, language_choice, t as _t, tr
 from production_optimization import (
     generate_session_token,
     get_signup_limiter,
@@ -259,6 +260,7 @@ def is_logged_in() -> bool:
 
 def show_auth_page() -> None:
     """Render the login / register page (main area)."""
+    L = language_choice(st)
     # Centered branded header
     st.markdown(
         '<div style="text-align:center;padding:40px 0 20px 0">'
@@ -266,7 +268,7 @@ def show_auth_page() -> None:
         '<div style="font-size:32px;font-weight:700;color:#0c4a6e;letter-spacing:-0.5px">'
         'IdeaGraph</div>'
         '<div style="font-size:15px;color:#0369a1;margin-top:4px">'
-        'AI-Powered Research Ideation Platform</div>'
+        f'{_t("a_tag", L)}</div>'
         '<div style="width:60px;height:3px;background:linear-gradient(90deg,#38bdf8,#0ea5e9);'
         'border-radius:2px;margin:16px auto 0 auto"></div>'
         '</div>',
@@ -275,23 +277,25 @@ def show_auth_page() -> None:
 
     # A visitor who typed a topic on the landing page is new: open on Register.
     if st.session_state.get("_pending_topic"):
-        tab_register, tab_login = st.tabs(["Register", "Login"])
+        tab_register, tab_login = st.tabs([_t("a_register", L), _t("a_login", L)])
     else:
-        tab_login, tab_register = st.tabs(["Login", "Register"])
+        tab_login, tab_register = st.tabs([_t("a_login", L), _t("a_register", L)])
 
     with tab_login:
-        st.subheader("Login")
+        st.subheader(_t("a_login", L))
         with st.form("login_form", clear_on_submit=False):
             login_user = st.text_input(
-                "Username", key="login_username",
+                _t("a_user", L), key="login_username",
                 autocomplete="username",
             )
             login_pass = st.text_input(
-                "Password", type="password", key="login_password",
+                _t("a_pass", L), type="password", key="login_password",
                 autocomplete="current-password",
             )
-            remember_me = st.checkbox("Remember me", value=True, key="remember_me")
-            submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
+            # The saved sign-in is read back in single-user mode only
+            # (_init_auth_state), so the box shows only where it works.
+            remember_me = _single_user_mode() and st.checkbox(_t("a_remember", L), value=True, key="remember_me")
+            submitted = st.form_submit_button(_t("a_login", L), type="primary", use_container_width=True)
 
         if submitted:
             # Failed sign-ins are capped per username, so a password can't be
@@ -301,10 +305,11 @@ def show_auth_page() -> None:
             rl_key = login_user.strip().lower()
             wait_s = limiter.retry_after(rl_key)
             if wait_s:
-                st.error("Too many failed sign-ins for this username. "
-                         f"Try again in {-(-wait_s // 60)} minutes.")
+                _wait_min = -(-wait_s // 60)
+                st.error(f"محاولات دخول فاشلة كثيرة لهذا الاسم. الانتظار بالدقائق: {_wait_min}." if L == "ar" else
+                         f"Too many failed sign-ins for this username. Try again in {_wait_min} minutes.")
             elif not login_user.strip() or not login_pass:
-                st.warning("Please enter both username and password.")
+                st.warning(_t("a_need_both", L))
             else:
                 user_id = db.login_user(login_user, login_pass)
                 if user_id is not None:
@@ -324,39 +329,42 @@ def show_auth_page() -> None:
                     st.rerun()
                 else:
                     limiter.record(rl_key)
-                    st.error("Invalid username or password.")
+                    st.error(_t("a_wrong", L))
 
     with tab_register:
-        st.subheader("Create Account")
+        st.subheader(_t("a_create", L))
         _pending = st.session_state.get("_pending_topic")
         if _pending:
-            st.info(f"Create a free account and your ideas on “{_pending}” start right away.")
+            st.info(_t("a_pending", L, topic=_pending))
         with st.form("register_form", clear_on_submit=False):
             reg_user = st.text_input(
-                "Username", key="reg_username",
+                _t("a_user", L), key="reg_username",
                 autocomplete="username",
             )
+            st.caption(_t("a_user_hint", L))
             reg_pass = st.text_input(
-                "Password", type="password", key="reg_password",
+                _t("a_pass", L), type="password", key="reg_password",
                 autocomplete="new-password",
             )
+            st.caption(_t("a_pass_hint", L))
             reg_pass2 = st.text_input(
-                "Confirm Password", type="password", key="reg_password2",
+                _t("a_pass2", L), type="password", key="reg_password2",
                 autocomplete="new-password",
             )
-            submitted = st.form_submit_button("Register", type="primary", use_container_width=True)
+            submitted = st.form_submit_button(_t("a_register", L), type="primary", use_container_width=True)
 
         if submitted:
             ok_user, user_msg = validate_username(reg_user)
             ok_pass, pass_msg = validate_password(reg_pass)
             if not ok_user:
-                st.warning(user_msg)
+                st.warning(tr(user_msg, L))
             elif not ok_pass:
-                st.warning(pass_msg)
+                st.warning(tr(pass_msg, L))
             elif reg_pass != reg_pass2:
-                st.error("Passwords do not match.")
+                st.error(_t("a_mismatch", L))
             elif get_signup_limiter().retry_after("all"):
-                st.error("Too many new accounts right now. Please try again later.")
+                st.error("أُنشئت حسابات كثيرة الآن. حاول لاحقاً من فضلك." if L == "ar" else
+                         "Too many new accounts right now. Please try again later.")
             else:
                 user_id = db.register_user(reg_user, reg_pass)
                 if user_id is not None:
@@ -367,10 +375,10 @@ def show_auth_page() -> None:
                     _save_session_recovery_token(
                         user_id, reg_user.strip(),
                     )
-                    st.success("Account created! Redirecting...")
+                    st.success(_t("a_created", L))
                     st.rerun()
                 else:
-                    st.error("Username already taken. Please choose another.")
+                    st.error(_t("a_taken", L))
 
 
 def show_user_menu() -> None:
@@ -392,7 +400,7 @@ def show_user_menu() -> None:
     # into account_ui.render_account_page() (profile / password / billing
     # / usage / data export / delete-account).
     if st.button(
-        "⚙️ Manage account",
+        _t("manage", _lang(st)),
         key="sidebar_manage_account",
         use_container_width=True,
         type="secondary",
@@ -400,7 +408,7 @@ def show_user_menu() -> None:
         st.session_state["_show_account_page"] = True
         st.rerun()
 
-    if st.button("Logout", use_container_width=True, type="secondary"):
+    if st.button(_t("logout", _lang(st)), use_container_width=True, type="secondary"):
         _clear_remember_token()
         _clear_session_recovery_token()
         st.session_state.logged_in = False

@@ -598,9 +598,16 @@ h3 { font-size: 1.15rem !important; }
 }
 
 /* ── Caption text: warmer color ──────────────────────────────────────────── */
+/* Streamlit draws captions at 60% opacity: 2.3:1 on white. Full opacity and
+   a darker slate give 7:1 on white and over 6:1 on the blue sidebar. */
 [data-testid="stCaptionContainer"], .stCaption, small {
-    color: #64748b !important;
+    color: #475569 !important;
+    opacity: 1 !important;
 }
+[data-testid="stCaptionContainer"] :is(p, li) { color: inherit !important; opacity: 1 !important; }
+
+/* ── Example topics wrap on a phone instead of ending in "…" ─────────────── */
+[class*="st-key-_ob_ex_"] button * { white-space: normal !important; overflow: visible !important; }
 
 /* ── Code blocks: sky tinted ─────────────────────────────────────────────── */
 code, [data-testid="stCode"] {
@@ -1103,6 +1110,8 @@ def _init_state() -> None:
             st.session_state[k] = v
 
 _init_state()
+import i18n as _i18n
+_i18n.keep_view(st)          # language and Guided/Power survive a page that does not draw their widgets
 
 # ── Handle public URL params (share links, landing page) ──────────────────────
 query_params = st.query_params
@@ -1869,13 +1878,13 @@ with st.sidebar:
                 # Level + Streak row
                 f'<div style="display:flex;justify-content:space-between;margin-bottom:10px">'
                 f'<div style="text-align:center;flex:1">'
-                f'<div style="font-size:11px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">Level</div>'
+                f'<div style="font-size:11px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">{_i18n.t("st_level", _ui_lang)}</div>'
                 f'<div style="font-size:24px;font-weight:800;color:#0c4a6e">{level}</div>'
                 f'</div>'
                 f'<div style="width:1px;background:#bae6fd"></div>'
                 f'<div style="text-align:center;flex:1">'
-                f'<div style="font-size:11px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">Streak</div>'
-                f'<div style="font-size:24px;font-weight:800;color:#0c4a6e">🔥 {streak}d</div>'
+                f'<div style="font-size:11px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">{_i18n.t("st_streak", _ui_lang)}</div>'
+                f'<div style="font-size:24px;font-weight:800;color:#0c4a6e">🔥 {streak}{"" if _ui_lang == "ar" else "d"}</div>'
                 f'</div>'
                 f'</div>'
                 # XP progress bar
@@ -1959,6 +1968,17 @@ with st.sidebar:
         pass
 
     st.divider()
+
+    # Guided mode folds the whole pipeline (provider to "Save as preset") into
+    # one box; its widgets are still drawn, so their values are kept. Entered
+    # by hand, not with `with`, to leave the ~400 lines below unindented; it
+    # is closed after "Save as preset", and Streamlit resets the layout stack
+    # itself when st.rerun() leaves early.
+    _guided = _ui_mode != "power"
+    _pipe_box = st.expander(_i18n.t("pipe_box", _ui_lang), expanded=False) if _guided else st.container()
+    _pipe_box.__enter__()
+    for _pk, _pv in _nsui_view.PIPE_DEFAULTS.items():
+        st.session_state.setdefault(_pk, _pv)     # defaults live here so a preset can replace them
 
     st.markdown(
         '<div style="font-size:12px;font-weight:700;color:#0369a1;'
@@ -2092,24 +2112,19 @@ with st.sidebar:
             label_visibility="collapsed",
             key="preset_choice",
         )
-        if _preset_choice != "— No preset —":
+        if _preset_choice == "— No preset —":
+            st.session_state.pop("_applied_preset", None)    # the same preset can be picked again
+        else:
             _selected = next((p for p in _all_presets if p.name == _preset_choice), None)
             if _selected and st.session_state.get("_applied_preset") != _preset_choice:
-                # Apply preset values to session state
                 st.session_state["_preset_topic"] = _selected.topic
-                st.session_state["_preset_provider"] = _selected.provider
-                st.session_state["_preset_model"] = _selected.model
-                st.session_state["_preset_budget"] = _selected.budget_usd
-                st.session_state["_preset_iters"] = _selected.iterations
-                st.session_state["_preset_creativity"] = _selected.creativity
-                st.session_state["_preset_time"] = _selected.time_weeks
-                st.session_state["_preset_risk"] = _selected.risk
-                st.session_state["_preset_domain"] = _selected.domain
-                st.session_state["_preset_repro"] = _selected.enable_repro
-                st.session_state["_preset_fmea"] = _selected.enable_fmea
-                st.session_state["_preset_adv"] = _selected.enable_adversarial
+                # The widgets below read these keys and are not drawn yet.
+                _preset_vals = _nsui_view.preset_widget_values(_selected)
+                for _pk, _pv in _preset_vals.items():
+                    st.session_state[_pk] = _pv
                 st.session_state["_applied_preset"] = _preset_choice
-                st.toast(f"Applied: {_preset_choice}", icon="⭐")
+                st.toast(f"Applied: {_preset_choice} · ${_preset_vals['run_budget']:.2f}, "
+                         f"{_preset_vals['run_iterations']} iterations. Your AI model stays as it is.", icon="⭐")
     except Exception:
         pass
 
@@ -2133,7 +2148,8 @@ with st.sidebar:
     # Guided mode keeps one topic box on screen until a pipeline run exists:
     # the main page's box. The sidebar pipeline then runs on that topic.
     _guided_one_box = (_ui_mode != "power" and st.session_state.results is None
-                       and not st.session_state.done and not st.session_state.running)
+                       and not st.session_state.done and not st.session_state.running
+                       and not st.session_state.get("_ob_dismissed"))     # card hidden: the box moves here
     if _guided_one_box:
         topic_input = (st.session_state.get("_onboard_example") or _default_topic)
         try:
@@ -2150,26 +2166,26 @@ with st.sidebar:
         )
     budget_slider = st.slider(
         "API budget (USD)",
-        min_value=0.5,
+        min_value=0.1,
         max_value=10.0,
-        value=2.0,
-        step=0.5,
+        step=0.1,
         help="Approximate maximum spend on LLM API calls.",
+        key="run_budget",
     )
     iterations_slider = st.slider(
         "Max iterations",
         min_value=3,
         max_value=50,
-        value=20,
         step=1,
         help="Maximum number of ideation loop iterations.",
+        key="run_iterations",
     )
 
     debate_checkbox = st.checkbox(
         "Enable Debate Arena",
-        value=False,
         help="After ideation, top ideas compete in a tournament-style debate.",
         disabled=st.session_state.running,
+        key="run_debate",
     )
 
     # ── Ideation Knobs (creativity, time, risk) ───────────────────────────
@@ -2180,15 +2196,14 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     knob_creativity = st.slider(
-        "Creativity Level", 0.0, 1.0, 0.7, 0.05,
+        "Creativity Level", 0.0, 1.0, step=0.05,
         help="0.0 = safe/incremental, 1.0 = radical/moonshot",
         disabled=st.session_state.running,
         key="knob_creativity",
     )
     knob_time = st.select_slider(
         "Time Budget",
-        options=[2, 4, 8, 12, 24, 52],
-        value=12,
+        options=list(_nsui_view.PIPE_WEEKS),
         format_func=lambda x: f"{x} weeks",
         help="How long should generated ideas take to execute?",
         disabled=st.session_state.running,
@@ -2196,8 +2211,7 @@ with st.sidebar:
     )
     knob_risk = st.select_slider(
         "Risk Tolerance",
-        options=["low", "medium", "high"],
-        value="medium",
+        options=list(_nsui_view.PIPE_RISKS),
         format_func=str.title,
         help="Low = proven approaches, High = high-risk/high-reward",
         disabled=st.session_state.running,
@@ -2205,8 +2219,7 @@ with st.sidebar:
     )
     knob_domain = st.selectbox(
         "Domain Persona",
-        options=["auto", "ml", "nlp", "vision", "rl", "bio", "graph", "drug", "robotics"],
-        index=0,
+        options=list(_nsui_view.PIPE_DOMAINS),
         format_func=lambda x: x.upper() if x != "auto" else "Auto-detect",
         help="Tune the expert persona to your research domain",
         disabled=st.session_state.running,
@@ -2251,7 +2264,7 @@ with st.sidebar:
         )
         # Hidden actual checkbox below (label_visibility="collapsed" trick)
         return col.checkbox(
-            label, value=default, key=key,
+            label, key=key,
             help=help_text,
             disabled=st.session_state.running,
             label_visibility="collapsed",
@@ -2334,9 +2347,10 @@ with st.sidebar:
         )
 
     if st.button(
-        "Run Automated Scientist" if not st.session_state.running else "Running …",
+        _i18n.t("running" if st.session_state.running else "run_pipe", _ui_lang),
         disabled=start_disabled,
-        type="primary",
+        # Guided mode has one bright button, the one on the main page.
+        type="secondary" if _guided else "primary",
         use_container_width=True,
     ):
         if topic_input.strip():
@@ -2355,7 +2369,9 @@ with st.sidebar:
     # ── Save current as preset ───────────────────────────────────────────
     _uid_save_preset = st.session_state.get("user_id")
     if _uid_save_preset:
-        with st.expander("💾 Save as preset"):
+        # A popover in Guided mode: older Streamlit refuses an expander in an expander.
+        with (st.popover("💾 Save as preset", use_container_width=True) if _guided
+              else st.expander("💾 Save as preset")):
             _new_preset_name = st.text_input(
                 "Preset name", placeholder="e.g. My GNN Research",
                 key="new_preset_name", autocomplete="off",
@@ -2387,6 +2403,7 @@ with st.sidebar:
                         st.error("Failed to save")
                 except Exception as e:
                     _show_error(st, "Error", e)
+    _pipe_box.__exit__(None, None, None)
 
     # ── Stripe return-flow banner ─────────────────────────────────────────
     # Surface the result of the Checkout verification done up top. Show
@@ -2523,7 +2540,8 @@ st.markdown(
     '<main id="main-content" role="main" aria-label="IdeaGraph main content">'
     '<div style="margin-bottom:4px">'
     '<span style="font-size:26px;font-weight:700;color:#0c4a6e">🧠 IdeaGraph</span>'
-    '<span style="font-size:14px;color:#0369a1;margin-left:10px">Automated Research Scientist</span>'
+    '<span style="font-size:14px;color:#0369a1;margin-inline-start:10px">'
+    f'{_i18n.t("tagline", _i18n.lang(st))}</span>'
     '</div>'
     '</main>',
     unsafe_allow_html=True,
@@ -2572,8 +2590,8 @@ try:
     if _home_idle and st.session_state.get("_home_swarm_open"):
         with st.container(border=True):
             _hs_title, _hs_close = st.columns([5, 1])
-            _hs_title.caption("Your topic: gaps first, then ideas")
-            if _hs_close.button("Close", key="_home_swarm_close", use_container_width=True):
+            _hs_title.caption(_i18n.t("home_flow", _ui_lang))
+            if _hs_close.button(_i18n.t("close", _ui_lang), key="_home_swarm_close", use_container_width=True):
                 st.session_state["_home_swarm_open"] = False
                 st.rerun()
             _home_ideas = st.session_state.setdefault("_home_swarm_ideas", [])
@@ -2586,7 +2604,7 @@ try:
                     from i18n import lang as _gf_lang
                     _gfui.render_gap_finder(st, (topic_input or "").strip(), lang=_gf_lang(st))
                     _gfui.render_gap_check(st, lang=_gf_lang(st), field=(topic_input or "").strip())
-                st.markdown("#### 💡 More ideas on this topic")
+                st.markdown(_i18n.t("more_ideas", _ui_lang))
             with _error_boundary(st, "the quick brainstorm"):
                 _nsui.render_swarm_mode(
                     st, {"topic": (topic_input or "").strip()}, _home_ideas,
@@ -2600,9 +2618,9 @@ try:
             _hs_res = st.session_state.get("_swarm_result") or {}
             _hs_cands = _hs_res.get("candidates") or []
             if _hs_cands and st.button(
-                f"📂 Open these {len(_hs_cands)} ideas in the full workspace",
+                _i18n.t("open_ws", _ui_lang, n=len(_hs_cands)),
                 key="_home_swarm_to_ws", use_container_width=True,
-                help="Shows them in the results tabs: compare, chat, refine and export.",
+                help=_i18n.t("open_ws_help", _ui_lang),
             ):
                 _hs_demo = bool(_hs_res.get("demo"))
                 st.session_state.results = {
@@ -12196,11 +12214,11 @@ elif not st.session_state.running and not st.session_state.done:
         _s_ideas = stats.get("total_ideas", 0)
         _s_runs = stats.get("total_runs", 0)
         _stats_items = [
-            ("🏆", "Level", str(_s_level)),
+            ("🏆", _i18n.t("st_level", _ui_lang), str(_s_level)),
             ("⭐", "XP", f"{_s_xp:,}"),
-            ("🔥", "Streak", f"{_s_streak}d"),
-            ("💡", "Ideas", str(_s_ideas)),
-            ("🎯", "Runs", str(_s_runs)),
+            ("🔥", _i18n.t("st_streak", _ui_lang), f"{_s_streak}" + ("" if _ui_lang == "ar" else "d")),
+            ("💡", _i18n.t("st_ideas", _ui_lang), str(_s_ideas)),
+            ("🎯", _i18n.t("st_runs", _ui_lang), str(_s_runs)),
         ]
         _stats_html = '<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">'
         for _icon, _label, _val in _stats_items:
@@ -12215,6 +12233,13 @@ elif not st.session_state.running and not st.session_state.done:
             )
         _stats_html += '</div>'
         st.markdown(_stats_html, unsafe_allow_html=True)
+
+    # Before a first result most tabs below only say "Run a pipeline first":
+    # they wait behind one switch, off by default. This is the last block of
+    # the script, so stopping here leaves nothing else out.
+    if _uid_hub and not (_s_runs or _s_ideas or db.get_user_results(_uid_hub)) \
+            and not st.toggle(_i18n.t("extras", _ui_lang), key="_hub_extras"):
+        st.stop()
 
     st.divider()
 
