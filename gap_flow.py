@@ -201,7 +201,7 @@ def _emit(fn: Optional[EventFn], kind: str, payload: Any) -> None:
 
 
 def _cite(p: Dict[str, Any]) -> Dict[str, Any]:
-    out = {k: p.get(k) for k in ("title", "authors", "year", "venue", "url", "doi", "source", "citations", "type")
+    out = {k: p.get(k) for k in ("title", "authors", "authors_cut", "year", "venue", "url", "doi", "source", "citations", "type")
            if p.get(k) not in (None, "", [])}
     if isinstance(p.get("similarity"), (int, float)):
         out["similarity"] = round(float(p["similarity"]), 3)
@@ -808,7 +808,7 @@ def _join_papers(gaps: List[Dict[str, Any]], papers: List[Dict[str, Any]]) -> in
                 have.add(title)
                 n += 1
                 papers.append({k: v for k, v in sx.items() if k in (
-                    "title", "authors", "year", "venue", "url", "doi", "source", "via", "citations", "pmcid")})
+                    "title", "authors", "authors_cut", "year", "venue", "url", "doi", "source", "via", "citations", "pmcid")})
     return n
 
 

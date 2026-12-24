@@ -68,3 +68,53 @@ def test_dropping_keeps_lists_and_paragraphs_and_related_work():
     assert _drop_result_claims(text) == text.replace("- It achieves 94% accuracy.\n", "")
     rel = "Prior systems achieve 88% accuracy. Our method achieves 94%. We find few field studies."
     assert _drop_result_claims(rel, own_only=True) == "Prior systems achieve 88% accuracy. We find few field studies."
+
+
+# ── 2. Author lists: whole up to eight, and marked only when names are missing ─
+
+def _names(n):
+    return [f"Ann Name{chr(65 + i)}" for i in range(n)]
+
+
+@pytest.mark.parametrize("n, kept, cut", [(2, 2, False), (3, 3, False), (5, 5, False), (8, 8, False), (9, 8, True)])
+def test_author_lists_are_kept_and_the_flag_says_when_they_were_cut(n, kept, cut):
+    import gap_flow, gap_mining, gap_report as gr, idea_cards, literature
+    p = literature._paper({"title": "Bees and sound", "authors": _names(n), "source": "openalex"}, "live")
+    assert p["authors"] == _names(kept)
+    for q in (p, literature.citation(p), idea_cards._cite(p), gap_flow._cite(p), gap_mining._citation(p)):
+        bib, ris = gr.bibtex([q]), gr.ris([q])
+        assert " and ".join(_names(kept)) in bib and ("and others" in bib.split("@", 1)[1]) is cut
+        assert ris.count("AU  - ") == kept and ("author list stops" in ris) is cut
+    assert gr.authors_text(p).count("Ann") <= 3                # screens and reference lines stay short
+    assert gr.authors_text(p).endswith("et al.") is (n > 3)
+
+
+def test_results_saved_before_the_flag_still_say_the_list_may_be_cut():
+    import gap_report as gr
+    assert gr.authors_cut({"authors": _names(3)}) and not gr.authors_cut({"authors": _names(8)})
+    old, new = {"title": "T one", "authors": _names(3)}, {"title": "T one", "authors": _names(3), "authors_cut": False}
+    assert gr.authors_cut(gr.unique_papers([old, new])[0]) and not gr.authors_cut(gr.unique_papers([new, old])[0])
+
+
+def test_search_tools_send_one_name_more_than_is_kept():
+    import literature, prior_art
+    from tools import openalex
+    w = openalex._normalise({"title": "T", "authorships": [{"author": {"display_name": x}} for x in _names(12)]})
+    assert len(w["authors"]) == 9
+    src = {"title": "T", "authors": w["authors"], "id": "W1"}
+    real = openalex.search_works
+    openalex.search_works = lambda *a, **k: [src]
+    try:
+        hit = prior_art._from_openalex("bees", 3)[0]
+    finally:
+        openalex.search_works = real
+    assert literature._paper(hit, "live")["authors_cut"] is True
+
+
+def test_closest_papers_bib_has_authors():
+    import idea_cards, literature
+    from export import export_ideas_bibtex
+    p = literature._paper({"title": "Bees and sound", "authors": _names(4), "source": "openalex", "doi": "10.1/a"}, "live")
+    idea = {"title": "x", "novelty_check": {"label": "adjacent", "closest": [idea_cards._cite(p)]}}
+    bib = export_ideas_bibtex([idea], "bees")
+    assert "author = {" + " and ".join(_names(4)) + "}" in bib and "doi = {10.1/a}" in bib

@@ -98,7 +98,8 @@ def first_sentence(text: Any, max_words: int = WHY_MAX_WORDS) -> str:
 
 
 def _cite(p: Dict[str, Any]) -> Dict[str, Any]:
-    out = {k: p.get(k) for k in ("title", "year", "venue", "url", "source", "via") if p.get(k) not in (None, "")}
+    out = {k: p.get(k) for k in ("title", "authors", "authors_cut", "year", "venue", "url", "doi", "source", "via")
+           if p.get(k) not in (None, "", [])}
     if isinstance(p.get("similarity"), (int, float)):
         out["similarity"] = round(float(p["similarity"]), 3)
     return out

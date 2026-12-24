@@ -203,7 +203,7 @@ def parse_efetch(xml_text: str) -> List[Dict[str, Any]]:
                 m = re.search(r"(\d{1,9})\s*$", _text(aid), re.ASCII)
                 pmcid = m.group(1) if m else ""
         authors = []
-        for au in art.findall(".//Article/AuthorList/Author")[:8]:
+        for au in art.findall(".//Article/AuthorList/Author")[:9]:     # one more than is kept: shows a cut list
             name = " ".join(x for x in (_text(au.find("ForeName")), _text(au.find("LastName"))) if x)
             name = name or _text(au.find("CollectiveName"))
             if name:
