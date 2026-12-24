@@ -372,7 +372,13 @@ def _auth():
         auth_ui.show_auth_page()
 
 
+def _fresh_auth_ui(monkeypatch):
+    # test_session_recovery leaves an auth_ui bound to its stand-in streamlit
+    monkeypatch.delitem(sys.modules, "auth_ui", raising=False)
+
+
 def _limiters(monkeypatch, signups=200):
+    _fresh_auth_ui(monkeypatch)
     import auth_ui
     import production_optimization as po
     login, sign = po.EventLimiter(10, 900), po.EventLimiter(signups, 3600)
@@ -453,6 +459,7 @@ def app(tmp_db, monkeypatch):
     import pipeline_v2
     for k in ("IDEAGRAPH_SINGLE_USER", "ADMIN_USER_IDS"):
         monkeypatch.delenv(k, raising=False)
+    _fresh_auth_ui(monkeypatch)
     monkeypatch.setattr(pipeline_v2, "AutomatedScientist", _FakeScientist)
     # undone after the test even if the app writes them (single-user mode)
     monkeypatch.setattr(config, "PROVIDER", "kimi")

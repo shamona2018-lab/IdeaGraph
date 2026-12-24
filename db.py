@@ -802,10 +802,7 @@ def change_password(
     a human-readable reason on failure (wrong old password, too weak,
     user not found).
     """
-    from production_optimization import validate_password   # same rule as sign-up
-    ok, why = validate_password(new_password)
-    if not ok:
-        return {"ok": False, "error": why}
+    from production_optimization import validate_password
     with _lock:
         conn = _get_conn()
         try:
@@ -818,6 +815,9 @@ def change_password(
             old_hash = _hash_password(old_password, bytes.fromhex(row["salt"]))
             if old_hash != row["password_hash"]:
                 return {"ok": False, "error": "Current password is incorrect."}
+            ok, why = validate_password(new_password)   # same rule as sign-up
+            if not ok:
+                return {"ok": False, "error": why}
             new_salt = os.urandom(32)
             new_hash = _hash_password(new_password, new_salt)
             conn.execute(
