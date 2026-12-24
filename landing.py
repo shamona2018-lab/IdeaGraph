@@ -16,6 +16,7 @@ import streamlit as st
 
 import db
 import newsletter
+from i18n import language_choice, t as _t, tr
 from stripe_integration import format_tier_comparison
 
 
@@ -76,20 +77,35 @@ STARTER_TOPICS = (
 )
 
 
-def starter_topics(n: int = 3, seed: Optional[int] = None) -> List[str]:
+# The Arabic page's starters. Each has its English search phrase in
+# i18n.SEARCH_PHRASES, because the papers searched are in English.
+STARTER_TOPICS_AR = (
+    "الكشف المبكر عن حرائق الغابات من صور الأقمار الصناعية",
+    "اللدائن الدقيقة في مياه الشرب",
+    "تعليم القراءة العربية للأطفال ذوي عسر القراءة",
+    "تقليل هدر الطعام في المطاعم",
+    "الوحدة لدى كبار السن الذين يعيشون بمفردهم",
+    "ترشيد مياه الري في المزارع الصغيرة",
+    "الجزر الحرارية في المدن وأشجار الشوارع",
+)
+
+
+def starter_topics(n: int = 3, seed: Optional[int] = None, lang: str = "en") -> List[str]:
     """`n` different starter topics; the first is always the box's own
     placeholder example so the page reads as one story."""
-    rest = list(STARTER_TOPICS[1:])
+    pool = STARTER_TOPICS_AR if lang == "ar" else STARTER_TOPICS
+    rest = list(pool[1:])
     random.Random(seed).shuffle(rest)
-    return [STARTER_TOPICS[0]] + rest[:max(0, n - 1)]
+    return [pool[0]] + rest[:max(0, n - 1)]
 
 
-def surprise_topic(seed: Optional[int] = None) -> str:
-    return random.Random(seed).choice(STARTER_TOPICS)
+def surprise_topic(seed: Optional[int] = None, lang: str = "en") -> str:
+    return random.Random(seed).choice(STARTER_TOPICS_AR if lang == "ar" else STARTER_TOPICS)
 
 
 def render_landing_page() -> None:
     """Render the full landing page."""
+    L = language_choice(st)
 
     # ── Custom CSS ────────────────────────────────────────────────────────
     st.markdown(
@@ -132,7 +148,7 @@ def render_landing_page() -> None:
             background: #e0f2fe;
         }
         .pricing-card.popular::before {
-            content: "MOST POPULAR";
+            content: "%s";
             position: absolute;
             top: -12px;
             left: 50%;
@@ -172,22 +188,25 @@ def render_landing_page() -> None:
             font-size: 14px;
             line-height: 1.5;
         }
+        /* Example topics wrap instead of ending in "…". */
+        [class*="st-key-_landing_ex_"] button * { white-space: normal !important; overflow: visible !important; }
+        [class*="st-key-_landing_ex_"] button { height: 100%; }
         @media (max-width: 640px) {
             .hero h1 { font-size: 24px !important; }
             .hero { padding: 22px 16px !important; margin-bottom: 12px !important; }
             .hero p { font-size: 15px !important; }
         }
         </style>
-        """,
+        """.replace("%s", _t("l_popular", L)),
         unsafe_allow_html=True,
     )
 
     # ── Hero Section ──────────────────────────────────────────────────────
     st.markdown(
-        """
+        f"""
         <div class="hero">
-            <h1>Find a real gap in your field, and titles that fill it</h1>
-            <p>Type your field. IdeaGraph reads real papers, quotes the gaps their authors name with a link to each paper, and suggests research titles for every gap, each one checked against the literature.</p>
+            <h1>{_t("l_h1", L)}</h1>
+            <p>{_t("l_sub", L)}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -202,27 +221,28 @@ def render_landing_page() -> None:
         # app.py breaks every later page in the same process).
         tc1, tc2 = st.columns([3, 1.2])
         try_topic = tc1.text_input(
-            "Your research topic", key="_landing_topic", label_visibility="collapsed",
-            placeholder="Your field, e.g. microplastics in freshwater fish",
+            _t("l_topic", L), key="_landing_topic", label_visibility="collapsed",
+            placeholder=_t("l_ph", L),
         )
-        try_go = tc2.button("🔎 Find gaps", type="primary", use_container_width=True,
+        try_go = tc2.button(_t("l_go", L), type="primary", use_container_width=True,
                             key="_landing_go")
-        st.caption("Free account, no card. Your gaps and titles start the moment you sign up.")
+        st.caption(_t("l_free", L))
         # A blank box is the hardest screen for a first-time visitor: one
         # click on an example (or "Surprise me") starts a run without typing.
-        st.caption("Not sure what to type? Try one:")
+        st.caption(_t("l_try", L))
         # Kept in the session: a fresh shuffle on the click's rerun would
         # give the pressed button a different topic.
-        if "_landing_examples" not in st.session_state:
-            st.session_state["_landing_examples"] = starter_topics(3)
+        if "_landing_examples" not in st.session_state or st.session_state.get("_landing_examples_lang", L) != L:
+            st.session_state["_landing_examples"] = starter_topics(3, lang=L)
+        st.session_state["_landing_examples_lang"] = L
         ex = list(st.session_state["_landing_examples"])
         ecols = st.columns(len(ex) + 1)
         picked = None
         for i, t in enumerate(ex):
             if ecols[i].button(t, key=f"_landing_ex_{i}", use_container_width=True):
                 picked = t
-        if ecols[-1].button("🎲 Surprise me", key="_landing_surprise", use_container_width=True):
-            picked = surprise_topic()
+        if ecols[-1].button(_t("l_surprise", L), key="_landing_surprise", use_container_width=True):
+            picked = surprise_topic(lang=L)
         if picked:
             st.session_state["_pending_topic"] = picked
             st.session_state["_show_auth"] = True
@@ -233,7 +253,7 @@ def render_landing_page() -> None:
                 st.session_state["_show_auth"] = True
                 st.rerun()
             else:
-                st.warning("Type your field first, then press Find gaps.")
+                st.warning(_t("l_empty", L))
 
     # CTA buttons
     cta_col1, cta_col2, cta_col3 = st.columns([1, 2, 1])
@@ -242,56 +262,45 @@ def render_landing_page() -> None:
         with c1:
             # One primary action on the page (the Find gaps button above);
             # returning users sign in here.
-            if st.button("Sign in or create an account", type="secondary", use_container_width=True):
+            if st.button(_t("l_signin", L), type="secondary", use_container_width=True):
                 st.session_state["_show_auth"] = True
                 st.rerun()
         with c2:
-            if st.button("👀 See how it works", type="secondary", use_container_width=True):
+            if st.button(_t("l_how", L), type="secondary", use_container_width=True):
                 st.session_state["_show_demo"] = True
 
     if st.session_state.get("_show_demo"):
-        st.markdown("### 👀 How it works")
-        st.info(
-            "**What IdeaGraph does with your field:**\n\n"
-            "1. You type a field (e.g. 'microplastics in freshwater fish')\n"
-            "2. It reads real papers from arXiv, OpenAlex, Crossref, Semantic Scholar and PubMed\n"
-            "3. It quotes the gaps those papers' own authors name, each with a link to the paper\n"
-            "4. It suggests research titles for each gap and checks every title against the literature\n"
-            "5. Supervisors can paste a gap a student claims and see what the papers say\n\n"
-            "The gap search itself is free. Titles and the idea swarm use the AI model you connect.\n"
-        )
+        st.markdown(_t("l_how_h", L))
+        st.info(_t("l_how_body", L))
 
     st.divider()
 
     # ── Features Section ──────────────────────────────────────────────────
-    st.markdown("## ✨ Why IdeaGraph?")
+    st.markdown(_t("l_why", L))
 
     f1, f2, f3 = st.columns(3)
     with f1:
         st.markdown(
             '<div class="feature-card">'
             '<div class="feature-icon">🧠</div>'
-            '<h3>125+ Optimizations</h3>'
-            '<p>Powered by research-grade algorithms: MCTS, Thompson sampling, '
-            'Pareto fronts, and more.</p></div>',
+            f'<h3>{_t("l_f1", L)}</h3>'
+            f'<p>{_t("l_f1b", L)}</p></div>',
             unsafe_allow_html=True,
         )
     with f2:
         st.markdown(
             '<div class="feature-card">'
             '<div class="feature-icon">📚</div>'
-            '<h3>Literature-Grounded</h3>'
-            '<p>Ideas start from real papers (OpenAlex, arXiv, Semantic Scholar), and a '
-            'prior-art check shows the closest existing work for each one.</p></div>',
+            f'<h3>{_t("l_f2", L)}</h3>'
+            f'<p>{_t("l_f2b", L)}</p></div>',
             unsafe_allow_html=True,
         )
     with f3:
         st.markdown(
             '<div class="feature-card">'
             '<div class="feature-icon">⚡</div>'
-            '<h3>Full Pipeline</h3>'
-            '<p>Ideas → Experiment → Code → Execution → Paper → Review. '
-            'All automated in one click.</p></div>',
+            f'<h3>{_t("l_f3", L)}</h3>'
+            f'<p>{_t("l_f3b", L)}</p></div>',
             unsafe_allow_html=True,
         )
 
@@ -337,29 +346,28 @@ def render_landing_page() -> None:
     st.divider()
 
     # ── Pricing Section ───────────────────────────────────────────────────
-    st.markdown("## 💰 Simple Pricing")
-    st.caption("Start free. Upgrade when you need more.")
-    st.caption(
-        "Prefer to run it yourself? IdeaGraph is free to self-host with "
-        "your own AI key or a local model, with no run limits. See "
-        "[SELF_HOSTING.md](https://github.com/shamona2018-lab/IdeaGraph/blob/main/SELF_HOSTING.md)."
-    )
+    st.markdown(_t("l_price", L))
+    st.caption(_t("l_price_sub", L))
+    st.caption(_t("l_selfhost", L))
 
     tiers = format_tier_comparison()
     price_cols = st.columns(4)
 
     for i, (tier_key, tier_data) in enumerate(tiers.items()):
         with price_cols[i]:
+            price, per_month = tier_data["price"], ""
+            if L == "ar" and price.endswith("/mo"):
+                price, per_month = price[:-3], '<span style="font-size: 16px;"> شهريًا</span>'
             popular_class = "popular" if tier_data.get("popular") else ""
             features_html = "".join(
-                f"<li style='color: #7f8c8d; font-size: 13px; line-height: 2;'>✓ {f}</li>"
+                f"<li style='color: #475569; font-size: 13px; line-height: 2;'>✓ {tr(f, L)}</li>"
                 for f in tier_data["features"]
             )
             st.markdown(
                 f"""
                 <div class="pricing-card {popular_class}">
-                    <h3 style="margin: 0;">{tier_data['name']}</h3>
-                    <div class="pricing-price">{tier_data['price']}</div>
+                    <h3 style="margin: 0;">{tr(tier_data['name'], L)}</h3>
+                    <div class="pricing-price"><bdi dir="ltr">{price}</bdi>{per_month}</div>
                     <ul style="list-style: none; padding: 0; margin: 16px 0;">
                         {features_html}
                     </ul>
@@ -367,44 +375,44 @@ def render_landing_page() -> None:
                 """,
                 unsafe_allow_html=True,
             )
-            if st.button(tier_data["cta"], key=f"tier_{tier_key}", use_container_width=True):
+            if st.button(tr(tier_data["cta"], L), key=f"tier_{tier_key}", use_container_width=True):
                 _start_tier_checkout(tier_key)
 
     st.divider()
 
     # ── Email Capture ─────────────────────────────────────────────────────
-    st.markdown("## 📧 Weekly Digest")
-    st.caption("Get the best AI-generated research ideas in your inbox every Monday")
+    st.markdown(_t("l_digest", L))
+    st.caption(_t("l_digest_sub", L))
 
     email_col1, email_col2 = st.columns([3, 1])
     with email_col1:
         email_input = st.text_input(
-            "Your email",
+            _t("l_email", L),
             placeholder="you@university.edu",
             key="landing_email_input",
             label_visibility="collapsed",
             autocomplete="email",
         )
     with email_col2:
-        if st.button("Subscribe", type="primary", use_container_width=True):
+        if st.button(_t("l_subscribe", L), type="primary", use_container_width=True):
             if email_input:
                 success, msg = newsletter.subscribe(email_input)
                 if success:
                     st.success(msg)
                 else:
-                    st.error(msg)
+                    st.error(tr(msg, L))
             else:
-                st.warning("Please enter an email")
+                st.warning(_t("l_email_empty", L))
 
     st.divider()
 
     # ── Footer ────────────────────────────────────────────────────────────
     st.markdown(
-        """
-        <div style="text-align: center; padding: 30px; color: #95a5a6; font-size: 12px;">
-            <p><strong>IdeaGraph</strong> — AI-powered research ideation platform</p>
-            <p>Built with 125+ optimization techniques · Powered by state-of-the-art LLMs</p>
-            <p>© 2026 IdeaGraph · <a href="#" style="color: #95a5a6;">Privacy</a> · <a href="#" style="color: #95a5a6;">Terms</a> · <a href="#" style="color: #95a5a6;">Contact</a></p>
+        f"""
+        <div class="ig-centre" style="text-align: center; padding: 30px; color: #475569; font-size: 12px;">
+            <p><strong>IdeaGraph</strong> — {_t("l_foot1", L)}</p>
+            <p>{_t("l_foot2", L)}</p>
+            <p>© 2026 IdeaGraph · <a href="#" style="color: #475569;">{_t("l_privacy", L)}</a> · <a href="#" style="color: #475569;">{_t("l_terms", L)}</a> · <a href="#" style="color: #475569;">{_t("l_contact", L)}</a></p>
         </div>
         """,
         unsafe_allow_html=True,

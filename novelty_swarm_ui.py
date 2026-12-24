@@ -128,6 +128,11 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "novelty_queries": 3, "sharpen_top_k": 6,
     },
 }
+PRESET_LINE_AR: Dict[str, str] = {
+    "quick": "⚡ سريع: 6 وكلاء، فكرة من كل وكيل، تُفحص أمام أبحاث حقيقية. نحو دقيقة.",
+    "balanced": "⚖️ متوازن: 12 وكيلًا بزوايا مختلفة، ومراجعة لأفضل ثلاث أفكار وتنقيحها.",
+    "deep": "🔬 عميق: جولتان، وناقد، ومنافسة بين أفضل الأفكار. بطيء وشامل.",
+}
 DEFAULT_PRESET = "balanced"
 
 
@@ -220,6 +225,44 @@ def _tl(st: Any, key: str, **fmt: Any) -> str:
     return t(key, lang(st), **fmt)
 
 
+def _is_ar(st: Any) -> bool:
+    from i18n import lang
+    return lang(st) == "ar"
+
+
+def preset_widget_values(p: Any) -> Dict[str, Any]:
+    """A saved or built-in run preset as the sidebar's widget values, each
+    moved to the nearest value its widget accepts (app.py writes them to
+    session state before the widgets are drawn)."""
+    def num(v: Any, lo: float, hi: float, default: float) -> float:
+        try:
+            return min(hi, max(lo, float(v)))
+        except (TypeError, ValueError):
+            return default
+    weeks = num(p.time_weeks, 2, 52, 12)
+    return {
+        "run_budget": round(num(p.budget_usd, 0.1, 10.0, 2.0), 1),
+        "run_iterations": int(num(p.iterations, 3, 50, 20)),
+        "run_debate": bool(p.debate_enabled),
+        "knob_creativity": round(round(num(p.creativity, 0.0, 1.0, 0.7) * 20) / 20, 2),
+        "knob_time": min(PIPE_WEEKS, key=lambda w: abs(w - weeks)),
+        "knob_risk": p.risk if p.risk in PIPE_RISKS else "medium",
+        "knob_domain": p.domain if p.domain in PIPE_DOMAINS else "auto",
+        "knob_repro": bool(p.enable_repro),
+        "knob_fmea": bool(p.enable_fmea),
+        "knob_adv": bool(p.enable_adversarial),
+    }
+
+
+PIPE_WEEKS = (2, 4, 8, 12, 24, 52)
+PIPE_RISKS = ("low", "medium", "high")
+PIPE_DOMAINS = ("auto", "ml", "nlp", "vision", "rl", "bio", "graph", "drug", "robotics")
+PIPE_DEFAULTS: Dict[str, Any] = {
+    "run_budget": 2.0, "run_iterations": 20, "run_debate": False, "knob_creativity": 0.7, "knob_time": 12,
+    "knob_risk": "medium", "knob_domain": "auto", "knob_repro": True, "knob_fmea": True, "knob_adv": False,
+}
+
+
 def _axis_label(st: Any, ax: str) -> str:
     key = "c_" + ax
     s = _tl(st, key)
@@ -302,6 +345,14 @@ def preview_markdown(previews: List[Dict[str, Any]], limit: int = 8) -> str:
     if len(previews) > limit:
         rows.append(f"- … and {len(previews) - limit} more")
     return "\n".join(rows)
+
+
+def _headline(st: Any, text: str) -> str:
+    """The progress headline in the viewer's language; "(3 of 12 replied)" becomes "(3/12)"."""
+    from i18n import lang, tr
+    L = lang(st)
+    m = re.fullmatch(r"(.+) \((\d+) of (\d+) replied\)", text)
+    return f"{tr(m.group(1), L)} ({m.group(2)}/{m.group(3)})" if m and L != "en" else tr(text, L)
 
 
 def progress_view(events: List[Dict[str, Any]], n_agents: int = 12) -> Tuple[float, str]:
@@ -552,7 +603,7 @@ def safe_url(u: Any) -> str:
 
 
 def novelty_badge_html(cand: Dict[str, Any], lang: str = "en") -> str:
-    from i18n import t
+    from i18n import t, tr
     lab = label_of(cand)
     lab["text"] = t(f"label_{lab['key']}", lang)
     nov = cand.get("novelty") or (cand.get("idea") or {}).get("novelty_check") or {}
@@ -560,10 +611,10 @@ def novelty_badge_html(cand: Dict[str, Any], lang: str = "en") -> str:
     srcs = ", ".join(nov.get("sources") or [])
     near = (f'<div style="margin-top:3px">{t("closest", lang)}: {_paper_link(closest[0])}</div>'
             if closest else "")
-    checked = f'<span style="color:#64748b"> · searched {html.escape(srcs)}</span>' if srcs else ""
+    checked = f'<span style="color:#64748b"> · {t("searched", lang)} {html.escape(srcs)}</span>' if srcs else ""
     return (f'<div style="border-left:4px solid {lab["color"]};background:{lab["color"]}10;border-radius:6px;'
             f'padding:6px 10px;margin:4px 0 8px 0;font-size:13px;color:#0f172a">'
-            f'<b style="color:{lab["color"]}">{lab["icon"]} {lab["text"]}</b> · {html.escape(lab["note"])}'
+            f'<b style="color:{lab["color"]}">{lab["icon"]} {lab["text"]}</b> · {html.escape(tr(lab["note"], lang))}'
             f'{checked}{near}</div>')
 
 
@@ -758,8 +809,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         st.session_state["_swarm_topic"] = seed
         st.session_state["_swarm_topic_seed"] = seed
     topic = st.text_input(
-        "Topic", key="_swarm_topic", autocomplete="off",
-        placeholder="e.g. few-shot learning for medical NLP",
+        _tl(st, "topic"), key="_swarm_topic", autocomplete="off",
+        placeholder=_tl(st, "topic_ph"),
     )
     if autorun_demo and not topic.strip():
         topic = EXAMPLE_TOPICS[0][1]
@@ -772,7 +823,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                   else {"index": list(PRESETS.keys()).index(DEFAULT_PRESET)})
     preset = st.radio(
         _tl(st, "effort_label"), options=list(PRESETS.keys()),
-        format_func=lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}",
+        format_func=PRESET_LINE_AR.get if _is_ar(st) else (
+            lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}"),
         key="_swarm_preset", **_preset_kw,
     )
     engine_agents = st.toggle(
@@ -812,7 +864,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
 
     overrides: Dict[str, Any] = {}
     diversity_off = False
-    with st.expander("Advanced settings", expanded=False):
+    with st.expander(_tl(st, "advanced"), expanded=False):
         base = PRESETS[preset]
         chosen = st.multiselect(
             "Creative moves (one agent each)", options=list(SKILLS.keys()),
@@ -923,19 +975,12 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         acfg = agents_config_for(preset)
         st.caption(f"9 named agents · {acfg.rounds} round(s) · ≈ {_na.estimate_calls(acfg)} AI calls")
     else:
-        st.caption(
-            f"{len(cfg.skills)} agents · {cfg.n_per_skill} idea(s) each · {cfg.rounds} round(s) · "
-            f"≈ {estimate_calls(cfg)} AI calls"
-        )
+        st.caption(_tl(st, "swarm_plan", agents=len(cfg.skills), per=cfg.n_per_skill, rounds=cfg.rounds,
+                       calls=estimate_calls(cfg)))
 
     ready = provider_ready()
     if not ready:
-        st.info(
-            "No LLM provider is connected yet, so the swarm will run in **demo mode**: a built-in "
-            "stand-in model answers instantly with placeholder ideas (every line is tagged "
-            "`[stub]`). You see exactly how the swarm works; connect a provider in "
-            "Admin → LLM Provider (or `.env`) for real research ideas."
-        )
+        st.info(_tl(st, "demo_info"))
     demo = st.toggle(
         _tl(st, "demo_toggle"), value=not ready, key="_swarm_demo",
         help="Runs the whole swarm against a local stand-in model. Free and instant, "
@@ -976,8 +1021,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             refund_run("swarm", rg_key)
             run_clicked = False
     if run_clicked:
-        with st.status("Swarm launching…", expanded=True) as status:
-            bar = st.progress(0.0, text="Starting the agents")
+        with st.status(_tl(st, "swarm_start"), expanded=True) as status:
+            bar = st.progress(0.0, text=_headline(st, "Starting the agents"))
             log_box = st.empty()
             preview_box = st.empty()
             previews: List[Dict[str, Any]] = []
@@ -988,7 +1033,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                 seen_events.append(ev)
                 frac, headline = progress_view(seen_events, n_agents=len(cfg.skills))
                 try:
-                    bar.progress(frac, text=headline)
+                    bar.progress(frac, text=_headline(st, headline))
                 except Exception:  # noqa: BLE001 — the log below still updates
                     pass
                 icon = {"skill": "🤖", "judge": "⚖️", "critic": "🎯", "prior_art": "🔎",
@@ -1007,7 +1052,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                         preview_box.markdown(preview_markdown(previews))
                     except Exception:  # noqa: BLE001 — a preview is a bonus
                         pass
-                status.update(label=f"Swarm: {ev.get('msg','')[:70]}")
+                status.update(label=_headline(st, headline) if _is_ar(st) else f"Swarm: {ev.get('msg','')[:70]}")
 
             produced = False
             try:
@@ -1052,7 +1097,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                         refund_run("swarm", rg_key)    # every agent failed; don't count it
                     status.update(label="Swarm finished with no ideas", state="error", expanded=True)
                 else:
-                    status.update(label=f"Swarm finished: {len(result.candidates)} ranked ideas",
+                    status.update(label=_tl(st, "swarm_done", n=len(result.candidates)),
                                   state="complete", expanded=False)
             except SwarmError as e:
                 if not demo:
@@ -1172,17 +1217,18 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
     _render_arena(st, d)
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric(_tl(st, "m_ideas"), s["ideas"])
-    m2.metric(_tl(st, "m_agents"), f"{s['agents_ok']} ok", delta=(f"-{s['agents_failed']} failed" if s["agents_failed"] else None),
+    m2.metric(_tl(st, "m_agents"), str(s["agents_ok"]) if _is_ar(st) else f"{s['agents_ok']} ok", delta=(f"-{s['agents_failed']} failed" if s["agents_failed"] else None),
               delta_color="inverse")
     m3.metric(_tl(st, "m_calls"), s["llm_calls"])
-    m4.metric(_tl(st, "m_time"), f"{s['elapsed_s']:.0f}s")
-    m5.metric(_tl(st, "m_judge"), "AI" if s["judge_mode"] == "llm" else "rules")
+    m4.metric(_tl(st, "m_time"), f"{s['elapsed_s']:.0f}" + (" ث" if _is_ar(st) else "s"))
+    m5.metric(_tl(st, "m_judge"), ("نموذج" if _is_ar(st) else "AI") if s["judge_mode"] == "llm"
+              else ("قواعد" if _is_ar(st) else "rules"))
     if s["failed"]:
         st.warning("Some agents failed and were skipped: "
                    + ", ".join(_skill_display(x) for x in s["failed"])
                    + ". The ranking still covers every agent that answered.")
 
-    with st.expander("Agent scoreboard", expanded=False):
+    with st.expander(_tl(st, "scoreboard"), expanded=False):
         rows = []
         for sid, v in (d.get("skill_stats") or {}).items():
             rows.append({
@@ -1194,7 +1240,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             })
         rows.sort(key=lambda r: r["Best"], reverse=True)
         st.dataframe(rows, use_container_width=True, hide_index=True)
-        with st.expander("Swarm log", expanded=False):
+        with st.expander(_tl(st, "swarm_log"), expanded=False):
             for ev in d.get("events") or []:
                 st.caption(f"{ev.get('t', 0):>6.1f}s · {ev.get('phase','')} · {ev.get('msg','')}")
 
@@ -1475,9 +1521,9 @@ def _render_leaderboard(st: Any, d: Dict[str, Any]) -> None:
     if not rows:
         return
     learned = d.get("learned_allocation") or {}
-    title = "📈 Agent track record across runs"
+    title = _tl(st, "track_record")
     if is_demo_result(d):
-        title += " (demo runs only)"
+        title += _tl(st, "demo_only")
     with st.expander(title, expanded=False):
         if learned:
             st.caption("This run split round 1 by these records: "
@@ -1659,7 +1705,8 @@ def render_provider_banner(st: Any, *, offer_demo: bool, key: str = "_ob_banner_
 def render_view_settings(st: Any) -> Tuple[str, str]:
     """Language and guided/power mode, for the top of the sidebar.
     Returns (lang, mode); Arabic also flips the page right to left."""
-    from i18n import LANGUAGES, LANG_KEY, MODE_KEY, rtl_css, t, lang as _lang
+    from i18n import LANGUAGES, LANG_KEY, MODE_KEY, keep_view, rtl_css, t, lang as _lang
+    keep_view(st)
     st.selectbox(t("language", _lang(st)), options=list(LANGUAGES), format_func=LANGUAGES.get,
                  key=LANG_KEY)
     L = _lang(st)
@@ -1709,7 +1756,7 @@ def render_start_here(st: Any, *, provider_ok: bool) -> Optional[str]:
                               placeholder=_tr("eg", L) + example_topics(L)[0][1],
                               label_visibility="collapsed")
         go = st.button(
-            _tr("generate", L) + ("" if provider_ok else _tr("generate_demo", L)),
+            _tr("find_both", L) + ("" if provider_ok else _tr("generate_demo", L)),
             type="primary", use_container_width=True, key="_ob_go_btn",
             help=_tr("go_help", L) if provider_ok else _tr("go_help_demo", L),
         )
