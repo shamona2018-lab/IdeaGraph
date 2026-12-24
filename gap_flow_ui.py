@@ -159,6 +159,7 @@ TEXT = {
         "bib": "📚 Citations (BibTeX)",
         "ris": "📚 Citations (RIS)",
         "saved_note": "💾 Saved in My results (sidebar).",
+        "kept": " Because you are signed in, this result also stays in My results until you delete it.",
         "loaded": "📂 Opened from My results, searched on {date}. Newer papers may have appeared since.",
         "md_read_first": "Read first (a later paper that may work on it)",
         "md_ai": "AI reader (a model's opinion, not evidence)",
@@ -287,6 +288,7 @@ TEXT = {
         "bib": "📚 المراجع (BibTeX)",
         "ris": "📚 المراجع (RIS)",
         "saved_note": "💾 حُفظت في «My Results» في الشريط الجانبي.",
+        "kept": " ولأنك سجّلت الدخول، تبقى هذه النتيجة أيضاً في «My Results» حتى تحذفها.",
         "loaded": "📂 فُتحت من نتائجك المحفوظة، وتاريخ البحث {date}. ربما ظهرت أبحاث أحدث منذ ذلك الحين.",
         "md_read_first": "اقرأ أولاً (بحث لاحق ربما يعمل عليها)",
         "md_ai": "قارئ الذكاء الاصطناعي (رأي نموذج، لا دليل)",
@@ -670,7 +672,8 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
         _downloads(st, res, lang)
     _papers_expander(st, papers, lang)
     st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_tx(lang, "sent_model") if by_model else "")
-               + (_tx(lang, "sent_judge") + "." if judged else "") + _tx(lang, "stored"))
+               + (" " + _tx(lang, "sent_judge").lstrip(". ") + "." if judged else "") + _tx(lang, "stored")
+               + (_tx(lang, "kept") if st.session_state.get("user_id") else ""))
 
 
 def _built(st: Any, res: Dict[str, Any], kind: str, build: Any) -> Any:
