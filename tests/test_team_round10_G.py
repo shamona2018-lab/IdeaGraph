@@ -118,3 +118,136 @@ def test_closest_papers_bib_has_authors():
     idea = {"title": "x", "novelty_check": {"label": "adjacent", "closest": [idea_cards._cite(p)]}}
     bib = export_ideas_bibtex([idea], "bees")
     assert "author = {" + " and ".join(_names(4)) + "}" in bib and "doi = {10.1/a}" in bib
+
+
+# ── 3. Starting by hand ──────────────────────────────────────────────────────
+
+def test_manual_steps_set_the_one_person_mode_on_this_computer_only():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    for name in ("README.md", "SELF_HOSTING.md"):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "IDEAGRAPH_SINGLE_USER=1 streamlit run app.py --server.address 127.0.0.1" in text
+        assert "means only you use this copy" in text
+
+
+# ── 4. Work started in a tab: Stop stops it, a tab change does not, and two
+#      jobs never run side by side ────────────────────────────────────────────
+
+TAB, GO, TWO, BOX = "$$ID-aa-kk", "$$ID-bb-go", "$$ID-cc-two", "$$ID-dd-box"
+
+
+class _Visit:
+    """One visitor's session: which run is current, and what the browser sent."""
+
+    def __init__(self, monkeypatch):
+        import types
+        import streamlit.runtime as rt
+        import open_tabs as ot
+        self.ot, self.session, self.state = ot, types.SimpleNamespace(_scriptrunner=None), {}
+        info = types.SimpleNamespace(session=self.session)
+        mgr = types.SimpleNamespace(get_session_info=lambda sid: info)
+        monkeypatch.setattr(rt, "get_instance", lambda: types.SimpleNamespace(_session_mgr=mgr))
+        monkeypatch.setattr(ot, "_ctx", lambda: self.ctx)
+        monkeypatch.setattr(ot, "_CAUSE_WAIT_S", 0.1)
+        monkeypatch.setattr(ot.st, "session_state", self.state)
+        ot._TAB_KEYS.add("kk")
+
+    def run(self, **sent):
+        """The browser asks for a run, as AppSession does it: stop the old one, start a new one."""
+        import types
+        from streamlit.proto.WidgetStates_pb2 import WidgetStates
+        from streamlit.runtime.scriptrunner_utils.script_requests import RerunData, ScriptRequests
+        ws = WidgetStates()
+        for wid, v in {TAB: "A", BOX: "x", **{globals()[k]: v for k, v in sent.items()}}.items():
+            w = ws.widgets.add()
+            w.id = wid
+            if v is True:
+                w.trigger_value = True
+            else:
+                w.string_value = v
+        if self.session._scriptrunner:
+            self.session._scriptrunner._requests.request_stop()
+        req = ScriptRequests()
+        req.request_rerun(RerunData(widget_states=ws))
+        req.on_scriptrunner_ready()
+        self.session._scriptrunner = types.SimpleNamespace(_requests=req)
+        self.ctx = types.SimpleNamespace(script_requests=req, session_id="s")
+        return req
+
+
+def _stops(req):
+    r = req.on_scriptrunner_yield()
+    return r is not None and r.type.name == "STOP"
+
+
+def test_stop_button_ends_started_work_at_once(monkeypatch):
+    v = _Visit(monkeypatch)
+    req = v.run(GO=True)
+    with v.ot._finish_started_work({"busy": 0}):
+        assert not _stops(req)
+        req.request_stop()
+        assert _stops(req)
+
+
+@pytest.mark.parametrize("then, ends", [
+    ({"TAB": "B"}, False), ({}, False), ({"GO": True}, False),
+    ({"TWO": True}, True), ({"BOX": "y"}, True), ({"BOX": "y", "GO": True}, True)])
+def test_only_a_tab_change_or_the_same_press_lets_work_go_on(monkeypatch, then, ends):
+    v = _Visit(monkeypatch)
+    req = v.run(GO=True)
+    with v.ot._finish_started_work({"busy": 0}):
+        v.run(**then)
+        assert _stops(req) is ends
+
+
+def test_work_goes_on_after_the_new_run_has_ended_and_a_way_back(monkeypatch):
+    import types
+    v = _Visit(monkeypatch)
+    monkeypatch.setattr(v.ot.st, "tabs", lambda labels, **k: [types.SimpleNamespace() for _ in labels])
+    monkeypatch.setattr(v.ot.threading, "get_ident", lambda: ident[0])
+    ident = [1]
+    req = v.run(GO=True)
+    with v.ot._finish_started_work({"busy": 0}):
+        for tab in ("B", "A"):
+            ident[0] += 1
+            v.run(TAB=tab)
+            v.ot.make_tabs(["A", "B"], key="kk")         # the new run draws the page and ends
+            v.session._scriptrunner = None
+            assert not _stops(req)
+        ident[0] = 1
+
+
+@pytest.mark.parametrize("press", ["GO", "TWO"])
+def test_a_second_click_never_runs_beside_the_first(monkeypatch, press):
+    import threading, time, types
+    v = _Visit(monkeypatch)
+    said, log = [], []
+    monkeypatch.setattr(v.ot.st, "rerun", lambda: log.append("rerun"))
+    first = v.run(GO=True)
+    started, stopped = threading.Event(), []
+
+    def work():
+        with v.ot._finish_started_work({"busy": 0}):
+            started.set()
+            for _ in range(8):
+                time.sleep(0.05)
+                if _stops(first):
+                    stopped.append(1)
+                    break
+            log.append("first ended")
+    t = threading.Thread(target=work)
+    t.start()
+    started.wait(5)
+    v.run(TAB="B")
+    v.run(**{press: True})
+    mem = {"away": False, "keys": set(), "values": {}, "data": None}
+    tab = types.SimpleNamespace(info=said.append, _open_tabs_data=(0, 0))
+    blocked = v.ot._blocked_by_earlier_work(mem, tab)
+    log.append("second goes on")
+    t.join()
+    assert log[0] == "first ended"
+    if press == "GO":                       # the same button: one job, its result is drawn
+        assert blocked and not stopped and said == [v.ot._NOTE] and log[1] == "rerun"
+    else:                                   # another button: the first is stopped, then the second runs
+        assert not blocked and stopped and not said
