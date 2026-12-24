@@ -51,11 +51,14 @@ except ImportError:
 from production_optimization import (
     InputValidationError,
     RateLimiter,
+    address_key,
+    get_bad_token_limiter,
     get_circuit_breaker,
     get_concurrency_guard,
     get_cost_tracker,
     get_rate_limiter,
     health_snapshot,
+    trust_proxy,
     validate_run_input,
 )
 
@@ -169,9 +172,13 @@ if HAS_FASTAPI:
         # says a proxy sets it (API_TRUST_PROXY=1). The last entry is the one
         # that proxy added; earlier ones came with the request.
         fwd = request.headers.get("x-forwarded-for", "")
-        if fwd and os.getenv("API_TRUST_PROXY", "0").strip().lower() in ("1", "true", "yes", "on"):
+        if fwd and trust_proxy():
             return fwd.split(",")[-1].strip()
         return request.client.host if request.client else "unknown"
+
+    # Fingerprints of keys that worked, so that a stranger's wrong tokens from
+    # a shared address do not shut out the people using theirs.
+    _GOOD_TOKENS: Dict[str, bool] = {}
 
     def _require_auth(authorization: Optional[str], request: Request) -> Dict[str, Any]:
         """Identify the caller: {"kind": "operator" | "user" | "anonymous",
@@ -189,13 +196,24 @@ if HAS_FASTAPI:
         import hmac
         if _API_BEARER_TOKEN and hmac.compare_digest(token, _API_BEARER_TOKEN):
             return {"kind": "operator", "user_id": None}
+        import hashlib
+        failed, addr = get_bad_token_limiter(), address_key(_client_ip(request)) or _client_ip(request)
+        mark = hashlib.sha256(token.encode("utf-8", "replace")).hexdigest()
+        wait = failed.retry_after(addr)
+        if wait and mark not in _GOOD_TOKENS:
+            raise HTTPException(429, f"Too many invalid tokens from this address. Retry in {wait}s.")
         try:
             import db
             user_id = db.user_for_api_key(token)
         except Exception:
             user_id = None
         if user_id:
+            if len(_GOOD_TOKENS) >= 10_000:
+                _GOOD_TOKENS.clear()
+            _GOOD_TOKENS[mark] = True
             return {"kind": "user", "user_id": user_id}
+        _GOOD_TOKENS.pop(mark, None)
+        failed.record(addr)
         raise HTTPException(401, "Invalid bearer token")
 
     def _visible(run: Dict[str, Any], caller: Dict[str, Any]) -> bool:
@@ -219,14 +237,19 @@ if HAS_FASTAPI:
         bucket_capacity=max(1, _READ_LIMIT // 2), bucket_refill=_READ_LIMIT / 60.0,
     )
 
-    def _check_read_limit(request: Request, caller: Dict[str, Any]) -> None:
+    def _check_limit(limiter: RateLimiter, request: Request, caller: Dict[str, Any]) -> None:
         """Counted per owner of the API key, or per address without one."""
         if caller["kind"] == "user":
-            ok, reason = _READ_LIMITER.check(user_id=caller["user_id"])
+            ok, reason = limiter.check(user_id=caller["user_id"])
+        elif caller["kind"] == "operator":
+            ok, reason = limiter.check(user_id="operator")
         else:
-            ok, reason = _READ_LIMITER.check(ip=_client_ip(request))
+            ok, reason = limiter.check(ip=address_key(_client_ip(request)) or _client_ip(request))
         if not ok:
             raise HTTPException(429, reason)
+
+    def _check_read_limit(request: Request, caller: Dict[str, Any]) -> None:
+        _check_limit(_READ_LIMITER, request, caller)
 
     def _run_pipeline_bg(run_id: str, params: dict) -> None:
         """Run pipeline in background thread."""
@@ -327,9 +350,7 @@ if HAS_FASTAPI:
 
         # 1. Rate limit.
         ip = _client_ip(request)
-        ok, reason = get_rate_limiter().check(ip=ip)
-        if not ok:
-            raise HTTPException(429, reason)
+        _check_limit(get_rate_limiter(), request, caller)
 
         # 2. Validate & sanitise input (prevents prompt-injection + DoS-by-huge-topic).
         try:
@@ -457,6 +478,7 @@ if HAS_FASTAPI:
     @app.get("/api/runs")
     def list_runs(request: Request, authorization: Optional[str] = Header(None)):
         caller = _require_auth(authorization, request)
+        _check_read_limit(request, caller)
         with _RUNS_LOCK:
             return [
                 {"run_id": rid, "topic": r["topic"], "status": r["status"], "created_at": r.get("created_at", 0)}

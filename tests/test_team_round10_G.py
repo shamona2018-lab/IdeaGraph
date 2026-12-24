@@ -438,3 +438,135 @@ def test_each_run_gets_a_client_for_its_own_provider_and_model(monkeypatch):
     b = cp.get_claude_client()
     assert (b.provider_name, b.model) == ("deepseek", "deepseek-chat")
     assert cp.get_claude_client() is b and cp.get_claude_client(reload=True) is not b
+
+
+# ── 9. API limits ────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def api_client(tmp_db, monkeypatch):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+    import api, production_optimization as po
+    for k in ("API_TRUST_PROXY", "ADMIN_USER_IDS", "IDEAGRAPH_SINGLE_USER"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(api, "get_rate_limiter", lambda lim=po.RateLimiter(): lim)
+    bad = po.EventLimiter(5, 60)
+    g = next(r.endpoint for r in api.app.routes if r.path == "/api/run").__globals__
+    monkeypatch.setitem(g, "get_rate_limiter", api.get_rate_limiter)
+    monkeypatch.setitem(g, "get_bad_token_limiter", lambda: bad)
+
+    def key(name):
+        u = tmp_db.register_user(name, PW)
+        tmp_db.get_user_subscription(u)
+        tmp_db.update_subscription(u, tier="team")
+        return {"Authorization": "Bearer " + tmp_db.create_api_key(u)}
+    return TestClient(api.app), key
+
+
+def _starts(c, h, n):
+    return [c.post("/api/run", json={"topic": ""}, headers=h(i) if callable(h) else h).status_code for i in range(n)]
+
+
+def test_runs_are_limited_per_key_owner_not_per_shared_address(api_client, monkeypatch):
+    c, key = api_client
+    one, two = key("api_one"), key("api_two")
+    assert 429 in _starts(c, one, 14)
+    assert _starts(c, two, 1) == [400]                    # same address, another owner: only the empty topic is refused
+    monkeypatch.setenv("API_TRUST_PROXY", "1")
+    three = key("api_three")
+    codes = _starts(c, lambda i: {**three, "X-Forwarded-For": f"9.9.9.{i}"}, 14)
+    assert 429 in codes                                   # one key from many addresses
+
+
+def test_the_run_list_and_wrong_tokens_are_limited(api_client):
+    c, key = api_client
+    mine, late = key("api_mine"), key("api_late")
+    assert c.get("/api/runs", headers=mine).status_code == 200
+    codes = [c.get("/api/runs", headers={"Authorization": f"Bearer ig_wrong{i}"}).status_code for i in range(8)]
+    assert codes == [401] * 5 + [429] * 3
+    assert c.get("/api/runs", headers=mine).status_code == 200       # a key that worked before still works
+    assert 429 in [c.get("/api/runs", headers=mine).status_code for _ in range(300)]
+
+
+# ── 10. A stranger cannot lock a named user out ──────────────────────────────
+
+def _auth_page():
+    import streamlit as st
+    import auth_ui
+    auth_ui._init_auth_state()
+    if auth_ui.is_logged_in():
+        st.write("IN " + st.session_state.username)
+    else:
+        auth_ui.show_auth_page()
+
+
+@pytest.fixture
+def limits(tmp_db, monkeypatch):
+    import sys
+    monkeypatch.delenv("IDEAGRAPH_SINGLE_USER", raising=False)
+    monkeypatch.delitem(sys.modules, "auth_ui", raising=False)
+    import auth_ui, production_optimization as po
+    lim = {"login": po.EventLimiter(10, 900), "total": po.EventLimiter(100, 900),
+           "sign": po.EventLimiter(1000, 3600), "sign_addr": po.EventLimiter(2, 3600)}
+    monkeypatch.setattr(po, "get_login_limiter", lambda: lim["login"])
+    monkeypatch.setattr(po, "get_login_total_limiter", lambda: lim["total"])
+    monkeypatch.setattr(auth_ui, "get_signup_limiter", lambda: lim["sign"])
+    monkeypatch.setattr(auth_ui, "get_signup_address_limiter", lambda: lim["sign_addr"])
+    monkeypatch.setattr(auth_ui, "_save_session_recovery_token", lambda *a: None)
+    monkeypatch.setattr(auth_ui, "_visitor_address", lambda: auth_ui.st.session_state["addr"])
+    return tmp_db, lim
+
+
+def _page(addr):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_function(_auth_page, default_timeout=60)
+    at.session_state["addr"] = addr
+    return at.run()
+
+
+def _sign_in(addr, pw):
+    at = _page(addr)
+    at.text_input(key="login_username").set_value("Victim")
+    at.text_input(key="login_password").set_value(pw)
+    at.button[0].click().run()
+    return any("IN Victim" in m.value for m in at.markdown), " ".join(e.value for e in at.error)
+
+
+def test_wrong_passwords_from_one_address_do_not_lock_the_user_elsewhere(limits):
+    db, lim = limits
+    db.register_user("Victim", PW)
+    for _ in range(10):
+        _sign_in("6.6.6.6", "wrong")
+    assert "Too many failed sign-ins" in _sign_in("6.6.6.6", PW)[1]
+    assert _sign_in("7.7.7.7", PW)[0]
+    for _ in range(100):
+        lim["total"].record("victim")
+    assert "Too many failed sign-ins" in _sign_in("8.8.8.8", PW)[1]
+
+
+def test_sign_ups_are_capped_per_address(limits):
+    def sign_up(addr, name):
+        at = _page(addr)
+        at.text_input(key="reg_username").set_value(name)
+        at.text_input(key="reg_password").set_value(PW)
+        at.text_input(key="reg_password2").set_value(PW)
+        at.button[1].click().run()
+        return any(f"IN {name}" in m.value for m in at.markdown)
+    assert [sign_up("6.6.6.6", f"spam{i}") for i in range(3)] == [True, True, False]
+    assert sign_up("7.7.7.7", "someone")
+
+
+def test_the_address_is_known_only_where_it_means_one_visitor(monkeypatch):
+    import types
+    import auth_ui, production_optimization as po
+
+    def at(ip, **h):
+        monkeypatch.setattr(auth_ui.st, "context", types.SimpleNamespace(headers=h, ip_address=ip), raising=False)
+        return auth_ui._visitor_address()
+    monkeypatch.delenv("API_TRUST_PROXY", raising=False)
+    fwd = {"X-Forwarded-For": "6.6.6.6, 9.9.9.9"}
+    assert at("5.5.5.5") == "5.5.5.5" and at(None) == "" and at("10.0.0.1", **fwd) == ""
+    monkeypatch.setenv("API_TRUST_PROXY", "1")
+    assert at("10.0.0.1", **fwd) == "9.9.9.9"
+    assert po.address_key("2001:db8:1:2:3::4") == po.address_key("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64"
+    assert po.address_key("5.5.5.5:443") == "5.5.5.5" and po.address_key("[2001:db8::1]:443") == "2001:db8::/64"

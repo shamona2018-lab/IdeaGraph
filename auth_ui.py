@@ -21,6 +21,7 @@ import gap_flow
 from i18n import lang as _lang, language_choice, t as _t, tr
 from production_optimization import (
     generate_session_token,
+    get_signup_address_limiter,
     get_signup_limiter,
     hash_token,
     validate_password,
@@ -258,6 +259,20 @@ def is_logged_in() -> bool:
     return bool(st.session_state.get("logged_in"))
 
 
+def _visitor_address() -> str:
+    """The address to count sign-in attempts by, or "" when it isn't known:
+    on this computer, or behind a proxy the operator has not named trusted
+    (API_TRUST_PROXY=1), whose own address every visitor would share."""
+    from production_optimization import address_key, trust_proxy
+    try:
+        fwd = str(st.context.headers.get("X-Forwarded-For") or "")
+        if fwd:
+            return address_key(fwd.split(",")[-1]) if trust_proxy() else ""
+        return address_key(st.context.ip_address)
+    except Exception:  # noqa: BLE001 - older Streamlit, or no browser
+        return ""
+
+
 def show_auth_page() -> None:
     """Render the login / register page (main area)."""
     L = language_choice(st)
@@ -298,12 +313,14 @@ def show_auth_page() -> None:
             submitted = st.form_submit_button(_t("a_login", L), type="primary", use_container_width=True)
 
         if submitted:
-            # Failed sign-ins are capped per username, so a password can't be
-            # guessed; a correct sign-in never counts.
-            from production_optimization import get_login_limiter
-            limiter = get_login_limiter()
-            rl_key = login_user.strip().lower()
-            wait_s = limiter.retry_after(rl_key)
+            # Failed sign-ins are capped per username and address, so a password
+            # can't be guessed and a stranger can't lock the user out; the cap
+            # per username alone is much higher. A correct sign-in never counts.
+            from production_optimization import get_login_limiter, get_login_total_limiter
+            limiter, total = get_login_limiter(), get_login_total_limiter()
+            name_key, _addr = login_user.strip().lower(), _visitor_address()
+            rl_key = f"{name_key}\n{_addr}" if _addr else name_key
+            wait_s = max(limiter.retry_after(rl_key), total.retry_after(name_key))
             if wait_s:
                 _wait_min = -(-wait_s // 60)
                 st.error(f"محاولات دخول فاشلة كثيرة لهذا الاسم. الانتظار بالدقائق: {_wait_min}." if L == "ar" else
@@ -329,6 +346,7 @@ def show_auth_page() -> None:
                     st.rerun()
                 else:
                     limiter.record(rl_key)
+                    total.record(name_key)
                     st.error(_t("a_wrong", L))
 
     with tab_register:
@@ -362,13 +380,16 @@ def show_auth_page() -> None:
                 st.warning(tr(pass_msg, L))
             elif reg_pass != reg_pass2:
                 st.error(_t("a_mismatch", L))
-            elif get_signup_limiter().retry_after("all"):
+            elif get_signup_limiter().retry_after("all") or (
+                    _visitor_address() and get_signup_address_limiter().retry_after(_visitor_address())):
                 st.error("أُنشئت حسابات كثيرة الآن. حاول لاحقاً من فضلك." if L == "ar" else
                          "Too many new accounts right now. Please try again later.")
             else:
                 user_id = db.register_user(reg_user, reg_pass)
                 if user_id is not None:
                     get_signup_limiter().record("all")
+                    if _visitor_address():
+                        get_signup_address_limiter().record(_visitor_address())
                     st.session_state.logged_in = True
                     st.session_state.user_id = user_id
                     st.session_state.username = reg_user.strip()

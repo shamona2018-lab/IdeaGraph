@@ -193,10 +193,12 @@ also probes arXiv, Semantic Scholar and OpenAlex. CI runs preflight and the test
 **Rate limits.** `run_guard.check_run_allowed` gives each signed-in user (or session) `IDEAGRAPH_RUNS_PER_HOUR` expensive runs
 per sliding hour (default 30). `IDEAGRAPH_SWARM_RUNS_PER_HOUR` and
 `IDEAGRAPH_PIPELINE_RUNS_PER_HOUR` override it per kind; `0` disables the limit. The REST API
-has its own per-IP limit (`RL_IP_LIMIT` / `RL_IP_WINDOW`), and a separate one for status and result
+has its own limit on starting runs, per key owner (`RL_USER_LIMIT` / `RL_USER_WINDOW`) or per address without a key
+(`RL_IP_LIMIT` / `RL_IP_WINDOW`), and a separate one for status and result
 reads (`API_READ_LIMIT`, default 240 a minute). Behind a reverse proxy, set `API_TRUST_PROXY=1` so
-the API uses the address in `X-Forwarded-For`. New accounts are capped at
-`IDEAGRAPH_SIGNUPS_PER_HOUR` (default 200) for the whole server. Counts live in memory, per process.
+the app and the API use the address in `X-Forwarded-For`; without it all visitors behind the proxy share
+one address. New accounts are capped at `IDEAGRAPH_SIGNUPS_PER_ADDRESS` an hour (default 50) per address and
+`IDEAGRAPH_SIGNUPS_PER_HOUR` (default 1000) for the whole server. Counts live in memory, per process.
 
 **Shared servers.** Only admins (`ADMIN_USER_IDS`) choose the AI provider and model. Experiment code
 that the AI writes is not run unless you set `IDEAGRAPH_RUN_CODE=1`; it would run as the server's own
