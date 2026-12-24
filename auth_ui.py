@@ -18,6 +18,7 @@ import streamlit as st
 import db
 from production_optimization import (
     generate_session_token,
+    get_signup_limiter,
     hash_token,
     validate_password,
     validate_username,
@@ -291,17 +292,21 @@ def show_auth_page() -> None:
             submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
 
         if submitted:
-            # Rate-limit login attempts per-username to block credential stuffing.
-            from production_optimization import get_rate_limiter
-            rl_key = f"login:{login_user.strip().lower()}"
-            ok_rl, rl_msg = get_rate_limiter().check(user_id=rl_key)
-            if not ok_rl:
-                st.error(rl_msg)
+            # Failed sign-ins are capped per username, so a password can't be
+            # guessed; a correct sign-in never counts.
+            from production_optimization import get_login_limiter
+            limiter = get_login_limiter()
+            rl_key = login_user.strip().lower()
+            wait_s = limiter.retry_after(rl_key)
+            if wait_s:
+                st.error("Too many failed sign-ins for this username. "
+                         f"Try again in {-(-wait_s // 60)} minutes.")
             elif not login_user.strip() or not login_pass:
                 st.warning("Please enter both username and password.")
             else:
                 user_id = db.login_user(login_user, login_pass)
                 if user_id is not None:
+                    limiter.clear(rl_key)
                     st.session_state.logged_in = True
                     st.session_state.user_id = user_id
                     st.session_state.username = login_user.strip()
@@ -316,6 +321,7 @@ def show_auth_page() -> None:
                     )
                     st.rerun()
                 else:
+                    limiter.record(rl_key)
                     st.error("Invalid username or password.")
 
     with tab_register:
@@ -347,9 +353,12 @@ def show_auth_page() -> None:
                 st.warning(pass_msg)
             elif reg_pass != reg_pass2:
                 st.error("Passwords do not match.")
+            elif get_signup_limiter().retry_after("all"):
+                st.error("Too many new accounts right now. Please try again later.")
             else:
                 user_id = db.register_user(reg_user, reg_pass)
                 if user_id is not None:
+                    get_signup_limiter().record("all")
                     st.session_state.logged_in = True
                     st.session_state.user_id = user_id
                     st.session_state.username = reg_user.strip()

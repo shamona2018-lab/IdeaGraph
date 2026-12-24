@@ -799,11 +799,13 @@ def change_password(
     """Change a user's password after verifying the old one.
 
     Returns {"ok": True} on success or {"ok": False, "error": "..."} with
-    a human-readable reason on failure (wrong old password, too short,
+    a human-readable reason on failure (wrong old password, too weak,
     user not found).
     """
-    if not new_password or len(new_password) < 6:
-        return {"ok": False, "error": "New password must be at least 6 characters."}
+    from production_optimization import validate_password   # same rule as sign-up
+    ok, why = validate_password(new_password)
+    if not ok:
+        return {"ok": False, "error": why}
     with _lock:
         conn = _get_conn()
         try:
@@ -853,7 +855,7 @@ def delete_user(user_id: int, password_confirm: str) -> Dict[str, Any]:
             # table doesn't abort the whole deletion.
             for tbl in (
                 "results", "subscriptions", "user_stats",
-                "achievements", "saved_presets", "referrals",
+                "achievements", "saved_presets",
                 "remember_tokens", "session_recovery_tokens",
                 "idea_lineage", "idea_lineage_events",
             ):
@@ -862,6 +864,15 @@ def delete_user(user_id: int, password_confirm: str) -> Dict[str, Any]:
                 except Exception:
                     pass
 
+            # referrals links two users and has no cascade, so its rows would
+            # block the delete below.
+            try:
+                conn.execute(
+                    "DELETE FROM referrals WHERE referrer_id = ? OR referred_id = ?",
+                    (user_id, user_id),
+                )
+            except sqlite3.OperationalError:
+                pass   # an old database without the table
             conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
             conn.commit()
             return {"ok": True, "deleted": user_id}
@@ -935,7 +946,7 @@ def save_result(
     results_dict: Dict[str, Any],
 ) -> int:
     """Save a pipeline result for a user. Returns the result row id."""
-    results_json = json.dumps(results_dict, ensure_ascii=False)
+    results_json = json.dumps(results_dict, ensure_ascii=False, default=str)
     # Extract timing + cost from results if available (set by pipeline).
     stats = results_dict.get("stats", {})
     elapsed = stats.get("elapsed_seconds", 0)
@@ -1019,7 +1030,8 @@ def search_user_results(
 
 
 def load_result(result_id: int, user_id: int) -> Optional[Dict[str, Any]]:
-    """Load the full results JSON for a specific result owned by user."""
+    """Load the full results JSON for a specific result owned by user.
+    None when there is no such row or its content is damaged."""
     with _lock:
         conn = _get_conn()
         try:
@@ -1029,7 +1041,11 @@ def load_result(result_id: int, user_id: int) -> Optional[Dict[str, Any]]:
             ).fetchone()
             if row is None:
                 return None
-            return json.loads(row["results_json"])
+            try:
+                data = json.loads(row["results_json"])
+            except (TypeError, ValueError):
+                return None
+            return data if isinstance(data, dict) else None
         finally:
             conn.close()
 
@@ -1066,6 +1082,8 @@ def get_user_results_full(user_id: int) -> List[Dict[str, Any]]:
         try:
             payload = json.loads(raw)
         except (ValueError, TypeError):
+            continue
+        if not isinstance(payload, dict):
             continue
         # Merge: summary fields take precedence over duplicates in JSON
         for k, v in payload.items():
@@ -1381,7 +1399,10 @@ def load_debate(debate_id: int, user_id: int) -> Optional[Dict[str, Any]]:
             ).fetchone()
             if row is None:
                 return None
-            return json.loads(row["tournament_json"])
+            try:
+                return json.loads(row["tournament_json"])
+            except (TypeError, ValueError):
+                return None   # damaged row
         finally:
             conn.close()
 
@@ -1500,7 +1521,7 @@ def get_all_user_ideas(user_id: int) -> List[Dict[str, Any]]:
                         idea["_topic"] = r["topic"]
                         idea["_run_date"] = r["created_at"]
                         all_ideas.append(idea)
-                except (json.JSONDecodeError, KeyError):
+                except (ValueError, KeyError, TypeError, AttributeError):
                     pass
             return all_ideas
         finally:
@@ -1579,10 +1600,12 @@ def load_scientist_run(
             if row is None:
                 return None
             d = dict(row)
-            if d.get("iterations_json"):
-                d["iterations"] = json.loads(d["iterations_json"])
-            if d.get("review_json"):
-                d["review"] = json.loads(d["review_json"])
+            for src, dst in (("iterations_json", "iterations"), ("review_json", "review")):
+                try:
+                    if d.get(src):
+                        d[dst] = json.loads(d[src])
+                except ValueError:
+                    pass   # damaged column: the rest of the run still loads
             return d
         finally:
             conn.close()
@@ -1762,8 +1785,25 @@ def get_shared_idea(token: str) -> Optional[Dict[str, Any]]:
             )
             conn.commit()
             d = dict(row)
-            d["idea"] = json.loads(d.get("idea_json", "{}"))
+            try:
+                d["idea"] = json.loads(d.get("idea_json", "{}"))
+            except (TypeError, ValueError):
+                return None   # damaged row: same as a removed link
             return d
+        finally:
+            conn.close()
+
+
+def delete_share_token(token: str, user_id: int) -> bool:
+    """Remove one share link. Only its owner can; True when it was removed."""
+    with _lock:
+        conn = _get_conn()
+        try:
+            cur = conn.execute(
+                "DELETE FROM share_tokens WHERE token = ? AND user_id = ?", (token, user_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
         finally:
             conn.close()
 
@@ -1883,8 +1923,15 @@ def _current_period() -> str:
 
 
 def _roll_run_period(conn, user_id: int) -> None:
-    """Zero runs_this_month when the stored month isn't the current one."""
+    """Zero runs_this_month when the stored month isn't the current one.
+    Reads first: plans are read on every page load, and an UPDATE takes the
+    write lock even when it changes nothing."""
     period = _current_period()
+    row = conn.execute(
+        "SELECT runs_period FROM subscriptions WHERE user_id = ?", (user_id,),
+    ).fetchone()
+    if row is None or row["runs_period"] == period:
+        return
     conn.execute(
         "UPDATE subscriptions SET runs_this_month = 0, runs_period = ? "
         "WHERE user_id = ? AND (runs_period IS NULL OR runs_period != ?)",
@@ -1898,7 +1945,7 @@ def get_user_subscription(user_id: int) -> Dict[str, Any]:
         conn = _get_conn()
         try:
             _roll_run_period(conn, user_id)
-            conn.commit()
+            conn.commit()   # no-op unless the month changed
             row = conn.execute(
                 """SELECT id, user_id, tier, stripe_customer_id, stripe_subscription_id,
                           status, current_period_end, runs_this_month, created_at, updated_at
