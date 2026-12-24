@@ -6,8 +6,9 @@ left are questions of meaning: a broad sentence that sounds specific, a side
 issue in the right vocabulary (Round 8: the first card was useful on 16 of 36
 topics). A language model can read for that.
 
-Costs money, so it is OFF unless IDEAGRAPH_GAP_JUDGE=on and the app has a
-configured model. One call per new topic, on the app's own model or on
+Costs money on a hosted model, so there it is OFF unless IDEAGRAPH_GAP_JUDGE=on.
+On a local model (provider `local`) it costs nothing and is on unless
+IDEAGRAPH_GAP_JUDGE=off. One call per new topic, on the app's own model or on
 IDEAGRAPH_GAP_JUDGE_MODEL. Any failure (no answer, slow, unreadable, too few
 candidates graded) leaves the free order as it was.
 
@@ -26,7 +27,8 @@ from typing import Any, Dict, List, Optional
 CANDIDATES = 12          # sentences the model reads per topic
 MIN_GRADED = 0.6         # share of them it must grade for its answer to count
 SHOW_FROM = 2            # grades 2 and 3 are shown; 1 and 0 go behind the fold
-TIMEOUT_S = 15.0
+TIMEOUT_S = 15.0         # hosted models
+LOCAL_TIMEOUT_S = 120.0  # a model on the user's own computer; the free order is on screen meanwhile
 MAX_TOKENS = 1100
 WHY_WORDS = 30
 
@@ -48,8 +50,13 @@ SYSTEM = (
 )
 
 
+def _is_local(client: Any) -> bool:
+    return getattr(client, "provider_name", None) == "local"
+
+
 def enabled(client: Any) -> bool:
-    if str(os.getenv("IDEAGRAPH_GAP_JUDGE", "off")).strip().lower() not in ("on", "1", "true", "yes"):
+    setting = str(os.getenv("IDEAGRAPH_GAP_JUDGE") or "").strip().lower() or ("on" if _is_local(client) else "off")
+    if setting not in ("on", "1", "true", "yes"):
         return False
     return client is not None and bool(getattr(client, "is_configured", True))
 
@@ -127,10 +134,11 @@ def ask(client: Any, gaps: List[Dict[str, Any]], topic: str) -> Optional[Dict[in
     model = os.getenv("IDEAGRAPH_GAP_JUDGE_MODEL", "").strip()
     if model:
         kw["model_override"] = model
-    # No `with`: a call that hangs must not hold the result past TIMEOUT_S.
+    # No `with`: a call that hangs must not hold the result past the limit.
+    limit = LOCAL_TIMEOUT_S if _is_local(client) else TIMEOUT_S
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gapjudge")
     try:
-        resp = pool.submit(client.call, system=SYSTEM, user=prompt(gaps, topic), **kw).result(timeout=TIMEOUT_S)
+        resp = pool.submit(client.call, system=SYSTEM, user=prompt(gaps, topic), **kw).result(timeout=limit)
     except Exception:  # noqa: BLE001
         return None
     finally:
