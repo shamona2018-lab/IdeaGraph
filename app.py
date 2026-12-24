@@ -1183,6 +1183,7 @@ def _run_pipeline_thread(
     user_id: Optional[int] = None,
     runtime_controller: Optional[Any] = None,
     release_once: Optional[Any] = None,
+    knobs: Optional[Any] = None,
 ) -> None:
     """Runs in a daemon thread. Auto-saves results on completion.
 
@@ -1204,27 +1205,23 @@ def _run_pipeline_thread(
             pass
 
     try:
-        import config as _cfg
-        if provider:
-            _cfg.PROVIDER = provider
-        if model:
-            _cfg.MODEL = model
-
+        from run_context import run_settings
         from pipeline import IdeaGraphPipeline
 
         def on_progress(msg: str) -> None:
             _safe_queue_put(("progress", msg))
 
         pipeline = IdeaGraphPipeline()
-        results = pipeline.run(
-            topic=topic,
-            budget_usd=budget,
-            max_iterations=iterations,
-            on_progress=on_progress,
-            debate_enabled=debate_enabled,
-            user_id=user_id,
-            runtime_controller=runtime_controller,
-        )
+        with run_settings(provider, model, knobs):   # this run's own, not the server's
+            results = pipeline.run(
+                topic=topic,
+                budget_usd=budget,
+                max_iterations=iterations,
+                on_progress=on_progress,
+                debate_enabled=debate_enabled,
+                user_id=user_id,
+                runtime_controller=runtime_controller,
+            )
 
         # Auto-save to DB (survives session expiry)
         if _uid and results and results.get("ideas"):
@@ -1241,7 +1238,7 @@ def _run_pipeline_thread(
                 except Exception:
                     pass
             except Exception:
-                pass
+                results["_save_failed"] = True   # the results page says so
 
         # Match legacy main-thread drain billing semantic — see
         # _run_produced_ideas. Single source of truth keeps worker,
@@ -1428,6 +1425,28 @@ def _make_release_once(user_id: Optional[int]):
     return _release_once
 
 
+def _may_choose_ai() -> bool:
+    """On a shared server the AI bill is the owner's, so only admins pick the
+    provider and model of a run. In single-user mode the user is the owner."""
+    try:
+        from admin_dashboard import is_admin
+        return auth_ui._single_user_mode() or is_admin(st.session_state.get("user_id"))
+    except Exception:
+        return False
+
+
+def _run_ai_choice(provider: str, model: str) -> tuple:
+    """(provider, model) for a new run; empty values mean the server's own."""
+    if not _may_choose_ai():
+        return "", ""
+    if auth_ui._single_user_mode():
+        # One person's machine: the pick also applies to the other tools.
+        import config as _cfg
+        _cfg.PROVIDER = provider or _cfg.PROVIDER
+        _cfg.MODEL = model or _cfg.MODEL
+    return provider, model
+
+
 def _start_pipeline(
     topic: str, budget: float, iterations: int,
     provider: str = "", model: str = "",
@@ -1437,6 +1456,7 @@ def _start_pipeline(
     if preflight is None:
         return
     topic, budget, iterations = preflight
+    provider, model = _run_ai_choice(provider, model)
 
     st.session_state.running = True
     st.session_state.done = False
@@ -1482,7 +1502,7 @@ def _start_pipeline(
         args=(topic, budget, iterations, provider, model,
               st.session_state.progress_queue,
               debate_enabled, st.session_state.get("user_id"),
-              _ctrl, _release_once),
+              _ctrl, _release_once, st.session_state.get("_ideation_knobs")),
         daemon=True,
     )
     thread.start()
@@ -1495,6 +1515,7 @@ def _run_scientist_thread(
     debate_enabled: bool, exec_timeout: int, max_sci_iters: int,
     user_id: Optional[int] = None,
     release_once: Optional[Any] = None,
+    knobs: Optional[Any] = None,
 ) -> None:
     """Runs v2 automated scientist in a daemon thread.
 
@@ -1535,36 +1556,29 @@ def _run_scientist_thread(
                 pass
             return True
         except Exception:
+            results_dict["_save_failed"] = True   # the results page says so
             return False
 
     try:
-        import config as _cfg
-        if provider:
-            _cfg.PROVIDER = provider
-        if model:
-            _cfg.MODEL = model
-
-        # Pass ideation knobs to config so the pipeline can read them
-        _knobs = st.session_state.get("_ideation_knobs")
-        if _knobs is not None:
-            _cfg._ideation_knobs = _knobs
-
+        from run_context import run_settings
         from pipeline_v2 import AutomatedScientist
 
         def on_progress(msg: str) -> None:
             _safe_queue_put(("progress", msg))
 
         scientist = AutomatedScientist()
-        results = scientist.run(
-            topic=topic,
-            budget_usd=budget,
-            max_ideation_iterations=iterations,
-            max_scientist_iterations=max_sci_iters,
-            execution_timeout=exec_timeout,
-            on_progress=on_progress,
-            debate_enabled=debate_enabled,
-            user_id=user_id,
-        )
+        # st.session_state can't be read here, so the knobs come as an argument.
+        with run_settings(provider, model, knobs):   # this run's own, not the server's
+            results = scientist.run(
+                topic=topic,
+                budget_usd=budget,
+                max_ideation_iterations=iterations,
+                max_scientist_iterations=max_sci_iters,
+                execution_timeout=exec_timeout,
+                on_progress=on_progress,
+                debate_enabled=debate_enabled,
+                user_id=user_id,
+            )
 
         # ── Auto-save to DB (session-independent) ─────────────────────────
         if _safe_save(results):
@@ -1612,6 +1626,7 @@ def _start_scientist(
         refund_run("pipeline", _rg_key)
         return
     topic, budget, iterations = preflight
+    provider, model = _run_ai_choice(provider, model)
 
     # Debate is a premium feature — strip it for free tier.
     if debate_enabled:
@@ -1645,7 +1660,7 @@ def _start_scientist(
               st.session_state.progress_queue,
               debate_enabled, exec_timeout, max_sci_iters,
               st.session_state.get("user_id"),
-              _release_once_sci),
+              _release_once_sci, st.session_state.get("_ideation_knobs")),
         daemon=True,
     )
     thread.start()
@@ -1982,6 +1997,7 @@ with st.sidebar:
         # Put the name FIRST so unrenderable emojis can't hide the entry.
         return f"{name} {emoji} {status}"
 
+    _ai_locked = not _may_choose_ai()
     provider_select = st.selectbox(
         "LLM Provider",
         options=_cfg.SUPPORTED_PROVIDERS,
@@ -1989,10 +2005,14 @@ with st.sidebar:
         if _cfg.PROVIDER in _cfg.SUPPORTED_PROVIDERS else 0,
         format_func=_provider_label,
         help="Select the LLM provider. Set API keys in .env file.",
-        disabled=st.session_state.running,
+        disabled=st.session_state.running or _ai_locked,
     )
 
     default_model = _cfg._DEFAULT_MODELS.get(provider_select, "")
+    if _ai_locked:
+        default_model = _cfg.MODEL
+        st.caption("مشرف هذا الخادم هو من يختار الذكاء الاصطناعي المستخدم." if _ui_lang == "ar"
+                   else "The admin of this server chooses which AI it uses.")
 
     # For Anthropic: show curated Claude model dropdown instead of free-text
     if provider_select == "anthropic":
@@ -2008,14 +2028,14 @@ with st.sidebar:
                 format_func=lambda m: _model_labels.get(m, m),
                 help="Pick the Claude model. Fable 5.1 is the most capable and gives the "
                      "strongest ideas; Sonnet 4.6 costs about a third as much.",
-                disabled=st.session_state.running,
+                disabled=st.session_state.running or _ai_locked,
                 key=f"claude_model_{provider_select}",
             )
         except ImportError:
             model_input = st.text_input(
                 "Model", value=default_model,
                 key=f"model_input_{provider_select}",
-                disabled=st.session_state.running, autocomplete="off",
+                disabled=st.session_state.running or _ai_locked, autocomplete="off",
             )
     else:
         model_input = st.text_input(
@@ -2023,7 +2043,7 @@ with st.sidebar:
             value=default_model,
             key=f"model_input_{provider_select}",
             help="Model name (auto-filled from provider default, editable).",
-            disabled=st.session_state.running,
+            disabled=st.session_state.running or _ai_locked,
             autocomplete="off",
         )
 
@@ -2863,6 +2883,15 @@ if results_ready:
 
     # Determine if v2 results are available (needed early for banner)
     is_v2 = results.get("mode") == "v2_scientist"
+    if results.get("_save_failed"):
+        st.error("لم تُحفظ النتيجة: نزّلها الآن." if _ui_lang == "ar"
+                 else "Not saved: download it now.")
+        st.download_button(
+            "تنزيل النتيجة (JSON)" if _ui_lang == "ar" else "Download the result (JSON)",
+            data=json.dumps(results, indent=2, ensure_ascii=False, default=str),
+            file_name="ideagraph_result.json", mime="application/json",
+            type="primary", key="dl_unsaved",
+        )
 
     # ── Hero Summary Banner ─────────────────────────────────────────────────
     topic = results.get("topic", "Research")
@@ -3076,6 +3105,8 @@ if results_ready:
                             if isinstance(sq, (int, float)) and sq > 0:
                                 color = "🟢" if sq >= 0.6 else "🟡" if sq >= 0.3 else "🔴"
                                 st.markdown(f"{icon} **{display_name}**\n\n{color} {sq:.2f}")
+                            elif stage_data.get("not_run"):
+                                st.markdown(f"{icon} **{display_name}**\n\n➖ not run")
                             else:
                                 st.markdown(f"{icon} **{display_name}**\n\n✅")
 
@@ -4252,7 +4283,9 @@ if results_ready:
                                     st.caption("Noted")
                         with bk_col3:
                             if st.session_state.get(f"_share_url_{i}"):
-                                st.code(st.session_state[f"_share_url_{i}"], language=None)
+                                from sharing import render_owner_link
+                                render_owner_link(int(st.session_state.get("user_id") or 0),
+                                                  f"_share_url_{i}", _ui_lang)
                             else:
                                 bk_note = st.text_input("Note", key=f"bk_note_{i}", placeholder="Add a note...", label_visibility="collapsed", autocomplete="off")
                                 if bk_note and st.button("Save note", key=f"bk_save_{i}"):
@@ -5016,7 +5049,8 @@ if results_ready:
                                             except Exception as _ns_e:
                                                 _show_error(st, "Couldn't create the link", _ns_e)
                                         if st.session_state.get(f"{_pa_key}_share_url"):
-                                            st.code(st.session_state[f"{_pa_key}_share_url"], language=None)
+                                            from sharing import render_owner_link
+                                            render_owner_link(int(_ns_uid), f"{_pa_key}_share_url", _ui_lang)
                                     # ── 🔔 Scoop watch: re-search daily, alert on new close papers ──
                                     _sw_uid = st.session_state.get("user_id")
                                     if _sw_uid and _plan_allows("scoop_watch"):
@@ -11744,6 +11778,7 @@ if results_ready:
             and not auth_ui.is_loaded_result(results)):   # loaded rows are already saved
         uid_autosave = st.session_state.get("user_id")
         if uid_autosave:
+            _retry = bool(results.pop("_save_failed", None))
             try:
                 db.save_result(
                     user_id=uid_autosave,
@@ -11752,10 +11787,13 @@ if results_ready:
                     ideas_count=len(ideas),
                     results_dict=results,
                 )
+                results["_auto_saved"] = True
                 db_cache.invalidate_user_results()
             except Exception:
-                pass
-    st.session_state.result_saved = True
+                results["_save_failed"] = True
+            if _retry != bool(results.get("_save_failed")):
+                st.rerun()   # show or clear the notice at the top of the page
+    st.session_state.result_saved = not results.get("_save_failed")
 
     # ── Download & Save & Export ─────────────────────────────────────────
     st.divider()
@@ -11786,17 +11824,8 @@ if results_ready:
             st.success("Saved!")
         else:
             if st.button("Save to My Results", type="primary", use_container_width=True):
-                user_id = st.session_state.get("user_id")
-                if user_id:
-                    db.save_result(
-                        user_id=user_id,
-                        topic=results.get("topic", "Untitled"),
-                        coverage=results.get("coverage", 0.0),
-                        ideas_count=len(results.get("ideas", [])),
-                        results_dict=results,
-                    )
-                    db_cache.invalidate_user_results()
-                    st.session_state.result_saved = True
+                # The rerun tries again through the auto-save above.
+                if st.session_state.get("user_id"):
                     st.rerun()
     with row1_c2:
         st.download_button(
