@@ -88,12 +88,21 @@ def prompt(gaps: List[Dict[str, Any]], topic: str, lang: str = "en") -> str:
             'Return JSON: {"cards": [{"id": 4, "grade": 3, "why": "..."}, {"id": 1, "grade": 1}]}')
 
 
+# An address or a bare site name ("evil.example"), also when spelled out. Not
+# "e.g.", "0.05", "Node.js" or a missing space after a sentence ("studied.It").
+_ADDRESS = re.compile(
+    r"@|://|(?i:https?:|www\.)"
+    r"|(?<![\w.])(?:[^\W_]|[\w-]{2,})(?:[.\uff0e\u3002\uff61][\w-]+)*[.\uff0e\u3002\uff61]"
+    r"(?:(?!(?:js|csv|txt|json|al)\b)[a-z]{2,}|(?i:com|org|net|info|io|co|edu|gov|ai|app|dev|xyz|link|site|online|example))(?![\w])"
+    r"|(?i:\bdot\)?\s*(?:com|org|net|io|co|info)\b)")
+
+
 def _safe_why(why: Any, g: Dict[str, Any]) -> str:
     """The reason, or "" when it carries something the candidate does not."""
     if not isinstance(why, str):
         return ""
     text = _one_line(why, 400)
-    if re.search(r"(?i)https?:|www\.|\bdoi\b|\bet al\b|[<>\[\]{}`|]", text) or len(text.split()) > WHY_WORDS:
+    if _ADDRESS.search(text) or re.search(r"(?i)\bdoi\b|\bet al\b|[<>\[\]{}`|]", text) or len(text.split()) > WHY_WORDS:
         return ""
     src = (g.get("sources") or [{}])[0]
     known = " ".join(str(x or "") for x in (g.get("statement"), src.get("title"), src.get("abstract_head"), src.get("year")))

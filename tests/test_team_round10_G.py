@@ -570,3 +570,23 @@ def test_the_address_is_known_only_where_it_means_one_visitor(monkeypatch):
     assert at("10.0.0.1", **fwd) == "9.9.9.9"
     assert po.address_key("2001:db8:1:2:3::4") == po.address_key("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64"
     assert po.address_key("5.5.5.5:443") == "5.5.5.5" and po.address_key("[2001:db8::1]:443") == "2001:db8::/64"
+
+
+# ── 11. The AI reader's reason holds no address ──────────────────────────────
+
+@pytest.mark.parametrize("why", [
+    "Log in at evil.example now", "Write to a@evil.example", "Open ftp://x now", "visit hxxp://evil.co/x",
+    "Go to Evil.COM today", "see sub.evil-site.co.uk", "Read more on evil.io.", "contact evil dot com", "evil(dot)com has it",
+    "x.com explains it"])
+def test_a_reason_with_an_address_is_dropped(why):
+    import gap_judge
+    assert gap_judge._safe_why(why, {"sources": [{}]}) == ""
+
+
+@pytest.mark.parametrize("why", [
+    "It names a group, e.g. rural nurses, that nobody studied.", "No trial tested it (i.e. it is open).",
+    "The effect was below 0.05 in one trial.", "Nobody studied this.It is open.", "Fish vs. shellfish is open, etc.",
+    "Uses Node.js tools but not on phones.", "The U.S. sample leaves other countries open...", "لم يدرس أحد هذه الفئة."])
+def test_an_ordinary_reason_is_kept(why):
+    import gap_judge
+    assert gap_judge._safe_why(why, {"statement": "below 0.05", "sources": [{}]}) == why
