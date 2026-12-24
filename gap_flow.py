@@ -48,8 +48,13 @@ FULLTEXT_PAPERS = 10
 FULLTEXT_BUDGET_S = 3.5     # the abstract gaps are on screen first; this is how long the answer waits for more
 FULLTEXT_SINCE_YEARS = 10
 READ_REAL = 0.4             # gap_reader: under this chance of being a real gap, a sentence is folded
-READ_VAGUE = 0.45           # gap_reader: under this chance of being specific, and a low word score, it is folded
-READ_FOLD = 20.0            # gap_reader: folded under this rank (0..100)
+READ_VAGUE = 0.6            # gap_reader: under this chance of being specific, and a low word score, it is folded
+READ_FOLD = 15.0            # gap_reader: folded under this rank (0..100)
+READ_FOLD_OPEN = 25.0       # … and under this one before asking whether its own paper answers it
+READ_REL = 0.62             # with the reader, a sentence less close to the topic than this is folded
+NAMED_PAPERS = 50           # abstracts asked for by the phrases authors use to name a gap
+NAMED_SINCE_YEARS = 12
+NAMED_WAIT_S = 1.0          # how long the first list waits for them once the papers are here
 READER_CANDIDATES = 30      # author-stated sentences the reader judges per topic
 READER_CLOSE_LOOK = 24      # … and this many of them also by meaning
 EXTRA_FOLDED = 3            # broader gaps kept behind a fold, beyond max_gaps
@@ -630,17 +635,19 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int) -> List
             # rules keep their veto and still explain the choice.
             said = read[i]
             vague = score < gap_rank.FOLD_BELOW and said["specific"] < READ_VAGUE     # both agree it names nothing
-            score = round(100 * said["value"] * (min(1.0, rel / REL_FULL) if sims is not None else 1.0), 1)
-            fold = bool(not_gap or vague or said["real"] < READ_REAL
-                        or score < READ_FOLD * math.sqrt(said["open"])     # "its paper answers it" orders, it does not fold
-                        or (sims is not None and rel < REL_FOLD))
-            g = dict(g, reader={k: round(v, 3) for k, v in said.items()})
+            near = min(1.0, rel / REL_FULL) if sims is not None else 1.0
+            score = round(100 * said["value"] * near, 1)
+            fold = bool(not_gap or vague or said["real"] < READ_REAL or score < READ_FOLD
+                        # a clear gap its own paper works on ranks low and may still be shown
+                        or 100 * near * said["value"] / max(said["open"], 0.01) < READ_FOLD_OPEN
+                        or (sims is not None and rel < READ_REL))
+            g = dict(g, vague=vague, reader={k: round(v, 3) for k, v in said.items()})
         g = dict(g, rank=score, why_rank=reasons[:-1][:4], flags=flags, fold=fold)
         stated.append(g)
     # A sentence that is on the topic only through its paper (it names no
     # topic word) fills room that is left; it never displaces one that does
     # (Round 6 critic: such sentences doubled the noise on the fixed topics).
-    stated.sort(key=lambda g: (g["fold"], bool(((g.get("sources") or [{}])[0]).get("inherited")), -g["rank"]))
+    stated.sort(key=lambda g: (g["fold"], bool(g.pop("vague", False)), bool(((g.get("sources") or [{}])[0]).get("inherited")), -g["rank"]))
     kept: List[Dict[str, Any]] = []
     per_paper: Dict[str, int] = {}
     for g in stated:
@@ -695,6 +702,42 @@ def _fulltext_candidates(tool: Any, topic: str) -> List[Dict[str, Any]]:
     words = " ".join(w for w in re.findall(r"[^\W_][\w-]*", topic) if w.lower() not in gap_mining._STOP)
     return tool.fulltext_candidates(words or topic, limit=8,
                                     since_year=time.gmtime().tm_year - FULLTEXT_SINCE_YEARS) or []
+
+
+def _gap_abstracts(tool: Any, topic: str) -> List[Dict[str, Any]]:
+    import gap_mining
+    words = " ".join(w for w in re.findall(r"[^\W_][\w-]*", topic) if w.lower() not in gap_mining._STOP)
+    return tool.gap_abstracts(words or topic, limit=NAMED_PAPERS,
+                              since_year=time.gmtime().tm_year - NAMED_SINCE_YEARS) or []
+
+
+def _named_gaps(job: Any, wait_s: float, topic: str, papers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Gaps from the abstracts _gap_abstracts found, without the papers
+    already read. [] when they have not arrived within `wait_s`."""
+    import gap_mining
+    try:
+        have = {str(p.get("title") or "").lower() for p in papers}
+        extra = [p for p in job.result(timeout=wait_s) if str(p.get("title") or "").lower() not in have]
+        return [g.to_dict() for g in gap_mining.stated_gaps(extra, topic, max_gaps=READER_CANDIDATES)]
+    except Exception:  # noqa: BLE001 - late or failed: the other searches still answer
+        return []
+
+
+def _join_papers(gaps: List[Dict[str, Any]], papers: List[Dict[str, Any]]) -> int:
+    """A gap's paper that was not among the abstracts read (a full text, or
+    an abstract found by its gap phrase) joins the papers list. Returns how
+    many joined."""
+    have = {str(p.get("title") or "").lower() for p in papers}
+    n = 0
+    for g in gaps:
+        for sx in g.get("sources") or []:
+            title = str(sx.get("title") or "").lower()
+            if title and title not in have:
+                have.add(title)
+                n += 1
+                papers.append({k: v for k, v in sx.items() if k in (
+                    "title", "year", "venue", "url", "doi", "source", "via", "citations", "pmcid")})
+    return n
 
 
 def _fulltext_docs(tool: Any, topic: str, papers: List[Dict[str, Any]], ids: Dict[str, Dict[str, Any]],
@@ -942,7 +985,7 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     asked = topic
     topic = clean_topic(topic)        # a question or a casual sentence is searched by its key words
     papers: List[Dict[str, Any]] = []
-    ft_pool = ft_job = cand_job = None
+    ft_pool = ft_job = cand_job = named_job = None
     if tool is not None and topic and fulltext_on() and hasattr(tool, "fulltext_candidates") \
             and gap_mining._topic_words(topic):
         # The search for open-access full texts needs only the topic: it
@@ -950,6 +993,13 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
         # the papers, about half a second of the full result).
         ft_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="gapflow-fulltext")
         cand_job = ft_pool.submit(_fulltext_candidates, tool, topic)
+    if tool is not None and topic and gap_mining._topic_words(topic) and hasattr(tool, "gap_abstracts"):
+        # Beside them, the abstracts on the topic that name a gap in so many
+        # words (Round 8: on 24 of 49 topics the first two searches had
+        # brought no sentence worth showing first).
+        named_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gapflow-named")
+        named_job = named_pool.submit(_gap_abstracts, tool, topic)
+        named_pool.shutdown(wait=False)
     if tool is not None and topic:
         # Two searches side by side: the topic itself, and the topic with
         # "research gaps", which surfaces the reviews and discussion
@@ -1014,7 +1064,12 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     rep = gap_mining.mine_gaps(topic, papers=papers, client=client, max_gaps=want,
                                limit=max(10, len(papers)))
     notes.extend(rep.notes)
-    if papers and not reason and tool is not None and not any(g.kind == "stated" for g in rep.gaps) \
+    named: List[Dict[str, Any]] = []
+    if papers and not reason and named_job is not None:
+        named = _named_gaps(named_job, NAMED_WAIT_S, topic, papers)
+        if named:
+            named_job = None
+    if papers and not reason and tool is not None and not named and not any(g.kind == "stated" for g in rep.gaps) \
             and (client is None or not getattr(client, "is_configured", True)):
         # Nothing named in the first 24 abstracts: reviews are where authors
         # list what is missing, so read the topic's reviews once more
@@ -1044,8 +1099,10 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     # ML-only vocabulary and read as made-up ("X is reported for medicine but
     # not for scientific literature"): only author-stated gaps are shown.
     kept = [g for g in rep.gaps if g.kind == "stated" or rep.extractor != "heuristic"]
-    abstract_gaps = [g.to_dict() for g in kept]
+    abstract_gaps = [g.to_dict() for g in kept] + named
     gaps = rank_and_fold(abstract_gaps, topic, max_gaps)
+    if _join_papers(gaps, papers):
+        _emit(on_event, "papers", papers)
     timings["gaps"] = round(time.time() - t0, 2)
     _emit(on_event, "gaps", gaps)
 
@@ -1082,18 +1139,13 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
             more_gaps = []
             notes.append(f"full-text mining failed: {type(e).__name__}")
         ft_stats["gaps"] = len(more_gaps)
+        if named_job is not None:                 # they came after the first list was shown
+            more_gaps += _named_gaps(named_job, 0.0, topic, papers)
         _apply_ids(abstract_gaps, ids)
         if more_gaps:
             gaps = rank_and_fold(abstract_gaps + more_gaps, topic, max_gaps)
             ft_stats["shown"] = sum(1 for g in gaps if any(sx.get("fulltext") for sx in g.get("sources") or []))
-            # a full-text paper that was not among the abstracts read joins the papers list
-            have = {str(p.get("title") or "").lower() for p in papers}
-            for g in gaps:
-                for sx in g.get("sources") or []:
-                    if sx.get("fulltext") and str(sx.get("title") or "").lower() not in have:
-                        have.add(str(sx.get("title") or "").lower())
-                        papers.append({k: v for k, v in sx.items() if k in (
-                            "title", "year", "venue", "url", "doi", "source", "via", "citations", "pmcid")})
+            _join_papers(gaps, papers)
             _emit(on_event, "papers", papers)
         else:
             gaps = rank_and_fold(abstract_gaps, topic, max_gaps)

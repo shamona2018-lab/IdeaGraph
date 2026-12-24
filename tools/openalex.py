@@ -367,6 +367,52 @@ def fulltext_works(topic: str, limit: int = 10, since_year: Optional[int] = None
     return [dict(p) for p in out]
 
 
+# What authors write when they name a gap in an abstract.
+GAP_PHRASES = ("remains unclear", "remain unclear", "remains unknown", "little is known", "poorly understood",
+               "future research", "future studies", "further research", "further studies", "research gaps",
+               "underexplored", "understudied", "limited evidence", "yet to be")
+
+
+def gap_works(topic: str, limit: int = 50, since_year: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Papers on `topic` whose ABSTRACT uses a phrase authors use to name a
+    gap, best match first. An ordinary search returns the topic's best known
+    papers and most of their abstracts name no gap; this one asks for the
+    abstracts that do. [] on failure. One request."""
+    words = re.sub(r"[^\w\s-]", " ", str(topic or ""), flags=re.UNICODE)
+    words = re.sub(r"\s+", " ", words).strip()[:200]
+    if not words:
+        return []
+    flt = ["title_and_abstract.search:" + words,
+           "title_and_abstract.search:" + "|".join('"' + ph + '"' for ph in GAP_PHRASES)]
+    if since_year:
+        flt.append(f"from_publication_date:{int(since_year)}-01-01")
+    limit = max(1, min(100, int(limit)))
+    key = _cache_key("gaps:" + words.lower(), limit=limit, since_year=since_year or 0)
+    with _CACHE_LOCK:
+        if key in _CACHE:
+            _CACHE.move_to_end(key)
+            return [dict(p) for p in _CACHE[key]]
+    params: Dict[str, Any] = {"filter": ",".join(flt), "per-page": limit, "select": _SELECT}
+    if _mailto():
+        params["mailto"] = _mailto()
+    data = _http_get(params)
+    if not data:
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in data.get("results", []) or []:
+        try:
+            w = _normalise(item)
+        except Exception:
+            continue
+        if w["title"] and w.get("abstract"):
+            out.append(w)
+    with _CACHE_LOCK:
+        _CACHE[key] = out
+        while len(_CACHE) > _CACHE_MAX:
+            _CACHE.popitem(last=False)
+    return [dict(p) for p in out]
+
+
 def works_by_doi(dois: List[str]) -> Dict[str, Dict[str, Any]]:
     """{doi (lower case, no prefix): {"id", "type", "year", "cited_by_count"}} for up to 50
     DOIs in one request. {} on any failure."""

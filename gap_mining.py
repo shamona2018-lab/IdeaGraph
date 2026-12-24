@@ -302,7 +302,8 @@ def _sentences(text: str) -> List[str]:
     if not text:
         return []
     # "…in the early 1990s.Our review indicates…": a full stop with no space after it
-    text = re.sub(r"(?<=[a-z0-9]{3}[.!?])(?=[A-Z][a-z]+\s)", " ", text)
+    # and the headings of a structured abstract ("…guidelines.Originality/Value ― Previous…")
+    text = re.sub(r"(?<=[a-z0-9]{3}[.!?])(?=[A-Z][a-z]+(?:\s|/[A-Z]))", " ", text)
     parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text)
     return [s.strip() for s in parts if len(s.split()) >= 5]
 
@@ -979,7 +980,7 @@ _CONTRIBUTION = re.compile(
     r"|\b(?:rare|scarce|few|limited|no)\s+(?:\w+\s+){0,2}(?:reviews?|surveys?)\b"
     r"|\b(?:existing|current|previous|prior|recent|available)\s+(?:reviews?|surveys?|survey\s+studies)\b[^.]{0,80}"
     r"\b(?:limited|lack|overlook|do\s+not|does\s+not|fail|rare|scarce|few)\b")
-_DEMONSTRATIVE = re.compile(r"(?i)\b(?:these|those|this|such)\s+(?!study|studies|paper|review|work|article|research|"
+_DEMONSTRATIVE = re.compile(r"(?i)\b(?:these|those|this|such)\s+(?!as\b|study|studies|paper|review|work|article|research|"
                             r"field|area|context|topic|survey|regard|end|is\b|are\b|was\b|has\b|remains?\b)\w+")
 _GAP_NOUN = re.compile(r"(?i)\bgaps?\b")
 _DANGLING = re.compile(r"(?i)^(?:it|they|this|these|those|that)(?:\s+\w+)?$")

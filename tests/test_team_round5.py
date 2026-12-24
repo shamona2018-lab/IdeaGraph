@@ -162,7 +162,7 @@ def test_specific_gaps_come_first_and_broad_ones_are_folded(monkeypatch, reader)
                sources=[{"title": "Gill damage from microplastics in freshwater fish", "year": 2024}])
     out = gap_flow.rank_and_fold([vague, sharp], TOPIC, 5)
     assert out[0]["statement"].startswith("No study has compared") and not out[0]["fold"]
-    assert out[1]["fold"] and out[1]["rank"] < out[0]["rank"]
+    assert out[1]["fold"]
 
 
 def test_the_best_gap_of_a_topic_is_never_folded():

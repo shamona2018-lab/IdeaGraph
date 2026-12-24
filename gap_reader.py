@@ -153,7 +153,8 @@ def read(recs: Sequence[Dict[str, Any]], topic: str,
             grams = head["grams"]
             z += sum(v / norm * grams.get(g, 0.0) for g, v in tf.items())
             res[h] = _sigmoid(z)
-        # The square root: a gap its own paper works on is worth less, not nothing.
-        res["value"] = res["specific"] * res["alone"] * res["on"] * math.sqrt(res["open"])
+        # The product of all five put the card graders liked first more often
+        # than 11 learned mixtures did (Round 8, 1,197 graded sentences, topics held out).
+        res["value"] = res["real"] * res["specific"] * res["alone"] * res["on"] * res["open"]
         out.append(res)
     return out

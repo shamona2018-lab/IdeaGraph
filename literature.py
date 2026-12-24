@@ -337,6 +337,19 @@ class LiteratureTool:
                         "source": "openalex", "id": w.get("id"), "work_type": w.get("type"),
                         "pmcid": w.get("pmcid")}, "live") for w in works]
 
+    def gap_abstracts(self, topic: str, limit: int = 50, since_year: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Papers on the topic whose abstract uses a phrase authors use to
+        name a gap (one OpenAlex request). [] when live search is off."""
+        if not self.live or "openalex" not in self.sources:
+            return []
+        try:
+            from tools import openalex
+            works = openalex.gap_works(topic, limit=limit, since_year=since_year)
+        except Exception:  # noqa: BLE001
+            return []
+        return [_paper({**w, "citation_count": w.get("cited_by_count"), "source": "openalex",
+                        "work_type": w.get("type")}, "live") for w in works]
+
     def fulltext_sections(self, pmcids: Sequence[str]) -> Dict[str, Dict[str, Any]]:
         """{pmcid: {"sections": [...], "licence", …}}: the closing sections
         of open-access full texts from PubMed Central (tools/pmc.py)."""
