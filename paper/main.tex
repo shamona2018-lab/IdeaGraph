@@ -1,0 +1,622 @@
+\documentclass[twoside,11pt]{article}
+\usepackage[preprint]{dmlr2e}
+% dmlr2e.sty already loads epsfig, amssymb, natbib (bibliography style plainnat), graphicx
+% and hyperref; every other package is loaded after it, as the DMLR template asks.
+
+% Fonts: T1 encoding with Latin Modern keeps underscores (e.g. in \texttt file names) and
+% accented letters as real, copyable glyphs.
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{pifont}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage{url}
+
+\hypersetup{pdftitle={CrossVal-100: Auditing Integrity Invariants in LLM-Judged Research-Ideation Comparisons}, pdfauthor={Mohammad Alobed}}
+
+% Line breaking: an emergency stretch of 3em (the value \sloppy uses) lets TeX break lines that
+% contain long unhyphenatable \texttt names without overfull boxes.
+\setlength{\emergencystretch}{3em}
+
+% Archive link: the Zenodo record is created by the author; the DOI is filled in later.
+\newcommand{\zenodourl}{\url{https://doi.org/10.5281/zenodo.PENDING}}
+
+% Unmarked footnote for the AI-use disclosure (bottom of page 1). dmlr2e.sty prints every
+% footnote mark followed by a period; the local \@makefntext sets the text without mark or period.
+\makeatletter
+\newcommand{\unmarkedfootnote}[1]{\begingroup\renewcommand\thefootnote{}%
+  \long\def\@makefntext##1{\noindent ##1}\footnotetext{#1}\endgroup}
+\makeatother
+
+% Check / cross marks used in Tables 2 and 5.
+\newcommand{\cmark}{$\checkmark$}
+\newcommand{\xmark}{\ding{55}}
+
+% Table body: \small type (10pt in this 11pt class) with the row pitch of the original tables.
+\newcommand{\tablefont}{\small\renewcommand{\arraystretch}{0.9}}
+
+% DOIs in the reference list link to doi.org (as in the original).
+\newcommand*{\doi}[1]{doi: \href{https://doi.org/#1}{#1}}
+
+% DMLR heading (as in the DMLR sample file).
+\usepackage{lastpage}
+\dmlrheading{}{2026}{1-\pageref{LastPage}}{}{}{}{Mohammad Alobed}
+\def\openreview{\url{https://openreview.net/forum?id=XXXX}}
+\ShortHeadings{CrossVal-100: Auditing Integrity Invariants}{Alobed}
+\firstpageno{1}
+
+\begin{document}
+
+\title{CrossVal-100: Auditing Integrity Invariants\\in LLM-Judged Research-Ideation Comparisons}
+
+\author{\name Mohammad Alobed \email zo01x@outlook.com \\
+       \addr Faculty of Information Engineering, Idlib University, Idlib, Syria \\
+       \addr Faculty of Computer and Information Technology, Al-Madinah International University, \\
+       Kuala Lumpur, Malaysia \\
+       \addr ORCID: 0009-0005-4881-3363}
+
+\editor{}
+
+\maketitle
+\unmarkedfootnote{\textbf{AI-use disclosure.} Apart from the language models that are part of this
+paper's methods, the author used AI assistants (including Anthropic's Claude) to help draft and
+edit the text, prepare the LaTeX source, write analysis code, and run pre-submission consistency
+checks. The author takes full responsibility for all content, including every claim, number, and
+reference.}
+
+\begin{abstract}
+LLM-judged benchmark comparisons can fail silently: a judge that also generated the items, a quality gate that passes everything, or arms that differ in form rather than content each produces a clean-looking number. We propose three machine-checked instrument-integrity invariants---generator--judge disjointness, gate liveness, and cross-arm format parity---together with a rule that restricts which of a run's margins may be interpreted when the parity invariant fails, and demonstrate them by auditing our own benchmark. CrossVal-100 pairs 50 machine-generated research ideas with 50 ideas reconstructed from venue-published papers, with source labels removed, under a pre-specified one-sided non-inferiority test. The audit found two defects in the benchmark's earlier release---its generated half could not be attributed to a generator, and the dominant generator may have been a judge; its execution screens were silently inert in some runs---and diagnosed a parity failure in the current one: generated tuples are 2.71$\times$ longer than published ones (median ratio, against a pre-specified threshold of 1.5). Five of six judged margins are therefore excluded from interpretation, and the pre-specified three-judge test of the remaining one, feasibility, is inconclusive ($-0.14$ on the 1--5 scale, one-sided $p = 0.056$). A liveness check then finds one panel member degenerate; the invariant-triggered sensitivity analysis on the live two-judge panel gives $-0.29$ (95\% CI $[-0.57, -0.01]$). Non-inferiority is established under neither panel, and six further judges from two providers (one a deliberate generator-family control) all place the same margin further against the generated arm than the pre-specified panel did ($-0.16$ to $-0.88$), while under them the five excluded margins mostly keep the panel's sign. The evidence supports the framework's diagnostic value, not a ranking of the exercised system against published research. The harness, dataset, all 300 ratings and per-item provenance are released, and the main results tables regenerate from them with one command.
+\end{abstract}
+
+\begin{keywords}
+LLM-as-a-judge, evaluation methodology, benchmark integrity, non-inferiority testing, research ideation, reproducibility
+\end{keywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+The automation of scientific idea generation has become a central frontier in large language model (LLM) research. Systems can now produce research ideas rated as novel by expert reviewers \citep{hu2025nova,li2025chain,si2025can}. Yet novelty at the proposal stage need not translate into publication-quality research. Three problems motivate this work.
+
+\paragraph{The ideation--execution gap.} \citet{si2025can} showed that LLM-generated ideas were judged significantly more novel than human-written ideas in blind review; a follow-up execution study \citep{si2026gap}---43 experts, who spent an average of 103 hours each implementing a randomly assigned idea---found that after execution the review scores of the LLM-generated ideas fell significantly more than those of expert-written ideas on novelty, excitement, effectiveness and overall ($p < 0.05$), closing the gap seen at the ideation stage. \citet{si2026towards} extend this to automated execution at scale.
+
+\paragraph{Linear knowledge representations.} Chain of Ideas \citep{li2025chain} structures a field's evolution as a linear chain of milestone papers. A chain cannot represent convergence, as when a method migrates across domains and links subfields that no single citation chain connects.
+
+\begin{table}[t]
+\centering
+\tablefont
+\begin{tabular}{llll}
+\toprule
+System & Knowledge & Probes & QD \\
+\midrule
+SciMON & sim.\ graph & no & no \\
+ResearchAgent & entity KG & no & no \\
+CoI & linear chain & no & no \\
+Nova & retrieval & no & heur.$^{\dagger}$ \\
+GoAI & typed KG & no & no \\
+Deep Ideation & concept net & no & no \\
+IdeaGraph & typed DAG & 4 probes & MAP-Elites \\
+\bottomrule
+\end{tabular}
+\caption{LLM-based ideation systems on three design axes; an axis is counted present only when the system's published description documents a live mechanism for it. $^{\dagger}$Heuristic strategies without a QD archive. Design coverage, not measured benefit (Appendix~\ref{app:ablation}).}
+\label{tab:coverage}
+\end{table}
+
+\paragraph{Diversity collapse.} LLM-generated content homogenizes at pool level: \citet{lee2024empirical} found ChatGPT raised the creativity of individual ideas, yet reanalyzing the same experiments \citet{meincke2025chatgpt} show the AI-assisted idea pools were markedly less diverse than the human ones; \citet{anderson2024homogenization} document higher group-level homogenization for LLM users than non-LLM controls, and \citet{padmakumar2024does} document content-diversity reduction in LLM-assisted writing.
+
+\paragraph{A fourth problem: instruments that cannot fail.} Benchmarks report results, yet most report neither the statistical significance of those results nor an easy route to replicating them \citep{reuel2024betterbench}, and a reported result does not show that the instrument was in a state to produce one. An LLM-as-judge comparison fails silently---a judge that also generated the items, a gate returning a constant, arms differing in presentation---and each failure yields a clean-looking number. We treat this as a design problem and give it machinery.
+
+\paragraph{Contributions.} (1) Three instrument-integrity invariants---disjointness, liveness, parity (\S\ref{sec:invariants})---each with a machine check and an observed failure mode, and, for parity, a claim-restriction rule (\S\ref{sec:parity-rule}). We demonstrate them by turning them on our own releases: two of the three failed in the earlier release, and in this one parity fails and one panel judge fails liveness. (2) CrossVal-100, the two-arm dataset and harness for this audit: 50 LLM-generated ideas against 50 ideas reconstructed from venue-published papers (documented venue evidence; author-verified 7-field tuples), with a released harness and a pre-specified one-sided non-inferiority test (Appendix~\ref{app:repro}). We position CrossVal-100 as a benchmark-validation case study, not a validated system-ranking benchmark. (3) The audit itself: investigation found two defects in the earlier release, which the disjointness and liveness checks now flag at export, and the parity check diagnoses a format confound in this one that excludes five of six margins from interpretation. (4) A characterization of the exercising system, IdeaGraph, including re-run ablations that find no diversity gain from the B/C strategies or the quality-diversity archive at the small scale tested (Appendix~\ref{app:ablation}), and of the redesigned engine in the current release, where no heavier variant beat a twelve-scout default (Appendix~\ref{app:engine}). Three claim levels should be kept distinct---(i) the instrument runs end to end, (ii) its checks flag the invalidating failures they were written after (their sensitivity to new failures is barely tested: one hit, \S\ref{sec:judge-live}, and one miss, \S\ref{sec:topic}), (iii) the exercised system beats published work---and this paper establishes (i) and (ii) only.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Knowledge-graph-based ideation.} SciMON \citep{wang2024scimon} introduced iterative novelty boosting via semantic-similarity graphs; ResearchAgent \citep{baek2025researchagent} employs entity-centric knowledge stores; \citet{gu2024interesting} build SciMuse over 58M papers; \citet{zhao2025deep} explore a concept-network variant. \citet{gao2025goai} construct a typed citation-based knowledge graph for GoAI---the closest prior work---giving formative feedback on novelty, clarity and feasibility, but we find in it no community-detection frontier steering, no proposal-level execution-feasibility probing and no quality-diversity archive. Among the systems surveyed in this section---collected through August 2026---we did not identify one combining a typed DAG with community detection, proposal-level execution screens and a formal QD archive; the claim is scoped to these surveyed systems as documented in their published descriptions, not to an exhaustive search. No systematic search protocol (databases, query strings, inclusion criteria) was followed; the observation is a design-coverage note over the cited systems, not a field-level novelty claim. Table~\ref{tab:coverage} records design coverage, not measured benefit, and Appendix~\ref{app:ablation} reports that these elements produce no measurable diversity gain on the pools tested.
+
+\paragraph{Chain-based and diversity-focused systems.} CoI \citep{li2025chain} constructs a linear chain via citation traversal, Nova \citep{hu2025nova} applies heuristic diversity strategies, and QDAIF \citep{bradley2024qdaif} applies QD to creative text.
+
+\paragraph{End-to-end discovery.} The AI Scientist \citep{lu2024aiscientist} demonstrated end-to-end ideation-to-paper writing; an independent evaluation \citep{beel2025evaluating} reported a substantial experiment-failure rate. AI Scientist-v2 \citep{yamada2025aiscientistv2} and the AI Co-Scientist \citep{gottweis2026accelerating} extend this line; a peer-reviewed account of both AI Scientist systems has since appeared \citep{lu2026endtoend}. \citet{si2026towards} use automated execution feedback to guide an evolutionary search that finds methods outperforming GRPO and nanoGPT baselines.
+
+\paragraph{Benchmarks for ideation.} That proposal-stage promise need not survive execution is not new: \citet{si2026gap} show this directly. IdeaBench \citep{guo2025ideabench} standardizes assessment with a reference-based metric: an LLM ranks generated ideas together with the target paper's own idea, without being told which one is the original, and the rankings are converted into a score. CrossVal-100 differs in comparing two independently assembled pools on absolute rubric scores from a three-judge panel, in grounding the published arm in venue-evidenced papers verified entry by entry, in pre-specifying a non-inferiority margin and test, and in checking the comparison itself with machine-checked integrity invariants. AI Idea Bench 2025 \citep{qiu2025aiideabench} scores ideas by their alignment with the source papers' ground-truth content and against general reference material, and pre-specifies no hypothesis; RINoBench \citep{schopf2026novel} benchmarks novelty judgment rather than generation, reporting that LLM novelty verdicts diverge from expert judgments---which is consistent with the low novelty reliability we observe (\S\ref{sec:judging}).
+
+\paragraph{Evaluation validity and judge failure modes.} Our invariants formalize cautions the community has raised piecemeal. LLM judges favor their own outputs \citep{panickssery2024llm} and those of related models \citep{li2026preference}, and reward length and style over substance \citep{zheng2023judging,feuer2025style}; the disjointness and parity invariants turn these known biases into machine-checked conditions (for related-model leakage, disjointness must be checked at the level of model family). For research ideation specifically, \citet{ho2026soundnessbench} document a pervasive optimism bias across frontier LLMs on review-derived proposals (under standard prompting, an LLM gate will tend to under-reject); \citet{mohammadi2026experiments} find outcome evidence supports LLM feasibility judgments more reliably than experiment descriptions; \citet{ruan2026evaluating} separate feasibility from originality as rated dimensions; \citet{zhang2026budgeted} studies budgeted refinement of a proxy-rated candidate subset, with no execution-grounded validation claimed there or here. What we add is not another caution but a check that runs and fails.
+
+\paragraph{Companion paper.} A companion paper by the same author \citep{alobed2026commons} is included as supplementary material. It studies population-scale coordination---whether many users of similar ideation systems homogenize the aggregate pool---and shares the $7\times 3$ taxonomy, dissimilarity metric family and non-inferiority margin, but not a contribution.
+
+\section{The System Under Test: IdeaGraph}
+\label{sec:system}
+
+The IdeaGraph version that generated CrossVal-100 has four modules under a controller: Knowledge DAG Construction, Graph-Guided Ideation, Execution Probe and Quality-Diversity Archive. Given a topic $t$ and database $D$, a Knowledge Architect builds a typed DAG with Louvain communities and per-cluster frontiers; three strategies propose ideas by extending a frontier (A), bridging frontiers in different clusters (B), or filling structural holes (C); four proposal-level plausibility screens check execution-related constraints---heuristic filters over the proposal text that do not establish an idea can be executed, and nothing here should be read as execution evaluation. Survivors compete for cells in a MAP-Elites archive. The Execution Critic and generator interact in a revision loop: a candidate failing any probe is returned with the failing report, regenerated once and re-probed; second failures are discarded. Full detail and pseudocode: Appendix~\ref{app:pipeline}.
+
+\paragraph{Generator.} The 50 generated ideas were produced by pipeline runs with the generator pinned to \texttt{deepseek/deepseek-chat}; the resolved provider and model are recorded in every run and carried into each entry's provenance (\texttt{generator\_provider}, \texttt{generator\_model}). The pin is enforced in code: the regeneration script refuses to start if the resolved model is any member of the judge panel, verifies the pin with a live call before generating, and re-checks at write time; the exporter drops any run without a recorded, non-judge generator. \S\ref{sec:disjoint} explains why this discipline was necessary.
+
+\paragraph{Quality-diversity archive.} MAP-Elites \citep{mouret2015} adapted to ideation uses a $7 \times 3 = 21$-cell grid: Methodology Type (algorithmic, empirical, theoretical, benchmark, systems, survey, tool) $\times$ Novelty Level (incremental, combinatorial, transformational). Each cell stores the highest-quality occupant; the loop runs $T = 20$ iterations or until coverage $\geq \tau = 0.5$. We use a discrete grid because filled cells give an auditable coverage target and because a continuous embedding descriptor could be gamed through lexical variation. The anti-gaming rationale cuts both ways: labels an LLM cannot game are also labels only loosely tied to embedding semantics, so we claim only an interpretable, auditable partition by declared label---not that occupants of different cells are semantically distinct. Our companion study corroborates this caution at population scale (same-cell mean cosine 0.43 vs.\ different-cell 0.36) \citep{alobed2026commons}, but the scope restriction stands on the rationale above independently of that measurement. This predicts the null ablation of Appendix~\ref{app:ablation}.
+
+\paragraph{Later releases.} Everything above, and every number in \S\ref{sec:results} and in Appendices~\ref{app:pipeline}--\ref{app:ablation}, describes the pipeline that produced the benchmark's generated half. The current release of IdeaGraph has a different default engine, which CrossVal-100 has not judged. Twelve prompted scouts, each built around one creative strategy (among them analogy transfer, falsifying a settled belief, inversion, resolving a trade-off, an abandoned research thread and a pre-registered null result), are assigned distinct angles by a planner; the top three ideas are reviewed for novelty and revised, and the list is ordered for diversity. Each top idea is then searched against arXiv, Semantic Scholar, OpenAlex and Crossref and labelled Known, Adjacent or New with its closest paper; when no index answers, the label is Unchecked, never New. Heavier variants---an obvious-idea fence with a tournament and evolution, a paper scout with a grounding check, three further creative operators, a stricter idea brief, and a nine-agent panel with a judge ensemble and a MAP-Elites archive---are optional. None improved the per-idea rating in five small comparisons whose generator and judge share a provider (Appendix~\ref{app:engine}); that design breaks the disjointness invariant of \S\ref{sec:disjoint}, so those comparisons guided engineering choices and are not evidence of the kind \S\ref{sec:results} reports.
+
+\section{CrossVal-100}
+\label{sec:crossval}
+
+CrossVal-100 pairs 50 IdeaGraph-generated ideas with 50 drawn from venue-published papers, each a 7-field tuple: motivation, hypothesis, method sketch, dataset, metrics, baselines, expected outcome. A worked example of each half is in Appendix~\ref{app:examples}. The release described here is CrossVal-100 v3; the earlier v2 release remains available for audit and \S\ref{sec:invariants} states exactly how the two differ. Under this release's failed parity check (\S\ref{sec:parity}), CrossVal-100 v3 is an audit demonstration dataset, not an instrument fit for cross-system ranking.
+
+\paragraph{Generated half (50).} Ideas come from 35 pinned runs over 35 distinct topics (one run per topic, \texttt{deepseek-chat} throughout). Among the entries that survived the extract-only completion step, we keep the 50 with the highest probe-derived quality score, at most three per topic; they come from 22 of the 35 topics (quality 0.738--0.860, median 0.804, 30 distinct values); strategy mix A=33 / B=11 / C=6. Motivation, hypothesis, method-sketch and expected-outcome are the pipeline's own output; dataset, metrics and baselines are not part of the idea schema and were filled by an extract-only pass (\texttt{deepseek-chat}, also judge-disjoint) over the idea's own text, left empty when unstated and not human-verified. Eleven candidates with none of the three extractable are quarantined; the 50 released entries are those for which extraction succeeded, not a claim that the pipeline emits these fields. For scale: the regeneration yielded 211 gate-scored ideas across the 35 runs, of which 50 were released and 11 quarantined; in the released halves every field is populated in all 50 entries on both sides (\S\ref{sec:parity}), so missingness was resolved before release rather than present in it. The complete per-topic selection flow (considered, excluded with reasons, retained) is a required output of the final-release manifest (Appendix~\ref{app:repro}).
+
+\paragraph{Published half (50).} Unchanged from v2. Papers come from 18 topic clusters, arXiv-indexed 2024--2026 (16/20/14 per year), each with documented venue evidence: arXiv \texttt{journal\_ref} metadata (17), author acceptance notes in arXiv comments (21), or scholarly-index records (OpenAlex 5, DBLP 4, Semantic Scholar 3). The clusters are coarser than the generated half's topics---area-comparable, not topic-matched; the comparison is unpaired and treated as such. Tuples were LLM-drafted from each abstract, completed from full text where needed, then read and corrected entry-by-entry by the author (\texttt{provenance.verified\_by}).
+
+\subsection{Selection asymmetries}
+\label{sec:selection}
+
+Two selection steps act on the halves asymmetrically and push the numbers in opposite directions. The published half is filtered upward: structurally unfit papers found during verification (e.g.\ surveys) were replaced under a logged protocol, 7 of 50 (14\%); replacement selects for work that decomposes cleanly into the schema, plausibly also work concrete enough to execute, so the filter may inflate published feasibility. The generated half is also filtered upward: its 50 entries are the highest-scoring complete ideas under the pipeline's own quality score, a best-case presentation of the generator. Any parity claim therefore describes IdeaGraph's best ideas, not a typical run. Unlike v2, the score that did this selection is a real measurement (\S\ref{sec:liveness}); in v2 it was a constant default for some runs, so the v2 ``top 50'' was not a reliable best-of-run selection.
+
+\paragraph{The estimand.} These steps fix what the comparison estimates: best-of-run, schema-complete generated candidates versus schema-compatible, venue-evidenced published reconstructions---not typical generated versus typical published ideas. Every number in \S\ref{sec:results} estimates this contrast and nothing broader; $-0.14$ is not a population-level gap.
+
+\subsection{Metrics}
+\label{sec:metrics}
+
+Let $e(x)$ be the $\ell_2$-normalized embedding of an idea's canonical serialization under a pinned public Sentence-BERT encoder, \texttt{all-MiniLM-L6-v2} (a MiniLM model; \citealp{reimers2019sbert,wang2020minilm}). The released implementation is authoritative and frozen as the contract: the canonical text is the non-empty fields of (\texttt{title}, \texttt{motivation}, \texttt{hypothesis}, \texttt{method}, \texttt{method\_sketch}, \texttt{dataset}, \texttt{metrics}, \texttt{baselines}, \texttt{expected\_outcome}), in that order, stripped and joined by ``.~''. The title participates in this embedding serialization only; judges never see it (\S\ref{sec:judging}). A machine-checked specification--implementation agreement test ships in the artifact (\texttt{tests/test\_serialization\_\allowbreak contract.py}), and the FD statistics of \S\ref{sec:parity} are regenerated from this frozen contract; Div-Pair regeneration awaits a pinned-embedding run and remains provisional (see Limitations). The encoder truncates input beyond 256 word pieces by default, a limit that long serializations---every generated one has at least 1,724 characters---are likely to exceed; this affects Div-Pair but not FD, and judge scores are unaffected by serialization. All metrics have released, unit-tested implementations.
+
+\paragraph{Pairwise dissimilarity and Div-Pair.} $d(i,j) = 1 - \max(0, \cos(e_i, e_j))$; for a pool $P$, Div-Pair$(P) = \frac{2}{|P|(|P|-1)} \sum_{i<j} d(i,j)$. Div-Pair rises mechanically with the topical spread of the pool, so values are comparable only across pools of like spread.
+
+\paragraph{Judge scores.} Three LLM judges rate each blinded tuple on six dimensions on an anchored 1--5 rubric (Appendix~\ref{app:rubric}). Judges receive the topic label and the seven schema fields---\texttt{motivation}, \texttt{hypothesis}, \texttt{method\_sketch}, \texttt{dataset}, \texttt{metrics}, \texttt{baselines}, \texttt{expected\_outcome}---with title withheld along with source and provenance, since published titles are searchable verbatim and would break blinding. The topic line is not neutral between the arms, and \S\ref{sec:topic} measures how far it is from neutral. The per-idea score is the mean across judges, mapped by $u = (s - 1)/4$. Nov-A and Feas-A are the mean unit-scale novelty and feasibility of a pool; NFT is the mean per-idea harmonic mean $2\,\mathrm{nov} \cdot \mathrm{feas}/(\mathrm{nov} + \mathrm{feas})$, so a portfolio cannot score well by mixing purely novel with purely feasible ideas.
+
+\paragraph{Non-inferiority.} A one-sided Welch test with margin $\delta$ tests $H_1 : \mu_{\text{gen}} - \mu_{\text{pub}} > -\delta$ via $t = (\hat{\Delta} + \delta)/\mathrm{SE}$, where $\hat{\Delta}$ is the observed difference of arm means; we pre-specify $\delta = 0.3$ and $\alpha = 0.05$ (on non-inferiority comparisons generally, see \citealp{piaggio2012}). The margin was fixed before any judging run, matches the companion protocol, and corresponds to 0.6 pooled standard deviations on feasibility in the observed data (Table~\ref{tab:tests}).
+
+\paragraph{Test specification.} $H_0 : \mu_{\text{gen}} - \mu_{\text{pub}} \leq -\delta$ vs.\ $H_1 : \mu_{\text{gen}} - \mu_{\text{pub}} > -\delta$, a single one-sided Welch non-inferiority test per dimension---not a TOST equivalence procedure. The unit of analysis is the item (each item's score is its three-judge mean; $n = 50$ per arm; the 300 ratings are never treated as independent). The test rejects $H_0$ exactly when the lower limit of the two-sided 90\% Welch interval exceeds $-\delta$; at a one-sided 2.5\% level the verdicts reported here are unchanged (the 95\% lower limits for feasibility are $-0.34$ and $-0.57$ under the two panels of \S\ref{sec:judge-live}). The intervals reported in Table~\ref{tab:tests} are two-sided 95\% Welch intervals, shown descriptively; they do not propagate judge-level uncertainty (Appendix~\ref{app:stats}). The six dimensions form a pre-specified family tested at $\alpha = 0.05$ with no family-wise correction; under the parity rule (\S\ref{sec:parity-rule}) only feasibility is interpreted, so the uncorrected multiplicity attaches to dimensions we do not claim. The inferential procedure here is diagnostic and exploratory, not confirmatory: the surviving feasibility result is exploratory and assumption-conditional, and nothing in this paper should be read as a confirmatory comparative finding. Effect sizes, interval construction, degenerate-value conventions and remaining estimation details are in Appendix~\ref{app:stats}.
+
+\paragraph{Format Distance (FD).} New in this release, and the quantity the parity invariant tests. For arms $A$ and $B$ with canonical-text lengths $\ell$ (the serialization above, which includes the title that judges never see and omits the topic line that they do; \S\ref{sec:topic}), FD is the pair $(\rho, \omega)$---not correlation coefficients: $\rho$ is the ratio of the larger to the smaller of the two arms' median lengths, and $\omega$ is the share of all 100 items whose length falls inside both arms' observed ranges. Parity holds when $\rho \leq 1.5$ and $\omega \geq 0.5$; these are pre-specified audit thresholds, conventions we propose rather than derive and claim no universal validity for. What matters is that they are fixed in advance and FD is reported whether or not it passes.
+
+\subsection{Judging protocol}
+\label{sec:judging}
+
+Blinding removes source and provenance and shuffles order (seed 42). The panel is three Moonshot models (\texttt{moonshot-v1-32k}, \texttt{kimi-k2.5}, \texttt{kimi-k2.6}), disjoint from the generator by construction and by check. This Moonshot-only panel is the configuration in which the complete pre-specified protocol was executed: three independent judges rating all 100 blinded items under the frozen rubric, 300 of 300 ratings, no skips. The K2 models (\texttt{kimi-k2.5} and \texttt{kimi-k2.6}) require temperature 1.0 (a provider constraint), so two judges are non-deterministic while \texttt{moonshot-v1-32k} judges at temperature 0.0.
+
+\paragraph{Cross-provider status.} In v2 a DeepSeek judge re-rated the items as a cross-provider replication; that replication was judged against the v2 generated half and does not transfer, and the v3 generator is itself \texttt{deepseek-chat}, so a DeepSeek judge would now violate disjointness. The v2 replication is retained in the artifact for audit and supports no claim here. The \emph{pre-specified} panel is single-provider by design, which we count as a limitation of that panel; Appendix~\ref{app:crossprovider} reports a series of six further judges across two providers, specified in advance in documents released with the artifact and run after the release over the same blinded items, rubric and key. That series is robustness evidence and does not re-weight or replace the primary analysis.
+
+\paragraph{Inter-judge reliability.} Across the 100 items, average-measure reliability (two-way random effects, absolute agreement; \citealp{mcgraw1996}) is $\mathrm{ICC}(2,k) = 0.44$ with mean pairwise judge correlation $r = 0.47$; single-judge reliability is $\mathrm{ICC}(2,1) = 0.23$. By dimension ($\mathrm{ICC}(2,k)$), clarity (0.76) and feasibility (0.63) are the most reliable; novelty is the least (0.26), and we accordingly place no weight on the novelty margin. The panel-level values (ICC(2,$k$), $r$, ICC(2,1)) sit modestly below the v2 panel's (0.52/0.57/0.28), which may reflect the narrower generated half making fine distinctions harder; the items changed, and identical model strings need not mean identical models \citep{chen2024drift}, so we do not attribute the difference to either cause. Because all comparisons are between two groups rated by the same panel, additive judge severity offsets cancel; judge-by-arm interactions do not, and \S\ref{sec:judge-live} documents one. Confidence intervals for the ICCs are reported in Table~\ref{tab:icc} (Appendix~\ref{app:stats}); judge-family and seed sensitivity analyses are computable from the released ratings; a leave-one-judge-out analysis is reported in \S\ref{sec:judge-sens}. Every conclusion in this paper is conditional on this particular panel and rubric.
+
+\begin{table}[t]
+\centering
+\tablefont
+\begin{tabular}{llcc}
+\toprule
+Invariant or check & Test & v2 & v3 \\
+\midrule
+Disjointness & generator $\notin$ panel, per item (generated arm) & \xmark & \cmark \\
+Liveness (gate) & gate scores non-degenerate & \xmark & \cmark \\
+Liveness (judges) & no constant judge cell (\S\ref{sec:judge-live}) & ? & \xmark \\
+Parity (tuple) & $\rho \leq 1.5$, $\omega \geq 0.5$ & ? & \xmark \\
+Parity (topic line) & same thresholds (\S\ref{sec:topic}) & ? & \xmark \\
+Release consistency & report recomputes from ratings (\S\ref{sec:consistency}) & \cmark & \cmark$^{\ddagger}$ \\
+Payload identity & recorded payload hash $=$ released payload (\S\ref{sec:consistency}) & ? & \cmark$^{\P}$ \\
+\bottomrule
+\end{tabular}
+\caption{Invariant status by release. ``?''\ = not computed for that release. $^{\ddagger}$Failed at the first v3 data push; passes on the released artifact. $^{\P}$Failed on the first execution of the robustness series (Appendix~\ref{app:crossprovider}); passes on the released artifact. A failed check does not invalidate a run; under a failed parity check, the rule of \S\ref{sec:parity-rule} determines which margins may be interpreted.}
+\label{tab:invariants}
+\end{table}
+
+\section{Instrument-Integrity Invariants}
+\label{sec:invariants}
+
+Three properties a run must have before its numbers mean anything, each with a check that can fail---reported here because each failed at least once on our own releases (Table~\ref{tab:invariants}). Two further checks of the same kind, added after external audits of the released artifact, are reported in \S\ref{sec:consistency} and \S\ref{sec:topic}; both also failed when first pointed at the release. A third, payload identity (\S\ref{sec:consistency}), was added after we found that the robustness series of Appendix~\ref{app:crossprovider} had been run on a stale payload.
+
+\subsection{Disjointness: the v2 generator was unrecorded, and may have been a judge}
+\label{sec:disjoint}
+
+v2 runs stored the provider-router configuration---every available backend with its priority---but never the model that actually served each call. Asked which model generated the 50 ideas, we found: the codebase default was \texttt{provider=kimi}, \texttt{model=moonshot-v1-32k}, the first judge of the primary panel; 40 of the 50 v2 ideas came from an account whose logged usage was 62\% \texttt{moonshot-v1-32k}; and a $\pm$30-minute timestamp join placed that model active during 12 contributing runs. Not proof, but it cannot be ruled out---and we had asserted disjointness as fact. The check is now: record the resolved model per item, and refuse at export any run whose generator is unrecorded or is a panel member.
+
+\subsection{Liveness: the execution probes were intermittently inert}
+\label{sec:liveness}
+
+The Execution Critic requests a ten-dimension JSON (score, issues, suggestions per dimension) under a 768-token cap. The response truncated mid-object, parsing returned an empty dictionary, and every dimension fell through to a 0.5 default---which clears the 0.4 gate: the critic reported ``All probes passed'' while measuring nothing. Verified on a real idea: at 768 tokens, 0 of 10 dimensions parse (quality 0.5); at 3,000, all 10 parse (0.81). Of the v2-era runs in the pipeline's run database, which is not part of the release, 39 show the flat-0.5 signature and 174 varied scores---intermittent, not universal. Regeneration used the raised cap and a gate confirmed to discriminate (0.594--0.860 across 211 ideas, none at the default); the critic logs a parse failure as a warning rather than stopping. The check is now: assert the gate's score distribution is non-degenerate and treat parse failure as an error. Nothing in that check is specific to a gate---it applies to any component that emits scores, including the judge panel itself, and \S\ref{sec:judge-live} reports what happened when we finally pointed it there.
+
+\subsection{Parity: this release fails it}
+\label{sec:parity}
+
+Generated tuples are substantially longer than published ones: in the canonical serialization of \S\ref{sec:metrics}, mean 3,041 vs.\ 1,114 characters, $\rho = 2.71$ (median ratio), concentrated in the four pipeline-authored fields (method sketch 4.5$\times$); all seven fields are populated in 50/50 entries on both sides, so this is elaboration, not missingness. The length ranges do not intersect at all: the generated minimum (1,724) exceeds the published maximum (1,700), so no item of either arm falls inside the other's range and $\omega = 0.00$ (Figure~\ref{fig:parity}a)---against the pre-specified thresholds, parity fails on both statistics, with $\omega$ at its minimum. These statistics are regenerated from the frozen serialization contract of \S\ref{sec:metrics} and the released benchmark file. Because that serialization includes the title and omits the topic line, the 24-character gap between the ranges is measured on the canonical text, not on the exact judge payload; the topic line's own parity failure is reported in \S\ref{sec:topic}.
+
+This matters more than a covariate would: with $\omega = 0$, canonical-text length alone separates the arms perfectly on this pool, and the judge payload differs from that text only by the withheld title and the added topic line. ``Blind'' here means unlabeled, not indistinguishable---a distinction any benchmark of this shape should state rather than assume away.
+
+\subsection{Release consistency: outputs must recompute from inputs}
+\label{sec:consistency}
+
+A release that ships raw outputs and derived outputs side by side makes an implicit claim: the derived recompute from the raw. We make the claim explicit and machine-checked. The released checker (\texttt{check\_released\_outputs.py}, standard library only; its Student-$t$ CDF validated against an independent implementation to $10^{-13}$) recomputes every cell of the released analysis report---aggregate unit-scale scores and all six non-inferiority rows---directly from the released ratings and blinding key, and fails on any mismatch at reported precision.
+
+It failed on first contact with our own artifact. The v3 data push replaced the ratings, benchmark and blinding key but left the previous release's analysis report beside them, so the artifact briefly served a report claiming a $-0.54$ feasibility deficit ($p = 0.98$) next to ratings that produce $-0.14$ ($p = 0.056$)---every cell diverged. The report was regenerated and the checker now exits 0 against the published artifact, but we disclose the interval because it is the failure mode this paper is about, produced by us, during the release that accompanies the paper: files that travel together are not thereby consistent, and nothing but a check makes them so.
+
+The judge payload had the same fault, and no check covered it. The released \texttt{blinded.json} was still the previous release's, whose generated half is v2 text, and the robustness series of Appendix~\ref{app:crossprovider} was first run on it. Every robustness-series rating records the SHA-256 of the payload it was given; during release packaging those hashes matched the v2 payload, not the v3 payload the panel had judged. We replaced the payload, re-ran the series with nothing else changed, and added a payload-identity check (\texttt{check\_payload\_identity.py}, standard library only) that compares every recorded hash with the released payload files. The first execution is archived for audit and supports no claim.
+
+\subsection{Parity of the judge payload: the topic line}
+\label{sec:topic}
+
+As specified, the parity invariant of \S\ref{sec:parity} measures the canonical serialization of the tuple rather than the exact judge payload, so the topic line, which judges also see, lies outside it. An external audit of the released artifact applied the same two statistics to the topic labels, and they fail too.
+
+Treating the topic string exactly as FD treats the tuple: median length 77 characters generated against 17 published, so $\rho = 4.53$; the arms' topic-length ranges are $[10, 467]$ and $[12, 30]$, whose intersection holds 10 of 50 generated items and all 50 published ones, giving $\omega = 0.60$. Against the pre-specified thresholds ($\rho \leq 1.5$, $\omega \geq 0.5$) the ratio test fails while the overlap test passes---the two-number summary is not sufficient here, which is itself a limitation of FD as we defined it. Three further facts settle the matter: the arms share \emph{no} topic string (22 distinct labels generated, 18 published, intersection empty); a single threshold on topic-label length at 30 characters assigns the correct arm for 88 of 100 items; and 13 of 50 generated labels contain a comma against 0 of 50 published. For one generated item the topic label is verbatim the title that the protocol withholds, so for that item the blinding of the title fails outright.
+
+We report this rather than repair it because the run is what it is: the judged ratings in Table~\ref{tab:tests} were produced with these payloads. The consequence is that ``blind'' in this release means unlabeled on two counts rather than one---the arms are separable by tuple length and, independently, by the topic line---and the claim-restriction rule of \S\ref{sec:parity-rule} applies for the same reason it already did. It also sharpens what a repair would have to be: a normalization re-judge must normalize the topic line as well as the tuple, or it will restore parity on one channel and leave the other intact. That this leak sat in the first line of every prompt, undetected by an invariant written to catch exactly this, is the most direct evidence in the paper that instrument checks must be run against the released artifact rather than against the authors' description of it.
+
+\subsection{Using the invariants elsewhere}
+\label{sec:elsewhere}
+
+Nothing about the three checks is specific to ideation, and each is cheap: disjointness is a set-membership test at export (arena-style preference evaluations, in which judges and competitors may come from related models \citep{li2026preference}, are an obvious target, with the test applied at the level of model family); liveness is a distributional assertion on any filter that can silently pass everything---retrieval gates, safety classifiers, validators whose tests error out; parity is two summary statistics over any arms differing in provenance and hence form. A failed invariant restricts the claim set rather than voiding the run: voiding gives authors a reason to avoid the check, restriction a reason to run and report it; our own case is the intended demonstration. We have not applied these checks outside this benchmark.
+
+\begin{table}[t]
+\centering
+\tablefont
+\begin{tabular}{lccc}
+\toprule
+Group & Nov-A & Feas-A & NFT \\
+\midrule
+IdeaGraph (generated) & 0.633 & 0.688 & 0.651 \\
+Published & 0.543 & 0.723 & 0.611 \\
+\bottomrule
+\end{tabular}
+\caption{Aggregate scores on the unit scale $[0, 1]$, $u = (s - 1)/4$ ($n{=}50$ per group); Table~\ref{tab:tests} reports the same comparison on the native 1--5 scale. Nov-A and NFT depend on novelty, a margin the parity rule (\S\ref{sec:parity-rule}) excludes from interpretation.}
+\label{tab:agg}
+\end{table}
+
+\section{Results}
+\label{sec:results}
+
+Table~\ref{tab:agg} reports aggregate scores and Table~\ref{tab:tests} the per-dimension tests; the generated pool's Div-Pair is 0.683, a descriptive property of that pool (Appendix~\ref{app:ablation}). Taken at face value, non-inferiority holds on five of six dimensions with generated means higher on all five, while feasibility shows a deficit of $-0.14$ on the 1--5 scale ($d = -0.28$, pooled-SD), interval spanning zero, one-sided $p = 0.056$. The feasibility test is inconclusive: it neither establishes non-inferiority at $\delta = 0.3$ nor demonstrates a deficit, and because the two selection filters of \S\ref{sec:selection} push the arms in opposite directions, the design supports no bound in either direction. We do not report the face value as the finding.
+
+\begin{table}[t]
+\centering
+\tablefont
+\setlength{\tabcolsep}{4.5pt}% tighter columns: at the default 6pt this table overfills the 6in text block.
+\begin{tabular}{lcccccccl}
+\toprule
+Dimension & Gen & Pub & $\Delta$ & 95\% CI of $\Delta$ & $d$ & df & $p$ (one-sided) & Parity rule (\S\ref{sec:parity-rule}) \\
+\midrule
+Novelty & 3.53 & 3.17 & $+0.36$ & $[+0.24, +0.48]$ & $+1.18$ & 97.9 & $<.0001$ & excluded \\
+Feasibility & 3.75 & 3.89 & $-0.14$ & $[-0.34, +0.06]$ & $-0.28$ & 98.0 & $.056$ & \textbf{not excluded} \\
+Clarity & 4.69 & 3.53 & $+1.17$ & $[+0.99, +1.34]$ & $+2.61$ & 92.1 & $<.0001$ & excluded \\
+Significance & 3.70 & 3.26 & $+0.44$ & $[+0.30, +0.58]$ & $+1.25$ & 97.5 & $<.0001$ & excluded \\
+Excitement & 3.71 & 3.14 & $+0.57$ & $[+0.43, +0.71]$ & $+1.59$ & 90.1 & $<.0001$ & excluded \\
+Overall & 3.79 & 3.22 & $+0.57$ & $[+0.44, +0.71]$ & $+1.71$ & 91.0 & $<.0001$ & excluded \\
+\bottomrule
+\end{tabular}
+\caption{Generated vs.\ published ideas (1--5 scale), 3 judges, 300/300 ratings; one-sided Welch non-inferiority test at $\delta{=}0.3$, $\alpha{=}0.05$; item-level analysis ($n{=}50$ per arm; \S\ref{sec:metrics}). $\Delta$ is generated $-$ published, computed from unrounded means (so it can differ by 0.01 from the difference of the rounded Gen and Pub columns); the interval is the two-sided 95\% CI, reported descriptively; $d$ is pooled-SD Cohen's $d$ (Appendix~\ref{app:stats}); df is the per-row Welch--Satterthwaite degrees of freedom, regenerated from the released ratings together with every other entry in this table (reproduction log: \texttt{docs/table\_reproduction.txt}). The final column applies the parity rule under this release's failed format-parity check, not the test outcome: the five $p{<}.0001$ rows are reported as diagnostics, not findings, and ``not excluded'' is not ``validated''---the feasibility row is inconclusive. v2 for reference reported $\Delta$ of $+0.08$, $-0.54$, $+0.25$, $+0.32$, $+0.19$ and $+0.19$. This is the pre-specified panel and remains primary; it contains a rater that fails the liveness check, so \S\ref{sec:judge-live} reports an invariant-triggered corrective sensitivity analysis on the live two-judge subpanel.}
+\label{tab:tests}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.981\textwidth]{figures/fig1_parity.pdf}
+\caption{(a) Canonical-text lengths (\S\ref{sec:metrics}): boxes span each arm's range and diamonds mark its mean ($\rho = 2.71$ is the ratio of medians). The ranges are disjoint---the generated minimum (1,724) exceeds the published maximum (1,700)---so $\omega = 0.00$: the parity invariant fails. (b) Per-dimension margins $\Delta$ (generated $-$ published, 1--5 scale) with two-sided 95\% Welch intervals (Table~\ref{tab:tests}); the dotted line marks $-\delta$. Five run in the same direction as the format difference and are excluded from interpretation; feasibility runs against it and is not excluded.}
+\label{fig:parity}
+\end{figure}
+
+\subsection{Reading results under a failed parity check}
+\label{sec:parity-rule}
+
+The five passing margins are large---clarity $d = 2.61$, overall $d = 1.71$---and they all point the same way as the format difference: the arm with 2.71$\times$ more text scores higher on every dimension where more text could plausibly help. That is what a verbosity preference \citep{zheng2023judging,saito2023} would produce. It is also what genuinely better ideas would produce, and this release cannot tell the two apart. We therefore adopt a rule and apply it to ourselves; because it excludes every margin that favors the generated arm, it cannot have been chosen to favor the system under test:
+\begin{quote}
+Under a failed parity check, a margin whose sign follows the format difference is excluded from interpretation; a margin whose sign runs against it is not excluded---the weakest status the design confers.
+\end{quote}
+
+``Not excluded'' is deliberately not ``validated.'' The rule's asymmetry rests on a modeling assumption---that any format effect acts as a monotone advantage to the longer arm. Judges could instead penalize verbosity or reward concision; the sign of a length effect cannot be established from arm-level confounding alone, so the assumption is not experimentally demonstrated here. The added judges of Appendix~\ref{app:crossprovider} do not test it: under them the five excluded margins mostly keep the panel's sign (negative in 3 of 30 cells), which is consistent with the assumption but does not demonstrate it. If the assumption holds for this panel, the feasibility margin is conservative ($-0.14$ then underestimates any true deficit); without it, feasibility is only \emph{the one margin not directly disqualified by the proposed rule}, not a parity-robust causal estimate. Either way it is the sole margin this design permits us to discuss, and it is inconclusive: neither the large gap an earlier release reported nor demonstrated parity.
+
+Two supporting observations, for what they are worth: within each arm, tuple length is essentially uncorrelated with any score (generated $r \in [-0.03, +0.17]$, published $r \in [-0.11, +0.15]$; the pooled clarity $r = 0.75$ arises because arm and length are confounded and vanishes within arm), and an OLS adjustment for $\log(\text{length})$, in the spirit of length-controlled evaluation \citep{dubois2024}, does not shrink the margins (clarity $+1.17 \to +1.17$; feasibility $-0.14 \to -0.23$), both recomputed under the frozen-contract lengths. Neither rescues the five: with $\omega = 0$ the adjustment extrapolates outside the data entirely, and within-arm correlations cannot detect a between-arm effect. We report them and decline the conclusion they cannot support.
+
+\paragraph{What would settle it.} A re-judge of the same 100 items after a normalization pass rewriting both arms to a fixed field-length band ($\rho \approx 1$), topic line included (\S\ref{sec:topic}). Because the original panel can no longer be run (Appendix~\ref{app:repro}), a new panel must judge both the normalized and the original items. The harness supports this; the cost is that judges no longer see the pipeline's own words, so we report the unnormalized run and pre-specify normalization for the next release.
+
+\subsection{Judge sensitivity of the surviving margin}
+\label{sec:judge-sens}
+
+Feasibility is the only margin the parity rule leaves open to interpretation, and its test sits close to the threshold, so we recomputed every margin under each two-judge subpanel and each single judge (Table~\ref{tab:lojo} in Appendix~\ref{app:sensitivity}; the full per-dimension output ships as \texttt{docs/lojo\_v3.txt}).
+
+The verdict is carried by a single lenient judge. The three subpanels do not scatter around the full-panel value; they order monotonically with whether \texttt{moonshot-v1-32k} is present. Retain it and drop a K2 judge and the deficit shrinks toward zero ($-0.03$ and $-0.10$); remove it and the deficit widens to $-0.29$, with an interval that extends past $-\delta$. The panel average is a weighted compromise between one generous judge and two strict ones, and $\delta = 0.3$ falls inside that spread. ``Fails non-inferiority at $p = 0.056$'' is therefore a statement about this three-judge panel, not about generated ideas in general. The five excluded margins, by contrast, keep their sign and pass the (uninterpreted) test under every subpanel and every single judge of the pre-specified panel: their status is set by the parity rule alone, while the one margin that survives the parity rule is also the one the composition of the pre-specified panel moves across the threshold. Under the added judges of Appendix~\ref{app:crossprovider} they mostly keep that sign as well (negative in 3 of 30 cells).
+
+The severity ordering is stable across releases: \texttt{moonshot-v1-32k} is the most generous single judge on feasibility and the K2 models the strictest, in v2 ($-0.12$ / $-0.72$ / $-0.80$ for \texttt{moonshot}, \texttt{k2.6}, \texttt{k2.5} alone) as in v3 ($+0.16$ / $-0.22$ / $-0.36$)---even though \texttt{moonshot-v1-32k} may have been the v2 generator (\S\ref{sec:disjoint}) and generated nothing in v3. The leniency is a property of the judge, not recognition of its own output---and \S\ref{sec:judge-live} shows it is not leniency in the ordinary sense either. This also bounds the direction of the v2 contamination: had that judge favored its own generations, the effect would have raised generated scores and shrunk the measured deficit, so self-preference \citep{panickssery2024llm} cannot have manufactured the v2 feasibility gap---if it operated at all, the uncontaminated gap was wider still. Two limits on the argument: it covers the judging channel only (the v2 generator also determined which ideas existed, under an intermittently inert gate, so the v2 top-50 remains an unreliable best-of-run selection that no argument about judging can repair), and because the two releases score different items, we claim only that the ordering of judge severity reproduces, not that per-judge magnitudes are comparable across releases.
+
+\subsection{Judge liveness: the swing judge is degenerate}
+\label{sec:judge-live}
+
+The liveness invariant of \S\ref{sec:liveness} was written for the probe gate, but it is a property of any scoring component: a scorer whose distribution is constant reports numbers without measuring. Applying it to the panel (released as \texttt{judge\_liveness.py}) finds that the judge on which the feasibility verdict turns fails it.
+
+We call a judge--dimension--arm cell \emph{degenerate} when it takes a single value, and \emph{near-degenerate} when its variance falls below $0.04$---on 50 items with integer scores, that is at least 48 of 50 identical. Every one of the 24 cells belonging to the two K2 judges has variance $\geq 0.118$. Five of \texttt{moonshot-v1-32k}'s twelve fall below $0.04$, and two are exactly zero: it assigned \emph{every} generated item a 4 on feasibility and a 5 on clarity. Its excitement and overall scores are furthermore identical on all 100 items.
+
+This reframes \S\ref{sec:judge-sens}. The judge whose presence moves the feasibility margin across $\delta$ is not a lenient measurement of the generated arm; on that dimension it is not a measurement of it at all. Its $+0.16$ single-judge margin is the difference between a constant column (variance $0.000$) and a live one (the published arm, variance $0.134$)---a margin one side of which carries no information at all---and the two subpanels that establish non-inferiority both contain it. We retain the pre-specified three-judge analysis as primary---the protocol was fixed before judging, and we do not reassign primacy after seeing the data---and report the only panel composed entirely of live raters, the two K2 judges, as an \emph{invariant-triggered corrective sensitivity analysis}. It is the panel the liveness invariant selects, and the selection does not depend on the floor chosen: the zero-variance definition alone, or any floor between 0 and 0.118, selects it, since two \texttt{moonshot-v1-32k} cells have zero variance and every K2 cell has variance $\geq 0.118$. Between-judge agreement also rises from mean ICC(2,1) $0.23$ to $0.61$ when the degenerate rater is removed, with non-overlapping bootstrap intervals (Table~\ref{tab:icc}). Under it, feasibility is $-0.29$ ($d = -0.41$, 95\% Welch CI $[-0.57, -0.01]$, Welch df $96.5$, one-sided non-inferiority $p = 0.47$; item-level bootstrap CI $[-0.570, -0.010]$): non-inferiority is not established, and the descriptive interval lies below zero, read only under the \S\ref{sec:parity-rule} assumption. The pre-specified full-panel figure ($-0.14$, $p = 0.056$, bootstrap CI $[-0.333, +0.053]$) stands in Table~\ref{tab:tests}; the subpanels that retain the degenerate rater are diagnostics, not robustness evidence, and the full composition surface is in Appendix~\ref{app:sensitivity}.
+
+Three limits. First, a constant column is evidence that this judge does not discriminate on this pool; it is not evidence about which arm is better, and we draw no such conclusion. Second, the $0.04$ floor is a threshold we propose rather than derive, fixed after seeing these data---so we report the full per-cell table in the artifact rather than only the verdict, and a reader applying a different floor can recompute it in one command. Third, liveness is necessary rather than sufficient: a judge sampled at temperature 1.0 can pass a variance floor on sampling noise alone.
+
+\paragraph{Cross-provider replication.} Because both findings above concern a panel drawn from one provider, we specified in advance (\texttt{docs/prereg\_*.md}) and ran six further judges---five xAI models and one DeepSeek model---over the same 100 blinded items, rubric and key (Appendix~\ref{app:crossprovider}; a non-panel Moonshot judge could not be completed). Every one of them places feasibility further below the published arm than the pre-specified panel does ($-0.16$ to $-0.88$ against $-0.14$), and neutralizing the topic line of \S\ref{sec:topic} moves no added judge's margin by more than $0.14$. The generator-family judge, run as a deliberate disjointness violation and never pooled, also places the generated arm below the published one ($-0.50$) but is less adverse than four of the five other added judges, so this comparison neither shows nor rules out self-preference. Two cautions bound what this buys: these are single judges rather than panels, and within xAI, at fixed reasoning mode, the margin falls monotonically with model generation ($-0.16$ to $-0.88$, Spearman $-1.00$ over four models), so the spread across judges is itself larger than $\delta$ and no added judge supplies a better point estimate than the pre-specified one---only the consistent direction of the disagreement. These numbers come from a re-run: the series was first run on a stale payload (\S\ref{sec:consistency}).
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the invariants bought.} Two defects that produce clean-looking numbers were invisible to every check we had and are flagged by the checks we wrote after finding them; the v2 tables were internally consistent, reproducible from the released ratings, and wrong about what they measured. Any benchmark that scores model outputs with model judges can have its generator leak into its panel, its filters silently pass everything, and its arms differ in form rather than content---and none of these announce themselves.
+
+\paragraph{The feasibility question is open, not closed.} v2 appeared to show a large LLM-judged feasibility deficit ($-0.54$), although neither it nor the current value measures the ideation--execution gap of \citet{si2026gap}, which requires executing the ideas; under a verified-disjoint generator and working gate the deficit is $-0.14$ and inconclusive. Generator, gate and topic pool changed at once, so no single cause can be assigned; a single-factor comparison is the specified follow-up. Nor has a deficit been ruled out: the interval reaches $-0.34$, and the selection effects of \S\ref{sec:selection} pull in opposite directions.
+
+\paragraph{Diversity is not a component effect in the ablations reported here.} On the small repaired ablations (Appendix~\ref{app:ablation}), adding the B/C strategies lowers Div-Pair, MAP-Elites matches top-$k$, and the benchmark pool's 0.683 is consistent with topical spread; none of this establishes that the components are ineffective in general. The archive's role is an auditable partition, consistent with the weak label--semantics coupling of \S\ref{sec:system}.
+
+\paragraph{How to use the harness.} A competing system emits 50 tuples under the 7-field schema; the harness blinds them against the published half and runs the pre-specified test unchanged, records each entry's generator, refuses an overlapping panel, and reports FD---so longer tuples cannot win invisibly. Because two panel models now return HTTP 404 and the third has not been shown to reproduce its ratings (Appendix~\ref{app:repro}), a new comparison must re-judge both arms with a new panel, and its margins are not comparable with Table~\ref{tab:tests}. No independent system is evaluated in this release; this paragraph specifies the intended protocol, not a demonstrated separation between systems.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+CrossVal-100 demonstrates an auditable procedure for testing the integrity of LLM-as-judge comparisons of generated and published research-idea reconstructions. Here, generator--judge disjointness and gate liveness were established, but format parity failed---generated tuples are substantially longer---so five of six margins are excluded from interpretation, and the remaining feasibility margin does not establish non-inferiority under either panel---the pre-specified estimate is $-0.14$ ($p = 0.056$) and the invariant-triggered live-panel sensitivity is $-0.29$ with interval below zero---conditional on the stated assumption. A series of six further judges across two providers, specified in advance, places that margin further against the generated arm than the pre-specified panel did, in every case; the five xAI judges alone show that the direction is not specific to Moonshot models, though its magnitude varies by more than $\delta$ across judges. All results are English-only, AI/ML-domain and single-run, and every conclusion is conditional on this particular panel and rubric. The release demonstrates the audit procedure; it does not show that the evaluated ideation system is superior.
+
+\section*{Limitations}
+
+\paragraph{Parity fails on this release.} Five of six margins are consequently excluded from interpretation (\S\ref{sec:parity-rule}), and the one that is not excluded rests on a monotone-verbosity assumption that is stated, not demonstrated. FD was computed on the canonical serialization; recomputing it on the exact judge payloads, which the serialization manifest archives, is a remaining check. The normalization re-judge that would restore parity is specified and supported but not yet run, and will need a new panel (Appendix~\ref{app:repro}), so this paper's comparative evidence is limited to a single, assumption-conditional dimension.
+
+\paragraph{No baseline-system comparison.} We do not re-run prior ideation systems on CrossVal-100. A benchmark exercised by a single system shows the measurement runs end to end, not that it separates systems.
+
+\paragraph{Single-provider pre-specified panel.} The panel under which the protocol was executed is three Moonshot models; single-judge reliability is low ($\mathrm{ICC}(2,1) = 0.23$) and conclusions rest on the panel average ($\mathrm{ICC}(2,k) = 0.44$). Novelty is the least reliable dimension (0.26) and carries no weight here. The v2 cross-provider replication does not transfer (\S\ref{sec:judging}). The series of Appendix~\ref{app:crossprovider} addresses the shared-lineage concern without removing it: those judges were run after the release, each is a single rater rather than a panel, and none of them re-weights the primary analysis. A cross-provider \emph{panel} executing the protocol from the start remains the correct design and is not what this release reports.
+
+\paragraph{Judge non-determinism and judge dependence.} Two of three judges run at the provider-mandated temperature 1.0; the effect on ICC is not measured. The judge-liveness check (\S\ref{sec:judge-live}) finds the remaining judge, \texttt{moonshot-v1-32k} (temperature 0.0), degenerate on two dimensions of the generated arm, so the panel contains one rater that does not discriminate there. The leave-one-judge-out analysis (\S\ref{sec:judge-sens}) shows the feasibility verdict is carried by that same judge: it flips to non-inferior under the two subpanels that retain \texttt{moonshot-v1-32k} and widens to $-0.29$ under the live-judge panel that drops it, on which \S\ref{sec:judge-live} reports an invariant-triggered corrective sensitivity analysis; the five excluded margins are stable under every subpanel of the pre-specified panel (full surface: Appendix~\ref{app:sensitivity}) and mostly keep their sign under the added judges of Appendix~\ref{app:crossprovider}. A cross-provider replication is the stronger check, and because the natural third provider is now the generator it required a fourth vendor; Appendix~\ref{app:crossprovider} reports that series, in which every added judge is more adverse to the generated arm than the pre-specified panel.
+
+\paragraph{Artifact--manuscript implementation alignment.} External inspection of the public artifact found divergences that our own checks had missed; the substantive one was that the released \texttt{metrics.py} serialized nine fields where the accompanying specification listed four (the nine-field list is now the frozen contract of \S\ref{sec:metrics}). Spec--implementation agreement is itself an integrity condition, and this release now machine-checks it: the agreement test ships in the artifact, and the FD statistics of \S\ref{sec:parity} are regenerated from the frozen contract. Div-Pair remains provisional until regenerated under a pinned embedding stack, and the manifest items of Appendix~\ref{app:repro} remain open.
+
+\paragraph{No human panel in this release.} All conclusions rest on LLM judges under a source-label-blinded, pre-specified protocol; \citet{schopf2026novel} show LLM novelty verdicts diverge from expert judgments. No human judging of any kind was performed for this release. The released rubric and blinding make a human study drop-in.
+
+\paragraph{The pre-specified panel can no longer be re-run.} Two of the three panel models return HTTP 404 (first on 2026-09-02, again on 2026-10-09); the third, \texttt{kimi-k2.6}, still answers, but whether it reproduces its released ratings is untested (Appendix~\ref{app:repro}). Every judge-derived number in this paper recomputes from the released ratings, but the ratings themselves cannot be regenerated by anyone, ourselves included. A hosted judge behind a stable model string is not a fixed instrument (compare the behavior changes \citet{chen2024drift} found between the March and June 2023 versions of GPT-3.5 and GPT-4), which bounds what any LLM-as-judge benchmark, this one included, can promise about reproducibility, and is an argument for releasing ratings rather than only the code that would produce them.
+
+\paragraph{Disjointness covers one arm.} The check covers the generator of the generated arm. The published-arm tuples, unchanged from v2, were drafted by an LLM and then corrected entry by entry by the author; that drafting step is outside the check, so disjointness is established for the generated arm only; if that drafter was a panel model, self-preference would favor the published arm.
+
+\paragraph{Three things changed at once.} Generator, gate and topic pool all differ between releases, so the change in the feasibility number cannot be attributed to any one of them.
+
+\paragraph{Selection asymmetry in both directions.} Only the published half carries per-entry verification; the generated half's three back-filled fields are extract-only and 11 candidates lacking them were excluded. Published tuples come from peer-reviewed survivors and a schema-completeness filter; the generated half is quality-filtered. Because the two filters push the arms in opposite directions, the design supports no simple bound on the feasibility difference in either direction (\S\ref{sec:selection}); we report the difference without a bound claim. The published tuples also describe executed, peer-reviewed work and so carry hindsight that proposals cannot.
+
+\paragraph{FD thresholds are conventions.} The $\rho \leq 1.5$, $\omega \geq 0.5$ thresholds are proposed, not derived; we fix them in advance and report FD regardless, but a principled calibration against judge behavior is future work.
+
+\paragraph{Generator version.} CrossVal-100 measures one pipeline, at one date, with one generator model. The current release differs from it in its default engine, its novelty labels and its supported models, and none of these changes has been evaluated under the pre-specified protocol of \S\ref{sec:judging}. The engine comparisons of Appendix~\ref{app:engine} use a generator and a judge from the same provider, were not specified in advance and cover four to seven topics with one run per arm; they say nothing about the current release's standing against published work.
+
+\paragraph{Descriptor validity; single language, domain and budget.} The $7 \times 3$ grid is an auditable partition, not a demonstrated semantic one; all components are English-only and AI/ML-domain; generation is single-run.
+
+\impact{IdeaGraph is positioned as a brainstorming tool to augment human researchers, not replace them. Collective homogenization across many users remains open and is the subject of the companion work. We recommend disclosure of AI assistance in resulting publications. With the gate now working, users should still not treat probe pass-through as a guarantee of viability; the documented optimism bias of LLM judges \citep{ho2026soundnessbench} applies. The released dataset could in principle train systems that mimic published style---a risk the parity invariant makes measurable rather than removes---and we mitigate by releasing explicit protocols and the limits of automated judges. Automated evaluation at this scale can also amplify the biases of its judges---a panel that systematically prefers a style rewards systems that produce it---which is one more reason the parity invariant and judge-dependence analyses matter. Licensing and data handling: the published half redistributes 7-field reconstructions and provenance metadata (identifiers, venue-evidence links), not source documents; every entry is traceable to its public arXiv record, and the per-entry author verification consisted of reading public papers---no identifiable or sensitive personal information was collected or processed. The work reported here comprises a 35-topic regeneration, an 8-topic ablation re-run, 300 panel judge calls, 2,863 robustness-series ratings across both executions of Appendix~\ref{app:crossprovider}, and 31 generation runs with their judging calls for Appendix~\ref{app:engine}; we did not separately meter energy.}
+
+\acks{This work received no external funding. The author declares no competing interests.}
+
+\vskip 0.2in
+\bibliography{refs}
+% Bibliography style: plainnat (author-year), set by dmlr2e.sty itself. A second
+% \bibliographystyle{plainnat} here would write a duplicate \bibstyle line to main.aux,
+% which BibTeX rejects with an error ("Illegal, another \bibstyle command").
+
+\appendix
+
+\section{The IdeaGraph Pipeline}
+\label{app:pipeline}
+
+This appendix describes the pipeline as it generated CrossVal-100; the current release's engine is summarized in \S\ref{sec:system} and Appendix~\ref{app:engine}.
+
+\paragraph{Problem formulation.} Given a topic $t$ and scholarly database $D$, produce a set $I = \{i_1, \ldots, i_k\}$ of ideas. Novelty, feasibility and diversity are reported separately; a composite $J(I) = \alpha\,\mathrm{Nov} + \beta\,\mathrm{Feas} + \gamma\,\mathrm{Div}$ with equal weights ranks candidates within the archive only, and $\alpha, \beta, \gamma$ are not optimized. The DAG reduces to a linear chain as a degenerate case (single seed, forward-only, branching factor 1, no lateral edges); cross-cluster bridging exploits structure that cannot exist in a linear representation.
+
+\paragraph{Knowledge DAG construction.} The Knowledge Architect builds $G = (V, E)$ with paper nodes and typed directed edges: (1) multi-facet seed retrieval via $K{=}5$ queries spanning methodology, applications, theory, evaluation and interdisciplinary connections; (2) bidirectional expansion---forward (top-3 citing), backward (2 foundational), lateral (1 co-cited)---to depth 4 or 50 nodes; (3) edge typing (extends, applies, combines, contrasts, generalizes, enables) by an LLM classifier; (4) Louvain community detection \citep{blondel2008louvain} with frontier identification (top 10\% recency per community, out-degree below cluster median). Source: Semantic Scholar.
+
+\paragraph{Ideation strategies.} A (Frontier Extension): propose a next step from a frontier node informed by the cluster's open questions. B (Cross-Cluster Bridging): for frontier pairs in different clusters, combine methods from both. C (Gap-Filling): identify structural holes and propose ideas to fill them.
+
+\paragraph{Execution probes.} P1 (Code Skeleton) generates a skeleton and checks syntax and imports. P2 (Dataset) verifies existence and modality match against a catalog of 1,247 datasets. P3 (Constraint) estimates compute, time and memory against a declared budget. P4 (Novelty) compares facets against the top-20 most similar retrieved papers. Ideas scoring below 0.4 on any probe get one revision cycle and are otherwise discarded. The probe call's output budget is 3,000 tokens; at the previous 768 the response truncated and the gate defaulted open (\S\ref{sec:liveness}).
+
+\paragraph{Pseudocode.}
+{\small
+\begin{verbatim}
+DAG construction
+Input: topic t, db D, depth d=4
+1. seeds <- K=5 multi-facet from t
+2. V <- {top_3(q,D) for q in seeds}
+3. frontier <- V
+4. while depth<d and |V|<N=50:
+     for v in frontier:
+       add(V, top_3_citing(v,D)
+            U top_2_found(v,D)
+            U top_1_co_cited(v,D))
+     frontier <- newly added; depth++
+5. type each edge via edge_class(u,v)
+6. clusters <- Louvain(G)
+7. frontiers <- top 10% recency,
+     out-deg below cluster median
+
+MAP-Elites with revision
+archive <- empty 7x3 grid
+for iter 1..T=20:
+  i <- generate(Strategy_A|B|C)
+  if any(probes(i) < 0.4):
+    i <- revise_once(i)
+    if any(probes(i) < 0.4): continue
+  cell <- (method(i), nov(i))
+  if archive[cell]==None
+     or J(i) > J(archive[cell]):
+    archive[cell] <- i
+  if coverage(archive) >= 0.5: break
+return archive
+\end{verbatim}
+}
+
+\section{Worked Tuple Examples}
+\label{app:examples}
+
+Judges see the topic label and the 7-field tuple---no title, source or provenance.
+
+\paragraph{Published example.} Provenance (reader-only): ``CATP-LLM: Empowering Large Language Models for Cost-Aware Tool Planning,'' accepted to ICCV 2025 (arXiv:2411.16313; venue evidence: arXiv comment; author-verified). \textbf{Motivation.} Prior studies overlook tool-execution costs, leading to expensive plans whose costs outweigh their task-performance benefits. \textbf{Hypothesis.} LLMs can be empowered for cost-aware tool planning. \textbf{Method sketch.} A tool-planning language lets the LLM create multi-branch, non-sequential plans; a cost-aware offline reinforcement-learning algorithm fine-tunes the LLM to optimize the performance--cost trade-off. \textbf{Dataset.} OpenCATP. \textbf{Metrics.} Quality of Plan, task-performance scores, execution prices, execution time. \textbf{Baselines.} Zero-Shot, Few-Shot, HuggingGPT, HYDRA (GPT-3.5/GPT-4); IFT, RLTF (Llama2-7B). \textbf{Expected outcome.} CATP-LLM outperforms baselines in plan quality.
+
+\paragraph{Generated example.} Provenance (reader-only): entry \texttt{gen-0255-i04}, strategy A, internal quality 0.86, generator \texttt{deepseek-chat}; dataset/metrics/baselines extract-only. \textbf{Motivation.} LLM agents deployed in real-world settings must be reliable, robust and aligned with human values; current evaluation methods give no provable guarantees. \textbf{Hypothesis.} A formal alignment gap computed via a probabilistic reward machine correlates strongly ($r > 0.8$) with human-rated alignment on SafetyPrompts and provides a provable bound. \textbf{Method sketch.} Formalize value alignment as a probabilistic reward machine---a finite-state automaton with probabilistic transitions specifying acceptable behaviors---and compute the alignment gap between the agent's behavior distribution and the machine's. \textbf{Dataset.} Customer Support on Twitter; SafetyPrompts; 1,000 adversarial prompts. \textbf{Metrics.} Alignment gap; Pearson $r$; probability of unsafe behavior; adversarial robustness. \textbf{Baselines.} GPT-3.5, GPT-4. \textbf{Expected outcome.} A formal definition of alignment gap with finite-sample bounds, an open-source checker, and empirical results on the three datasets.
+
+\paragraph{On length.} The two examples above illustrate the parity failure of \S\ref{sec:parity} directly: the generated tuple is longer at nearly every field. We reproduce both unedited rather than trimming for presentation.
+
+\section{Judge Rubric Anchors}
+\label{app:rubric}
+
+Each judge rates six dimensions as integers 1--5 (verbatim from the released \texttt{evaluation/judges.py}). \textbf{novelty.} 1 = well-known / already published as stated; 3 = solid increment; 5 = genuinely new framing or method. \textbf{feasibility.} 1 = cannot be executed as described; 3 = executable with substantial effort; 5 = straightforwardly executable by a typical lab. \textbf{clarity.} 1 = cannot tell what is proposed; 3 = understandable with effort; 5 = precise and unambiguous. \textbf{significance.} 1 = consequence-free; 3 = useful to its subfield; 5 = would change how the area works. \textbf{excitement.} 1 = would not read the paper; 3 = would skim it; 5 = would drop what I'm doing to read it. \textbf{overall.} 1 = reject-tier; 3 = borderline; 5 = award-tier.
+
+\section{Sensitivity Analyses}
+\label{app:sensitivity}
+
+\paragraph{Probe output budget.} 768 vs.\ 3,000 tokens determines whether the gate functions at all (\S\ref{sec:liveness}); this is now a documented sensitivity rather than an implementation detail.
+
+\paragraph{Probe threshold and revision policy.} The 0.4 threshold and one-cycle revision policy were selected on a held-out development set; the selection log was not retained and is not part of the release.
+
+\begin{table}[ht]
+\centering
+\tablefont
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccc}
+\toprule
+Panel & Feas.\ $\Delta$ & NI ($\delta{=}0.3$) & \#NI \\
+\midrule
+Full panel (3 judges) & $-0.14$ & \xmark & 5 \\
+drop \texttt{kimi-k2.5} & $-0.03$ & \cmark & 6 \\
+drop \texttt{kimi-k2.6} & $-0.10$ & \cmark & 6 \\
+drop \texttt{moonshot-v1-32k} & $-0.29$ & \xmark & 5 \\
+\texttt{moonshot-v1-32k} alone & $+0.16$ & \cmark & 6 \\
+\texttt{kimi-k2.6} alone & $-0.22$ & \xmark & 5 \\
+\texttt{kimi-k2.5} alone & $-0.36$ & \xmark & 5 \\
+\bottomrule
+\end{tabular}
+\caption{Leave-one-judge-out and single-judge sensitivity of the feasibility margin ($\delta = 0.3$, $\alpha = 0.05$), computed from the released ratings; all three two-judge subpanels and all three single judges are shown. Test outcomes here are diagnostics under this release's failed parity check (\S\ref{sec:parity-rule}); only the feasibility column is interpreted, and the five other dimensions keep their sign and pass under every panel shown. Full output: \texttt{docs/lojo\_v3.txt}. The \texttt{moonshot-v1-32k} rows rest on a degenerate feasibility column for the generated arm (\S\ref{sec:judge-live}).}
+\label{tab:lojo}
+\end{table}
+
+\paragraph{Panel composition.} The feasibility margin over every 3-judge multiset drawn with replacement from the pre-specified panel---the full sensitivity surface, not a selected subset (released in \texttt{docs/icc\_uncertainty.txt}):
+\begin{center}
+\tablefont
+\begin{tabular}{lr}
+\toprule
+Panel multiset & Feas.\ $\Delta$ \\
+\midrule
+k2.5, k2.5, k2.5 & $-0.360$ \\
+k2.5, k2.5, k2.6 & $-0.313$ \\
+k2.5, k2.6, k2.6 & $-0.267$ \\
+k2.6, k2.6, k2.6 & $-0.220$ \\
+k2.5, k2.5, moonshot & $-0.187$ \\
+k2.5, k2.6, moonshot (pre-specified) & $-0.140$ \\
+k2.6, k2.6, moonshot & $-0.093$ \\
+k2.5, moonshot, moonshot & $-0.013$ \\
+k2.6, moonshot, moonshot & $+0.033$ \\
+moonshot, moonshot, moonshot & $+0.160$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The surface spans $[-0.360, +0.160]$---0.52 points on a 5-point scale---and orders monotonically with the number of \texttt{moonshot-v1-32k} copies, consistent with \S\ref{sec:judge-sens} and \S\ref{sec:judge-live}: every panel containing no copy of the degenerate rater lies at or below $-0.220$.
+
+\paragraph{MAP-Elites grid.} The archive uses $7 \times 3$ with $\tau = 0.5$; alternative partitions ($5 \times 3$, $7 \times 4$, $9 \times 3$) are a design choice and controlled grid-size sensitivity is future work.
+
+\section{Statistical Specification}
+\label{app:stats}
+
+Cohen's $d$ divides the item-level mean difference by the pooled item-level standard deviation,
+\[
+\sqrt{((n_1{-}1)s_1^2 + (n_2{-}1)s_2^2)/(n_1{+}n_2{-}2)}.
+\]
+SE is the Welch standard error of the difference in item-level means, with Welch--Satterthwaite degrees of freedom; reported intervals are two-sided 95\% Welch intervals, shown descriptively and distinct from the one-sided test. With $n = 50$ per arm and the observed item-level standard deviations (0.50 in both arms; SE $0.100$), the pre-specified test had 91\% power to establish non-inferiority at $\delta = 0.3$ under true equality, and 63\% under a true deficit of $-0.1$; the 90\% interval $[-0.31, +0.03]$ contains both $-\delta$ and 0, so the inconclusive result is compatible with a deficit inside the margin and with one beyond it. Judge-level uncertainty is not propagated into these Welch intervals; a mixed-effects treatment remains future work. Item-level stratified bootstrap CIs for the ICCs and for the feasibility margin under both panels are reported in Table~\ref{tab:icc} and released as \texttt{docs/icc\_uncertainty.txt}. Judge-family and seed sensitivity analyses remain computable from the released ratings. NFT is defined with the convention that a per-idea value with $\mathrm{nov} = \mathrm{feas} = 0$ is 0. All embeddings come from the single pinned encoder; the exact canonical-text serialization is fixed in the released implementation (\texttt{evaluation/metrics.py}) and stated in \S\ref{sec:metrics}. A per-topic Diversity Index, which applies the Div-Pair formula within each topic and averages over topics, is defined in the harness and not used in this release.
+
+\begin{table}[ht]
+\centering
+\tablefont
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Pre-specified panel (3 judges)} & \multicolumn{2}{c}{Live panel (2 K2 judges)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Dimension & ICC(2,1) [95\% CI] & ICC(2,$k$) [95\% CI] & ICC(2,1) [95\% CI] & ICC(2,$k$) [95\% CI] \\
+\midrule
+Novelty & 0.106 [0.064, 0.152] & 0.262 [0.169, 0.349] & 0.544 [0.357, 0.699] & 0.705 [0.526, 0.823] \\
+Feasibility & 0.362 [0.281, 0.430] & 0.630 [0.539, 0.693] & 0.687 [0.574, 0.777] & 0.814 [0.729, 0.875] \\
+Clarity & 0.519 [0.443, 0.593] & 0.764 [0.704, 0.814] & 0.753 [0.653, 0.836] & 0.859 [0.790, 0.910] \\
+Significance & 0.165 [0.105, 0.227] & 0.372 [0.259, 0.469] & 0.657 [0.485, 0.795] & 0.793 [0.653, 0.886] \\
+Excitement & 0.116 [0.075, 0.157] & 0.282 [0.195, 0.358] & 0.533 [0.379, 0.648] & 0.695 [0.549, 0.787] \\
+Overall & 0.127 [0.088, 0.167] & 0.303 [0.223, 0.375] & 0.470 [0.319, 0.606] & 0.639 [0.484, 0.754] \\
+\midrule
+Mean (all 6) & 0.232 [0.199, 0.265] & 0.436 [0.377, 0.486] & 0.607 [0.506, 0.688] & 0.751 [0.657, 0.812] \\
+\bottomrule
+\end{tabular}
+\caption{Judge-reliability uncertainty (released as \texttt{docs/icc\_uncertainty.txt}). Two-way random-effects ICCs, absolute agreement, with item-level stratified bootstrap 95\% CIs ($B = 5000$, seed 20260823), for the pre-specified panel and the live panel of \S\ref{sec:judge-live}. Removing the rater that fails the liveness invariant raises mean ICC(2,1) from 0.23 to 0.61 and mean ICC(2,$k$) from 0.44 to 0.75, with non-overlapping bootstrap intervals for ICC(2,1). Bootstrap CIs for the feasibility margin itself: $[-0.333, +0.053]$ (pre-specified), $[-0.570, -0.010]$ (live).}
+\label{tab:icc}
+\end{table}
+
+\section{Reproducibility}
+\label{app:repro}
+
+We release: (1) the harness (metrics, Welch non-inferiority statistics, blinding, judge protocol, FD computation; unit-tested); (2) CrossVal-100 v3 with per-entry provenance including \texttt{generator\_provider} and \texttt{generator\_model}, with v2 retained for audit; (3) all judge prompts, rubric anchors, the 300 per-rating records, the judging run log (one call failed and was completed on resume; no rating was skipped), and the analysis report; (4) recorded model identifiers (provider model strings, not version pins) and seeds: blinding seed 42; encoder \texttt{all-MiniLM-L6-v2}; judges \texttt{moonshot-v1-32k} / \texttt{kimi-k2.5} / \texttt{kimi-k2.6}; generator \texttt{deepseek/deepseek-chat}; probe output budget 3,000 tokens; (5) the judge-liveness check \texttt{judge\_liveness.py} and its full per-cell output; (6) a serialization manifest recording, per item, the exact text fed to the encoder and to the judges with a SHA-256 of each, together with the environment and model-version records, a released-output consistency checker that recomputes every cell of the analysis report from the released ratings, and a standalone audit script; (7) the regeneration script, the per-run generator provenance patch, the exporter filter that drops any run without a recorded, non-judge generator, and the probe fix, each with the diagnostic that motivated it (code comments and \texttt{docs/diagnostics/}); (8) the judge-robustness bundle of Appendix~\ref{app:crossprovider}: the protocol and verdict documents (\texttt{docs/prereg\_*.md}, \texttt{docs/\allowbreak crossprovider\_*}), 1,200 added ratings with per-call provenance sidecars across twelve judging runs---two runs each, released payload and topic-neutralized, for the six added judges---together with the topic-neutralized view, the script that builds it, the payload-identity check and the line-ending normalization record. The ratings and the neutralized view are \texttt{ratings\_*.json} with \texttt{\_meta.json} sidecars and \texttt{blinded\_notopic.json} under \texttt{data/crossval/eval\_out/}; the line-ending record is \texttt{docs/frozen\_sha256\_\allowbreak lf\_normalization.json}. Seven sidecars captured the provider account's team identifier inside error messages; it was replaced with \texttt{[REDACTED]} before the line-ending record was written, and every substitution is itemized in \texttt{docs/crossprovider\_redaction.json}; no rating value was altered. The first, stale-payload execution of the series (sixteen runs; \S\ref{sec:consistency}) is archived under \texttt{data/crossval/eval\_out\_v2/\allowbreak appendix\_g\_stale\_payload/} with its own redaction record and supports no claim; one of its sidecars was redacted after the line-ending record was written, so the record holds that file's pre-redaction hash. Rebuilding every number in Tables~\ref{tab:agg}--\ref{tab:tests} from the released ratings requires a single documented command; re-running judging with the original panel is no longer possible (see below). Artifacts: \zenodourl{} (data under CC~BY~4.0 and code under the MIT License; the dataset documentation, license and maintenance plan are in the supplementary material).
+
+\paragraph{What this release does not yet establish.} The present release is not yet the final reproducible release, and we state that as a property of this version rather than as a future enhancement. Now shipped in the artifact: dependency lockfiles (\texttt{requirements.lock.txt} and a benchmark-scoped \texttt{requirements.benchmark.lock.txt}; the top-level \texttt{requirements.txt} pins top-level packages only and is not a lockfile), environment and model-version records (\texttt{docs/environment.txt}, \texttt{docs/model\_versions.md}), the serialization manifest with per-item texts and hashes, the machine-checked spec--implementation agreement test, the leave-one-judge-out and judge-liveness output files, the release-consistency checker of \S\ref{sec:consistency}, and the payload-identity check of the same section. Also shipped: a benchmark-file hash that verifies against the served bytes (data files are pinned to LF line endings and the manifest is regenerated over them), a benchmark lockfile whose \texttt{torch} pin resolves from the public package index, and a documented byte-exact recipe for the manifest's own self-hash. Missing, and required before any final release: a benchmark-specific top-level README giving a focused reproduction route separate from the surrounding application code; a table-to-script map with expected output hashes; and a per-topic selection-flow table for both arms (candidate counts, exclusions with reasons, replacement decisions, quality-filter scores, publication dates). The release is frozen at a tagged commit, and the archived snapshot at \zenodourl{} is an export of that commit. Independently of the items above, Div-Pair remains provisional until it is regenerated under a pinned embedding stack (\S\ref{sec:metrics}); the FD statistics are already regenerated from the frozen contract. The paper should be read as an audit demonstration rather than a validated benchmark result.
+
+\paragraph{The judging panel is no longer reachable.} The panel itself is not reproducible from the released code and an active account: \texttt{kimi-k2.5} and \texttt{moonshot-v1-32k} return HTTP 404 (first on 2026-09-02, again on 2026-10-09; the provider's error message does not distinguish model retirement from account entitlement, and we do not claim to know which). The third panel model, \texttt{kimi-k2.6}, still answers, but whether it reproduces its released ratings is untested: its only re-runs used the stale payload of \S\ref{sec:consistency}, and the corrected re-run could not be carried out. The released \texttt{ratings.json} therefore remains the artifact of record: every number in the paper recomputes from it, but the ratings themselves can no longer be regenerated by anyone, ourselves included.
+
+\section{Cross-Provider, Cross-Generation and Topic-Robustness Checks}
+\label{app:crossprovider}
+
+The panel of \S\ref{sec:judging} is three Moonshot models, so its agreement cannot be separated from shared-provider idiosyncrasy. We specified in advance (\texttt{docs/prereg\_*.md}) a series of further judges over the same 100 blinded items, rubric and blinding key, each re-judged with the TOPIC line neutralized to a constant. The series was first run on a stale payload whose generated half was v2 text (\S\ref{sec:consistency}); everything below comes from the re-run on the v3 payload in October 2026, with the same runner, model strings, token limits, temperatures, retry policy, prompts, rubric and parser (\texttt{docs/crossprovider\_rerun\_note.md}). The re-run covers six judges---five xAI models and one DeepSeek model; the non-panel Moonshot judge (\texttt{kimi-k3}) and the re-runs of \texttt{kimi-k2.6} could not be completed and are not reported. Every completed run returned 100/100 parseable ratings without substituted defaults; the released ratings, benchmark and key are byte-identical throughout, and no added judge re-weights the pre-specified panel.
+
+Feasibility is the only margin \S\ref{sec:parity-rule} leaves open, and every added judge moves it the same way: all six place the generated arm further below the published arm than the panel does ($-0.16$ to $-0.88$ against $-0.14$); against the live panel ($-0.29$) five of the six are more adverse, and \texttt{grok-4.20}-r ($-0.16$) is not. The added judges differ from the panel mainly in severity rather than in ranking: their item-level rank agreement with the panel mean (Spearman $0.46$ to $0.63$; \texttt{docs/crossprovider\_rank.txt}) lies within the range of the panel members' own ($0.43$ to $0.64$). The five excluded margins keep the panel's sign in 27 of 30 added-judge cells (novelty is negative only under \texttt{deepseek-chat}); we do not interpret them: they come from single judges run after the release, outside the pre-specified analysis (\S\ref{sec:judging}). A judge from the generator's own family also places the generated arm below the published one (feasibility $-0.50$, against the panel's $-0.14$), but it is less adverse than four of the five other added judges, so this comparison neither shows nor rules out self-preference. Liveness (\S\ref{sec:judge-live}) holds on 71 of the 72 added-judge cells; the exception is \texttt{grok-4.20}-r on generated-arm feasibility (variance $0.020$, below the $0.04$ floor), the cell its margin rests on, so the smallest added-judge margin comes from a judge that barely discriminates there.
+
+Within xAI, severity also follows model generation: across four generations (\texttt{grok-4.20}-r, \texttt{grok-4.3}, \texttt{grok-4.5}, \texttt{grok-4.6}) at fixed reasoning mode, the feasibility margin falls monotonically ($-0.16$ to $-0.88$, Spearman $-1.00$ over four models, exact two-sided $p = 0.083$, the smallest attainable with four points). Within the Moonshot panel there is no such gradient (\texttt{kimi-k2.6} $-0.22$, \texttt{kimi-k2.5} $-0.36$).
+
+Neutralizing the topic line (the parity channel of \S\ref{sec:topic}) moves no added judge's feasibility margin by more than $0.14$ (Table~\ref{tab:crossprov}), and the gradient is unchanged ($-0.16$, $-0.50$, $-0.74$, $-0.82$; Spearman $-1.00$); in the neutralized runs three generated-arm cells fall below the liveness floor (\texttt{grok-4.3} significance; \texttt{grok-4.5} excitement and overall). The pre-specified evaluation of this check required eight judges, so it is not evaluable as specified; the bound on the shift holds for the six that ran.
+
+Limits: the gradient is one provider's, generation numbers are marketing labels, and there is one judge per rung; two panel judges are no longer callable at all, so the released ratings cannot be regenerated, and whether the third still reproduces its ratings is untested (Appendix~\ref{app:repro}).
+
+\begin{table}[ht]
+\centering
+\tablefont
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llcc}
+\toprule
+Judge & Provider & $\Delta$ & $\Delta$\,(no topic) \\
+\midrule
+\texttt{moonshot-v1-32k}$^{*}$ & Moonshot & $+0.16$ & n/a \\
+\texttt{kimi-k2.6}$^{*}$ & Moonshot & $-0.22$ & n/a \\
+\texttt{kimi-k2.5}$^{*}$ & Moonshot & $-0.36$ & n/a \\
+\midrule
+\texttt{grok-4.20}-r & xAI & $-0.16$ & $-0.16$ \\
+\texttt{deepseek-chat}$^{\dagger}$ & DeepSeek & $-0.50$ & $-0.48$ \\
+\texttt{grok-4.3} & xAI & $-0.56$ & $-0.50$ \\
+\texttt{grok-4.5} & xAI & $-0.60$ & $-0.74$ \\
+\texttt{grok-4.20}-nr & xAI & $-0.78$ & $-0.86$ \\
+\texttt{grok-4.6} & xAI & $-0.88$ & $-0.82$ \\
+\bottomrule
+\end{tabular}
+\caption{Single-judge feasibility margins (1--5 scale, item-level, $n{=}50$ per arm) on the v3 payload, with the judge payload as released ($\Delta$) and with the TOPIC line neutralized to a constant ($\Delta$ no topic). $^{*}$Pre-specified panel (\S\ref{sec:judging}); released-payload rows reproduce Table~\ref{tab:lojo}; \texttt{kimi-k2.5} and \texttt{moonshot-v1-32k} are no longer callable, and the \texttt{kimi-k2.6} re-run could not be completed (n/a). $^{\dagger}$Generator-family judge, run as a deliberate violation of the disjointness invariant (\S\ref{sec:disjoint}); control for self-preference, never pooled. \texttt{-r}/\texttt{-nr}: reasoning and non-reasoning variants of one base model; that toggle alone moves $\Delta$ by $0.62$, $2.1\times$ the $\delta{=}0.3$ of Table~\ref{tab:tests}.}
+\label{tab:crossprov}
+\end{table}
+
+% Layout: flush Table 7 before this appendix starts (no page break needed).
+\FloatBarrier
+\section{Ablation: Does the Archive Drive Diversity?}
+\label{app:ablation}
+
+The v2 ablations ran on the pipeline with the intermittently inert gate; we re-ran both on the repaired one. Because Div-Pair rises mechanically with topical spread, every comparison below is within-pool at matched spread by construction, and no cross-pool Div-Pair values are compared anywhere in this section. Both are small-sample ablations (nine qualifying runs; eight topics), and we present them as \emph{descriptive observations}, not tested effects: no uncertainty intervals accompany them in this release, and they are negative evidence on the pools tested, not evidence that these components never help. Paired uncertainty intervals over topics and seeds, at matched pool size, are the specified follow-up the harness supports and are not reported in this release.
+
+\paragraph{(i) Multi-strategy generation.} Of the 35 pinned runs, 9 qualify for the within-run comparison ($\geq 3$ Strategy-A ideas and $\geq 1$ B/C idea). A frontier-only pool is more diverse than the full multi-strategy pool (Div-Pair 0.596 vs.\ 0.498; gain from B/C $= -0.097$; full lower in 8 of 9 runs), replicating the v2 direction (0.559 vs.\ 0.521) with larger magnitude. Div-Pair is a mean over pairs, so adding items does not lower it by itself; the drop means the added B/C ideas sit closer to the rest of the pool than the Strategy-A ideas sit to one another. Pool sizes differ, which affects precision rather than the expected value, and we report no uncertainty, so we treat this as directional; what survives is that cross-cluster bridging does not raise portfolio diversity.
+
+\paragraph{(ii) QD selection.} Across eight topics on the repaired pipeline and pinned generator, the MAP-Elites archive and a same-size top-$k$ selection at matched budget are indistinguishable (Div-Pair 0.393 vs.\ 0.404; MAP-Elites higher in 4 of 8 topics). Candidate pools are small (mean 10.2 for an archive of 5.5) because the pipeline early-stops once new cells will not fill, so the selection rule barely matters. This replicates the v2 null (0.32 vs.\ 0.32) on runs whose quality scores are now real measurements. Cell coverage was not logged by this run and is omitted rather than carried over.
+
+\paragraph{What these establish.} A negative on both components. They do not explain the generated pool's Div-Pair of 0.683: that pool spans 22 topics whereas the within-run pools span one, and Div-Pair rises mechanically with topical spread.
+
+\FloatBarrier
+\section{The Current Engine: Variant Comparisons and a Live Label Check}
+\label{app:engine}
+
+After the CrossVal-100 generation run, IdeaGraph's default engine was rebuilt around twelve strategy scouts (the configuration called v2 below; \S\ref{sec:system}), and a series of heavier variants was compared against it. We report the comparisons for completeness and with three restrictions stated first. They were not specified in advance. They are small: four to seven topics, one run per arm and topic. And generator and judge share a provider: the ideas come from \texttt{claude-sonnet-4-6} and the judge is \texttt{claude-opus-4-7}, or, in C3 and C4, \texttt{claude-sonnet-4-6} itself, chosen to bound cost. The comparisons therefore violate the disjointness invariant of \S\ref{sec:disjoint}, are never pooled with the panel of \S\ref{sec:judging}, and support only the engineering decision of which configuration to ship as the default. The idea sets, the judge's written reasons and the per-arm costs are released with the code (\texttt{benchmarks/results/}).
+
+\paragraph{Protocol.} The judge sees the eight top-ranked ideas of a set without arm names. The primary measure rates each idea alone on novelty, testability and impact (1--10), so the judge has no order to prefer; the per-idea mean over those three dimensions and eight ideas is the set's score. A secondary measure scores both sets in one call, twice with their order swapped, and averages the two orders; a topic counts as a win when the order-averaged means differ by at least 0.5. C1 predates this design: it recorded only whole-set ratings, and its side-by-side judge, which counted a win only when a set won in both orders, preferred whichever set it read second in 9 of 10 calls. That position effect is why the order-averaged design was adopted from C2 on.
+
+\paragraph{Results.} No variant beat v2 on the primary measure (Table~\ref{tab:engine}). The largest deficit is the nine-agent panel ($-0.33$, SE $0.13$, higher than v2 on none of four topics); it costs half as much per topic but loses most on novelty (5.34 against 6.22). The only variant that moved per-idea novelty by more than 0.1 is a stricter brief appended to every scout, planner and reviser prompt (C5: $6.53 \to 6.97$), and it is also the only variant to win topics side by side (two wins, two ties, no losses); it loses testability ($7.97 \to 7.47$) and impact ($6.06 \to 5.66$), so its per-idea mean does not improve ($-0.16$, SE $0.14$). The current release ships v2 as its default and every other variant as an option. Like the ablations of Appendix~\ref{app:ablation}, these are negative observations on small samples, not evidence that the components never help.
+
+\begin{table}[ht]
+\centering
+\tablefont
+\begin{tabular}{llccccc}
+\toprule
+ & Variant & Topics & v2 & Variant & $\Delta$ (SE) & W/T/L \\
+\midrule
+C1 & fence, tournament, evolution & 5 & 6.87$^{*}$ & 6.40$^{*}$ & n/a & 1/4/0 \\
+C2 & scout, grounding (C1 w/o evolution) & 7 & 6.79 & 6.74 & $-0.04$ (0.06) & 0/3/4 \\
+C3 & three creative operators & 4 & 6.66 & 6.53 & $-0.12$ (0.08) & 0/2/2 \\
+C4 & nine-agent panel & 4 & 6.68 & 6.34 & $-0.33$ (0.13) & 0/1/3 \\
+C5 & stricter idea brief & 4 & 6.85 & 6.70 & $-0.16$ (0.14) & 2/2/0 \\
+\bottomrule
+\end{tabular}
+\caption{Engine variants against the twelve-scout default (v2). C1: obvious-idea fence, head-to-head tournament and one generation of evolution; C2: C1 without evolution, plus a web-search paper scout and a grounding check on the top ten; C3: SCAMPER, option-matrix and revive-a-stalled-idea operators added to the scouts; C4: a nine-agent panel with a judge ensemble and MAP-Elites archive in place of the scouts; C5: a stricter brief in the scout, planner and reviser prompts. v2 and Variant: per-idea mean rating of the top eight ideas, each rated alone (1--10); $^{*}$C1 recorded only whole-set ratings. $\Delta$: variant minus v2, mean over topics, with its standard error. W/T/L: the variant's side-by-side wins, ties and losses against v2. Judge \texttt{claude-opus-4-7}, except \texttt{claude-sonnet-4-6}, the generator, in C3 and C4; ratings are comparable only within a row. Cost per topic in USD, v2 then variant: C1 1.32/1.50, C2 1.33/1.60, C3 1.34/1.42, C4 1.34/0.70, C5 1.34/1.31.}
+\label{tab:engine}
+\end{table}
+
+\paragraph{Live novelty labels.} The comparison environment could not reach the paper indexes, so the release's own label check returned Unchecked throughout. As a first look, the top four v2 ideas of each of four topics (16 ideas) were each searched once through a semantic paper search over Semantic Scholar, OpenAlex and PubMed (ten results per query) and labelled by an LLM assistant reading the results against each idea's mechanism: 3 Known, 11 Adjacent and 2 New. All three Known ideas collide with papers from 2025--2026; both New ideas are pre-registered null or debiasing designs. This is one unblinded annotator on 16 items, using a reading of the results rather than the release's own similarity threshold, which would label more of these ideas New. It suggests that most top ideas sit one step from existing work, which matches the judge's written reasons in every comparison; it does not validate the labels.
+
+\end{document}
