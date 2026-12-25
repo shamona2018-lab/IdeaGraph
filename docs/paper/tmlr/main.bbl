@@ -1,0 +1,340 @@
+\begin{thebibliography}{42}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Anderson et~al.(2024)Anderson, Shah, and
+  Kreminski]{anderson2024homogenization}
+Barrett~R. Anderson, Jash~Hemant Shah, and Max Kreminski.
+\newblock Homogenization effects of large language models on human creative
+  ideation.
+\newblock In \emph{Proceedings of the 16th Conference on Creativity \&
+  Cognition (C\&C)}, pp.\  413--425. Association for Computing Machinery, 2024.
+\newblock \doi{10.1145/3635636.3656204}.
+
+\bibitem[Anonymous(2026)]{alobed2026commons}
+Anonymous.
+\newblock Content-blind federated coordination against population-scale
+  homogenization of {AI}-generated research ideas.
+\newblock Manuscript, 2026.
+
+\bibitem[Baek et~al.(2025)Baek, Jauhar, Cucerzan, and
+  Hwang]{baek2025researchagent}
+Jinheon Baek, Sujay~Kumar Jauhar, Silviu Cucerzan, and Sung~Ju Hwang.
+\newblock {ResearchAgent}: Iterative research idea generation over scientific
+  literature with large language models.
+\newblock In \emph{Proceedings of the 2025 Conference of the Nations of the
+  Americas Chapter of the Association for Computational Linguistics: Human
+  Language Technologies (Volume 1: Long Papers)}, pp.\  6709--6738,
+  Albuquerque, New Mexico, 2025. Association for Computational Linguistics.
+\newblock \doi{10.18653/v1/2025.naacl-long.342}.
+
+\bibitem[Beel et~al.(2025)Beel, Kan, and Baumgart]{beel2025evaluating}
+Joeran Beel, Min-Yen Kan, and Moritz Baumgart.
+\newblock Evaluating {Sakana}'s {AI Scientist}: Bold claims, mixed results, and
+  a promising future?
+\newblock \emph{ACM SIGIR Forum}, 59\penalty0 (1):\penalty0 1--20, 2025.
+\newblock \doi{10.1145/3769733.3769747}.
+
+\bibitem[Blondel et~al.(2008)Blondel, Guillaume, Lambiotte, and
+  Lefebvre]{blondel2008louvain}
+Vincent~D. Blondel, Jean-Loup Guillaume, Renaud Lambiotte, and Etienne
+  Lefebvre.
+\newblock Fast unfolding of communities in large networks.
+\newblock \emph{Journal of Statistical Mechanics: Theory and Experiment},
+  2008\penalty0 (10):\penalty0 P10008, 2008.
+\newblock \doi{10.1088/1742-5468/2008/10/P10008}.
+
+\bibitem[Bradley et~al.(2024)Bradley, Dai, Teufel, Zhang, Oostermeijer,
+  Bellagente, Clune, Stanley, Schott, and Lehman]{bradley2024qdaif}
+Herbie Bradley, Andrew Dai, Hannah Teufel, Jenny Zhang, Koen Oostermeijer,
+  Marco Bellagente, Jeff Clune, Kenneth Stanley, Gr{\'e}gory Schott, and Joel
+  Lehman.
+\newblock Quality-diversity through {AI} feedback.
+\newblock In \emph{The Twelfth International Conference on Learning
+  Representations (ICLR)}, 2024.
+
+\bibitem[Chen et~al.(2024)Chen, Zaharia, and Zou]{chen2024drift}
+Lingjiao Chen, Matei Zaharia, and James Zou.
+\newblock How is {ChatGPT}'s behavior changing over time?
+\newblock \emph{Harvard Data Science Review}, 6\penalty0 (2), 2024.
+\newblock \doi{10.1162/99608f92.5317da47}.
+
+\bibitem[Dubois et~al.(2024)Dubois, Galambosi, Liang, and
+  Hashimoto]{dubois2024}
+Yann Dubois, Bal{\'a}zs Galambosi, Percy Liang, and Tatsunori~B. Hashimoto.
+\newblock Length-controlled {AlpacaEval}: A simple way to debias automatic
+  evaluators.
+\newblock \emph{arXiv preprint arXiv:2404.04475}, 2024.
+
+\bibitem[Feuer et~al.(2025)Feuer, Goldblum, Datta, Nambiar, Besaleli, Dooley,
+  Cembalest, and Dickerson]{feuer2025style}
+Benjamin Feuer, Micah Goldblum, Teresa Datta, Sanjana Nambiar, Raz Besaleli,
+  Samuel Dooley, Max Cembalest, and John~P. Dickerson.
+\newblock Style outweighs substance: Failure modes of {LLM} judges in alignment
+  benchmarking.
+\newblock In \emph{The Thirteenth International Conference on Learning
+  Representations (ICLR)}, 2025.
+
+\bibitem[Gao et~al.(2025)Gao, Zhang, Liu, and Fu]{gao2025goai}
+Xian Gao, Zongyun Zhang, Ting Liu, and Yuzhuo Fu.
+\newblock {GoAI}: Enhancing {AI} students' learning paths and idea generation
+  via graph of {AI} ideas.
+\newblock \emph{arXiv preprint arXiv:2503.08549v2}, 2025.
+
+\bibitem[Gottweis et~al.(2026)Gottweis, Weng, Daryin, Tu, Sirkovic, Myaskovsky,
+  Glowaty, Weissenberger, Orlandi, Popovici, et~al.]{gottweis2026accelerating}
+Juraj Gottweis, Wei-Hung Weng, Alexander Daryin, Tao Tu, Petar Sirkovic, Artiom
+  Myaskovsky, Grzegorz Glowaty, Felix Weissenberger, Alessio Orlandi, Dan
+  Popovici, et~al.
+\newblock Accelerating scientific discovery with {Co-Scientist}.
+\newblock \emph{Nature}, 655\penalty0 (8122):\penalty0 487--496, 2026.
+\newblock \doi{10.1038/s41586-026-10644-y}.
+
+\bibitem[Gu \& Krenn(2026)Gu and Krenn]{gu2024interesting}
+Xuemei Gu and Mario Krenn.
+\newblock Generating interesting scientific ideas using knowledge graphs and
+  {LLMs}: Evaluations with 100 research group leaders.
+\newblock \emph{arXiv preprint arXiv:2405.17044v4}, 2026.
+
+\bibitem[Guo et~al.(2025)Guo, Shariatmadari, Xiong, Huang, Kim, Williams,
+  Bekiranov, and Zhang]{guo2025ideabench}
+Sikun Guo, Amir~Hassan Shariatmadari, Guangzhi Xiong, Albert Huang, Myles Kim,
+  Corey~M. Williams, Stefan Bekiranov, and Aidong Zhang.
+\newblock {IdeaBench}: Benchmarking large language models for research idea
+  generation.
+\newblock In \emph{Proceedings of the 31st ACM SIGKDD Conference on Knowledge
+  Discovery and Data Mining V.2 (KDD '25)}, pp.\  5888--5899, Toronto, ON,
+  Canada, 2025.
+\newblock \doi{10.1145/3711896.3737419}.
+
+\bibitem[Ho et~al.(2026)Ho, Liu, Nghiem, and Huang]{ho2026soundnessbench}
+Sy-Tuyen Ho, Minghui Liu, Huy Nghiem, and Furong Huang.
+\newblock {SoundnessBench}: Can your {AI} scientist really tell good research
+  ideas from bad ones?
+\newblock \emph{arXiv preprint arXiv:2605.30329}, 2026.
+
+\bibitem[Hu et~al.(2025)Hu, Fu, Wang, Wang, Li, Xu, Lu, Jin, Pan, and
+  Lan]{hu2025nova}
+Xiang Hu, Hongyu Fu, Jinge Wang, Yifeng Wang, Zhikun Li, Renjun Xu, Yu~Lu,
+  Yaochu Jin, Lili Pan, and Zhenzhong Lan.
+\newblock {NOVA}: An iterative planning framework for enhancing scientific
+  innovation with large language models.
+\newblock In \emph{Findings of the Association for Computational Linguistics:
+  ACL 2025}, pp.\  21330--21359, Vienna, Austria, 2025. Association for
+  Computational Linguistics.
+\newblock \doi{10.18653/v1/2025.findings-acl.1099}.
+
+\bibitem[Lee \& Chung(2024)Lee and Chung]{lee2024empirical}
+Byung~Cheol Lee and Jaeyeon Chung.
+\newblock An empirical investigation of the impact of {ChatGPT} on creativity.
+\newblock \emph{Nature Human Behaviour}, 8\penalty0 (10):\penalty0 1906--1914,
+  2024.
+\newblock \doi{10.1038/s41562-024-01953-1}.
+
+\bibitem[Li et~al.(2026)Li, Sun, Huang, Zhong, Jiang, Han, Zhang, Wang, and
+  Liu]{li2026preference}
+Dawei Li, Renliang Sun, Yue Huang, Ming Zhong, Bohan Jiang, Jiawei Han,
+  Xiangliang Zhang, Wei Wang, and Huan Liu.
+\newblock Preference leakage: A contamination problem in {LLM}-as-a-judge.
+\newblock In \emph{The Fourteenth International Conference on Learning
+  Representations (ICLR)}, 2026.
+
+\bibitem[Li et~al.(2025)Li, Xu, Guo, Zhao, Li, Yuan, Zhang, Jiang, Xin, Dang,
+  Rong, Zhao, Feng, and Bing]{li2025chain}
+Long Li, Weiwen Xu, Jiayan Guo, Ruochen Zhao, Xingxuan Li, Yuqian Yuan, Boqiang
+  Zhang, Yuming Jiang, Yifei Xin, Ronghao Dang, Yu~Rong, Deli Zhao, Tian Feng,
+  and Lidong Bing.
+\newblock Chain of ideas: Revolutionizing research via novel idea development
+  with {LLM} agents.
+\newblock In \emph{Findings of the Association for Computational Linguistics:
+  EMNLP 2025}, pp.\  8971--9004, Suzhou, China, 2025. Association for
+  Computational Linguistics.
+\newblock \doi{10.18653/v1/2025.findings-emnlp.477}.
+
+\bibitem[Lu et~al.(2024)Lu, Lu, Lange, Foerster, Clune, and
+  Ha]{lu2024aiscientist}
+Chris Lu, Cong Lu, Robert~Tjarko Lange, Jakob Foerster, Jeff Clune, and David
+  Ha.
+\newblock The {AI Scientist}: Towards fully automated open-ended scientific
+  discovery.
+\newblock \emph{arXiv preprint arXiv:2408.06292}, 2024.
+
+\bibitem[Lu et~al.(2026)Lu, Lu, Lange, Yamada, Hu, Foerster, Ha, and
+  Clune]{lu2026endtoend}
+Chris Lu, Cong Lu, Robert~Tjarko Lange, Yutaro Yamada, Shengran Hu, Jakob
+  Foerster, David Ha, and Jeff Clune.
+\newblock Towards end-to-end automation of {AI} research.
+\newblock \emph{Nature}, 651\penalty0 (8107):\penalty0 914--919, 2026.
+\newblock \doi{10.1038/s41586-026-10265-5}.
+
+\bibitem[McGraw \& Wong(1996)McGraw and Wong]{mcgraw1996}
+Kenneth~O. McGraw and S.~P. Wong.
+\newblock Forming inferences about some intraclass correlation coefficients.
+\newblock \emph{Psychological Methods}, 1\penalty0 (1):\penalty0 30--46, 1996.
+\newblock \doi{10.1037/1082-989X.1.1.30}.
+
+\bibitem[Meincke et~al.(2025)Meincke, Nave, and Terwiesch]{meincke2025chatgpt}
+Lennart Meincke, Gideon Nave, and Christian Terwiesch.
+\newblock {ChatGPT} decreases idea diversity in brainstorming.
+\newblock \emph{Nature Human Behaviour}, 9\penalty0 (6):\penalty0 1107--1109,
+  2025.
+\newblock \doi{10.1038/s41562-025-02173-x}.
+
+\bibitem[Mohammadi et~al.(2026)Mohammadi, Gaur, and
+  Ferraro]{mohammadi2026experiments}
+Seyedali Mohammadi, Manas Gaur, and Francis Ferraro.
+\newblock Experiments or outcomes? {Probing} scientific feasibility in large
+  language models.
+\newblock In \emph{Proceedings of the 64th Annual Meeting of the Association
+  for Computational Linguistics (Volume 2: Short Papers)}, pp.\  605--614, San
+  Diego, California, United States, 2026. Association for Computational
+  Linguistics.
+\newblock \doi{10.18653/v1/2026.acl-short.50}.
+
+\bibitem[Mouret \& Clune(2015)Mouret and Clune]{mouret2015}
+Jean-Baptiste Mouret and Jeff Clune.
+\newblock Illuminating search spaces by mapping elites.
+\newblock \emph{arXiv preprint arXiv:1504.04909}, 2015.
+
+\bibitem[Padmakumar \& He(2024)Padmakumar and He]{padmakumar2024does}
+Vishakh Padmakumar and He~He.
+\newblock Does writing with language models reduce content diversity?
+\newblock In \emph{The Twelfth International Conference on Learning
+  Representations (ICLR)}, 2024.
+
+\bibitem[Panickssery et~al.(2024)Panickssery, Bowman, and
+  Feng]{panickssery2024llm}
+Arjun Panickssery, Samuel~R. Bowman, and Shi Feng.
+\newblock {LLM} evaluators recognize and favor their own generations.
+\newblock In \emph{Advances in Neural Information Processing Systems 37}, pp.\
+  68772--68802, 2024.
+\newblock \doi{10.52202/079017-2197}.
+
+\bibitem[Piaggio et~al.(2012)Piaggio, Elbourne, Pocock, Evans, Altman, and
+  {CONSORT Group}]{piaggio2012}
+Gilda Piaggio, Diana~R. Elbourne, Stuart~J. Pocock, Stephen J.~W. Evans,
+  Douglas~G. Altman, and {CONSORT Group}.
+\newblock Reporting of noninferiority and equivalence randomized trials:
+  Extension of the {CONSORT} 2010 statement.
+\newblock \emph{JAMA}, 308\penalty0 (24):\penalty0 2594--2604, 2012.
+\newblock \doi{10.1001/jama.2012.87802}.
+
+\bibitem[Qiu et~al.(2025)Qiu, Zhang, Xu, Li, Song, Wang, and
+  Zhang]{qiu2025aiideabench}
+Yansheng Qiu, Haoquan Zhang, Zhaopan Xu, Ming Li, Diping Song, Zheng Wang, and
+  Kaipeng Zhang.
+\newblock {AI Idea Bench} 2025: {AI} research idea generation benchmark.
+\newblock \emph{arXiv preprint arXiv:2504.14191}, 2025.
+
+\bibitem[Reimers \& Gurevych(2019)Reimers and Gurevych]{reimers2019sbert}
+Nils Reimers and Iryna Gurevych.
+\newblock {Sentence-BERT}: Sentence embeddings using {Siamese} {BERT}-networks.
+\newblock In \emph{Proceedings of the 2019 Conference on Empirical Methods in
+  Natural Language Processing and the 9th International Joint Conference on
+  Natural Language Processing (EMNLP-IJCNLP)}, pp.\  3982--3992, Hong Kong,
+  China, 2019. Association for Computational Linguistics.
+\newblock \doi{10.18653/v1/D19-1410}.
+
+\bibitem[Reuel et~al.(2024)Reuel, Hardy, Smith, Lamparth, Hardy, and
+  Kochenderfer]{reuel2024betterbench}
+Anka Reuel, Amelia Hardy, Chandler Smith, Max Lamparth, Malcolm Hardy, and
+  Mykel~J. Kochenderfer.
+\newblock {BetterBench}: Assessing {AI} benchmarks, uncovering issues, and
+  establishing best practices.
+\newblock In \emph{Advances in Neural Information Processing Systems 37
+  (Datasets and Benchmarks Track)}, pp.\  21763--21813, 2024.
+\newblock \doi{10.52202/079017-0685}.
+
+\bibitem[Ruan et~al.(2026)Ruan, Wang, Hong, Wang, Liu, and
+  Sun]{ruan2026evaluating}
+Kai Ruan, Xuan Wang, Jixiang Hong, Peng Wang, Yang Liu, and Hao Sun.
+\newblock Evaluating {LLMs}' divergent thinking capabilities for scientific
+  idea generation with minimal context.
+\newblock \emph{Nature Communications}, 17:\penalty0 3625, 2026.
+\newblock \doi{10.1038/s41467-026-70245-1}.
+
+\bibitem[Saito et~al.(2023)Saito, Wachi, Wataoka, and Akimoto]{saito2023}
+Keita Saito, Akifumi Wachi, Koki Wataoka, and Youhei Akimoto.
+\newblock Verbosity bias in preference labeling by large language models.
+\newblock \emph{arXiv preprint arXiv:2310.10076}, 2023.
+
+\bibitem[Schopf \& F{\"a}rber(2026)Schopf and F{\"a}rber]{schopf2026novel}
+Tim Schopf and Michael F{\"a}rber.
+\newblock Is this idea novel? {An} automated benchmark for judgment of research
+  ideas.
+\newblock In \emph{Proceedings of the Fifteenth Language Resources and
+  Evaluation Conference (LREC 2026)}, pp.\  4716--4727, Palma de Mallorca,
+  Spain, 2026. European Language Resources Association (ELRA).
+\newblock \doi{10.63317/4c3gy3f7epnj}.
+
+\bibitem[Si et~al.(2025)Si, Yang, and Hashimoto]{si2025can}
+Chenglei Si, Diyi Yang, and Tatsunori Hashimoto.
+\newblock Can {LLMs} generate novel research ideas? {A} large-scale human study
+  with 100+ {NLP} researchers.
+\newblock In \emph{The Thirteenth International Conference on Learning
+  Representations (ICLR)}, 2025.
+
+\bibitem[Si et~al.(2026{\natexlab{a}})Si, Hashimoto, and Yang]{si2026gap}
+Chenglei Si, Tatsunori Hashimoto, and Diyi Yang.
+\newblock The ideation-execution gap: Execution outcomes of {LLM}-generated
+  versus human research ideas.
+\newblock In \emph{The Fourteenth International Conference on Learning
+  Representations (ICLR)}, 2026{\natexlab{a}}.
+
+\bibitem[Si et~al.(2026{\natexlab{b}})Si, Yang, Choi, Cand{\`e}s, Yang, and
+  Hashimoto]{si2026towards}
+Chenglei Si, Zitong Yang, Yejin Choi, Emmanuel Cand{\`e}s, Diyi Yang, and
+  Tatsunori Hashimoto.
+\newblock Towards execution-grounded automated {AI} research.
+\newblock In \emph{Forty-third International Conference on Machine Learning
+  (ICML)}, 2026{\natexlab{b}}.
+
+\bibitem[Wang et~al.(2024)Wang, Downey, Ji, and Hope]{wang2024scimon}
+Qingyun Wang, Doug Downey, Heng Ji, and Tom Hope.
+\newblock {SciMON}: Scientific inspiration machines optimized for novelty.
+\newblock In \emph{Proceedings of the 62nd Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pp.\  279--299,
+  Bangkok, Thailand, 2024. Association for Computational Linguistics.
+\newblock \doi{10.18653/v1/2024.acl-long.18}.
+
+\bibitem[Wang et~al.(2020)Wang, Wei, Dong, Bao, Yang, and Zhou]{wang2020minilm}
+Wenhui Wang, Furu Wei, Li~Dong, Hangbo Bao, Nan Yang, and Ming Zhou.
+\newblock {MiniLM}: Deep self-attention distillation for task-agnostic
+  compression of pre-trained transformers.
+\newblock In \emph{Advances in Neural Information Processing Systems 33}, pp.\
+  5776--5788, 2020.
+
+\bibitem[Yamada et~al.(2025)Yamada, Lange, Lu, Hu, Lu, Foerster, Clune, and
+  Ha]{yamada2025aiscientistv2}
+Yutaro Yamada, Robert~Tjarko Lange, Cong Lu, Shengran Hu, Chris Lu, Jakob
+  Foerster, Jeff Clune, and David Ha.
+\newblock The {AI Scientist-v2}: Workshop-level automated scientific discovery
+  via agentic tree search.
+\newblock \emph{arXiv preprint arXiv:2504.08066}, 2025.
+
+\bibitem[Zhang(2026)]{zhang2026budgeted}
+Micah Zhang.
+\newblock Budgeted subset refinement for execution-aware {LLM} research
+  ideation.
+\newblock \emph{arXiv preprint arXiv:2607.14118}, 2026.
+
+\bibitem[Zhao et~al.(2025)Zhao, Lin, Zheng, Xu, and Li]{zhao2025deep}
+Keyu Zhao, Weiquan Lin, Qirui Zheng, Fengli Xu, and Yong Li.
+\newblock Deep ideation: Designing {LLM} agents to generate novel research
+  ideas on scientific concept network.
+\newblock \emph{arXiv preprint arXiv:2511.02238}, 2025.
+
+\bibitem[Zheng et~al.(2023)Zheng, Chiang, Sheng, Zhuang, Wu, Zhuang, Lin, Li,
+  Li, Xing, Zhang, Gonzalez, and Stoica]{zheng2023judging}
+Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao
+  Zhuang, Zi~Lin, Zhuohan Li, Dacheng Li, Eric~P. Xing, Hao Zhang, Joseph~E.
+  Gonzalez, and Ion Stoica.
+\newblock Judging {LLM}-as-a-judge with {MT-Bench} and {Chatbot Arena}.
+\newblock In \emph{Advances in Neural Information Processing Systems 36
+  (Datasets and Benchmarks Track)}, pp.\  46595--46623, 2023.
+\newblock \doi{10.52202/075280-2020}.
+
+\end{thebibliography}
