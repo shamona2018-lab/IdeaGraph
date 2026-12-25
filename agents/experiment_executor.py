@@ -38,6 +38,9 @@ class ExperimentExecutor(BaseAgent):
             on_progress=on_progress,
         )
 
+        if result.not_run:   # nothing failed, so there is nothing to fix
+            return result
+
         # Retry loop with self-healing
         for attempt in range(max_retries):
             if result.success:

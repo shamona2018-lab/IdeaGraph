@@ -29,7 +29,8 @@ NOVELTY_LABELS = ["Incremental", "Moderate", "Substantial"]
 def compute_analytics(user_id: int) -> Dict[str, Any]:
     """Aggregate stats across all saved results for a user."""
     all_ideas = db.get_all_user_ideas(user_id)
-    results_list = db.get_user_results(user_id)
+    import gap_flow
+    results_list = [r for r in db.get_user_results(user_id) if not gap_flow.is_gap_run(r)]
 
     if not all_ideas:
         return {"total_ideas": 0, "total_runs": len(results_list)}
@@ -86,7 +87,7 @@ def build_quality_histogram(quality_scores: List[float]) -> "go.Figure":
     fig.update_layout(
         title="Quality Score Distribution",
         xaxis_title="Quality Score", yaxis_title="Count",
-        template="plotly_dark", height=350, margin=dict(t=40, b=40),
+        template="plotly_white", height=350, margin=dict(t=40, b=40),
     )
     return fig
 
@@ -111,7 +112,7 @@ def build_domain_comparison(domain_stats: Dict[str, Dict]) -> "go.Figure":
         title="Domain Comparison",
         yaxis=dict(title="Idea Count", side="left"),
         yaxis2=dict(title="Avg Quality", side="right", overlaying="y", range=[0, 1]),
-        template="plotly_dark", height=350, margin=dict(t=40, b=80),
+        template="plotly_white", height=350, margin=dict(t=40, b=80),
         legend=dict(x=0, y=1.1, orientation="h"),
     )
     return fig
@@ -138,7 +139,7 @@ def build_methodology_heatmap(all_ideas: List[Dict]) -> "go.Figure":
     ))
     fig.update_layout(
         title="Ideas by Methodology × Novelty",
-        template="plotly_dark", height=400, margin=dict(t=40, b=40, l=160),
+        template="plotly_white", height=400, margin=dict(t=40, b=40, l=160),
     )
     return fig
 
@@ -154,7 +155,7 @@ def build_strategy_pie(strategy_counts: Dict[str, int]) -> "go.Figure":
     )])
     fig.update_layout(
         title="Generation Strategy Distribution",
-        template="plotly_dark", height=350, margin=dict(t=40, b=40),
+        template="plotly_white", height=350, margin=dict(t=40, b=40),
     )
     return fig
 
@@ -186,7 +187,7 @@ def build_probe_failure_chart(all_ideas: List[Dict]) -> "go.Figure":
     fig.add_trace(go.Bar(name="Fail", x=probes, y=[fail_counts[p] for p in probes], marker_color="#e74c3c"))
     fig.update_layout(
         barmode="stack", title="Probe Pass/Fail Breakdown",
-        template="plotly_dark", height=350, margin=dict(t=40, b=40),
+        template="plotly_white", height=350, margin=dict(t=40, b=40),
     )
     return fig
 
@@ -206,7 +207,7 @@ def build_quality_over_iterations(iteration_events: List[Dict]) -> "go.Figure":
     fig.add_trace(go.Scatter(x=iters, y=coverages, mode="lines+markers", name="Coverage", line=dict(color="#e67e22", width=2), yaxis="y2"))
     fig.update_layout(
         title="Quality & Coverage Over Iterations",
-        template="plotly_dark", height=350, margin=dict(t=40, b=40),
+        template="plotly_white", height=350, margin=dict(t=40, b=40),
         yaxis=dict(title="Quality (0-1)"),
         yaxis2=dict(title="Coverage (0-1)", overlaying="y", side="right"),
         legend=dict(orientation="h", y=1.1),
@@ -226,7 +227,7 @@ def build_cost_breakdown(stats: Dict) -> "go.Figure":
     fig = go.Figure(data=[go.Pie(labels=labels, values=values, hole=0.4)])
     fig.update_layout(
         title=f"Estimated Cost Breakdown (${total:.3f} total)",
-        template="plotly_dark", height=350, margin=dict(t=40, b=40),
+        template="plotly_white", height=350, margin=dict(t=40, b=40),
     )
     return fig
 
@@ -246,13 +247,14 @@ def build_novelty_distribution(all_ideas: List[Dict]) -> "go.Figure":
     )])
     fig.update_layout(
         title="Novelty Level Distribution",
-        template="plotly_dark", height=300, margin=dict(t=40, b=40),
+        template="plotly_white", height=300, margin=dict(t=40, b=40),
     )
     return fig
 
 
-def build_idea_radar(idea: Dict, title: str = "") -> "go.Figure":
-    """10-dimension radar chart showing idea strengths across all probe dimensions."""
+def build_idea_radar(idea: Dict, title: str = "", word: Any = str) -> "go.Figure":
+    """10-dimension radar chart showing idea strengths across all probe dimensions.
+    `word` puts a dimension's name into the viewer's language."""
     if not HAS_PLOTLY:
         return None
 
@@ -265,8 +267,12 @@ def build_idea_radar(idea: Dict, title: str = "") -> "go.Figure":
         ("Testability", "testability"), ("Scalability", "scalability"),
         ("Risk Balance", "risk_balance"),
     ]
-    categories = [d[0] for d in dim_map]
-    values = [scores.get(d[1], 0.5) for d in dim_map]
+    # Only what was scored: a made-up 0.5 would look like a measurement.
+    dim_map = [d for d in dim_map if isinstance(scores.get(d[1]), (int, float))]
+    if len(dim_map) < 3:
+        return None
+    categories = [word(d[0]) for d in dim_map]
+    values = [scores[d[1]] for d in dim_map]
 
     # Close the radar polygon
     values.append(values[0])
@@ -280,7 +286,7 @@ def build_idea_radar(idea: Dict, title: str = "") -> "go.Figure":
     fig.update_layout(
         polar=dict(radialaxis=dict(visible=True, range=[0, 1])),
         title=title or idea.get("title", "Idea")[:40],
-        template="plotly_dark", height=350, margin=dict(t=40, b=20),
+        template="plotly_white", height=350, margin=dict(t=50, b=30, l=80, r=80),
         showlegend=False,
     )
     return fig
@@ -313,7 +319,7 @@ def build_ideas_comparison_radar(ideas: List[Dict]) -> "go.Figure":
     fig.update_layout(
         polar=dict(radialaxis=dict(visible=True, range=[0, 1])),
         title="Idea Comparison (Radar)",
-        template="plotly_dark", height=400, margin=dict(t=50, b=20),
+        template="plotly_white", height=400, margin=dict(t=50, b=20),
     )
     return fig
 
@@ -336,7 +342,7 @@ def build_quality_ranking_bar(ideas: List[Dict], top_n: int = 15) -> "go.Figure"
     ))
     fig.update_layout(
         title=f"Top {top_n} Ideas by Quality",
-        template="plotly_dark", height=max(300, top_n * 30),
+        template="plotly_white", height=max(300, top_n * 30),
         margin=dict(l=250, t=40, b=20),
         xaxis=dict(range=[0, 1.1], title="Quality Score"),
         yaxis=dict(autorange="reversed"),
@@ -378,6 +384,6 @@ def build_strategy_success_heatmap(all_ideas: List[Dict]) -> "go.Figure":
     ))
     fig.update_layout(
         title="Average Quality: Strategy × Novelty",
-        template="plotly_dark", height=300, margin=dict(t=40, b=40, l=120),
+        template="plotly_white", height=300, margin=dict(t=40, b=40, l=120),
     )
     return fig

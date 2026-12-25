@@ -296,7 +296,7 @@ def _normalise_rich(raw: Dict[str, Any]) -> Dict[str, Any]:
         url = f"https://www.semanticscholar.org/paper/{base['paperId']}"
     base.update({
         "authors": [
-            str(a.get("name")) for a in (raw.get("authors") or [])[:8]
+            str(a.get("name")) for a in (raw.get("authors") or [])[:9]     # one more than is kept: shows a cut list
             if isinstance(a, dict) and a.get("name")
         ],
         "venue": str(raw.get("venue") or ""),

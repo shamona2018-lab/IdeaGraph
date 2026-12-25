@@ -47,6 +47,7 @@ Public API:
 from __future__ import annotations
 
 import html
+import os
 import re
 import time
 from dataclasses import dataclass, field, asdict
@@ -90,6 +91,8 @@ class PriorArtHit:
     doi: str = ""
     url: str = ""
     similarity: float = 0.0
+    work_type: str = ""             # "article" | "review" | … where the source says
+    pmcid: str = ""                 # PubMed Central id (digits) when the source gives one
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -222,7 +225,7 @@ def _from_arxiv(query: str, limit: int) -> List[PriorArtHit]:
             title=_clean(getattr(p, "title", "")),
             abstract=_clean(getattr(p, "abstract", "")),
             year=getattr(p, "year", None),
-            authors=list(getattr(p, "authors", []) or [])[:8],
+            authors=list(getattr(p, "authors", []) or [])[:9],
             venue="arXiv " + (getattr(p, "primary_category", "") or ""),
             url=f"https://arxiv.org/abs/{aid}" if aid else "",
         ))
@@ -242,7 +245,7 @@ def _from_semantic_scholar(query: str, limit: int) -> List[PriorArtHit]:
             source="semantic_scholar", id=p.get("paperId", ""),
             title=_clean(p.get("title")), abstract=_clean(p.get("abstract")),
             year=p.get("year") or None,
-            authors=list(p.get("authors") or [])[:8],
+            authors=list(p.get("authors") or [])[:9],
             venue=p.get("venue") or "",
             citation_count=int(p.get("citationCount") or 0),
             doi=p.get("doi") or "", url=p.get("url") or "",
@@ -261,10 +264,11 @@ def _from_openalex(query: str, limit: int) -> List[PriorArtHit]:
             source="openalex", id=w.get("id", ""),
             title=_clean(w.get("title")), abstract=_clean(w.get("abstract")),
             year=w.get("year") or None,
-            authors=list(w.get("authors") or [])[:8],
+            authors=list(w.get("authors") or [])[:9],
             venue=w.get("venue") or "",
             citation_count=int(w.get("cited_by_count") or 0),
             doi=w.get("doi") or "", url=w.get("url") or "",
+            work_type=str(w.get("type") or ""), pmcid=str(w.get("pmcid") or ""),
         ))
     return out
 
@@ -280,10 +284,11 @@ def _from_crossref(query: str, limit: int) -> List[PriorArtHit]:
             source="crossref", id=w.get("id", ""),
             title=_clean(w.get("title")), abstract=_clean(w.get("abstract")),
             year=w.get("year") or None,
-            authors=list(w.get("authors") or [])[:8],
+            authors=list(w.get("authors") or [])[:9],
             venue=w.get("venue") or "",
             citation_count=int(w.get("cited_by_count") or 0),
             doi=w.get("doi") or "", url=w.get("url") or "",
+            work_type=str(w.get("type") or ""),
         ))
     return out
 
@@ -299,10 +304,11 @@ def _from_pubmed(query: str, limit: int) -> List[PriorArtHit]:
             source="pubmed", id=w.get("id", ""),
             title=_clean(w.get("title")), abstract=_clean(w.get("abstract")),
             year=w.get("year") or None,
-            authors=list(w.get("authors") or [])[:8],
+            authors=list(w.get("authors") or [])[:9],
             venue=w.get("venue") or "",
             citation_count=0,
             doi=w.get("doi") or "", url=w.get("url") or "",
+            work_type=str(w.get("type") or ""), pmcid=str(w.get("pmcid") or ""),
         ))
     return out
 
@@ -380,8 +386,10 @@ def dedupe_hits(hits: Iterable[PriorArtHit]) -> List[PriorArtHit]:
             existing.url = h.url
         if not existing.doi and h.doi:
             existing.doi = h.doi
-        if not existing.abstract and h.abstract:
-            existing.abstract = h.abstract
+        if (not existing.abstract and h.abstract) or len(h.abstract or "") > 1.5 * len(existing.abstract or "") + 200:
+            existing.abstract = h.abstract      # a second source with the whole abstract beats a cut one
+        if not existing.pmcid and h.pmcid:
+            existing.pmcid = h.pmcid
         if not existing.venue and h.venue:
             existing.venue = h.venue
         if h.citation_count > existing.citation_count:
@@ -603,13 +611,69 @@ class SourceTooSlow(TimeoutError):
     """A paper source gave no answer within the search's deadline."""
 
 
-def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] = None):
+class SourceBusy(SourceTooSlow):
+    """Refused at once: so many calls already wait for this source that
+    this one could not answer within the deadline (tools/lanes.py)."""
+
+
+_SHARED_POOL = None
+_SHARED_POOL_LOCK = __import__("threading").Lock()
+
+
+def _search_pool():
+    """One bounded pool for every paper search in the process. A new pool
+    per search left a thread behind for each source that ran past the
+    deadline (600 orphan threads after 200 slow searches, measured
+    2026-12-23); a shared pool caps them and lets queued calls be cancelled."""
+    global _SHARED_POOL
+    if _SHARED_POOL is None:
+        with _SHARED_POOL_LOCK:
+            if _SHARED_POOL is None:
+                from concurrent.futures import ThreadPoolExecutor
+                n = max(4, int(os.environ.get("IDEAGRAPH_SEARCH_THREADS", "32") or 32))
+                _SHARED_POOL = ThreadPoolExecutor(max_workers=n, thread_name_prefix="prior-art")
+    return _SHARED_POOL
+
+
+def soft_deadline_s() -> float:
+    """Seconds after which a search returns as soon as `enough_sources()`
+    sources have answered with papers (IDEAGRAPH_SEARCH_SOFT_S, default 2.5;
+    0 turns early return off)."""
+    try:
+        return max(0.0, float(os.environ.get("IDEAGRAPH_SEARCH_SOFT_S", "2.5")))
+    except ValueError:
+        return 2.5
+
+
+def early_grace_s() -> float:
+    """Seconds to wait for one more source once enough have papers
+    (IDEAGRAPH_SEARCH_GRACE_S, default 0.3)."""
+    try:
+        return max(0.0, float(os.environ.get("IDEAGRAPH_SEARCH_GRACE_S", "0.3")))
+    except ValueError:
+        return 0.3
+
+
+def enough_sources() -> int:
+    try:
+        return max(1, int(os.environ.get("IDEAGRAPH_SEARCH_ENOUGH", "2")))
+    except ValueError:
+        return 2
+
+
+def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] = None,
+                 soft_s: Optional[float] = None):
     """[(src, hits | exception)] in input order. Never raises.
 
     With `deadline_s`, the search waits at most that long in total: a
     source still working then is reported as SourceTooSlow and left to
     finish in the background, so one slow or rate-limited source can't hold
-    up every other answer."""
+    up every other answer. It also returns early: once `soft_s` seconds
+    (default soft_deadline_s()) have passed and at least enough_sources()
+    sources answered (one or more with papers), the rest count as too slow. Fast sources
+    (PubMed, OpenAlex) answer in ~1 s while Crossref and a throttled arXiv
+    took 5-12 s, so this cut the typical search from 8.0 s to ~2.5 s.
+    "Answered" includes an empty answer; at least one must carry papers."""
     if not runnable:
         return []
     if len(runnable) == 1 and not deadline_s:
@@ -618,16 +682,70 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
             return [(src, fn(query, limit))]
         except Exception as e:
             return [(src, e)]
-    from concurrent.futures import ThreadPoolExecutor, wait
-    pool = ThreadPoolExecutor(max_workers=len(runnable), thread_name_prefix="prior-art")
+    import time as _time
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    shared = bool(deadline_s)
+    pool = None if shared else ThreadPoolExecutor(max_workers=len(runnable), thread_name_prefix="prior-art")
     try:
-        futs = [(src, pool.submit(fn, query, limit)) for src, fn in runnable]
+        if shared:
+            # Each source has its own lane (tools/lanes.py): a slow source
+            # fills only its own queue, and a call that could not answer
+            # within the deadline is refused at once.
+            from tools import lanes as _lanes
+            futs = [(src, _lanes.lane(src).submit(fn, query, limit, budget_s=max(0.1, float(deadline_s))))
+                    for src, fn in runnable]
+        else:
+            futs = [(src, pool.submit(fn, query, limit)) for src, fn in runnable]
         if deadline_s:
-            wait([f for _, f in futs], timeout=max(0.1, float(deadline_s)))
+            soft = soft_deadline_s() if soft_s is None else max(0.0, float(soft_s))
+            live = [f for _, f in futs if f is not None]
+            need = min(enough_sources(), max(1, len(live)))
+            t0 = _time.monotonic()
+            hard = max(0.1, float(deadline_s))
+            pending = set(live)
+            while pending:
+                left = hard - (_time.monotonic() - t0)
+                if left <= 0:
+                    break
+                if soft and soft < hard:
+                    elapsed = _time.monotonic() - t0
+                    step = min(left, max(0.05, soft - elapsed)) if elapsed < soft else left
+                else:
+                    step = left
+                _, pending = wait(pending, timeout=step, return_when=FIRST_COMPLETED)
+                if soft and pending and (_time.monotonic() - t0) < soft:
+                    # Before the soft deadline: return as soon as `need`
+                    # sources have PAPERS, after a short grace for one more.
+                    # Round 4: every search took the full 2.5 s although two
+                    # sources with papers had answered by 0.7-1.7 s.
+                    got = sum(1 for f in live if f.done() and not f.cancelled()
+                              and f.exception() is None and f.result())
+                    if got >= need:
+                        grace = min(early_grace_s(), max(0.0, hard - (_time.monotonic() - t0)))
+                        if grace > 0:
+                            wait(pending, timeout=grace)      # every source that answers within the grace counts
+                        break
+                if soft and (_time.monotonic() - t0) >= soft:
+                    answered = with_papers = 0
+                    for f in live:
+                        if f.done() and not f.cancelled() and f.exception() is None:
+                            answered += 1
+                            with_papers += 1 if f.result() else 0
+                    # enough sources answered (an empty answer counts: it
+                    # means "nothing close there") and at least one has papers
+                    if answered >= need and with_papers >= 1:
+                        break
         out = []
+        waited = (_time.monotonic() - t0) if deadline_s else 0.0
         for src, fut in futs:
+            if fut is None:
+                out.append((src, SourceBusy(f"{src} is busy: its queue is longer than {float(deadline_s):g}s")))
+                continue
             if deadline_s and not fut.done():
-                out.append((src, SourceTooSlow(f"no answer within {float(deadline_s):g}s")))
+                fut.cancel()   # drops it if it never started, and frees its place in the lane
+                out.append((src, SourceTooSlow(
+                    f"no answer within {float(deadline_s):g}s" if waited >= float(deadline_s) - 0.05
+                    else f"not waited for: enough sources had answered after {waited:.1f}s")))
                 continue
             try:
                 out.append((src, fut.result()))
@@ -635,8 +753,8 @@ def _run_sources(runnable, query: str, limit: int, deadline_s: Optional[float] =
                 out.append((src, e))
         return out
     finally:
-        # Don't wait for a source that ran past the deadline.
-        pool.shutdown(wait=not deadline_s, cancel_futures=bool(deadline_s))
+        if pool is not None:
+            pool.shutdown(wait=True)
 
 
 def source_status() -> Dict[str, Dict[str, Any]]:

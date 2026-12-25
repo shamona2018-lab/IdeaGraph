@@ -17,8 +17,9 @@ Tools
   sharpen_idea     check an idea and, when it is Known or Adjacent, rewrite it
                    away from its closest paper and check the rewrite again
   search_papers    the literature tool the agents use, on its own
-  find_gaps        gap mining: claims in real papers that contradict each
-                   other, and method × domain cells nobody has tried
+  find_gaps        the app's gap finder: gaps authors state in real papers,
+                   claims that contradict each other, and method × domain
+                   cells nobody has tried, with later work and titles
   creative_move    one creativity operator (SCAMPER, option matrix, revive a
                    failed idea) applied to a topic
 
@@ -239,23 +240,67 @@ def tool_search_papers(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def tool_find_gaps(args: Dict[str, Any]) -> Dict[str, Any]:
+    """The app's own gap finder (gap_flow), plus the contradictions and empty
+    cells the app hides when no model reads the claims."""
+    import gap_flow
     import gap_mining
+    import literature
     topic = _text(args.get("topic"))
     if not topic:
         raise ValueError("topic is required")
+    n = max(1, min(12, int(args.get("max_gaps") or 8)))
     client = _real_client() if args.get("use_model", False) else None
-    rep = gap_mining.mine_gaps(topic, tool=_lit_tool(), client=client,
-                               max_gaps=max(1, min(12, int(args.get("max_gaps") or 6))))
-    d = rep.to_dict()
-    return {
-        "topic": topic,
-        "gaps": [{k: g.get(k) for k in ("kind", "statement", "question", "score", "sources", "caveat")}
-                 for g in d["gaps"]],
-        "papers_read": len(d["papers"]),
-        "extractor": d["extractor"],
-        "notes": d["notes"] or ([] if d["papers"] else
-                                ["No paper source answered, so there was nothing to mine."]),
-    }
+    res = gap_flow.find_gaps_and_titles(
+        topic, tool=literature.LiteratureTool(None, web_budget=0, per_source=8), client=client,
+        max_gaps=max(1, n - gap_flow.EXTRA_FOLDED))
+    found = [dict(g, _i=i) for i, g in enumerate(res["gaps"])]
+    if res["papers"] and res["extractor"] == "heuristic":
+        rep = gap_mining.mine_gaps(topic, papers=res["papers"], limit=len(res["papers"]), max_gaps=n,
+                                   include_stated=False)
+        found += [g.to_dict() for g in rep.gaps]
+    stated = [g for g in found if g["kind"] == "stated" and not g.get("fold")]
+    other = [g for g in found if g["kind"] != "stated"]
+    folded = [g for g in found if g["kind"] == "stated" and g.get("fold")]
+    # up to two places are kept for the contradictions and empty cells
+    room = min(2, len(other)) if n > 2 else 0
+    picked = (stated + folded)[:n - room]
+    picked += other[:n - len(picked)]
+    order = {id(g): i for i, g in enumerate(stated + other + folded)}
+    picked.sort(key=lambda g: order[id(g)])
+
+    def out(g: Dict[str, Any]) -> Dict[str, Any]:
+        d = {k: g.get(k) for k in ("kind", "statement", "question", "score", "sources", "caveat")}
+        d["status"] = g.get("status") or ""
+        d["less_certain"] = bool(g.get("fold"))
+        d["later_work"] = g.get("later_work")
+        d["later_work_checked"] = bool(g.get("later_checked"))
+        d["cited_by"] = g.get("citing_count")
+        if (g.get("judge") or {}).get("why"):
+            d["ai_reader_reason"] = g["judge"]["why"]
+        # "near": the closest papers were found, but nobody compared them with
+        # the title, so no novelty is claimed.
+        d["titles"] = [{"title": t.get("title"),
+                        "novelty_label": "Not compared" if t.get("label") == "near"
+                        else str(t.get("label") or "unchecked").title(),
+                        "closest_paper": _cite(t.get("closest") or {}) or None,
+                        "also_close": [_cite(p) for p in t.get("also") or []],
+                        "differs": t.get("differs") or ""}
+                       for t in res["titles"] if "_i" in g and t.get("gap_index") == g["_i"]]
+        return d
+
+    notes = list(res["notes"])
+    if not res["papers"]:
+        notes.append({"other_script": "Gap finding reads English abstracts: give the topic in English.",
+                      "off_topic": "The paper sources returned nothing that matches this topic."}.get(
+                          res["reason"], "No paper source answered, so there was nothing to mine."))
+    elif not picked:
+        notes.append("None of the papers read names a gap.")
+    if res["degraded"]:
+        notes.append("No live paper source answered: these papers come from the small built-in index.")
+    if picked and client is None:
+        notes.append("Titles need a model: call again with use_model=true and an AI provider set in .env.")
+    return {"topic": topic, "gaps": [out(g) for g in picked], "papers_read": len(res["papers"]),
+            "extractor": res["extractor"], "notes": notes}
 
 
 _MOVES = {"scamper": "scamper_batch", "option_matrix": "option_matrix_batch", "revive": "revive_batch"}
@@ -334,12 +379,14 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "find_gaps",
-        "description": ("Find research gaps on a topic from real papers: findings that contradict each other, and "
-                        "method-by-domain combinations nobody has tried. Each gap cites the papers behind it."),
+        "description": ("Find research gaps on a topic from real papers: gaps the authors state themselves (quoted "
+                        "word for word), findings that contradict each other, and method-by-domain combinations not "
+                        "reported in the papers read. Each gap cites its papers, says whether later work may address "
+                        "it, and with use_model comes with titles checked against the literature."),
         "inputSchema": {"type": "object", "required": ["topic"], "properties": {
-            "topic": _STR, "max_gaps": {"type": "integer", "minimum": 1, "maximum": 12, "default": 6},
+            "topic": _STR, "max_gaps": {"type": "integer", "minimum": 1, "maximum": 12, "default": 8},
             "use_model": {"type": "boolean", "default": False,
-                          "description": "Use the configured AI to read claims (costs a few calls)"}}},
+                          "description": "Use the configured AI to read claims and write titles (costs a few calls)"}}},
         "annotations": {"title": "Find gaps", "readOnlyHint": True, "openWorldHint": True},
     },
     {

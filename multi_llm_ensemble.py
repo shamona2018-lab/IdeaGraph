@@ -77,6 +77,10 @@ class _ProviderClient:
         # OpenAI-compatible providers (deepseek, kimi, openai, gemini, groq, azure)
         try:
             from agents.base_agent import BaseAgent
+            # No key, no request: fail here instead of sending a call that
+            # can only come back 401 (and costs retries and seconds).
+            if not BaseAgent.provider_key(self.provider):
+                return _ProviderResponse(success=False, error=f"{self.provider}: no API key configured")
             client = BaseAgent._build_client_for_provider(self.provider)
         except Exception as e:
             return _ProviderResponse(success=False, error=f"client_build: {e}")

@@ -8,16 +8,21 @@ persistent login via a local token file.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
-from typing import Any
+from typing import Any, Optional
 import os
 from pathlib import Path
 
 import streamlit as st
 
 import db
+import gap_flow
+from i18n import lang as _lang, language_choice, t as _t, tr
 from production_optimization import (
     generate_session_token,
+    get_signup_address_limiter,
+    get_signup_limiter,
     hash_token,
     validate_password,
     validate_username,
@@ -246,6 +251,21 @@ def _init_auth_state() -> None:
             st.session_state.username = saved["username"]
 
 
+def start_session() -> None:
+    """Called at the top of every page run. This module is imported once per
+    server, so a reload (a new session) has to read the saved sign-in here.
+    Signing out leaves logged_in=False behind and deletes the saved sign-in."""
+    if "logged_in" not in st.session_state:
+        _init_auth_state()
+    if not st.session_state.get("_sign_in_checked"):
+        st.session_state["_sign_in_checked"] = True
+        ss = st.session_state
+        if ss.get("logged_in") and _single_user_mode() and not db.get_user_profile(ss.get("user_id")):
+            _clear_remember_token()          # the account was deleted
+            _clear_session_recovery_token()
+            ss["logged_in"], ss["user_id"], ss["username"] = False, None, None
+
+
 _init_auth_state()
 
 
@@ -254,8 +274,23 @@ def is_logged_in() -> bool:
     return bool(st.session_state.get("logged_in"))
 
 
+def _visitor_address() -> str:
+    """The address to count sign-in attempts by, or "" when it isn't known:
+    on this computer, or behind a proxy the operator has not named trusted
+    (API_TRUST_PROXY=1), whose own address every visitor would share."""
+    from production_optimization import address_key, trust_proxy
+    try:
+        fwd = str(st.context.headers.get("X-Forwarded-For") or "")
+        if fwd:
+            return address_key(fwd.split(",")[-1]) if trust_proxy() else ""
+        return address_key(st.context.ip_address)
+    except Exception:  # noqa: BLE001 - older Streamlit, or no browser
+        return ""
+
+
 def show_auth_page() -> None:
     """Render the login / register page (main area)."""
+    L = language_choice(st)
     # Centered branded header
     st.markdown(
         '<div style="text-align:center;padding:40px 0 20px 0">'
@@ -263,41 +298,54 @@ def show_auth_page() -> None:
         '<div style="font-size:32px;font-weight:700;color:#0c4a6e;letter-spacing:-0.5px">'
         'IdeaGraph</div>'
         '<div style="font-size:15px;color:#0369a1;margin-top:4px">'
-        'AI-Powered Research Ideation Platform</div>'
+        f'{_t("a_tag", L)}</div>'
         '<div style="width:60px;height:3px;background:linear-gradient(90deg,#38bdf8,#0ea5e9);'
         'border-radius:2px;margin:16px auto 0 auto"></div>'
         '</div>',
         unsafe_allow_html=True,
     )
 
-    tab_login, tab_register = st.tabs(["Login", "Register"])
+    # A visitor who typed a topic on the landing page is new: open on Register.
+    if st.session_state.get("_pending_topic"):
+        tab_register, tab_login = st.tabs([_t("a_register", L), _t("a_login", L)])
+    else:
+        tab_login, tab_register = st.tabs([_t("a_login", L), _t("a_register", L)])
 
     with tab_login:
-        st.subheader("Login")
+        st.subheader(_t("a_login", L))
         with st.form("login_form", clear_on_submit=False):
             login_user = st.text_input(
-                "Username", key="login_username",
+                _t("a_user", L), key="login_username",
                 autocomplete="username",
             )
             login_pass = st.text_input(
-                "Password", type="password", key="login_password",
+                _t("a_pass", L), type="password", key="login_password",
                 autocomplete="current-password",
             )
-            remember_me = st.checkbox("Remember me", value=True, key="remember_me")
-            submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
+            # The saved sign-in is read back in single-user mode only
+            # (_init_auth_state), so the box shows only where it works.
+            remember_me = _single_user_mode() and st.checkbox(_t("a_remember", L), value=True, key="remember_me")
+            submitted = st.form_submit_button(_t("a_login", L), type="primary", use_container_width=True)
 
         if submitted:
-            # Rate-limit login attempts per-username to block credential stuffing.
-            from production_optimization import get_rate_limiter
-            rl_key = f"login:{login_user.strip().lower()}"
-            ok_rl, rl_msg = get_rate_limiter().check(user_id=rl_key)
-            if not ok_rl:
-                st.error(rl_msg)
+            # Failed sign-ins are capped per username and address, so a password
+            # can't be guessed and a stranger can't lock the user out; the cap
+            # per username alone is much higher. A correct sign-in never counts.
+            from production_optimization import get_login_limiter, get_login_total_limiter
+            limiter, total = get_login_limiter(), get_login_total_limiter()
+            name_key, _addr = login_user.strip().lower(), _visitor_address()
+            rl_key = f"{name_key}\n{_addr}" if _addr else name_key
+            wait_s = max(limiter.retry_after(rl_key), total.retry_after(name_key))
+            if wait_s:
+                _wait_min = -(-wait_s // 60)
+                st.error(f"محاولات دخول فاشلة كثيرة لهذا الاسم. الانتظار بالدقائق: {_wait_min}." if L == "ar" else
+                         f"Too many failed sign-ins for this username. Try again in {_wait_min} minutes.")
             elif not login_user.strip() or not login_pass:
-                st.warning("Please enter both username and password.")
+                st.warning(_t("a_need_both", L))
             else:
                 user_id = db.login_user(login_user, login_pass)
                 if user_id is not None:
+                    limiter.clear(rl_key)
                     st.session_state.logged_in = True
                     st.session_state.user_id = user_id
                     st.session_state.username = login_user.strip()
@@ -312,50 +360,61 @@ def show_auth_page() -> None:
                     )
                     st.rerun()
                 else:
-                    st.error("Invalid username or password.")
+                    limiter.record(rl_key)
+                    total.record(name_key)
+                    st.error(_t("a_wrong", L))
 
     with tab_register:
-        st.subheader("Create Account")
+        st.subheader(_t("a_create", L))
         _pending = st.session_state.get("_pending_topic")
         if _pending:
-            st.info(f"Create a free account and your ideas on “{_pending}” start right away.")
+            st.info(_t("a_pending", L, topic=_pending))
         with st.form("register_form", clear_on_submit=False):
             reg_user = st.text_input(
-                "Username", key="reg_username",
+                _t("a_user", L), key="reg_username",
                 autocomplete="username",
             )
+            st.caption(_t("a_user_hint", L))
             reg_pass = st.text_input(
-                "Password", type="password", key="reg_password",
+                _t("a_pass", L), type="password", key="reg_password",
                 autocomplete="new-password",
             )
+            st.caption(_t("a_pass_hint", L))
             reg_pass2 = st.text_input(
-                "Confirm Password", type="password", key="reg_password2",
+                _t("a_pass2", L), type="password", key="reg_password2",
                 autocomplete="new-password",
             )
-            submitted = st.form_submit_button("Register", type="primary", use_container_width=True)
+            submitted = st.form_submit_button(_t("a_register", L), type="primary", use_container_width=True)
 
         if submitted:
             ok_user, user_msg = validate_username(reg_user)
             ok_pass, pass_msg = validate_password(reg_pass)
             if not ok_user:
-                st.warning(user_msg)
+                st.warning(tr(user_msg, L))
             elif not ok_pass:
-                st.warning(pass_msg)
+                st.warning(tr(pass_msg, L))
             elif reg_pass != reg_pass2:
-                st.error("Passwords do not match.")
+                st.error(_t("a_mismatch", L))
+            elif get_signup_limiter().retry_after("all") or (
+                    _visitor_address() and get_signup_address_limiter().retry_after(_visitor_address())):
+                st.error("أُنشئت حسابات كثيرة الآن. حاول لاحقاً من فضلك." if L == "ar" else
+                         "Too many new accounts right now. Please try again later.")
             else:
                 user_id = db.register_user(reg_user, reg_pass)
                 if user_id is not None:
+                    get_signup_limiter().record("all")
+                    if _visitor_address():
+                        get_signup_address_limiter().record(_visitor_address())
                     st.session_state.logged_in = True
                     st.session_state.user_id = user_id
                     st.session_state.username = reg_user.strip()
                     _save_session_recovery_token(
                         user_id, reg_user.strip(),
                     )
-                    st.success("Account created! Redirecting...")
+                    st.success(_t("a_created", L))
                     st.rerun()
                 else:
-                    st.error("Username already taken. Please choose another.")
+                    st.error(_t("a_taken", L))
 
 
 def show_user_menu() -> None:
@@ -377,7 +436,7 @@ def show_user_menu() -> None:
     # into account_ui.render_account_page() (profile / password / billing
     # / usage / data export / delete-account).
     if st.button(
-        "⚙️ Manage account",
+        _t("manage", _lang(st)),
         key="sidebar_manage_account",
         use_container_width=True,
         type="secondary",
@@ -385,7 +444,7 @@ def show_user_menu() -> None:
         st.session_state["_show_account_page"] = True
         st.rerun()
 
-    if st.button("Logout", use_container_width=True, type="secondary"):
+    if st.button(_t("logout", _lang(st)), use_container_width=True, type="secondary"):
         _clear_remember_token()
         _clear_session_recovery_token()
         st.session_state.logged_in = False
@@ -398,127 +457,208 @@ def show_user_menu() -> None:
         st.session_state.error = None
         st.session_state.progress_log = []
         st.session_state["_show_account_page"] = False
+        st.session_state.pop("_swarm_result", None)      # not for the next person who signs in here
         st.rerun()
 
 
-def show_saved_results_sidebar() -> None:
-    """Render 'My Results' section in sidebar with modern cards + search."""
-    user_id = st.session_state.get("user_id")
-    if not user_id:
-        return
+RESULTS_PAGE = 10      # saved runs listed at first
+SHOW_MORE_STEP = 20    # added by each "Show more"
 
-    st.divider()
 
-    total_count = len(db.get_user_results(user_id))
-
-    # Section header with count badge
-    st.markdown(
+def _results_head(slot, count: int, L: str) -> None:
+    """Section header with count badge."""
+    slot.markdown(
         f'<div style="display:flex;justify-content:space-between;align-items:center;'
         f'margin-bottom:8px">'
         f'<span style="font-size:12px;font-weight:700;color:#0369a1;'
-        f'text-transform:uppercase;letter-spacing:0.08em">📚 My Results</span>'
+        f'text-transform:uppercase;letter-spacing:0.08em">📚 {_t("my_results", L)}</span>'
         f'<span style="background:#0ea5e9;color:white;font-size:10px;font-weight:700;'
-        f'padding:2px 8px;border-radius:10px">{total_count}</span>'
+        f'padding:2px 8px;border-radius:10px">{count}</span>'
         f'</div>',
         unsafe_allow_html=True,
     )
 
+
+def show_saved_results_sidebar() -> Optional[dict]:
+    """Render 'My results' section in sidebar with modern cards + search.
+    Returns the places refresh_saved_results() fills when a run is saved
+    later in the same page run."""
+    user_id = st.session_state.get("user_id")
+    if not user_id:
+        return None
+    L = _lang(st)
+
+    st.divider()
+
+    all_rows = db.get_user_results(user_id)
+    total_count = len(all_rows)
+    places = {"head": st.empty(), "seen": {r["id"] for r in all_rows}, "filtered": False}
+    _results_head(places["head"], total_count, L)
+
     if total_count == 0:
-        st.markdown(
+        places["none"], places["new"] = st.empty(), st.container()
+        places["none"].markdown(
             '<div style="background:rgba(255,255,255,0.6);border:1px dashed #bae6fd;'
             'border-radius:8px;padding:14px 12px;text-align:center;color:#64748b;'
-            'font-size:12px">'
-            '✨ No saved results yet.<br>Run a pipeline to get started!'
-            '</div>',
+            f'font-size:12px">{_t("no_results", L)}</div>',
             unsafe_allow_html=True,
         )
-        return
+        return places
 
     # ── Search box ───────────────────────────────────────────────────────
     # Searches topic + idea content (titles/motivations/methods). Multiple
     # whitespace-separated terms are AND-ed. Empty input = show everything.
     search_q = st.text_input(
-        "🔍 Search",
+        _t("res_search", L),
         value=st.session_state.get("_results_search_q", ""),
         key="_results_search_q",
-        placeholder="e.g. attention, transformer privacy",
+        placeholder=_t("res_search_ph", L),
         label_visibility="collapsed",
-        help="Searches topic + every idea's text. Multiple words = all must match.",
+        help=_t("res_search_help", L),
     )
+    places["new"] = st.container()
 
     if search_q.strip():
+        places["filtered"] = True
         results_list = db.search_user_results(user_id, search_q.strip())
         if results_list:
-            st.caption(
-                f"🎯 {len(results_list)} of {total_count} match "
-                f"`{search_q.strip()}`"
-            )
+            st.caption(_t("res_match", L, k=len(results_list), total=total_count, q=search_q.strip()))
         else:
             st.markdown(
                 '<div style="background:#fef2f2;border:1px dashed #fecaca;'
                 'border-radius:8px;padding:10px 12px;text-align:center;color:#7f1d1d;'
-                'font-size:12px">'
-                f"No results match <code>{search_q.strip()}</code>."
-                '</div>',
+                f'font-size:12px">{_t("res_none", L, q=html.escape(search_q.strip()))}</div>',
                 unsafe_allow_html=True,
             )
-            return
+            return places
     else:
-        results_list = db.get_user_results(user_id)
+        results_list = all_rows
 
-    for r in results_list:
-        rid = r["id"]
-        topic = r["topic"][:55]
-        coverage = r["coverage"]
-        ideas_count = r["ideas_count"]
-        created = r["created_at"][:10]  # date only
+    # Newest first, a few at a time: every card costs time on every click.
+    show_n = int(st.session_state.get("_results_show_n", RESULTS_PAGE))
+    for r in results_list[:show_n]:
+        _result_card(r, user_id, L)
 
-        # Quality color based on coverage
-        _q_color = "#10b981" if coverage >= 0.5 else "#f59e0b" if coverage >= 0.25 else "#94a3b8"
+    if len(results_list) > show_n:
+        if st.button(_t("show_more", L, k=len(results_list) - show_n),
+                     key="_results_show_more", use_container_width=True):
+            st.session_state["_results_show_n"] = show_n + SHOW_MORE_STEP
+            st.rerun()
+    return places
 
-        # Modern card
-        st.markdown(
-            f'<div style="background:white;border:1px solid #e0f2fe;border-left:3px solid {_q_color};'
-            f'border-radius:8px;padding:10px 12px;margin-bottom:6px;'
-            f'box-shadow:0 1px 2px rgba(14,165,233,0.05)">'
-            f'<div style="font-size:12px;font-weight:600;color:#0c4a6e;'
-            f'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px">'
-            f'{topic}</div>'
-            f'<div style="display:flex;gap:6px;align-items:center;font-size:10px">'
-            f'<span style="background:#f0f9ff;color:#0369a1;padding:1px 6px;'
-            f'border-radius:4px;font-weight:600">{coverage:.0%} cov</span>'
-            f'<span style="background:#f0fdf4;color:#166534;padding:1px 6px;'
-            f'border-radius:4px;font-weight:600">{ideas_count} ideas</span>'
-            f'<span style="color:#94a3b8;margin-left:auto">{created}</span>'
-            f'</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
 
-        # Action buttons in a clean row
-        col_load, col_del = st.columns([4, 1])
-        with col_load:
-            if st.button("📂 Load", key=f"load_{rid}", use_container_width=True):
-                loaded = db.load_result(rid, user_id)
-                if loaded:
-                    # Stamp the result id so the Chat tab can key per-result
-                    # transcript history off it.
-                    try:
-                        loaded["_result_id"] = rid
-                    except Exception:
-                        pass
-                    st.session_state.results = loaded
-                    st.session_state.done = True
-                    st.session_state.running = False
-                    st.session_state.error = None
-                    # Already in the DB: the results view must not auto-save
-                    # it again (that duplicated the run on every Load).
-                    st.session_state.result_saved = True
-                    st.session_state.progress_log = ["Loaded from saved results."]
-                    st.rerun()
-                else:
-                    st.error("Failed to load result.")
-        with col_del:
-            if st.button("🗑️", key=f"del_{rid}", help="Delete this result", use_container_width=True):
-                db.delete_result(rid, user_id)
+def refresh_saved_results(places: Optional[dict]) -> None:
+    """Show runs saved after the sidebar was drawn: the new count, and their
+    cards on top. The next page run draws them in the list as usual."""
+    user_id = st.session_state.get("user_id")
+    if not places or not user_id:
+        return
+    rows = db.get_user_results(user_id)
+    fresh = [r for r in rows if r["id"] not in places["seen"]]
+    if not fresh:
+        return
+    L = _lang(st)
+    _results_head(places["head"], len(rows), L)
+    if "none" in places:
+        places["none"].empty()
+    places["seen"].update(r["id"] for r in fresh)
+    if not places["filtered"]:
+        with places["new"]:
+            for r in fresh:
+                _result_card(r, user_id, L)
+
+
+def _result_card(r: dict, user_id: int, L: str) -> None:
+    """One saved run: what it is, Load and Delete."""
+    rid = r["id"]
+    topic = html.escape(r["topic"][:55])
+    coverage = r["coverage"]
+    ideas_count = r["ideas_count"]
+    created = r["created_at"][:10]  # date only
+    # A saved gap search has no ideas or coverage: "0 ideas" would read as a failed run.
+    is_gaps = gap_flow.is_gap_run(r)
+    chips = (
+        f'<span style="background:#fef9c3;color:#854d0e;padding:1px 6px;'
+        f'border-radius:4px;font-weight:600">🔎 {_t("gap_chip", L)}</span>'
+    ) if is_gaps else (
+        f'<span style="background:#f0f9ff;color:#0369a1;padding:1px 6px;'
+        f'border-radius:4px;font-weight:600">{_t("cov_chip", L, pct=f"{coverage:.0%}")}</span>'
+        f'<span style="background:#f0fdf4;color:#166534;padding:1px 6px;'
+        f'border-radius:4px;font-weight:600">{_t("ideas_chip", L, n=ideas_count, k=ideas_count)}</span>'
+    )
+    import novelty_swarm_ui
+    run = dict(r)
+    if not is_gaps and novelty_swarm_ui.plain_run(run):
+        # A run of the idea agents has no coverage either.
+        topic = html.escape(run["topic"][:55])
+        chips = chips[chips.index("</span>") + 7:] + (
+            f'<span style="background:#fef9c3;color:#854d0e;padding:1px 6px;'
+            f'border-radius:4px;font-weight:600">{_t("demo_chip", L)}</span>' if run.get("demo") else "")
+    if is_gaps:
+        topic = html.escape(r["topic"][len(gap_flow.SAVED_PREFIX):][:55])
+
+    # Quality color based on coverage
+    _q_color = "#10b981" if coverage >= 0.5 else "#f59e0b" if coverage >= 0.25 else "#94a3b8"
+
+    # Modern card
+    st.markdown(
+        f'<div style="background:white;border:1px solid #e0f2fe;border-left:3px solid {_q_color};'
+        f'border-radius:8px;padding:10px 12px;margin-bottom:6px;'
+        f'box-shadow:0 1px 2px rgba(14,165,233,0.05)">'
+        f'<div style="font-size:12px;font-weight:600;color:#0c4a6e;'
+        f'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px">'
+        f'{topic}</div>'
+        f'<div style="display:flex;gap:6px;align-items:center;font-size:10px">'
+        f'{chips}'
+        f'<span style="color:#94a3b8;margin-inline-start:auto">{created}</span>'
+        f'</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    # Action buttons in a clean row
+    col_load, col_del = st.columns([4, 1])
+    with col_load:
+        if st.button(_t("load", L), key=f"load_{rid}", use_container_width=True):
+            loaded = db.load_result(rid, user_id)
+            if loaded and gap_flow.is_gap_run(loaded):
+                # A gap search reopens in the gap panel on the home screen.
+                import gap_flow_ui
+                _gap_topic = gap_flow_ui.open_saved(st.session_state, loaded)
+                st.session_state["_preset_topic"] = _gap_topic
+                st.session_state["_onboard_example"] = _gap_topic
+                st.session_state["_home_swarm_open"] = True
+                st.session_state.results = None
+                st.session_state.done = False
+                st.session_state.running = False
+                st.session_state.error = None
+                st.session_state.progress_log = []
                 st.rerun()
+            elif loaded:
+                # Stamp the result id so the Chat tab can key per-result
+                # transcript history off it.
+                try:
+                    loaded["_result_id"] = rid
+                except Exception:
+                    pass
+                # The topic boxes follow the result on screen.
+                _run_topic = novelty_swarm_ui.run_topic(loaded)
+                st.session_state["_preset_topic"] = _run_topic
+                st.session_state["_onboard_example"] = _run_topic
+                st.session_state.results = loaded
+                st.session_state.done = True
+                st.session_state.running = False
+                st.session_state.error = None
+                # Already in the DB: the results view must not auto-save
+                # it again (that duplicated the run on every Load).
+                st.session_state.result_saved = True
+                st.session_state.progress_log = ["Loaded from saved results."]
+                import page_jump
+                page_jump.ask(st.session_state, close_sidebar=True)
+                st.rerun()
+            else:
+                st.error(_t("load_failed", L))
+    with col_del:
+        if st.button("🗑️", key=f"del_{rid}", help=_t("delete_help", L), use_container_width=True):
+            db.delete_result(rid, user_id)
+            st.rerun()

@@ -34,7 +34,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, as_completed
+
+from run_context import RunThreadPool as ThreadPoolExecutor   # jobs keep the run they belong to
 
 
 # ============================================================================

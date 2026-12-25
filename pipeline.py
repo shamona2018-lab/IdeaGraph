@@ -15,15 +15,16 @@ import os
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeout
+from concurrent.futures import as_completed, TimeoutError as FuturesTimeout
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 import config
+from run_context import RunThreadPool as ThreadPoolExecutor, scoped_run
 from models.archive import QDArchive
 from models.dag import KnowledgeDAG
 from models.idea import Idea
 from agents.knowledge_architect import KnowledgeArchitect
-from agents.ideation_agent import IdeationAgent
+from agents.ideation_agent import IdeationAgent, _IDEA_SCHEMA
 from agents.execution_critic import ExecutionCritic
 from agents.diversity_manager import DiversityManager
 from agents.base_agent import estimate_cost_usd
@@ -107,10 +108,12 @@ class IdeaGraphPipeline:
         self._novelty_checker = SemanticNoveltyChecker(threshold=0.55)
         self._failure_tracker = FailurePatternTracker()
         self._cross_run_memory: Optional[CrossRunMemory] = None
+        self._knob_suffix = ""   # set per run from the sidebar knobs
 
     # ─────────────────────────────────────────────────────────────────────────
     # Main entry point
     # ─────────────────────────────────────────────────────────────────────────
+    @scoped_run   # budget, user, controller and counters belong to this run
     def run(
         self,
         topic: str,
@@ -125,12 +128,6 @@ class IdeaGraphPipeline:
         from agents.base_agent import reset_caches
         reset_caches()
 
-        # Set run context so base_agent can enforce cost limits per-call.
-        import uuid as _uuid
-        config._current_run_id = _uuid.uuid4().hex[:12]
-        config._current_budget_usd = budget_usd
-        config._current_user_id = user_id
-
         # ── Observability: trace the entire run as a single span ────────────
         try:
             from observability import set_trace_id, metrics as _obs_metrics, logger as _obs_log
@@ -144,15 +141,8 @@ class IdeaGraphPipeline:
 
         self._topic = topic  # store for fallback idea generation
 
-        # Stash the runtime controller (if any) on a module-global so
-        # base_agent can call record_llm_result() without us having to
-        # plumb it through every agent constructor.
+        # base_agent finds the runtime controller (if any) in the run context.
         self._runtime_controller = runtime_controller
-        try:
-            import config as _cfg
-            _cfg._current_runtime_controller = runtime_controller
-        except Exception:
-            pass
 
         # Dedup state: skip emitting the same progress message twice in a row
         # (e.g. retries inside an agent that all log "Generating ideas …").
@@ -210,6 +200,10 @@ class IdeaGraphPipeline:
                 progress(f"Topic decomposed into {len(subs)} sub-problems: {'; '.join(s[:40] for s in subs[:3])}")
         except Exception:
             pass
+
+        # Sidebar knobs the user moved away from their defaults, as prompt text.
+        from idea_enhancer import knob_prompt_suffix
+        self._knob_suffix = knob_prompt_suffix(getattr(config, "_ideation_knobs", None), topic)
 
         # ── Phase 3: Ideation loop ────────────────────────────────────────────
         iteration = 0
@@ -352,6 +346,7 @@ class IdeaGraphPipeline:
                 )
             else:
                 _avoid = ""
+            _avoid += self._knob_suffix
 
             # ── Pre-cell budget gate (prevents launching cells we can't pay for) ──
             cost_before_cells = estimate_cost_usd()
@@ -557,18 +552,12 @@ class IdeaGraphPipeline:
         except ImportError:
             pass
 
-        # ── Runtime-control: mark completion and clear the global ──────────
+        # ── Runtime-control: mark completion ────────────────────────────────
         if runtime_controller is not None:
             try:
                 runtime_controller.mark_completed()
             except Exception:
                 pass
-        try:
-            import config as _cfg
-            _cfg._current_runtime_controller = None
-        except Exception:
-            pass
-
         # ── Cross-run learning: extract and persist lessons ────────────────
         if self._cross_run_memory:
             lessons = self._cross_run_memory.extract_lessons_from_run(result)
@@ -591,11 +580,6 @@ class IdeaGraphPipeline:
                 result["ideas"][i] = enhance_idea(idea_dict, _knobs, topic=topic)
         except Exception:
             pass
-
-        # Clean up run context.
-        config._current_run_id = None
-        config._current_budget_usd = None
-        config._current_user_id = None
 
         return result
 
@@ -1059,7 +1043,7 @@ class IdeaGraphPipeline:
 
     def _revise_safe(self, idea: Idea, feedback: str, quality_score: float = 0.5) -> Optional[Idea]:
         try:
-            return self.ideation.revise_idea(idea, feedback, quality_score)
+            return self.ideation.revise_idea(idea, feedback + self._knob_suffix, quality_score)
         except Exception:
             return None
 

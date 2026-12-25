@@ -54,11 +54,15 @@ dependencies (the semantic novelty model pulls in PyTorch), and no GPU.
 ```bash
 pip install -r requirements.txt
 cp .env.example .env                 # set IDEAGRAPH_PROVIDER and the matching API key
-streamlit run app.py                 # → http://localhost:8510
+IDEAGRAPH_SINGLE_USER=1 streamlit run app.py --server.address 127.0.0.1    # → http://localhost:8510
+# Windows: put IDEAGRAPH_SINGLE_USER=1 in .env, then streamlit run app.py --server.address 127.0.0.1
 
 # OR run a one-shot pipeline from CLI:
 python main.py --topic "few-shot learning for medical NLP" --budget 0.10 --iterations 3
 ```
+
+`IDEAGRAPH_SINGLE_USER=1` means only you use this copy: you can choose the AI model, code the AI writes
+may run on this computer, and you stay signed in. Leave it out on a server that other people can reach.
 
 ## Use it inside Claude, Cursor or VS Code (MCP)
 
@@ -140,7 +144,7 @@ Team and Enterprise users can create personal API keys under **Manage account �
 ```bash
 python -m tools.stub_llm --port 8099            # local OpenAI-compatible stand-in
 IDEAGRAPH_PROVIDER=kimi KIMI_BASE_URL=http://127.0.0.1:8099/v1 KIMI_API_KEY=sk-local-stub \
-  streamlit run app.py
+  IDEAGRAPH_SINGLE_USER=1 streamlit run app.py --server.address 127.0.0.1
 ```
 
 The stand-in answers every prompt with schema-valid placeholder JSON (every string is tagged
@@ -177,7 +181,8 @@ docker run --env-file .env -p 8510:8510 ideagraph:latest
 - **Render** (`render.yaml`): push to GitHub, then New → Blueprint → pick the repo, fill the
   secret env vars, deploy. Set `APP_BASE_URL` to the Render URL and redeploy.
 - **Railway, Heroku, Cloud Run**: deploy the Dockerfile as is. The image listens on the `$PORT`
-  the host injects and falls back to 8510. A VPS can use `docker-compose.yml`; Streamlit
+  the host injects and falls back to 8510. A VPS can use `docker-compose.yml` (the app and the
+  REST API, one process each, sharing one SQLite volume; no other service is needed); Streamlit
   Community Cloud runs `app.py` directly with the `.env` values in its Secrets panel.
 
 `preflight.py --production` checks the provider key, the https `APP_BASE_URL`, the admin ids,
@@ -188,7 +193,17 @@ also probes arXiv, Semantic Scholar and OpenAlex. CI runs preflight and the test
 **Rate limits.** `run_guard.check_run_allowed` gives each signed-in user (or session) `IDEAGRAPH_RUNS_PER_HOUR` expensive runs
 per sliding hour (default 30). `IDEAGRAPH_SWARM_RUNS_PER_HOUR` and
 `IDEAGRAPH_PIPELINE_RUNS_PER_HOUR` override it per kind; `0` disables the limit. The REST API
-has its own per-IP limit (`RL_IP_LIMIT` / `RL_IP_WINDOW`). Counts live in memory, per process.
+has its own limit on starting runs, per key owner (`RL_USER_LIMIT` / `RL_USER_WINDOW`) or per address without a key
+(`RL_IP_LIMIT` / `RL_IP_WINDOW`), and a separate one for status and result
+reads (`API_READ_LIMIT`, default 240 a minute). Behind a reverse proxy, set `API_TRUST_PROXY=1` so
+the app and the API use the address in `X-Forwarded-For`; without it all visitors behind the proxy share
+one address. New accounts are capped at `IDEAGRAPH_SIGNUPS_PER_ADDRESS` an hour (default 50) per address and
+`IDEAGRAPH_SIGNUPS_PER_HOUR` (default 1000) for the whole server. Counts live in memory, per process.
+
+**Shared servers.** Only admins (`ADMIN_USER_IDS`) choose the AI provider and model. Experiment code
+that the AI writes is not run unless you set `IDEAGRAPH_RUN_CODE=1`; it would run as the server's own
+user and could read its keys and database. Shared ideas stay off the public front page unless you set
+`IDEAGRAPH_PUBLIC_SHOWCASE=1`.
 
 **Error details.** `.streamlit/config.toml` sets `client.showErrorDetails = "none"`, so visitors
 see a plain message, never a traceback. Actions wrapped in `run_guard.error_boundary` add an

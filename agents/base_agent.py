@@ -24,6 +24,7 @@ from typing import Any, Dict, Optional
 
 import openai
 import config
+import run_context
 from optimization import CircuitBreaker, PromptCompressor
 
 
@@ -58,16 +59,19 @@ from deep_optimization import ContrastivePromptPair, ResponseDistiller
 from infra_optimization import DiskCache, SemanticCache, ErrorClassifier, ProviderRouter
 
 # ── Module-level LLM response cache (LRU, keyed on prompt tuple) ─────────────
-# Keys are tuples (system, user, max_tokens, temp_str) — Python hashes tuples
+# Keys are tuples (system, user, max_tokens, temp_str, provider, model) — Python hashes tuples
 # in O(prompt_len) but only on hash *miss*; subsequent equality checks short-
 # circuit on first different element. Previously every lookup MD5-hashed the
 # full concatenated prompt, which is far more work than a tuple hash for the
 # common case (in-memory hit).
 from typing import Tuple as _Tuple
-_CacheKey = _Tuple[str, str, int, str]
+_CacheKey = _Tuple[str, str, int, str, str, str]
 _RESPONSE_CACHE: "OrderedDict[_CacheKey, str]" = OrderedDict()
 _CACHE_MAX = 256
 _CACHE_LOCK = threading.Lock()
+
+# Optional request fields a server answered 400 to, per (provider, address).
+_REFUSED_FIELDS: Dict[_Tuple[str, str], set] = {}
 
 # ── Token usage tracking ──────────────────────────────────────────────────────
 _TOKEN_USAGE: Dict[str, int] = {"prompt": 0, "completion": 0}
@@ -123,13 +127,20 @@ def get_annealed_temperature(stage: str = "") -> float:
 
 
 def get_token_usage() -> Dict[str, int]:
-    """Return a snapshot of cumulative token counts (thread-safe)."""
+    """Token counts of the active run, or the process totals outside a run."""
+    run = run_context.current()
+    if run is not None:
+        return run.usage()
     with _TOKEN_LOCK:
         return dict(_TOKEN_USAGE)
 
 
 def get_call_metrics() -> Dict[str, int]:
-    """Return call metrics: total calls, cache hits, errors, retries."""
+    """Return call metrics: total calls, cache hits, errors, retries
+    (of the active run, or of the process outside a run)."""
+    run = run_context.current()
+    if run is not None:
+        return run.metrics()
     with _METRICS_LOCK:
         return dict(_CALL_METRICS)
 
@@ -142,11 +153,16 @@ def estimate_cost_usd(usage: Optional[Dict[str, int]] = None) -> float:
 
 
 def _record_usage(api_usage) -> None:
-    """Add one API response's token counts to the module-level totals."""
+    """Add one API response's token counts to the active run's totals, or
+    to the module-level totals outside a run."""
     if api_usage is None:
         return
     prompt_tokens = getattr(api_usage, "prompt_tokens", 0) or 0
     completion_tokens = getattr(api_usage, "completion_tokens", 0) or 0
+    run = run_context.current()
+    if run is not None:
+        run.add_usage(prompt_tokens, completion_tokens)
+        return
     with _TOKEN_LOCK:
         _TOKEN_USAGE["prompt"] += prompt_tokens
         _TOKEN_USAGE["completion"] += completion_tokens
@@ -154,6 +170,10 @@ def _record_usage(api_usage) -> None:
 
 def _record_metric(key: str, increment: int = 1) -> None:
     """Increment a call metric counter."""
+    run = run_context.current()
+    if run is not None:
+        run.add_metric(key, increment)
+        return
     with _METRICS_LOCK:
         _CALL_METRICS[key] = _CALL_METRICS.get(key, 0) + increment
 
@@ -170,7 +190,8 @@ def reset_caches() -> None:
     with _CACHE_LOCK:
         _RESPONSE_CACHE.clear()
 
-    # 2. Token counters
+    # 2. Token counters. These are the process totals; a run counts its own
+    #    tokens and metrics in its run_context, which starts at zero.
     with _TOKEN_LOCK:
         _TOKEN_USAGE["prompt"] = 0
         _TOKEN_USAGE["completion"] = 0
@@ -223,15 +244,15 @@ def reset_caches() -> None:
 
 def _cache_key(system: str, user: str, max_tokens: int, temp: float) -> _CacheKey:
     """In-memory cache key — tuple hashes in O(1) using Python's builtin.
-    The temperature is rounded so 0.7000001 and 0.7 land in the same bucket."""
-    return (system, user, max_tokens, f"{temp:.3f}")
+    The temperature is rounded so 0.7000001 and 0.7 land in the same bucket.
+    Provider and model are part of it: another model gives another answer."""
+    return (system, user, max_tokens, f"{temp:.3f}", str(config.PROVIDER), str(config.MODEL))
 
 
 def _disk_cache_key(ck: _CacheKey) -> str:
     """Disk cache requires a stable short string for the on-disk filename — MD5
     is only computed on the slow path (disk get/put), not on every lookup."""
-    system, user, max_tokens, temp_str = ck
-    raw = f"{system}\x00{user}\x00{max_tokens}\x00{temp_str}"
+    raw = "\x00".join(str(part) for part in ck)
     return hashlib.md5(raw.encode(), usedforsecurity=False).hexdigest()
 
 
@@ -250,7 +271,20 @@ class BaseAgent:
         self.agent_id = agent_id or f"{self.__class__.__name__}_{id(self) % 10000:04d}"
         self.role = role or self.__class__.__name__
         self.capabilities = capabilities or []
-        self.client = self._build_client()
+        self._client: Optional[openai.OpenAI] = None
+
+    # The client is built on first use: building it eagerly crashed every
+    # agent (and the Mentor tab) when the default provider had no key, because
+    # openai>=3 refuses an empty api_key at construction time.
+    @property
+    def client(self) -> openai.OpenAI:
+        if self._client is None:
+            self._client = self._build_client()
+        return self._client
+
+    @client.setter
+    def client(self, value: openai.OpenAI) -> None:
+        self._client = value
 
     # ── Client factory ─────────────────────────────────────────────────────────
     @staticmethod
@@ -258,15 +292,19 @@ class BaseAgent:
         """Build an OpenAI client for a specific provider.
         For 'anthropic', returns a stub OpenAI client (real calls go through
         claude_provider.ClaudeClient via the native /v1/messages branch in _call)."""
+        def _k(v: Optional[str]) -> str:
+            # A missing key fails at request time (handled by failover/retry)
+            # instead of at construction time.
+            return v or "missing-key"
         if provider == "openai":
-            return openai.OpenAI(api_key=config.OPENAI_API_KEY)
+            return openai.OpenAI(api_key=_k(config.OPENAI_API_KEY))
         if provider == "groq":
-            return openai.OpenAI(api_key=config.GROQ_API_KEY, base_url=config.GROQ_BASE_URL)
+            return openai.OpenAI(api_key=_k(config.GROQ_API_KEY), base_url=config.GROQ_BASE_URL)
         if provider == "gemini":
-            return openai.OpenAI(api_key=config.GEMINI_API_KEY, base_url=config.GEMINI_BASE_URL)
+            return openai.OpenAI(api_key=_k(config.GEMINI_API_KEY), base_url=config.GEMINI_BASE_URL)
         if provider == "azure":
             return openai.OpenAI(
-                api_key=config.AZURE_API_KEY, base_url=config.AZURE_BASE_URL,
+                api_key=_k(config.AZURE_API_KEY), base_url=config.AZURE_BASE_URL,
                 default_headers={"api-key": config.AZURE_API_KEY},
                 default_query={"api-version": "2024-05-01-preview"},
             )
@@ -277,7 +315,7 @@ class BaseAgent:
         if provider == "kimi":
             # Moonshot AI — OpenAI-compatible chat completions API.
             return openai.OpenAI(
-                api_key=config.KIMI_API_KEY,
+                api_key=_k(config.KIMI_API_KEY),
                 base_url=config.KIMI_BASE_URL,
             )
         if provider == "local":
@@ -285,12 +323,28 @@ class BaseAgent:
             return openai.OpenAI(
                 api_key=getattr(config, "LOCAL_LLM_API_KEY", "") or "local",
                 base_url=getattr(config, "LOCAL_LLM_BASE_URL", "http://localhost:11434/v1"),
+                max_retries=0,   # _call decides; the SDK would send a timed-out prompt twice more
             )
+        if provider == "xai":
+            return openai.OpenAI(api_key=_k(config.GROK_API_KEY), base_url=config.XAI_BASE_URL)
         # Default: deepseek
-        return openai.OpenAI(api_key=config.DEEPSEEK_API_KEY, base_url=config.DEEPSEEK_BASE_URL)
+        return openai.OpenAI(api_key=_k(config.DEEPSEEK_API_KEY), base_url=config.DEEPSEEK_BASE_URL)
 
     def _build_client(self) -> openai.OpenAI:
         return self._build_client_for_provider(config.PROVIDER)
+
+    @staticmethod
+    def provider_key(provider: str) -> str:
+        """The configured API key for an OpenAI-compatible provider ("" when
+        missing). "anthropic" and "local" need none here."""
+        if provider in ("anthropic", "local"):
+            return "n/a"
+        return str({
+            "deepseek": config.DEEPSEEK_API_KEY, "kimi": config.KIMI_API_KEY,
+            "gemini": config.GEMINI_API_KEY, "groq": config.GROQ_API_KEY,
+            "openai": config.OPENAI_API_KEY, "azure": config.AZURE_API_KEY,
+            "xai": config.GROK_API_KEY,
+        }.get(provider, config.DEEPSEEK_API_KEY) or "")
 
     def _get_failover_provider(self) -> Optional[str]:
         """Find an alternative provider with a valid API key."""
@@ -313,6 +367,36 @@ class BaseAgent:
             api_key=config.DEEPSEEK_API_KEY,
             base_url=config.DEEPSEEK_BASE_URL,
         )
+
+    @staticmethod
+    def _create_chat(client: Any, provider: str, body: Dict[str, Any], json_mode: bool) -> Any:
+        """One chat request. A local model gets room to think, more time, and
+        no thinking for JSON or short answers. When the server refuses an
+        optional field (LM Studio: response_format), ask again without it."""
+        from claude_provider import (LOCAL_MIN_MAX_TOKENS, LOCAL_TIMEOUT_S,
+                                     drop_refused_field, local_request_fields)
+        asked, local = body["max_tokens"], provider == "local"
+        body = dict(body, **local_request_fields(provider, json_mode, asked))
+        if local:
+            body["max_tokens"] = max(asked, LOCAL_MIN_MAX_TOKENS)
+        refused = _REFUSED_FIELDS.setdefault((provider, str(getattr(client, "base_url", ""))), set())
+        for k in tuple(refused):
+            body.pop(k, None)
+        while True:
+            # Not all of these are arguments of the SDK, so they go in the raw body.
+            extra = {k: body[k] for k in ("reasoning_effort", "chat_template_kwargs") if k in body}
+            kw = {k: v for k, v in body.items() if k not in extra}
+            if extra:
+                kw["extra_body"] = extra
+            try:
+                return client.chat.completions.create(
+                    # 45 s: long enough for complex prompts, short enough to fail over
+                    timeout=LOCAL_TIMEOUT_S if local else 45, **kw)
+            except (openai.BadRequestError, openai.UnprocessableEntityError) as exc:
+                # str(exc) leaves the reason out when the server sends it as plain text
+                why = f"{exc} {exc.response.text}"
+                if not drop_refused_field(body, why, asked, refused):
+                    raise
 
     def _stage_hint(self) -> str:
         """Return the pipeline stage this agent corresponds to.
@@ -457,6 +541,11 @@ class BaseAgent:
                 if _get_cost_tracker().should_abort(_run_id, _budget):
                     _record_metric("errors")
                     return ""
+            # Also covers the outer run of a nested one, at the run's own rates.
+            _run = run_context.current()
+            if _run is not None and _run.over_budget(estimate_cost_usd):
+                _record_metric("errors")
+                return ""
 
         messages = [
             {"role": "system", "content": system},
@@ -574,15 +663,12 @@ class BaseAgent:
         for attempt in range(2):  # speed: 2 attempts (was 3) — fail fast, failover
             try:
                 call_start = time.time()
-                resp = _active_client.chat.completions.create(
-                    model=_active_model,
-                    messages=messages,
-                    max_tokens=max_tokens,
-                    temperature=temp,
-                    timeout=45,  # balanced: long enough for complex prompts, short enough to fail over
-                    **resp_fmt,
-                )
-                text = resp.choices[0].message.content or ""
+                resp = self._create_chat(_active_client, _active_provider, {
+                    "model": _active_model, "messages": messages,
+                    "max_tokens": max_tokens, "temperature": temp, **resp_fmt,
+                }, json_mode)
+                from claude_provider import strip_thinking
+                text = strip_thinking(resp.choices[0].message.content or "")
                 call_elapsed = time.time() - call_start
                 _record_usage(resp.usage)
                 _CIRCUIT_BREAKER.record_success()
@@ -646,6 +732,8 @@ class BaseAgent:
                     _get_prod_cb().record_failure(_active_provider)
                     _obs_logger.error("llm_api_error", provider=_active_provider,
                                       attempt=attempt, error=str(exc)[:200])
+                if _active_provider == "local" and isinstance(exc, openai.APITimeoutError):
+                    break   # asking a slow computer again only doubles the wait
                 time.sleep((2 * (attempt + 1)) * (0.5 + _random.random()))
             except Exception as exc:
                 last_exc = exc

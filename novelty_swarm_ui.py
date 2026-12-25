@@ -128,6 +128,11 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "novelty_queries": 3, "sharpen_top_k": 6,
     },
 }
+PRESET_LINE_AR: Dict[str, str] = {
+    "quick": "⚡ سريع: 6 وكلاء، فكرة من كل وكيل، تُفحص أمام أبحاث حقيقية. نحو دقيقة.",
+    "balanced": "⚖️ متوازن: 12 وكيلًا بزوايا مختلفة، ومراجعة لأفضل ثلاث أفكار وتنقيحها.",
+    "deep": "🔬 عميق: جولتان، وناقد، ومنافسة بين أفضل الأفكار. بطيء وشامل.",
+}
 DEFAULT_PRESET = "balanced"
 
 
@@ -220,6 +225,51 @@ def _tl(st: Any, key: str, **fmt: Any) -> str:
     return t(key, lang(st), **fmt)
 
 
+def _is_ar(st: Any) -> bool:
+    from i18n import lang
+    return lang(st) == "ar"
+
+
+def preset_may_fill_topic(ss: Any, default: str) -> bool:
+    """A preset brings its topic only when the user has not typed one: the
+    box is empty, or still shows the default or an earlier preset's topic."""
+    typed = str(ss.get("_ob_topic") or "").strip() or str(ss.get("_topic_now") or "").strip()
+    return typed in ("", default, ss.get("_topic_of_preset"))
+
+
+def preset_widget_values(p: Any) -> Dict[str, Any]:
+    """A saved or built-in run preset as the sidebar's widget values, each
+    moved to the nearest value its widget accepts (app.py writes them to
+    session state before the widgets are drawn)."""
+    def num(v: Any, lo: float, hi: float, default: float) -> float:
+        try:
+            return min(hi, max(lo, float(v)))
+        except (TypeError, ValueError):
+            return default
+    weeks = num(p.time_weeks, 2, 52, 12)
+    return {
+        "run_budget": round(num(p.budget_usd, 0.1, 10.0, 2.0), 1),
+        "run_iterations": int(num(p.iterations, 3, 50, 20)),
+        "run_debate": bool(p.debate_enabled),
+        "knob_creativity": round(round(num(p.creativity, 0.0, 1.0, 0.7) * 20) / 20, 2),
+        "knob_time": min(PIPE_WEEKS, key=lambda w: abs(w - weeks)),
+        "knob_risk": p.risk if p.risk in PIPE_RISKS else "medium",
+        "knob_domain": p.domain if p.domain in PIPE_DOMAINS else "auto",
+        "knob_repro": bool(p.enable_repro),
+        "knob_fmea": bool(p.enable_fmea),
+        "knob_adv": bool(p.enable_adversarial),
+    }
+
+
+PIPE_WEEKS = (2, 4, 8, 12, 24, 52)
+PIPE_RISKS = ("low", "medium", "high")
+PIPE_DOMAINS = ("auto", "ml", "nlp", "vision", "rl", "bio", "graph", "drug", "robotics")
+PIPE_DEFAULTS: Dict[str, Any] = {
+    "run_budget": 2.0, "run_iterations": 20, "run_debate": False, "knob_creativity": 0.7, "knob_time": 12,
+    "knob_risk": "medium", "knob_domain": "auto", "knob_repro": True, "knob_fmea": True, "knob_adv": False,
+}
+
+
 def _axis_label(st: Any, ax: str) -> str:
     key = "c_" + ax
     s = _tl(st, key)
@@ -302,6 +352,14 @@ def preview_markdown(previews: List[Dict[str, Any]], limit: int = 8) -> str:
     if len(previews) > limit:
         rows.append(f"- … and {len(previews) - limit} more")
     return "\n".join(rows)
+
+
+def _headline(st: Any, text: str) -> str:
+    """The progress headline in the viewer's language; "(3 of 12 replied)" becomes "(3/12)"."""
+    from i18n import lang, tr
+    L = lang(st)
+    m = re.fullmatch(r"(.+) \((\d+) of (\d+) replied\)", text)
+    return f"{tr(m.group(1), L)} ({m.group(2)}/{m.group(3)})" if m and L != "en" else tr(text, L)
 
 
 def progress_view(events: List[Dict[str, Any]], n_agents: int = 12) -> Tuple[float, str]:
@@ -552,7 +610,7 @@ def safe_url(u: Any) -> str:
 
 
 def novelty_badge_html(cand: Dict[str, Any], lang: str = "en") -> str:
-    from i18n import t
+    from i18n import t, tr
     lab = label_of(cand)
     lab["text"] = t(f"label_{lab['key']}", lang)
     nov = cand.get("novelty") or (cand.get("idea") or {}).get("novelty_check") or {}
@@ -560,11 +618,18 @@ def novelty_badge_html(cand: Dict[str, Any], lang: str = "en") -> str:
     srcs = ", ".join(nov.get("sources") or [])
     near = (f'<div style="margin-top:3px">{t("closest", lang)}: {_paper_link(closest[0])}</div>'
             if closest else "")
-    checked = f'<span style="color:#64748b"> · searched {html.escape(srcs)}</span>' if srcs else ""
+    checked = f'<span style="color:#64748b"> · {t("searched", lang)} {html.escape(srcs)}</span>' if srcs else ""
     return (f'<div style="border-left:4px solid {lab["color"]};background:{lab["color"]}10;border-radius:6px;'
             f'padding:6px 10px;margin:4px 0 8px 0;font-size:13px;color:#0f172a">'
-            f'<b style="color:{lab["color"]}">{lab["icon"]} {lab["text"]}</b> · {html.escape(lab["note"])}'
+            f'<b style="color:{lab["color"]}">{lab["icon"]} {lab["text"]}</b> · {html.escape(tr(lab["note"], lang))}'
             f'{checked}{near}</div>')
+
+
+def effort_text(level: Any, lang: str = "en") -> str:
+    """"low effort", "جهد منخفض"."""
+    from i18n import STRINGS, t
+    key = f"effort_{str(level or '').strip().lower()}"
+    return t(key, lang) if key in STRINGS else f"{level} {t('effort', lang)}"
 
 
 def routes_html(routes: List[Dict[str, Any]], lang: str = "en") -> str:
@@ -579,7 +644,7 @@ def routes_html(routes: List[Dict[str, Any]], lang: str = "en") -> str:
             f'<div style="margin-top:3px"><b>{lbl}</b> {html.escape(str(r.get(k) or ""))}</div>'
             for k, lbl in (("trade_off", t("trade_off", lang)), ("data_needed", t("needs", lang)),
                            ("main_risk", t("risk", lang)), ("first_experiment", t("first_step", lang))) if r.get(k))
-        effort = (f' <span style="color:#64748b;font-weight:400">· {html.escape(r["effort"])} {t("effort", lang)}</span>'
+        effort = (f' <span style="color:#64748b;font-weight:400">· {html.escape(effort_text(r["effort"], lang))}</span>'
                   if r.get("effort") else "")
         cells.append(
             '<div style="flex:1 1 220px;min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;'
@@ -587,7 +652,7 @@ def routes_html(routes: List[Dict[str, Any]], lang: str = "en") -> str:
             f'<div style="font-weight:800">{n_}. {html.escape(str(r.get("name") or ""))}{effort}</div>'
             f'<div style="margin-top:2px">{html.escape(str(r.get("approach") or ""))}</div>{rows}</div>')
     return (f'<div style="font-weight:800;font-size:14px;margin:6px 0 4px 0">{t("ways", lang)}</div>'
-            '<div style="display:flex;flex-wrap:wrap;gap:8px">' + "".join(cells) + "</div>")
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">' + "".join(cells) + "</div>")
 
 
 def _share_row(st: Any, d: Dict[str, Any], c: Dict[str, Any], key: str) -> None:
@@ -620,7 +685,8 @@ def _share_row(st: Any, d: Dict[str, Any], c: Dict[str, Any], key: str) -> None:
         except Exception as e:  # noqa: BLE001
             st.warning(friendly_error(e))
     if st.session_state.get(f"{key}_url"):
-        st.code(st.session_state[f"{key}_url"], language=None)
+        import sharing
+        sharing.render_owner_link(int(uid or 0), f"{key}_url", L)
 
 
 def _render_card_top(st: Any, d: Dict[str, Any], c: Dict[str, Any], i: int) -> None:
@@ -704,7 +770,9 @@ def _render_best_idea(st: Any, d: Dict[str, Any]) -> None:
         except Exception as e:  # noqa: BLE001
             st.warning(friendly_error(e))
     if st.session_state.get("_swarm_best_url"):
-        st.code(st.session_state["_swarm_best_url"], language=None)
+        import sharing
+        from i18n import lang as _lang
+        sharing.render_owner_link(int(uid or 0), "_swarm_best_url", _lang(st))
 
 
 # ── Panel ────────────────────────────────────────────────────────────────────
@@ -746,6 +814,88 @@ def _render_intro(st: Any) -> None:
     )
 
 
+_SWARM_MARK = re.compile(r"^\[swarm( demo)?[^\]]*\]\s*")
+
+
+def is_swarm_run(run: Any) -> bool:
+    """True for a run opened or saved from the swarm (the run, or its row in the list)."""
+    return isinstance(run, dict) and (run.get("mode") == "novelty_swarm"
+                                      or bool(_SWARM_MARK.match(str(run.get("topic") or ""))))
+
+
+def plain_run(run: Dict[str, Any]) -> bool:
+    """Show a swarm run under its own topic: the "[swarm demo]" mark moves to
+    run["demo"]. Returns is_swarm_run. Changes `run` itself, only once."""
+    if not is_swarm_run(run):
+        return False
+    m = _SWARM_MARK.match(str(run.get("topic") or ""))
+    if m:
+        run["demo"] = bool(m.group(1))
+        run["topic"] = str(run["topic"])[m.end():]
+        run["mode"] = "novelty_swarm"
+    return True
+
+
+def run_topic(run: Dict[str, Any]) -> str:
+    """A saved run's topic as the user wrote it, without the swarm mark."""
+    return _SWARM_MARK.sub("", str(run.get("topic") or "")).strip()
+
+
+def saved_name(run: Dict[str, Any]) -> str:
+    """The name in the list of saved runs, with the mark that tells swarm runs apart."""
+    topic = str(run.get("topic") or "Untitled")
+    if not is_swarm_run(run) or _SWARM_MARK.match(topic):
+        return topic
+    return f"[swarm{' demo' if run.get('demo') else ''}] {topic}"
+
+
+def workspace_result(d: Dict[str, Any]) -> Dict[str, Any]:
+    """The swarm's ideas in the shape the results workspace and the saved list use."""
+    return {
+        "topic": d.get("topic", ""), "demo": is_demo_result(d),
+        "ideas": [dict(c.get("idea") or {}) for c in d.get("candidates") or []],
+        "coverage": 0.0, "mode": "novelty_swarm",
+        "stats": {"elapsed_seconds": d.get("elapsed_s", 0), "estimated_cost_usd": 0},
+    }
+
+
+def keep_ideas(ss: Any, d: Dict[str, Any]) -> str:
+    """Put real ideas in the user's saved list, once per run. Returns "saved",
+    "failed" (tried again on the next page run) or "" (nothing to save).
+    The row's id stays on `d`, so no other save makes a second copy."""
+    uid = ss.get("user_id")
+    if not uid or not d.get("candidates") or is_demo_result(d):
+        return ""
+    if d.get("_saved_id"):
+        return "saved"
+    try:
+        import db
+        run = workspace_result(d)
+        d["_saved_id"] = db.save_result(user_id=uid, topic=saved_name(run), coverage=0.0,
+                                        ideas_count=len(run["ideas"]), results_dict=run)
+    except Exception:  # noqa: BLE001 - a full disk must not hide the ideas
+        return "failed"
+    try:
+        import db_cache
+        db_cache.invalidate_user_results()
+    except Exception:  # noqa: BLE001
+        pass
+    return "saved"
+
+
+_RESULT_SEED = "_swarm_result_seed"
+
+
+def result_is_for(ss: Any, topic: str) -> bool:
+    """False when the ideas in memory were made while the page was on another topic."""
+    d = ss.get("_swarm_result")
+    if not d:
+        return False
+    norm = lambda s: re.sub(r"\s+", " ", _SWARM_MARK.sub("", str(s or ""))).strip().lower()   # noqa: E731
+    seed = ss.get(_RESULT_SEED)
+    return seed is None or norm(seed) == norm(topic) or norm(d.get("topic")) == norm(topic)
+
+
 def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                   autorun_demo: bool, allow_add: bool, autorun: bool, simple: bool) -> None:
     import contextlib
@@ -758,8 +908,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         st.session_state["_swarm_topic"] = seed
         st.session_state["_swarm_topic_seed"] = seed
     topic = st.text_input(
-        "Topic", key="_swarm_topic", autocomplete="off",
-        placeholder="e.g. few-shot learning for medical NLP",
+        _tl(st, "topic"), key="_swarm_topic", autocomplete="off",
+        placeholder=_tl(st, "topic_ph"),
     )
     if autorun_demo and not topic.strip():
         topic = EXAMPLE_TOPICS[0][1]
@@ -772,7 +922,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                   else {"index": list(PRESETS.keys()).index(DEFAULT_PRESET)})
     preset = st.radio(
         _tl(st, "effort_label"), options=list(PRESETS.keys()),
-        format_func=lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}",
+        format_func=PRESET_LINE_AR.get if _is_ar(st) else (
+            lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}"),
         key="_swarm_preset", **_preset_kw,
     )
     engine_agents = st.toggle(
@@ -812,7 +963,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
 
     overrides: Dict[str, Any] = {}
     diversity_off = False
-    with st.expander("Advanced settings", expanded=False):
+    with st.expander(_tl(st, "advanced"), expanded=False):
         base = PRESETS[preset]
         chosen = st.multiselect(
             "Creative moves (one agent each)", options=list(SKILLS.keys()),
@@ -923,19 +1074,12 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
         acfg = agents_config_for(preset)
         st.caption(f"9 named agents · {acfg.rounds} round(s) · ≈ {_na.estimate_calls(acfg)} AI calls")
     else:
-        st.caption(
-            f"{len(cfg.skills)} agents · {cfg.n_per_skill} idea(s) each · {cfg.rounds} round(s) · "
-            f"≈ {estimate_calls(cfg)} AI calls"
-        )
+        st.caption(_tl(st, "swarm_plan", agents=len(cfg.skills), per=cfg.n_per_skill, rounds=cfg.rounds,
+                       calls=estimate_calls(cfg)))
 
     ready = provider_ready()
     if not ready:
-        st.info(
-            "No LLM provider is connected yet, so the swarm will run in **demo mode**: a built-in "
-            "stand-in model answers instantly with placeholder ideas (every line is tagged "
-            "`[stub]`). You see exactly how the swarm works; connect a provider in "
-            "Admin → LLM Provider (or `.env`) for real research ideas."
-        )
+        st.info(_tl(st, "demo_info"))
     demo = st.toggle(
         _tl(st, "demo_toggle"), value=not ready, key="_swarm_demo",
         help="Runs the whole swarm against a local stand-in model. Free and instant, "
@@ -976,8 +1120,8 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             refund_run("swarm", rg_key)
             run_clicked = False
     if run_clicked:
-        with st.status("Swarm launching…", expanded=True) as status:
-            bar = st.progress(0.0, text="Starting the agents")
+        with st.status(_tl(st, "swarm_start"), expanded=True) as status:
+            bar = st.progress(0.0, text=_headline(st, "Starting the agents"))
             log_box = st.empty()
             preview_box = st.empty()
             previews: List[Dict[str, Any]] = []
@@ -988,7 +1132,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                 seen_events.append(ev)
                 frac, headline = progress_view(seen_events, n_agents=len(cfg.skills))
                 try:
-                    bar.progress(frac, text=headline)
+                    bar.progress(frac, text=_headline(st, headline))
                 except Exception:  # noqa: BLE001 — the log below still updates
                     pass
                 icon = {"skill": "🤖", "judge": "⚖️", "critic": "🎯", "prior_art": "🔎",
@@ -1007,7 +1151,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                         preview_box.markdown(preview_markdown(previews))
                     except Exception:  # noqa: BLE001 — a preview is a bonus
                         pass
-                status.update(label=f"Swarm: {ev.get('msg','')[:70]}")
+                status.update(label=_headline(st, headline) if _is_ar(st) else f"Swarm: {ev.get('msg','')[:70]}")
 
             produced = False
             try:
@@ -1045,6 +1189,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                 d_out["demo"] = bool(demo)
                 record_lineage_run(result, d_out, uid_run)
                 st.session_state["_swarm_result"] = d_out
+                st.session_state[_RESULT_SEED] = seed
                 produced = bool(result.candidates)
                 if result.error and not result.candidates:
                     if not demo:
@@ -1052,7 +1197,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                         refund_run("swarm", rg_key)    # every agent failed; don't count it
                     status.update(label="Swarm finished with no ideas", state="error", expanded=True)
                 else:
-                    status.update(label=f"Swarm finished: {len(result.candidates)} ranked ideas",
+                    status.update(label=_tl(st, "swarm_done", n=len(result.candidates)),
                                   state="complete", expanded=False)
             except SwarmError as e:
                 if not demo:
@@ -1074,7 +1219,7 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                     release_plan_run(st.session_state.get("user_id"), produced)
 
     d = st.session_state.get("_swarm_result")
-    if not d:
+    if not d or (simple and not result_is_for(st.session_state, seed)):
         return
     _render_result(st, d, ideas, allow_add=allow_add)
 
@@ -1172,17 +1317,18 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
     _render_arena(st, d)
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric(_tl(st, "m_ideas"), s["ideas"])
-    m2.metric(_tl(st, "m_agents"), f"{s['agents_ok']} ok", delta=(f"-{s['agents_failed']} failed" if s["agents_failed"] else None),
+    m2.metric(_tl(st, "m_agents"), str(s["agents_ok"]) if _is_ar(st) else f"{s['agents_ok']} ok", delta=(f"-{s['agents_failed']} failed" if s["agents_failed"] else None),
               delta_color="inverse")
     m3.metric(_tl(st, "m_calls"), s["llm_calls"])
-    m4.metric(_tl(st, "m_time"), f"{s['elapsed_s']:.0f}s")
-    m5.metric(_tl(st, "m_judge"), "AI" if s["judge_mode"] == "llm" else "rules")
+    m4.metric(_tl(st, "m_time"), f"{s['elapsed_s']:.0f}" + (" ث" if _is_ar(st) else "s"))
+    m5.metric(_tl(st, "m_judge"), ("نموذج" if _is_ar(st) else "AI") if s["judge_mode"] == "llm"
+              else ("قواعد" if _is_ar(st) else "rules"))
     if s["failed"]:
         st.warning("Some agents failed and were skipped: "
                    + ", ".join(_skill_display(x) for x in s["failed"])
                    + ". The ranking still covers every agent that answered.")
 
-    with st.expander("Agent scoreboard", expanded=False):
+    with st.expander(_tl(st, "scoreboard"), expanded=False):
         rows = []
         for sid, v in (d.get("skill_stats") or {}).items():
             rows.append({
@@ -1194,7 +1340,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             })
         rows.sort(key=lambda r: r["Best"], reverse=True)
         st.dataframe(rows, use_container_width=True, hide_index=True)
-        with st.expander("Swarm log", expanded=False):
+        with st.expander(_tl(st, "swarm_log"), expanded=False):
             for ev in d.get("events") or []:
                 st.caption(f"{ev.get('t', 0):>6.1f}s · {ev.get('phase','')} · {ev.get('msg','')}")
 
@@ -1370,11 +1516,13 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             uid = st.session_state.get("user_id")
             if not uid:
                 st.info("Log in to save runs.")
+            elif d.get("_saved_id"):         # saved when the run ended
+                st.success(_tl(st, "saved_run", rid=d["_saved_id"]))
             else:
                 payload = {
                     "topic": f"[swarm{' demo' if is_demo_result(d) else ''}] {d.get('topic','')}",
                     "ideas": [c.get("idea") for c in cands],
-                    "coverage": 0.0, "mode": "novelty_swarm",
+                    "coverage": 0.0, "mode": "novelty_swarm", "demo": bool(is_demo_result(d)),
                     "swarm": {k: d.get(k) for k in ("skill_stats", "llm_calls", "elapsed_s", "judge_mode", "config")},
                     "stats": {"elapsed_seconds": d.get("elapsed_s", 0), "estimated_cost_usd": 0},
                 }
@@ -1385,7 +1533,9 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
                     db_cache.invalidate_user_results()
                 except Exception:
                     pass
-                st.success(f"Saved as run #{rid}. Find it under My results in the sidebar.")
+                if not is_demo_result(d):
+                    d["_saved_id"] = rid
+                st.success(_tl(st, "saved_run", rid=rid))
         except Exception as e:  # noqa: BLE001
             from run_guard import show_error
             show_error(st, "Save failed", e)
@@ -1475,9 +1625,9 @@ def _render_leaderboard(st: Any, d: Dict[str, Any]) -> None:
     if not rows:
         return
     learned = d.get("learned_allocation") or {}
-    title = "📈 Agent track record across runs"
+    title = _tl(st, "track_record")
     if is_demo_result(d):
-        title += " (demo runs only)"
+        title += _tl(st, "demo_only")
     with st.expander(title, expanded=False):
         if learned:
             st.caption("This run split round 1 by these records: "
@@ -1659,7 +1809,8 @@ def render_provider_banner(st: Any, *, offer_demo: bool, key: str = "_ob_banner_
 def render_view_settings(st: Any) -> Tuple[str, str]:
     """Language and guided/power mode, for the top of the sidebar.
     Returns (lang, mode); Arabic also flips the page right to left."""
-    from i18n import LANGUAGES, LANG_KEY, MODE_KEY, rtl_css, t, lang as _lang
+    from i18n import LANGUAGES, LANG_KEY, MODE_KEY, keep_view, rtl_css, t, lang as _lang
+    keep_view(st)
     st.selectbox(t("language", _lang(st)), options=list(LANGUAGES), format_func=LANGUAGES.get,
                  key=LANG_KEY)
     L = _lang(st)
@@ -1709,7 +1860,7 @@ def render_start_here(st: Any, *, provider_ok: bool) -> Optional[str]:
                               placeholder=_tr("eg", L) + example_topics(L)[0][1],
                               label_visibility="collapsed")
         go = st.button(
-            _tr("generate", L) + ("" if provider_ok else _tr("generate_demo", L)),
+            _tr("find_both", L) + ("" if provider_ok else _tr("generate_demo", L)),
             type="primary", use_container_width=True, key="_ob_go_btn",
             help=_tr("go_help", L) if provider_ok else _tr("go_help_demo", L),
         )

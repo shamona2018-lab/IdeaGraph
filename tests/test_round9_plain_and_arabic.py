@@ -40,7 +40,7 @@ def test_axis_labels_follow_the_language():
 def test_search_summary_in_arabic():
     d = {"lit_searches": [{"via": "live"}, {"via": "cache"}]}
     assert ui.lit_searches_summary(d).startswith("Agents ran 2 literature search(es)")
-    assert "أجرى الوكلاء 2" in ui.lit_searches_summary(d, "ar")
+    assert "أجرى الوكلاء عمليتَي بحث" in ui.lit_searches_summary(d, "ar")
 
 
 def test_english_lines_counter():

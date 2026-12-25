@@ -4,9 +4,13 @@ Loads .env and exposes all settings as module-level constants.
 """
 
 import os
+import sys
+import types
 from typing import Any, Dict, Optional
 from pathlib import Path
 from dotenv import load_dotenv
+
+import run_context
 
 # Load .env from project root (same directory as this file)
 _ENV_PATH = Path(__file__).parent / ".env"
@@ -222,6 +226,10 @@ EXECUTION_REVISION_N_SEEDS: int = int(os.getenv("EXECUTION_REVISION_N_SEEDS", "1
 # RuntimeController to feed call results into. Lives at module scope so
 # we don't have to plumb the controller through every agent constructor.
 _current_runtime_controller: Optional[Any] = None
+# Defaults outside a run; an active run has its own (see the end of this file).
+_current_run_id: Optional[str] = None
+_current_budget_usd: Optional[float] = None
+_current_user_id: Optional[int] = None
 # Use aiprimetech.io proxy by default (same as ChatApp PhD project).
 # Override with ANTHROPIC_BASE_URL=https://api.anthropic.com for direct Anthropic.
 ANTHROPIC_BASE_URL: str = os.getenv("ANTHROPIC_BASE_URL", "https://aiprimetech.io")
@@ -249,8 +257,9 @@ _DEFAULT_MODELS = {
     # higher account tier.
     "xai": "deepseek-v4-pro",
     # Local OpenAI-compatible server (Ollama by default). Use the name of
-    # a model you've pulled, e.g. `ollama pull llama3.1`.
-    "local": "llama3.1",
+    # a model you've pulled, e.g. `ollama pull qwen3.5:9b`. Only used when
+    # IDEAGRAPH_MODEL is not set.
+    "local": "qwen3.5:9b",
 }
 MODEL: str = os.getenv("IDEAGRAPH_MODEL", _DEFAULT_MODELS.get(PROVIDER, "deepseek-chat"))
 
@@ -343,9 +352,11 @@ def cost_rates(provider: str = "", model: str = "") -> Dict[str, float]:
 
     Claude prices differ a lot by model (Haiku $1/$5 up to Fable $10/$50), so
     the Anthropic entry above is only a fallback for unknown model names."""
-    provider = (provider or PROVIDER or "").lower()
-    if not model and provider == (PROVIDER or "").lower():
-        model = MODEL
+    run = run_context.current()
+    own_provider = (run and run.provider) or PROVIDER or ""
+    provider = (provider or own_provider).lower()
+    if not model and provider == own_provider.lower():
+        model = (run and run.model) or MODEL
     if provider == "anthropic":
         try:
             from claude_provider import CLAUDE_PRICING
@@ -435,8 +446,9 @@ ENABLE_INFRA_OPTIMIZATION: bool = os.getenv("ENABLE_INFRA_OPTIMIZATION", "true")
 # "false" in .env if you need strictly fresh responses every run.
 ENABLE_DISK_CACHE: bool = os.getenv("ENABLE_DISK_CACHE", "true").lower() == "true"
 # Semantic cache matches near-duplicate prompts via n-gram Jaccard similarity.
-# Safer than exact-match for prompts with small wording variations.
-ENABLE_SEMANTIC_CACHE: bool = os.getenv("ENABLE_SEMANTIC_CACHE", "true").lower() == "true"
+# Off by default: prompts share most of their template text, so two different
+# topics count as "near duplicates" and the second gets the first one's idea.
+ENABLE_SEMANTIC_CACHE: bool = os.getenv("ENABLE_SEMANTIC_CACHE", "false").lower() == "true"
 ENABLE_PROVIDER_ROUTER: bool = os.getenv("ENABLE_PROVIDER_ROUTER", "true").lower() == "true"
 ENABLE_ERROR_CLASSIFIER: bool = os.getenv("ENABLE_ERROR_CLASSIFIER", "true").lower() == "true"
 ENABLE_COST_ATTRIBUTION: bool = os.getenv("ENABLE_COST_ATTRIBUTION", "true").lower() == "true"
@@ -606,3 +618,48 @@ WARM_CACHE_TTL_S: float = float(os.getenv("WARM_CACHE_TTL_S", "1800"))
 # ── Output ────────────────────────────────────────────────────────────────────
 OUTPUT_DIR: Path = Path(os.getenv("OUTPUT_DIR", str(Path(__file__).parent / "output")))
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# ── Values that belong to a run ──────────────────────────────────────────────
+# While a run is active (run_context.py) these names read that run's value, so
+# two people running at once keep their own cap, owner, model and knobs.
+# Assigning to them always sets this module's own value, used outside a run.
+class _RunAwareConfig(types.ModuleType):
+    pass
+
+
+def _run_value(name: str, field: str) -> property:
+    def _get(module):
+        run = run_context.current()
+        value = getattr(run, field) if run is not None else None
+        # A run without a user, cap or controller has none: it must not pick
+        # up another run's. Only provider, model and knobs have a fallback.
+        if value is not None or (run is not None and name.startswith("_current_")
+                                 and run.run_id is not None):
+            return value
+        try:
+            return vars(module)[name]
+        except KeyError:
+            raise AttributeError(f"module 'config' has no attribute {name!r}") from None
+
+    def _set(module, value):
+        vars(module)[name] = value
+
+    def _delete(module):
+        try:
+            del vars(module)[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    return property(_get, _set, _delete)
+
+
+for _name, _field in (
+    ("PROVIDER", "provider"), ("MODEL", "model"), ("_ideation_knobs", "knobs"),
+    ("_current_run_id", "run_id"), ("_current_budget_usd", "budget_usd"),
+    ("_current_user_id", "user_id"), ("_current_runtime_controller", "controller"),
+):
+    setattr(_RunAwareConfig, _name, _run_value(_name, _field))
+
+if __name__ in sys.modules:
+    sys.modules[__name__].__class__ = _RunAwareConfig

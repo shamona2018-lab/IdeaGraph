@@ -18,10 +18,12 @@ import re
 import threading
 import time
 from collections import defaultdict, deque
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, as_completed
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from run_context import RunThreadPool as ThreadPoolExecutor   # jobs keep the run they belong to
 
 
 # ============================================================================

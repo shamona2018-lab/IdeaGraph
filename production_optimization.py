@@ -188,6 +188,92 @@ class RateLimiter:
             }
 
 
+class EventLimiter:
+    """At most `limit` recorded events per key in `window` seconds.
+    Unlike RateLimiter, asking costs nothing: only record() counts."""
+
+    def __init__(self, limit: int, window: float, max_entries: int = 100_000) -> None:
+        self.limit, self.window, self.max_entries = limit, window, max_entries
+        self._events: Dict[str, deque] = {}
+        self._lock = threading.Lock()
+
+    def _live(self, key: str, now: float) -> deque:
+        dq = self._events.get(key) or deque()
+        while dq and dq[0] <= now - self.window:
+            dq.popleft()
+        return dq
+
+    def retry_after(self, key: str) -> int:
+        """Seconds until the key may go on; 0 when it may now."""
+        now = time.time()
+        with self._lock:
+            dq = self._live(key, now)
+            if self.limit <= 0 or len(dq) < self.limit:
+                return 0
+            return int(self.window - (now - dq[0])) + 1
+
+    def record(self, key: str) -> None:
+        now = time.time()
+        with self._lock:
+            if len(self._events) >= self.max_entries:
+                self._events = {k: d for k in list(self._events) if (d := self._live(k, now))}
+                for k in list(self._events)[: max(0, len(self._events) - self.max_entries // 2)]:
+                    del self._events[k]   # still full: forget the oldest
+            dq = self._live(key, now)
+            dq.append(now)
+            self._events[key] = dq
+
+    def clear(self, key: str) -> None:
+        with self._lock:
+            self._events.pop(key, None)
+
+
+def address_key(ip: Any) -> str:
+    """The address to count by, "" when `ip` is none. One IPv6 visitor owns a
+    whole /64 network, and some proxies add the port."""
+    ip = re.sub(r"^(?:\[([^\]]+)\]|(\d+(?:\.\d+){3}))(?::\d+)?$", lambda m: m[1] or m[2], str(ip or "").strip())
+    try:
+        import ipaddress
+        a = ipaddress.ip_address(ip)
+        a = getattr(a, "ipv4_mapped", None) or a
+        return str(a) if a.version == 4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
+    except ValueError:
+        return ""
+
+
+def trust_proxy() -> bool:
+    """Does the operator say a proxy in front sets X-Forwarded-For?"""
+    return os.getenv("API_TRUST_PROXY", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def get_login_limiter() -> EventLimiter:
+    """Failed sign-ins per username and address: 10 in 15 minutes."""
+    return _singleton("login_limiter", lambda: EventLimiter(10, 15 * 60))
+
+
+def get_login_total_limiter() -> EventLimiter:
+    """Failed sign-ins per username from all addresses: 100 in 15 minutes.
+    High, so one stranger can't lock a named user out."""
+    return _singleton("login_total_limiter", lambda: EventLimiter(100, 15 * 60))
+
+
+def get_signup_limiter() -> EventLimiter:
+    """New accounts on the whole server per hour (0 = no cap)."""
+    return _singleton("signup_limiter", lambda: EventLimiter(
+        int(os.getenv("IDEAGRAPH_SIGNUPS_PER_HOUR", "1000")), 3600))
+
+
+def get_signup_address_limiter() -> EventLimiter:
+    """New accounts per address per hour (0 = no cap). Room for a class."""
+    return _singleton("signup_address_limiter", lambda: EventLimiter(
+        int(os.getenv("IDEAGRAPH_SIGNUPS_PER_ADDRESS", "50")), 3600))
+
+
+def get_bad_token_limiter() -> EventLimiter:
+    """Wrong API tokens per address: 30 a minute."""
+    return _singleton("bad_token_limiter", lambda: EventLimiter(30, 60))
+
+
 def get_rate_limiter() -> RateLimiter:
     return _singleton("rate_limiter", lambda: RateLimiter(
         user_limit=int(os.getenv("RL_USER_LIMIT", "60")),

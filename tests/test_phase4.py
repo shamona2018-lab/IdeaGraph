@@ -79,8 +79,8 @@ def test_arabic_switch_translates_the_first_card(user):
     at.selectbox(key=i18n.LANG_KEY).set_value("ar").run()
     assert not at.exception, [e.value for e in at.exception]
     text = " ".join(str(m.value) for m in at.markdown)
-    assert "عن أي موضوع تريد أفكارًا جديدة" in text and "direction: rtl" in text
-    assert at.button(key="_ob_go_btn").label.startswith("✨ ولّد أفكارًا")
+    assert "في أي موضوع تبحث عن فجوات وأفكار جديدة" in text and "direction: rtl" in text
+    assert at.button(key="_ob_go_btn").label.startswith("🔎 ابحث عن فجوات وأفكار")
 
 
 def test_language_note():
@@ -128,7 +128,7 @@ def test_results_page_in_arabic():
         novelty_swarm._resolve_client = orig
     assert not at.exception, [e.value for e in at.exception]
     text = " ".join(str(m.value) for m in at.markdown)
-    assert "فكرة مرتبة" in text and "لماذا هي جديدة" in text and "اختبرها بتجربة" in text
+    assert "عدد الأفكار المرتبة" in text and "لماذا هي جديدة" in text and "اختبرها بتجربة" in text
     assert any(str(m.label) == "أفكار مرتبة" for m in at.metric)
 
 
