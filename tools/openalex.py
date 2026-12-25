@@ -125,6 +125,13 @@ def _record_http_outcome(status: int) -> None:
         _BREAKER.record_success()
 
 
+def _retry_after(r: Any) -> float:
+    try:
+        return float((getattr(r, "headers", None) or {}).get("Retry-After") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _wait_for_slot() -> None:
     global _LAST_REQUEST_TIME
     with _RATE_LOCK:
@@ -175,7 +182,9 @@ def _http_get(params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 _clear_last_error()
                 return data
             if r.status_code in (429, 503):
-                if not last:
+                # It often asks for 30 s: a second try after 5 s is refused
+                # too, and holds one of the few slots meanwhile.
+                if not last and _retry_after(r) <= 5:
                     time.sleep(5)
                     continue
                 _set_last_error("rate_limited", r.status_code,

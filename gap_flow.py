@@ -101,6 +101,11 @@ def title_overlap(a: str, b: str) -> float:
 
 
 PARAPHRASE_AT = 0.6
+# Of 16 graded pairs at 0.6 or more, one paper had done the study and twelve
+# were close to it (Round 11): "close work" from here, "known" only for a
+# title that is nearly the same one.
+SAME_TITLE_AT = 0.79
+PARAPHRASE_MEANING = 0.7
 CLAIM_MATCH_AT = 0.3
 
 
@@ -309,60 +314,87 @@ def model_titles(gap: Dict[str, Any], topic: str, client: Any, n: int = 2) -> Li
 
 def check_title(tool: Any, title: str, topic: str = "",
                 pool: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    """Check one title: compare it with the papers already read for this
-    topic (`pool`, free) and with one live search for the title itself.
+    """Find the papers closest to one title: a search for its subject and the
+    papers already read for this topic (`pool`, free), ordered by meaning
+    (title_check, Round 11).
 
-    One search per title, not three: a request offers ~10 titles, and three
-    searches each (five paper sites per search) was ~150 calls a request,
-    which tripped the sites' rate limits and left most titles unchecked
-    (measured 2026-12-23: 3 of 40 checked). The topic's own papers are the
-    likeliest close matches, and they are already in hand."""
+    The label claims no more than was done. "known" only when the title
+    almost repeats a paper's title, "adjacent" when it shares most of its
+    words with one; otherwise "near": the closest paper was
+    found but nobody has read it against the title. "new" when nothing near
+    the subject came back. The reader (title_check.ask), when it is on, turns
+    "near" into known, adjacent or new."""
     import idea_cards
     import literature
-    idea = {"title": title}
-    papers, status = idea_cards.search_idea(tool, idea, n=1, limit=5) if tool is not None else ([], {})
+    import title_check
+    q = literature.idea_query({"title": title})
+    found: List[Dict[str, Any]] = []
+    status: Dict[str, Any] = {}
+    queries: List[str] = []
+    if tool is not None:
+        found, status, queries = title_check.search(tool, title, q)
     # Offline-index neighbours are not evidence (often unrelated): drop them.
-    papers = [p for p in papers if p.get("via") in idea_cards.CHECKED_VIA]
-    q = literature.idea_query(idea) if hasattr(literature, "idea_query") else title
-    real_pool = [dict(p) for p in pool or [] if p.get("via") in idea_cards.CHECKED_VIA]
-    if real_pool:
-        for p, sim in zip(real_pool, literature._similarity(q, real_pool)):
-            p["similarity"] = sim
-        seen = {str(p.get("title") or "").lower() for p in papers}
-        papers = sorted(papers + [p for p in real_pool if str(p.get("title") or "").lower() not in seen],
-                        key=lambda p: float(p.get("similarity") or 0), reverse=True)[:5]
-        live_ok = bool((status or {}).get("answered")) or (status or {}).get("via") in ("cache", "web_search")
-        status = dict(status or {})
-        status.setdefault("answered", ["papers read for this topic"])
-    else:
-        live_ok = True
-    checked = idea_cards.is_checked(papers, status)
-    lab = idea_cards.lexical_label(papers, status)
-    top = papers[0] if papers else {}
-    label = lab.get("label", "unchecked")
-    why = lab.get("why", "")
+    merged: Dict[str, Dict[str, Any]] = {}
+    for p in list(found) + list(pool or []):
+        key = title_check._key(p)
+        if key and p.get("via") in idea_cards.CHECKED_VIA and key not in merged:
+            merged[key] = p
+    live_ok = any(p.get("via") in idea_cards.CHECKED_VIA for p in found) or bool(status.get("answered"))
+    papers = title_check.rank(title, list(merged.values()))
+    near = papers[:title_check.NEAR]
+    top = near[0] if near else {}
     # A title that restates an existing paper's title is Known, whatever the
-    # abstract-based similarity says.
+    # comparison by meaning says.
     twin = max(papers, key=lambda p: title_overlap(title, str(p.get("title") or "")), default=None)
-    if twin is not None and title_overlap(title, str(twin.get("title") or "")) >= PARAPHRASE_AT:
-        label, top = "known", twin
-        why = f"Almost the same title as “{twin.get('title')}”."
-    if label == "new" and not live_ok:
-        # "No close paper" needs a search for the title itself; the topic's
-        # papers alone cannot show that.
-        label, checked = "unchecked", False
+    # Shared design words alone ("a randomised trial in rural schools") are
+    # no paraphrase: where meaning was compared it must agree.
+    if twin is not None and title_overlap(title, str(twin.get("title") or "")) >= PARAPHRASE_AT \
+            and (twin.get("by") != "meaning" or twin["similarity"] >= PARAPHRASE_MEANING):
+        same = title_overlap(title, str(twin.get("title") or "")) >= SAME_TITLE_AT
+        label, top = "known" if same else "adjacent", twin
+        near = [twin] + [p for p in near if p is not twin][:title_check.NEAR - 1]
+        why = f"{'Almost the same' if same else 'A similar'} title: “{twin.get('title')}”."
+    elif not live_ok:
+        # What the topic's own papers show is not a search for the title.
+        label, why = "unchecked", ""
+    elif not near or (top.get("by") == "meaning" and top["similarity"] < title_check.NOTHING_CLOSE):
+        label, why = "new", "No close paper found in the sources searched."
+    else:
+        label, why = "near", f"Closest paper: “{top.get('title')}”."
     return {
         "title": title,
-        "checked": checked,
+        "checked": label != "unchecked",
         "label": label,
         "why": why,
         "closest_similarity": round(float(top.get("similarity") or 0.0), 3) if top else 0.0,
-        "closest": _cite(top) if top else {},
-        "queries": (status or {}).get("queries") or [],
+        "closest": idea_cards._cite(top) if top else {},
+        "near": [dict(idea_cards._cite(p), abstract=str(p.get("abstract_long") or p.get("abstract") or "")[:400])
+                 for p in near],
+        "queries": queries,
         # False: the title's own search got no answer, so it was compared
         # only with the papers already read for the topic.
         "live_search": bool(live_ok),
     }
+
+
+def _read_titles(client: Any, titles: List[Dict[str, Any]], timeout_s: Optional[float] = None) -> bool:
+    """Let the reader compare each title with its closest papers (one call);
+    True when it changed anything."""
+    import title_check
+    todo = [t for t in titles if t.get("label") in ("near", "known", "adjacent") and t.get("near")]
+    got = title_check.ask(client, todo, timeout_s)
+    for i, r in got.items():
+        t = todo[i]
+        if t["label"] == "known" and r["grade"] < 3:
+            continue                    # almost the same title: the reader cannot clear it
+        t["label"] = title_check.LABEL_OF[r["grade"]]
+        p = t["near"][r["closest"]]
+        t["closest"] = {k: v for k, v in p.items() if k != "abstract"}
+        t["closest_similarity"] = round(float(p.get("similarity") or 0.0), 3)
+        t["read"] = True
+        t["differs"] = r["differs"]
+        t["why"] = ""
+    return bool(got)
 
 
 def gap_terms(gap: Dict[str, Any], topic: str) -> List[str]:
@@ -979,7 +1011,8 @@ def _key_for(topic: str, client: Any, max_gaps: int, titles_per_gap: int) -> str
     src = "model:" + _model_id(client) if client is not None and getattr(client, "is_configured", True) \
         else "template"
     import gap_judge
-    return _result_key(topic, src, max_gaps, titles_per_gap) + gap_judge.tag(client)
+    import title_check
+    return _result_key(topic, src, max_gaps, titles_per_gap) + gap_judge.tag(client) + title_check.tag(client)
 
 
 def has_cached(topic: str, client: Any = None, max_gaps: int = 5, titles_per_gap: int = 2) -> bool:
@@ -1366,6 +1399,15 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     for t in titles:
         if t.get("label") == "checking":
             t.update(label="unchecked", checked=False)
+    if titles and _read_titles(client, titles):
+        for t in titles:
+            _emit(on_event, "title_checked", t)
+    for t in titles:
+        # Unread, the best match is first for 71 of 106 titles and among the
+        # first three for 87: the student gets all three to compare.
+        near = [{k: v for k, v in p.items() if k != "abstract"} for p in t.pop("near", None) or []]
+        if t.get("label") == "near" and near[1:]:
+            t["also"] = near[1:]
     timings["full"] = round(time.time() - t0, 2)
     if papers and not gaps and not reason:
         reason = "no_gap_named"

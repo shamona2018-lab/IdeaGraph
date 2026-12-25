@@ -395,6 +395,19 @@ class LiteratureTool:
         return [_paper({**w, "citation_count": w.get("cited_by_count"), "source": "openalex",
                         "work_type": w.get("type")}, "live") for w in works]
 
+    def subject_papers(self, query: str, limit: int = 40) -> List[Dict[str, Any]]:
+        """Papers for a short subject query (one OpenAlex request). [] when
+        live search is off or it does not answer."""
+        if not self.live or "openalex" not in self.sources:
+            return []
+        try:
+            from tools import openalex
+            works = openalex.search_works(query, limit=limit)
+        except Exception:  # noqa: BLE001
+            return []
+        return [_paper({**w, "citation_count": w.get("cited_by_count"), "source": "openalex",
+                        "work_type": w.get("type")}, "live") for w in works]
+
     def fulltext_sections(self, pmcids: Sequence[str]) -> Dict[str, Dict[str, Any]]:
         """{pmcid: {"sections": [...], "licence", …}}: the closing sections
         of open-access full texts from PubMed Central (tools/pmc.py)."""

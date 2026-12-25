@@ -55,6 +55,8 @@ TEXT = {
         "n_new": "No close paper was found in the sources searched. That is not proof that nobody has done it; the "
                  "nearest papers found are below.",
         "n_new_none": "No close paper was found in the sources searched. That is not proof that nobody has done it.",
+        "n_near_unread": "The closest paper found is listed below. It has not been compared with this title for you: read it, "
+                         "and say in the proposal how your study differs.",
         "n_unchecked": "The novelty of this idea has not been checked against the literature. Check it before "
                        "submitting.",
         "n_sources": "Sources searched: {s}.", "n_closest": "Closest paper", "n_near": "Also near",
@@ -85,6 +87,7 @@ TEXT = {
         "n_adjacent": "توجد أعمال قريبة. ينبغي أن يوضح المقترح كيف يختلف عن الأبحاث أدناه.",
         "n_new": "لم نجد بحثاً قريباً في المصادر التي بُحث فيها. هذا ليس دليلاً على أن أحداً لم ينفّذه؛ وأقرب ما وُجد مذكور أدناه.",
         "n_new_none": "لم نجد بحثاً قريباً في المصادر التي بُحث فيها. هذا ليس دليلاً على أن أحداً لم ينفّذه.",
+        "n_near_unread": "أقرب بحث وجدناه مذكور أدناه. لم يُقارَن بهذا العنوان نيابةً عنك: اقرأه، ووضّح في المقترح كيف تختلف دراستك.",
         "n_unchecked": "لم تُفحص جدّة هذه الفكرة مقابل الأدبيات. افحصها قبل التقديم.",
         "n_sources": "المصادر التي بُحث فيها: {s}.", "n_closest": "أقرب بحث", "n_near": "قريب أيضاً",
     },
@@ -213,7 +216,7 @@ def papers_behind(res: Dict[str, Any], indexes: Optional[Sequence[int]] = None) 
 
 def shown_closest(t: Dict[str, Any]) -> Dict[str, Any]:
     c = t.get("closest") or {}
-    return c if c.get("title") and t.get("label") in ("known", "adjacent", "new") else {}
+    return c if c.get("title") and t.get("label") in ("known", "adjacent", "new", "near") else {}
 
 
 # ── BibTeX and RIS ───────────────────────────────────────────────────────────
@@ -337,10 +340,10 @@ def novelty_lines(label: Any, closest: Sequence[Dict[str, Any]], sources: Sequen
     """What a novelty check found, in careful words: (text, paper or None)."""
     label = str(label or "").strip().lower()
     papers = [p for p in closest or [] if isinstance(p, dict) and p.get("title") and p.get("via") != "offline_index"]
-    if label not in ("known", "adjacent", "new") or (label != "new" and not papers):
+    if label not in ("known", "adjacent", "new", "near") or (label != "new" and not papers):
         return [(tx(lang, "n_unchecked"), None)]
     out: List[Tuple[str, Optional[Dict[str, Any]]]] = [
-        (tx(lang, "n_" + label + ("_none" if label == "new" and not papers else "")), None)]
+        (tx(lang, "n_" + ("near_unread" if label == "near" else label) + ("_none" if label == "new" and not papers else "")), None)]
     out += [(tx(lang, "n_near" if i else "n_closest"), p) for i, p in enumerate(papers[:3])]
     src = [clean(s) for s in sources or [] if clean(s)]
     if src:

@@ -164,7 +164,7 @@ def test_flow_streams_papers_then_gaps_then_titles_and_checks_each_title():
     assert seen[-1] == "done" and seen.count("title_checked") == len(res["titles"])
     assert res["title_source"] == "template" and res["titles"]
     for t in res["titles"]:
-        assert t["label"] in ("known", "adjacent", "new", "unchecked")
+        assert t["label"] in ("known", "adjacent", "near", "new", "unchecked")
         assert t["closest"].get("title") in {p["title"] for p in _PAPERS}   # only returned papers
 
 

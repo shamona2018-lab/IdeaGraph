@@ -16,10 +16,12 @@ from typing import Any, Dict, List, Optional
 _STATE = "_gapflow_result"
 
 LABEL_TEXT = {
-    "en": {"new": "🟢 No close paper found", "adjacent": "🟡 Close work exists",
+    "en": {"new": "🟢 No paper asking the same question among those compared", "adjacent": "🟡 Close work exists",
+           "near": "🔎 Closest paper found. Compare it with this title before you choose",
            "known": "🔴 A paper already does this", "unchecked": "⚪ Not checked (no paper site answered)",
            "checking": "⏳ Checking papers…"},
-    "ar": {"new": "🟢 لم نجد بحثاً قريباً", "adjacent": "🟡 توجد أعمال قريبة",
+    "ar": {"new": "🟢 لا يوجد بين الأبحاث التي قورنت بحث يطرح السؤال نفسه", "adjacent": "🟡 توجد أعمال قريبة",
+           "near": "🔎 وجدنا أقرب بحث. قارنه بهذا العنوان قبل أن تختار",
            "known": "🔴 يوجد بحث ينفّذ هذا", "unchecked": "⚪ لم يُفحص (لم يُجب أي موقع أبحاث)",
            "checking": "⏳ جارٍ فحص الأبحاث…"},
 }
@@ -36,6 +38,7 @@ TEXT = {
         "later": "May already be addressed by",
         "titles": "Titles that would fill this gap",
         "closest": "closest paper",
+        "also_close": "Also close",
         "template": "No AI model is connected, so these titles are built from the gap's own words. "
                     "Connect a model for better titles.",
         "copy": "📋 Copy all titles",
@@ -252,6 +255,7 @@ TEXT = {
         "repo": "⚠️ ملف غير محكَّم",
         "need_model": "لا يوجد عنوان مقترح: تحتاج هذه الفجوة إلى نموذج ذكاء اصطناعي لصياغة عنوان جيد.",
         "draft": "مسودة",
+        "also_close": "قريبة أيضاً",
         "pool_only": "قورن بأبحاث هذا الموضوع فقط",
         "papers_read": "📚 الأبحاث التي قُرئت ({n})",
         "limit": "بلغت الحد الأقصى لعمليات البحث عن الفجوات في الساعة الواحدة ({n}). نتيجتك الأخيرة في الأسفل.",
@@ -620,11 +624,17 @@ def title_markdown(t: Dict[str, Any], lang: str = "en", draft: bool = False) -> 
     tag = f" _({_tx(lang, 'draft')})_" if draft else ""
     line = f"- **{md(t.get('title'))}**{tag}  \n  {lab}"
     c = t.get("closest") or {}
-    if c.get("title") and t.get("label") in ("known", "adjacent", "new"):
+    if c.get("title") and t.get("label") in ("known", "adjacent", "new", "near"):
         short = dict(c, title=(str(c["title"])[:70] + "…") if len(str(c["title"])) > 70 else c["title"])
         line += f" · {_tx(lang, 'closest')}: {safe_link(short)}"
-    if t.get("live_search") is False and t.get("label") in ("known", "adjacent", "new"):
+        more = [dict(p, title=(str(p["title"])[:70] + "…") if len(str(p["title"])) > 70 else p["title"])
+                for p in t.get("also") or [] if isinstance(p, dict) and p.get("title")][:2]
+        if more and t.get("label") == "near":
+            line += f"  \n  {_tx(lang, 'also_close')}: " + " · ".join(safe_link(p) for p in more)
+    if t.get("live_search") is False and t.get("label") in ("known", "adjacent", "new", "near"):
         line += f" · _{_tx(lang, 'pool_only')}_"
+    if t.get("differs"):
+        line += "  \n  " + _tx(lang, "judge_says").format(why=md(t["differs"]))
     return line
 
 

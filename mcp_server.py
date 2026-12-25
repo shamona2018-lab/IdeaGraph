@@ -277,8 +277,14 @@ def tool_find_gaps(args: Dict[str, Any]) -> Dict[str, Any]:
         d["cited_by"] = g.get("citing_count")
         if (g.get("judge") or {}).get("why"):
             d["ai_reader_reason"] = g["judge"]["why"]
-        d["titles"] = [{"title": t.get("title"), "novelty_label": str(t.get("label") or "unchecked").title(),
-                        "closest_paper": _cite(t.get("closest") or {}) or None}
+        # "near": the closest papers were found, but nobody compared them with
+        # the title, so no novelty is claimed.
+        d["titles"] = [{"title": t.get("title"),
+                        "novelty_label": "Not compared" if t.get("label") == "near"
+                        else str(t.get("label") or "unchecked").title(),
+                        "closest_paper": _cite(t.get("closest") or {}) or None,
+                        "also_close": [_cite(p) for p in t.get("also") or []],
+                        "differs": t.get("differs") or ""}
                        for t in res["titles"] if "_i" in g and t.get("gap_index") == g["_i"]]
         return d
 
