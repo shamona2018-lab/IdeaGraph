@@ -47,3 +47,4 @@ An idea with at least a title and a one-paragraph method. Optional: topic, field
   reference from memory.
 - "New" means "not found in these sources today", and the card says so.
 - A Known label is useful, not a failure: link the paper so the user can build on it.
+- Known or Adjacent and the user wants a way forward: run `/sharpen` (MCP `sharpen_idea`).

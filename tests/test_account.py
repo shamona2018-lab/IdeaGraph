@@ -76,12 +76,12 @@ def test_get_user_profile_unknown_user_returns_none(tmp_db):
 
 def test_change_password_happy_path(tmp_db):
     uid = tmp_db.register_user("bob", "old_password_xyz")
-    res = tmp_db.change_password(uid, "old_password_xyz", "new_password_abc")
+    res = tmp_db.change_password(uid, "old_password_xyz", "new_password_abc1")
     assert res["ok"] is True
     # Old password should no longer log in.
     assert tmp_db.login_user("bob", "old_password_xyz") is None
     # New password should.
-    assert tmp_db.login_user("bob", "new_password_abc") == uid
+    assert tmp_db.login_user("bob", "new_password_abc1") == uid
 
 
 def test_change_password_wrong_old_password_rejected(tmp_db):
@@ -97,7 +97,7 @@ def test_change_password_short_new_password_rejected(tmp_db):
     uid = tmp_db.register_user("dan", "old_pw_xyz")
     res = tmp_db.change_password(uid, "old_pw_xyz", "x")
     assert res["ok"] is False
-    assert "6 character" in res["error"]
+    assert "12 character" in res["error"]
 
 
 def test_change_password_unknown_user_rejected(tmp_db):

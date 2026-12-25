@@ -297,6 +297,13 @@ def arm_config(arm: str) -> SwarmConfig:
         cfg = _preset_config("balanced")
         cfg.ledger_path = None
         return cfg
+    if arm == "balanced_r9":
+        # Balanced as of round nine: one search per labelled idea, no sharpening.
+        cfg = _preset_config("balanced")
+        cfg.ledger_path = None
+        cfg.novelty_queries = 1
+        cfg.sharpen_top_k = 0
+        return cfg
     if arm == "deep":
         return _preset_config("deep")
     raise ValueError(f"unknown arm {arm!r}; choose from {', '.join(ARMS)}")
@@ -304,7 +311,7 @@ def arm_config(arm: str) -> SwarmConfig:
 
 AGENT_ARMS = ("agents", "agents2")
 ARENA_ARMS = ("arena", "arena_plain", "arena250")
-ARMS = ("v1", "v2", "v2ops", "v2p", "v3", "v4", "balanced", "deep", "baseline") + AGENT_ARMS + ARENA_ARMS
+ARMS = ("v1", "v2", "v2ops", "v2p", "v3", "v4", "balanced", "balanced_r9", "deep", "baseline") + AGENT_ARMS + ARENA_ARMS
 
 
 def arena_config(arm: str) -> Any:

@@ -16,11 +16,12 @@ import json
 import re
 import threading
 from collections import deque
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 import config
 from models.dag import KnowledgeDAG, Paper, EDGE_TYPES
+from run_context import RunThreadPool as ThreadPoolExecutor   # jobs keep the run they belong to
 from tools.semantic_scholar import search_papers, get_citations, get_references
 from .base_agent import BaseAgent
 

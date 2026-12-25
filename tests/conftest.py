@@ -32,6 +32,31 @@ def _reset_singletons():
 
 
 @pytest.fixture(autouse=True)
+def _no_relevance_model(monkeypatch):
+    """No test loads the embedding model by itself (it would reach for the
+    network); a test that wants relevance by meaning installs a fake with
+    relevance._set_backend."""
+    monkeypatch.setenv("IDEAGRAPH_RELEVANCE_WARM", "0")
+    import relevance
+    relevance._set_backend(None)
+    yield
+    relevance._set_backend(None)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_source_lanes():
+    """Each test starts with empty per-source search lanes (tools/lanes.py):
+    a slow fake source left running by one test must not make the next
+    test's search refuse that source."""
+    try:
+        from tools import lanes
+        lanes.reset()
+    except Exception:
+        pass
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _isolated_swarm_ledger(tmp_path, monkeypatch):
     """Swarm runs in tests must not write the real agent track record."""
     monkeypatch.setenv("IDEAGRAPH_SWARM_LEDGER", str(tmp_path / "swarm_ledger.json"))
@@ -60,3 +85,18 @@ def _pubmed_offline(monkeypatch):
     monkeypatch.setattr(_pm._SESSION, "get", _no_network)
     yield
     _pm.clear_cache()
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _per_worker_db(tmp_path_factory):
+    """Each test process gets its own database file. Tests used to write the
+    real data/ideagraph.db (the file a local app uses), and parallel workers
+    wiped each other's rows (tests/test_worker_db.py failed 2-7 of 27 under
+    -n 4 on main and on this branch)."""
+    import db
+    wid = os.environ.get("PYTEST_XDIST_WORKER", "gw")
+    db._DB_PATH = str(tmp_path_factory.mktemp("db_" + wid) / "ideagraph.db")
+    if hasattr(db._conn_local, "wrapped"):
+        del db._conn_local.wrapped
+    db.init_db()
+    yield

@@ -76,7 +76,8 @@ def compute_quality_trajectory(user_id: int) -> Dict[str, Any]:
     Returns data for timeline chart.
     """
     # Single batched query instead of 1 + N (one per result).
-    results_list = db.get_user_results_full(user_id)
+    import gap_flow
+    results_list = [r for r in db.get_user_results_full(user_id) if not gap_flow.is_gap_run(r)]
     if not results_list:
         return {"dates": [], "qualities": [], "coverages": [], "ideas_counts": []}
 
@@ -150,7 +151,7 @@ def build_quality_trajectory_chart(user_id: int) -> Optional["go.Figure"]:
 
     fig.update_layout(
         title="Research Quality Evolution Over Time",
-        template="plotly_dark",
+        template="plotly_white",
         height=400,
         xaxis=dict(title="Date"),
         yaxis=dict(title="Quality (0-1)", range=[0, 1], side="left"),
@@ -187,7 +188,7 @@ def build_idea_versions_chart(versions: List[Dict]) -> Optional["go.Figure"]:
 
     fig.update_layout(
         title=f"Idea Evolution: {titles[0][:40]}",
-        template="plotly_dark",
+        template="plotly_white",
         height=300,
         xaxis=dict(title="Version"),
         yaxis=dict(title="Quality", range=[0, 1]),

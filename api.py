@@ -50,11 +50,15 @@ except ImportError:
 
 from production_optimization import (
     InputValidationError,
+    RateLimiter,
+    address_key,
+    get_bad_token_limiter,
     get_circuit_breaker,
     get_concurrency_guard,
     get_cost_tracker,
     get_rate_limiter,
     health_snapshot,
+    trust_proxy,
     validate_run_input,
 )
 
@@ -89,7 +93,11 @@ def _allow_anonymous(client_host: Optional[str] = None, forwarded: bool = False)
 _RUN_RETENTION_S = int(os.getenv("API_RUN_RETENTION_S", "3600"))
 _RUN_MAX_ENTRIES = int(os.getenv("API_RUN_MAX_ENTRIES", "10000"))
 
-# Storage for active/completed runs
+# Status and result reads allowed per minute, per key owner or address.
+_READ_LIMIT = max(1, int(os.getenv("API_READ_LIMIT", "240")))
+
+# Storage for active/completed runs. In this process's memory: run the API
+# with one worker, or a status call can land on a worker that lacks the run.
 _RUNS: Dict[str, Dict[str, Any]] = {}
 _RUNS_LOCK = threading.Lock()
 
@@ -128,9 +136,9 @@ if HAS_FASTAPI:
         topic: str = Field(..., description="Research topic to explore")
         budget_usd: float = Field(2.0, description="API budget in USD")
         max_iterations: int = Field(10, description="Max ideation iterations")
-        max_scientist_iterations: int = Field(2, description="Max scientist loop iterations")
+        max_scientist_iterations: int = Field(2, description="Max scientist loop iterations (1-5)")
         debate_enabled: bool = Field(False, description="Enable debate arena")
-        execution_timeout: int = Field(600, description="Execution timeout (seconds)")
+        execution_timeout: int = Field(600, description="Execution timeout (seconds, 60-3600)")
         provider: str = Field("", description="LLM provider override")
         model: str = Field("", description="Model override")
 
@@ -160,11 +168,17 @@ if HAS_FASTAPI:
     )
 
     def _client_ip(request: Request) -> str:
-        # Honour X-Forwarded-For when behind a trusted proxy/load-balancer.
+        # Anyone can send X-Forwarded-For, so it counts only when the operator
+        # says a proxy sets it (API_TRUST_PROXY=1). The last entry is the one
+        # that proxy added; earlier ones came with the request.
         fwd = request.headers.get("x-forwarded-for", "")
-        if fwd:
-            return fwd.split(",")[0].strip()
+        if fwd and trust_proxy():
+            return fwd.split(",")[-1].strip()
         return request.client.host if request.client else "unknown"
+
+    # Fingerprints of keys that worked, so that a stranger's wrong tokens from
+    # a shared address do not shut out the people using theirs.
+    _GOOD_TOKENS: Dict[str, bool] = {}
 
     def _require_auth(authorization: Optional[str], request: Request) -> Dict[str, Any]:
         """Identify the caller: {"kind": "operator" | "user" | "anonymous",
@@ -182,13 +196,24 @@ if HAS_FASTAPI:
         import hmac
         if _API_BEARER_TOKEN and hmac.compare_digest(token, _API_BEARER_TOKEN):
             return {"kind": "operator", "user_id": None}
+        import hashlib
+        failed, addr = get_bad_token_limiter(), address_key(_client_ip(request)) or _client_ip(request)
+        mark = hashlib.sha256(token.encode("utf-8", "replace")).hexdigest()
+        wait = failed.retry_after(addr)
+        if wait and mark not in _GOOD_TOKENS:
+            raise HTTPException(429, f"Too many invalid tokens from this address. Retry in {wait}s.")
         try:
             import db
             user_id = db.user_for_api_key(token)
         except Exception:
             user_id = None
         if user_id:
+            if len(_GOOD_TOKENS) >= 10_000:
+                _GOOD_TOKENS.clear()
+            _GOOD_TOKENS[mark] = True
             return {"kind": "user", "user_id": user_id}
+        _GOOD_TOKENS.pop(mark, None)
+        failed.record(addr)
         raise HTTPException(401, "Invalid bearer token")
 
     def _visible(run: Dict[str, Any], caller: Dict[str, Any]) -> bool:
@@ -205,15 +230,32 @@ if HAS_FASTAPI:
             raise HTTPException(404, "Run not found")
         return run
 
+    # Reading a run costs almost nothing and clients poll it, so reads have
+    # their own limit (API_READ_LIMIT a minute) and never use up the run limit.
+    _READ_LIMITER = RateLimiter(
+        user_limit=_READ_LIMIT, ip_limit=_READ_LIMIT,
+        bucket_capacity=max(1, _READ_LIMIT // 2), bucket_refill=_READ_LIMIT / 60.0,
+    )
+
+    def _check_limit(limiter: RateLimiter, request: Request, caller: Dict[str, Any]) -> None:
+        """Counted per owner of the API key, or per address without one."""
+        if caller["kind"] == "user":
+            ok, reason = limiter.check(user_id=caller["user_id"])
+        elif caller["kind"] == "operator":
+            ok, reason = limiter.check(user_id="operator")
+        else:
+            ok, reason = limiter.check(ip=address_key(_client_ip(request)) or _client_ip(request))
+        if not ok:
+            raise HTTPException(429, reason)
+
+    def _check_read_limit(request: Request, caller: Dict[str, Any]) -> None:
+        _check_limit(_READ_LIMITER, request, caller)
+
     def _run_pipeline_bg(run_id: str, params: dict) -> None:
         """Run pipeline in background thread."""
         try:
-            import config as _cfg
-            if params.get("provider"):
-                _cfg.PROVIDER = params["provider"]
-            if params.get("model"):
-                _cfg.MODEL = params["model"]
-
+            import config
+            from run_context import run_settings
             from pipeline_v2 import AutomatedScientist
 
             progress_log: List[str] = []
@@ -227,15 +269,21 @@ if HAS_FASTAPI:
                 _RUNS[run_id]["started_at"] = time.time()
 
             scientist = AutomatedScientist()
-            results = scientist.run(
-                topic=params["topic"],
-                budget_usd=params.get("budget_usd", 2.0),
-                max_ideation_iterations=params.get("max_iterations", 10),
-                max_scientist_iterations=params.get("max_scientist_iterations", 2),
-                execution_timeout=params.get("execution_timeout", 600),
-                on_progress=on_progress,
-                debate_enabled=params.get("debate_enabled", False),
-            )
+            # The provider and model apply to this run only.
+            provider, model = params.get("provider") or "", params.get("model") or ""
+            if provider and not model and provider != config.PROVIDER:
+                model = config._DEFAULT_MODELS.get(provider, "")   # the server's model belongs to its own provider
+            with run_settings(provider, model):
+                results = scientist.run(
+                    topic=params["topic"],
+                    budget_usd=params.get("budget_usd", 2.0),
+                    max_ideation_iterations=params.get("max_iterations", 10),
+                    max_scientist_iterations=params.get("max_scientist_iterations", 2),
+                    execution_timeout=params.get("execution_timeout", 600),
+                    on_progress=on_progress,
+                    debate_enabled=params.get("debate_enabled", False),
+                    user_id=params.get("owner_id"),
+                )
 
             with _RUNS_LOCK:
                 _RUNS[run_id]["status"] = "completed"
@@ -292,8 +340,7 @@ if HAS_FASTAPI:
             if not billing.has_feature(owner_id, "api_access"):
                 raise HTTPException(403, billing.locked_message("api_access"))
 
-        # The provider/model switch is process-wide, so only the operator
-        # may change it.
+        # The operator pays for the AI, so only the operator may pick it.
         if caller["kind"] != "operator" and (
             (req.provider or "").strip() or (req.model or "").strip()
         ):
@@ -303,9 +350,7 @@ if HAS_FASTAPI:
 
         # 1. Rate limit.
         ip = _client_ip(request)
-        ok, reason = get_rate_limiter().check(ip=ip)
-        if not ok:
-            raise HTTPException(429, reason)
+        _check_limit(get_rate_limiter(), request, caller)
 
         # 2. Validate & sanitise input (prevents prompt-injection + DoS-by-huge-topic).
         try:
@@ -349,6 +394,12 @@ if HAS_FASTAPI:
         params["topic"] = clean_topic
         params["budget_usd"] = clean_budget
         params["max_iterations"] = clean_iters
+        # Same limits as the sliders in the app.
+        params["max_scientist_iterations"] = max(1, min(5, req.max_scientist_iterations))
+        params["execution_timeout"] = max(60, min(3600, req.execution_timeout))
+        params["provider"] = (req.provider or "").strip().lower()
+        params["model"] = (req.model or "").strip()
+        params["owner_id"] = owner_id
         with _RUNS_LOCK:
             _RUNS[run_id] = {
                 "status": "queued", "topic": clean_topic,
@@ -376,9 +427,7 @@ if HAS_FASTAPI:
         authorization: Optional[str] = Header(None),
     ):
         caller = _require_auth(authorization, request)
-        ok, reason = get_rate_limiter().check(ip=_client_ip(request))
-        if not ok:
-            raise HTTPException(429, reason)
+        _check_read_limit(request, caller)
         run = _get_run(run_id, caller)
         elapsed = 0
         if run.get("started_at"):
@@ -392,7 +441,9 @@ if HAS_FASTAPI:
     @app.get("/api/results/{run_id}")
     def get_results(run_id: str, request: Request,
                     authorization: Optional[str] = Header(None)):
-        run = _get_run(run_id, _require_auth(authorization, request))
+        caller = _require_auth(authorization, request)
+        _check_read_limit(request, caller)
+        run = _get_run(run_id, caller)
         if run["status"] != "completed":
             raise HTTPException(400, f"Run not complete yet (status: {run['status']})")
         return {"run_id": run_id, "topic": run["topic"], "results": run["results"]}
@@ -400,7 +451,9 @@ if HAS_FASTAPI:
     @app.get("/api/ideas/{run_id}")
     def get_ideas(run_id: str, request: Request,
                   authorization: Optional[str] = Header(None)):
-        run = _get_run(run_id, _require_auth(authorization, request))
+        caller = _require_auth(authorization, request)
+        _check_read_limit(request, caller)
+        run = _get_run(run_id, caller)
         if run["status"] != "completed":
             raise HTTPException(400, f"Run not complete (status: {run['status']})")
         ideas = (run.get("results") or {}).get("ideas", [])
@@ -425,6 +478,7 @@ if HAS_FASTAPI:
     @app.get("/api/runs")
     def list_runs(request: Request, authorization: Optional[str] = Header(None)):
         caller = _require_auth(authorization, request)
+        _check_read_limit(request, caller)
         with _RUNS_LOCK:
             return [
                 {"run_id": rid, "topic": r["topic"], "status": r["status"], "created_at": r.get("created_at", 0)}

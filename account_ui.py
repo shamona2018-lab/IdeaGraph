@@ -333,10 +333,9 @@ def _render_usage(st_module, user_id: int) -> None:
         results = db.get_user_results(user_id)
         n_runs = len(results)
         n_ideas = sum(int(r.get("ideas_count") or 0) for r in results)
-        avg_cov = (
-            sum(float(r.get("coverage") or 0) for r in results) / n_runs
-            if n_runs else 0.0
-        )
+        import gap_flow
+        covs = [float(r.get("coverage") or 0) for r in results if not gap_flow.is_gap_run(r)]
+        avg_cov = sum(covs) / len(covs) if covs else 0.0
         col_a, col_b, col_c = st_module.columns(3)
         col_a.metric("Saved runs", n_runs)
         col_b.metric("Total ideas", n_ideas)

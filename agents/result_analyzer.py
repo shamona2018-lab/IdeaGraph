@@ -8,7 +8,31 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Optional
 
 from agents.base_agent import BaseAgent
-from sandbox import ExecutionResult
+from sandbox import NOT_RUN_MESSAGE, ExecutionResult
+
+
+def _no_results_analysis(run_result: ExecutionResult) -> Dict[str, Any]:
+    if run_result.not_run:
+        summary = f"{NOT_RUN_MESSAGE} There are no results."
+    else:
+        summary = ("The experiment did not finish, so there are no results. "
+                   f"Last error: {run_result.error_summary[:200] or 'unknown'}")
+    return {
+        "summary": summary,
+        "key_findings": [],
+        "comparison_table": {"headers": [], "rows": []},
+        "statistical_notes": "",
+        "supports_hypothesis": "not tested",
+        "limitations": [summary],
+        "future_work": ["Run the experiment code and report what it measures."],
+        "raw_metrics": {},
+        "execution_time": run_result.elapsed_seconds,
+        "execution_success": False,
+        "not_run": run_result.not_run,
+        "gpu_used": run_result.gpu_used,
+        "artifact_count": 0,
+        "artifacts": [],
+    }
 
 
 class ResultAnalyzer(BaseAgent):
@@ -32,6 +56,12 @@ class ResultAnalyzer(BaseAgent):
         if on_progress:
             on_progress("Analyzing experiment results...")
 
+        if run_result.not_run or not run_result.success:
+            # No finished experiment means no findings: say so, don't ask a model.
+            if on_progress:
+                on_progress("No experiment results to analyze.")
+            return _no_results_analysis(run_result)
+
         metrics = run_result.metrics
         stdout = run_result.stdout[:3000]
         artifacts = run_result.artifacts
@@ -51,7 +81,8 @@ class ResultAnalyzer(BaseAgent):
         system = (
             "You are an expert scientific data analyst. Analyze the experiment "
             "results and provide a structured analysis. Be precise about numbers "
-            "and statistical significance. Compare against baselines.\n\n"
+            "and statistical significance. Compare against baselines. Use only "
+            "numbers that appear in the metrics or the output log; never add your own.\n\n"
             "Return JSON with:\n"
             "- summary: 2-3 sentence overview of findings\n"
             "- key_findings: list of {finding, evidence, significance}\n"

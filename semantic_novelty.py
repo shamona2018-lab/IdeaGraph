@@ -84,13 +84,63 @@ def get_embedder():
             return _EMBEDDER
         if _EMBEDDER_FAILED is not None:
             return None
+        # Decide before importing torch (≈7 s cold): with no cached model and
+        # no reachable hub there is nothing to load.
+        if not _model_cached() and not _hub_reachable():
+            _EMBEDDER_FAILED = "model hub not reachable; using word-overlap similarity"
+            return None
         try:
             from sentence_transformers import SentenceTransformer
+        except Exception as e:
+            _EMBEDDER_FAILED = f"{type(e).__name__}: {str(e)[:200]}"
+            return None
+        # 1) A model already on disk loads with no network at all.
+        try:
+            _EMBEDDER = SentenceTransformer(_model_name(), local_files_only=True)
+            return _EMBEDDER
+        except Exception:  # noqa: BLE001 — not cached yet (or old library)
+            pass
+        # 2) Download only when the model hub answers quickly. Without this
+        #    check a blocked or offline hub cost ~28 s of retries on the
+        #    first similarity check (measured 2026-12-23), and every caller
+        #    has a word-overlap fallback anyway.
+        if not _hub_reachable():
+            _EMBEDDER_FAILED = "model hub not reachable; using word-overlap similarity"
+            return None
+        try:
             _EMBEDDER = SentenceTransformer(_model_name())
             return _EMBEDDER
         except Exception as e:
             _EMBEDDER_FAILED = f"{type(e).__name__}: {str(e)[:200]}"
             return None
+
+
+def _model_cached() -> bool:
+    """True when the model's files are already in the local hub cache."""
+    name = _model_name()
+    if _os.path.isdir(name):
+        return True
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        hit = try_to_load_from_cache(name, "config.json")
+        return isinstance(hit, str) and _os.path.exists(hit)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _hub_reachable(timeout: float = 3.0) -> bool:
+    """One quick request to the model hub; False when offline or blocked."""
+    if _os.environ.get("HF_HUB_OFFLINE") in ("1", "true", "True"):
+        return False
+    endpoint = _os.environ.get("HF_ENDPOINT", "https://huggingface.co").rstrip("/")
+    try:
+        import urllib.request
+        req = urllib.request.Request(endpoint + "/api/models?limit=1", method="GET",
+                                     headers={"User-Agent": "IdeaGraph"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return 200 <= getattr(r, "status", 200) < 400
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def embedder_status() -> Dict[str, Any]:

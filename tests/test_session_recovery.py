@@ -61,6 +61,17 @@ class _FakeSessionState:
         self._d.clear()
 
 
+@pytest.fixture(autouse=True)
+def _drop_patched_auth_ui():
+    """The copy imported below holds a stand-in Streamlit; later test files
+    must import their own."""
+    before = sys.modules.get("auth_ui")
+    yield
+    sys.modules.pop("auth_ui", None)
+    if before is not None:
+        sys.modules["auth_ui"] = before
+
+
 def _import_auth_ui_with_tmp_files(tmp_path, monkeypatch):
     """Import auth_ui with both token files redirected into tmp_path.
 

@@ -176,7 +176,7 @@ def test_run_swarm_end_to_end(fake_skills, fake_crossover):
     assert "Analogy bridge" in r.candidates[0].why_novel
     assert "Judge:" in r.candidates[0].why_novel
     child = next(c for c in r.candidates if c.skill == "crossover")
-    assert "Cross-bred" in child.why_novel and len(child.parents) == 2
+    assert "Combined from two top ideas" in child.why_novel and len(child.parents) == 2
     assert child.idea["parent_title"].count(" × ") == 1
     # quality_score surfaced for the rest of the app.
     assert all(c.idea["quality_score"] > 0 for c in r.candidates)

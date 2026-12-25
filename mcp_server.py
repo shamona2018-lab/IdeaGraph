@@ -14,9 +14,12 @@ Tools
   check_novelty    label one idea Known / Adjacent / New / Unchecked against a
                    live paper search (arXiv, Semantic Scholar, OpenAlex,
                    Crossref, PubMed); never invents a reference
+  sharpen_idea     check an idea and, when it is Known or Adjacent, rewrite it
+                   away from its closest paper and check the rewrite again
   search_papers    the literature tool the agents use, on its own
-  find_gaps        gap mining: claims in real papers that contradict each
-                   other, and method × domain cells nobody has tried
+  find_gaps        the app's gap finder: gaps authors state in real papers,
+                   claims that contradict each other, and method × domain
+                   cells nobody has tried, with later work and titles
   creative_move    one creativity operator (SCAMPER, option matrix, revive a
                    failed idea) applied to a topic
 
@@ -161,11 +164,12 @@ def tool_check_novelty(args: Dict[str, Any]) -> Dict[str, Any]:
     desc = _text(args.get("description"), 2000)
     if not title and not desc:
         raise ValueError("title or description is required")
-    idea = {"title": title or desc[:120], "description": desc}
+    idea = {"title": title or desc[:120], "description": desc, "hypothesis": desc}
     client = _real_client() if args.get("use_model", True) else None
     tool = _lit_tool(None)
-    papers, status = tool.search_with_status(literature.idea_query(idea), limit=6,
-                                             agent="mcp", purpose="novelty check")
+    # Three searches (title, then the description's key words), merged: one
+    # title search misses papers that say the same thing in other words.
+    papers, status = idea_cards.search_idea(tool, idea, 3, limit=6, agent="mcp")
     lab = idea_cards.check_novelty(idea, papers, status, client=client, topic=_text(args.get("topic")))
     return {
         "label": lab.get("label", "unchecked").title(),
@@ -177,6 +181,48 @@ def tool_check_novelty(args: Dict[str, Any]) -> Dict[str, Any]:
                  if lab.get("label") == "unchecked" else
                  "Only papers a search returned are cited. Lexical labels are a first pass; read the closest paper."),
     }
+
+
+def tool_sharpen_idea(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Check an idea; when it is Known or Adjacent, rewrite it away from its
+    closest paper and check the rewrite. The rewrite is returned as kept only
+    when the fresh check is further from the literature."""
+    import idea_cards
+    title = _text(args.get("title"), 300)
+    desc = _text(args.get("description"), 2000)
+    if not title and not desc:
+        raise ValueError("title or description is required")
+    topic = _text(args.get("topic"))
+    idea = {"title": title or desc[:120], "hypothesis": desc, "method": _text(args.get("method"), 1500)}
+    client = _real_client()
+    tool = _lit_tool(None)
+    papers, status = idea_cards.search_idea(tool, idea, 3, limit=5, agent="mcp")
+    before = idea_cards.check_novelty(idea, papers, status, client=client, topic=topic)
+    out: Dict[str, Any] = {"before": {"label": before.get("label", "unchecked").title(), "why": before.get("why", ""),
+                                      "closest_papers": [_cite(p) for p in before.get("closest") or []]}}
+    if idea_cards.label_key(before) not in ("known", "adjacent"):
+        out.update(kept=False, note=("Unchecked: no paper source answered, so there is nothing to sharpen against."
+                                     if before.get("label") == "unchecked" else
+                                     "Already New against the papers searched; nothing to sharpen."))
+        return out
+    if client is None:
+        out.update(kept=False, note="Sharpening needs an AI provider: set IDEAGRAPH_PROVIDER and its key in .env.")
+        return out
+    new = idea_cards.sharpen_idea(idea, before, papers, topic, client)
+    if not new:
+        out.update(kept=False, note="The AI did not return a usable rewrite.")
+        return out
+    p2, s2 = idea_cards.search_idea(tool, new, 3, limit=5, agent="mcp")
+    after = idea_cards.check_novelty(new, p2, s2, client=client, topic=topic)
+    kept = idea_cards.sharpen_gain(before, after)
+    out.update(kept=kept,
+               sharpened={k: new.get(k, "") for k in idea_cards.SHARPEN_FIELDS},
+               difference=(new.get("sharpened") or {}).get("difference", ""),
+               after={"label": after.get("label", "unchecked").title(), "why": after.get("why", ""),
+                      "closest_papers": [_cite(p) for p in after.get("closest") or []]},
+               note=("The rewrite is further from the papers searched." if kept else
+                     "The rewrite was not further from the papers; keep the original or try another angle."))
+    return out
 
 
 def tool_search_papers(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -194,23 +240,67 @@ def tool_search_papers(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def tool_find_gaps(args: Dict[str, Any]) -> Dict[str, Any]:
+    """The app's own gap finder (gap_flow), plus the contradictions and empty
+    cells the app hides when no model reads the claims."""
+    import gap_flow
     import gap_mining
+    import literature
     topic = _text(args.get("topic"))
     if not topic:
         raise ValueError("topic is required")
+    n = max(1, min(12, int(args.get("max_gaps") or 8)))
     client = _real_client() if args.get("use_model", False) else None
-    rep = gap_mining.mine_gaps(topic, tool=_lit_tool(), client=client,
-                               max_gaps=max(1, min(12, int(args.get("max_gaps") or 6))))
-    d = rep.to_dict()
-    return {
-        "topic": topic,
-        "gaps": [{k: g.get(k) for k in ("kind", "statement", "question", "score", "sources", "caveat")}
-                 for g in d["gaps"]],
-        "papers_read": len(d["papers"]),
-        "extractor": d["extractor"],
-        "notes": d["notes"] or ([] if d["papers"] else
-                                ["No paper source answered, so there was nothing to mine."]),
-    }
+    res = gap_flow.find_gaps_and_titles(
+        topic, tool=literature.LiteratureTool(None, web_budget=0, per_source=8), client=client,
+        max_gaps=max(1, n - gap_flow.EXTRA_FOLDED))
+    found = [dict(g, _i=i) for i, g in enumerate(res["gaps"])]
+    if res["papers"] and res["extractor"] == "heuristic":
+        rep = gap_mining.mine_gaps(topic, papers=res["papers"], limit=len(res["papers"]), max_gaps=n,
+                                   include_stated=False)
+        found += [g.to_dict() for g in rep.gaps]
+    stated = [g for g in found if g["kind"] == "stated" and not g.get("fold")]
+    other = [g for g in found if g["kind"] != "stated"]
+    folded = [g for g in found if g["kind"] == "stated" and g.get("fold")]
+    # up to two places are kept for the contradictions and empty cells
+    room = min(2, len(other)) if n > 2 else 0
+    picked = (stated + folded)[:n - room]
+    picked += other[:n - len(picked)]
+    order = {id(g): i for i, g in enumerate(stated + other + folded)}
+    picked.sort(key=lambda g: order[id(g)])
+
+    def out(g: Dict[str, Any]) -> Dict[str, Any]:
+        d = {k: g.get(k) for k in ("kind", "statement", "question", "score", "sources", "caveat")}
+        d["status"] = g.get("status") or ""
+        d["less_certain"] = bool(g.get("fold"))
+        d["later_work"] = g.get("later_work")
+        d["later_work_checked"] = bool(g.get("later_checked"))
+        d["cited_by"] = g.get("citing_count")
+        if (g.get("judge") or {}).get("why"):
+            d["ai_reader_reason"] = g["judge"]["why"]
+        # "near": the closest papers were found, but nobody compared them with
+        # the title, so no novelty is claimed.
+        d["titles"] = [{"title": t.get("title"),
+                        "novelty_label": "Not compared" if t.get("label") == "near"
+                        else str(t.get("label") or "unchecked").title(),
+                        "closest_paper": _cite(t.get("closest") or {}) or None,
+                        "also_close": [_cite(p) for p in t.get("also") or []],
+                        "differs": t.get("differs") or ""}
+                       for t in res["titles"] if "_i" in g and t.get("gap_index") == g["_i"]]
+        return d
+
+    notes = list(res["notes"])
+    if not res["papers"]:
+        notes.append({"other_script": "Gap finding reads English abstracts: give the topic in English.",
+                      "off_topic": "The paper sources returned nothing that matches this topic."}.get(
+                          res["reason"], "No paper source answered, so there was nothing to mine."))
+    elif not picked:
+        notes.append("None of the papers read names a gap.")
+    if res["degraded"]:
+        notes.append("No live paper source answered: these papers come from the small built-in index.")
+    if picked and client is None:
+        notes.append("Titles need a model: call again with use_model=true and an AI provider set in .env.")
+    return {"topic": topic, "gaps": [out(g) for g in picked], "papers_read": len(res["papers"]),
+            "extractor": res["extractor"], "notes": notes}
 
 
 _MOVES = {"scamper": "scamper_batch", "option_matrix": "option_matrix_batch", "revive": "revive_batch"}
@@ -268,6 +358,19 @@ TOOLS: List[Dict[str, Any]] = [
         "annotations": {"title": "Check novelty", "readOnlyHint": True, "openWorldHint": True},
     },
     {
+        "name": "sharpen_idea",
+        "description": ("Check an idea against real papers and, when it is Known or Adjacent, rewrite it so it "
+                        "is clearly different from the closest paper, then check the rewrite. Says whether the "
+                        "rewrite is further from the literature. Needs an AI provider."),
+        "inputSchema": {"type": "object", "properties": {
+            "title": {**_STR, "description": "The idea in one line"},
+            "description": {**_STR, "description": "The hypothesis or a few sentences on the idea"},
+            "method": {**_STR, "description": "How it would be done (optional)"},
+            "topic": _STR,
+        }},
+        "annotations": {"title": "Sharpen idea", "readOnlyHint": True, "openWorldHint": True},
+    },
+    {
         "name": "search_papers",
         "description": "Search five free paper databases at once (arXiv, Semantic Scholar, OpenAlex, Crossref, PubMed), deduplicated and ranked by closeness to the query.",
         "inputSchema": {"type": "object", "required": ["query"], "properties": {
@@ -276,12 +379,14 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "find_gaps",
-        "description": ("Find research gaps on a topic from real papers: findings that contradict each other, and "
-                        "method-by-domain combinations nobody has tried. Each gap cites the papers behind it."),
+        "description": ("Find research gaps on a topic from real papers: gaps the authors state themselves (quoted "
+                        "word for word), findings that contradict each other, and method-by-domain combinations not "
+                        "reported in the papers read. Each gap cites its papers, says whether later work may address "
+                        "it, and with use_model comes with titles checked against the literature."),
         "inputSchema": {"type": "object", "required": ["topic"], "properties": {
-            "topic": _STR, "max_gaps": {"type": "integer", "minimum": 1, "maximum": 12, "default": 6},
+            "topic": _STR, "max_gaps": {"type": "integer", "minimum": 1, "maximum": 12, "default": 8},
             "use_model": {"type": "boolean", "default": False,
-                          "description": "Use the configured AI to read claims (costs a few calls)"}}},
+                          "description": "Use the configured AI to read claims and write titles (costs a few calls)"}}},
         "annotations": {"title": "Find gaps", "readOnlyHint": True, "openWorldHint": True},
     },
     {
@@ -299,6 +404,7 @@ TOOLS: List[Dict[str, Any]] = [
 HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "generate_ideas": tool_generate_ideas,
     "check_novelty": tool_check_novelty,
+    "sharpen_idea": tool_sharpen_idea,
     "search_papers": tool_search_papers,
     "find_gaps": tool_find_gaps,
     "creative_move": tool_creative_move,

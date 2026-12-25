@@ -1,7 +1,12 @@
 """
-sandbox.py - Sandboxed execution environment for experiment code.
+sandbox.py - Runs experiment code in a subprocess.
 
-Runs generated Python code in an isolated subprocess with:
+This is NOT a security boundary: the code runs as the server's own user and
+can read its files, keys and database. It therefore runs only when the
+operator allows it (IDEAGRAPH_RUN_CODE=1) or on a one-person install
+(IDEAGRAPH_SINGLE_USER=1). See run_code_allowed().
+
+What the subprocess has:
 - Configurable timeout
 - Memory limits
 - Output capture (stdout, stderr, files)
@@ -34,6 +39,7 @@ class ExecutionResult:
     artifacts: List[str] = field(default_factory=list)  # paths to output files
     gpu_used: bool = False
     error_summary: str = ""
+    not_run: bool = False   # the code was written but this server didn't run it
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -46,7 +52,29 @@ class ExecutionResult:
             "artifacts": self.artifacts,
             "gpu_used": self.gpu_used,
             "error_summary": self.error_summary,
+            "not_run": self.not_run,
         }
+
+
+NOT_RUN_MESSAGE = "The experiment code was written but not run on this server."
+
+
+def run_code_allowed() -> bool:
+    """May this server execute AI-written code? IDEAGRAPH_RUN_CODE decides;
+    when unset, only a one-person install (IDEAGRAPH_SINGLE_USER=1) may."""
+    flag = os.getenv("IDEAGRAPH_RUN_CODE", "").strip().lower()
+    if flag:
+        return flag in ("1", "true", "yes", "on")
+    return os.getenv("IDEAGRAPH_SINGLE_USER", "0").strip() == "1"
+
+
+def _path_inside(work_dir: str, filename: str) -> str:
+    """Absolute path of `filename` in work_dir. ValueError if it leaves it."""
+    root = os.path.realpath(work_dir)
+    path = os.path.realpath(os.path.join(root, str(filename)))
+    if path == root or os.path.commonpath([root, path]) != root:
+        raise ValueError(f"File name leaves the work folder: {str(filename)[:80]!r}")
+    return path
 
 
 def detect_gpu() -> Dict[str, Any]:
@@ -87,6 +115,11 @@ def run_experiment(
     Returns:
         ExecutionResult with outputs and artifacts
     """
+    if not run_code_allowed():
+        if on_progress:
+            on_progress(NOT_RUN_MESSAGE)
+        return ExecutionResult(success=False, not_run=True, error_summary=NOT_RUN_MESSAGE)
+
     # Create work directory
     cleanup = work_dir is None
     if work_dir is None:
@@ -96,9 +129,13 @@ def run_experiment(
         on_progress(f"Setting up experiment in {work_dir}")
 
     try:
+        # Check every name before writing any file
+        paths = {name: _path_inside(work_dir, name) for name in code_files}
+        _path_inside(work_dir, entry_point)
+
         # Write code files
         for filename, content in code_files.items():
-            filepath = os.path.join(work_dir, filename)
+            filepath = paths[filename]
             os.makedirs(os.path.dirname(filepath), exist_ok=True)
             with open(filepath, "w", encoding="utf-8") as f:
                 f.write(content)

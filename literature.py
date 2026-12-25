@@ -33,12 +33,16 @@ Environment:
   IDEAGRAPH_LIT_LIVE=0        never call the paper APIs (tests, air-gapped)
   IDEAGRAPH_LIT_CACHE_DIR     disk cache folder (default data/cache/literature)
   IDEAGRAPH_LIT_CACHE_TTL_H   cache lifetime in hours (default 168 = 7 days)
+  IDEAGRAPH_LIT_DEADLINE_S    longest one search waits for its slowest source
+                              (default 8; 0 = wait for all). Sources that answered
+                              in time are used; a late one is logged as failed.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -50,12 +54,29 @@ DEFAULT_SOURCES: Tuple[str, ...] = ("arxiv", "semantic_scholar", "openalex", "cr
 DEFAULT_WEB_BUDGET = 3          # Anthropic web searches one run may spend when the APIs are down
 WEB_MODEL = "claude-haiku-4-5"  # cheap model reads the web results
 MAX_ABSTRACT = 400
+# Kept for gap mining only. Was 2000: 27 of 134 abstracts on 8 unseen topics
+# were longer, and the cut removed their closing "future research" sentences
+# (Round 5 critic: the best gap of 2 topics sat past the cut).
+MAX_ABSTRACT_LONG = 6000
+MAX_AUTHORS = 8                 # names kept; the search tools send one more when there are more
 OFFLINE_MIN_SIMILARITY = 0.10   # an offline "neighbour" below this shares only a word or two
 CITE_MIN_TITLE_SIM = 0.7        # share of a title's words a free-text mention must contain
 
 
 def live_enabled() -> bool:
     return (os.getenv("IDEAGRAPH_LIT_LIVE", "1").strip().lower() not in ("0", "false", "no", "off"))
+
+
+DEFAULT_DEADLINE_S = 8.0         # one search waits at most this long for the slowest source
+
+
+def deadline_s() -> float:
+    """Seconds one search waits for its sources (IDEAGRAPH_LIT_DEADLINE_S;
+    0 = wait for every source, the behaviour before round nine)."""
+    try:
+        return max(0.0, float(os.getenv("IDEAGRAPH_LIT_DEADLINE_S", str(DEFAULT_DEADLINE_S))))
+    except ValueError:
+        return DEFAULT_DEADLINE_S
 
 
 def cache_dir() -> str:
@@ -69,12 +90,55 @@ def cache_ttl_s() -> float:
         return 168 * 3600.0
 
 
+SWEEP_EVERY_S = 6 * 3600.0       # look for expired cache files at most this often
+SWEEP_MAX_FILES = 2000           # files looked at in one go
+_CACHE_FILE = re.compile(r"[0-9a-f]{40}\.json(\.\d+\.tmp)?")   # the only names this cache writes
+_last_sweep: Dict[str, float] = {}
+_sweep_lock = threading.Lock()
+
+
+def sweep_cache(now: Optional[float] = None) -> int:
+    """Delete this cache's own files that are past their lifetime; returns
+    how many. Looks at a random part of a very large folder, so one call
+    never takes long and repeated calls reach every file. Never raises."""
+    now, ttl, gone = time.time() if now is None else now, cache_ttl_s(), 0
+    try:
+        with os.scandir(cache_dir()) as it:
+            names = [e.name for e in it if _CACHE_FILE.fullmatch(e.name)]
+        if len(names) > SWEEP_MAX_FILES:
+            names = random.sample(names, SWEEP_MAX_FILES)
+        for n in names:
+            p = os.path.join(cache_dir(), n)
+            try:
+                # At least an hour old, so a file being written is never touched.
+                if now - os.lstat(p).st_mtime > max(ttl, 3600.0):
+                    os.unlink(p)
+                    gone += 1
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return gone
+
+
+def _sweep_if_due() -> None:
+    d, now = cache_dir(), time.monotonic()
+    with _sweep_lock:
+        if d in _last_sweep and now - _last_sweep[d] < SWEEP_EVERY_S:
+            return
+        _last_sweep[d] = now
+    sweep_cache()
+
+
 def _norm_query(q: str) -> str:
     return re.sub(r"\s+", " ", str(q or "")).strip()[:300]
 
 
+_CACHE_VERSION = "5"   # 5: up to eight authors and authors_cut; 4: full abstracts for mining, pmcid; 3: papers carry type and openalex_id (2: abstract_long, citations)
+
+
 def _key(query: str, sources: Sequence[str]) -> str:
-    raw = query.lower() + "\x00" + ",".join(sorted(sources))
+    raw = query.lower() + "\x00" + ",".join(sorted(sources)) + "\x00v" + _CACHE_VERSION
     return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
@@ -89,16 +153,23 @@ def _paper(h: Any, via: str) -> Dict[str, Any]:
         year = int(year) if year else None
     except (TypeError, ValueError):
         year = None
+    authors = [str(a) for a in (d.get("authors") or [])]
     return {
         "title": _clean(d.get("title"), 300),
         "year": year,
         "venue": _clean(d.get("venue"), 120),
-        "authors": [str(a) for a in (d.get("authors") or [])][:3],
+        "authors": authors[:MAX_AUTHORS],
+        "authors_cut": len(authors) > MAX_AUTHORS,
         "url": str(d.get("url") or ""),
         "doi": str(d.get("doi") or ""),
         "abstract": _clean(d.get("abstract") or d.get("finding"), MAX_ABSTRACT),
+        "abstract_long": _clean(d.get("abstract") or d.get("finding"), MAX_ABSTRACT_LONG),
+        "citations": d.get("citation_count") if isinstance(d.get("citation_count"), int) else None,
         "source": str(d.get("source") or via),
         "via": via,       # live | cache | web_search | offline_index
+        "type": str(d.get("work_type") or ""),
+        "openalex_id": str(d.get("id") or "") if str(d.get("source") or "") == "openalex" else "",
+        "pmcid": str(d.get("pmcid") or ""),
     }
 
 
@@ -146,8 +217,10 @@ class LiteratureTool:
 
     def __init__(self, client: Any = None, *, sources: Sequence[str] = DEFAULT_SOURCES,
                  per_source: int = 5, web_budget: int = DEFAULT_WEB_BUDGET,
-                 use_disk_cache: bool = True, live: Optional[bool] = None) -> None:
+                 use_disk_cache: bool = True, live: Optional[bool] = None,
+                 deadline: Optional[float] = None) -> None:
         self.client = client
+        self.deadline_s = deadline_s() if deadline is None else max(0.0, float(deadline))
         self.sources = tuple(sources)
         self.per_source = max(1, int(per_source))
         self.web_left = max(0, int(web_budget))
@@ -184,6 +257,7 @@ class LiteratureTool:
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump({"query": query, "saved_at": time.time(), "papers": papers}, fh, ensure_ascii=False)
             os.replace(tmp, p)
+            _sweep_if_due()
         except OSError:
             pass
 
@@ -195,7 +269,8 @@ class LiteratureTool:
         hits: List[Any] = []
         answered: List[str] = []
         failed: Dict[str, str] = {}
-        for src, outcome in prior_art._run_sources(runnable, query, self.per_source):
+        for src, outcome in prior_art._run_sources(runnable, query, self.per_source,
+                                                   deadline_s=self.deadline_s or None):
             if isinstance(outcome, Exception):
                 failed[src] = f"{type(outcome).__name__}: {str(outcome)[:120]}"
             else:
@@ -277,6 +352,90 @@ class LiteratureTool:
         """Up to `limit` papers for `query`, closest first, each with a
         "similarity" to the query and "via" saying how it was found."""
         return self.search_with_status(query, limit, agent=agent, purpose=purpose)[0]
+
+    # ── citing papers (OpenAlex) ─────────────────────────────────────────────
+    def resolve_openalex(self, dois: Sequence[str]) -> Dict[str, Dict[str, Any]]:
+        """{doi: {"id", "type", …}} for the DOIs OpenAlex knows. {} when
+        live search is off or OpenAlex does not answer."""
+        if not self.live or "openalex" not in self.sources:
+            return {}
+        try:
+            from tools import openalex
+            return openalex.works_by_doi(list(dois))
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def fulltext_candidates(self, topic: str, limit: int = 10, since_year: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Open-access papers on the topic whose full text (held by PubMed
+        Central) talks about future research; each carries "pmcid". [] when
+        live search is off."""
+        if not self.live or "openalex" not in self.sources:
+            return []
+        try:
+            from tools import openalex
+            works = openalex.fulltext_works(topic, limit=limit, since_year=since_year)
+        except Exception:  # noqa: BLE001
+            return []
+        return [_paper({"title": w.get("title"), "year": w.get("year"), "venue": w.get("venue"),
+                        "authors": w.get("authors"), "url": w.get("url"), "doi": w.get("doi"),
+                        "abstract": w.get("abstract"), "citation_count": w.get("cited_by_count"),
+                        "source": "openalex", "id": w.get("id"), "work_type": w.get("type"),
+                        "pmcid": w.get("pmcid")}, "live") for w in works]
+
+    def gap_abstracts(self, topic: str, limit: int = 50, since_year: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Papers on the topic whose abstract uses a phrase authors use to
+        name a gap (one OpenAlex request). [] when live search is off."""
+        if not self.live or "openalex" not in self.sources:
+            return []
+        try:
+            from tools import openalex
+            works = openalex.gap_works(topic, limit=limit, since_year=since_year)
+        except Exception:  # noqa: BLE001
+            return []
+        return [_paper({**w, "citation_count": w.get("cited_by_count"), "source": "openalex",
+                        "work_type": w.get("type")}, "live") for w in works]
+
+    def subject_papers(self, query: str, limit: int = 40) -> List[Dict[str, Any]]:
+        """Papers for a short subject query (one OpenAlex request). [] when
+        live search is off or it does not answer."""
+        if not self.live or "openalex" not in self.sources:
+            return []
+        try:
+            from tools import openalex
+            works = openalex.search_works(query, limit=limit)
+        except Exception:  # noqa: BLE001
+            return []
+        return [_paper({**w, "citation_count": w.get("cited_by_count"), "source": "openalex",
+                        "work_type": w.get("type")}, "live") for w in works]
+
+    def fulltext_sections(self, pmcids: Sequence[str]) -> Dict[str, Dict[str, Any]]:
+        """{pmcid: {"sections": [...], "licence", …}}: the closing sections
+        of open-access full texts from PubMed Central (tools/pmc.py)."""
+        if not self.live:
+            return {}
+        try:
+            from tools import pmc
+            return pmc.fetch_sections(list(pmcids))
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def citing_works(self, openalex_id: str, limit: int = 50) -> Dict[str, Any]:
+        """{"count": N or None, "papers": [...]}: papers that cite the work,
+        most cited first, as the dicts `search` returns."""
+        if not self.live or "openalex" not in self.sources or not openalex_id:
+            return {"count": None, "papers": []}
+        try:
+            from tools import openalex
+            got = openalex.citing_works(openalex_id, limit=limit)
+        except Exception:  # noqa: BLE001
+            return {"count": None, "papers": []}
+        papers = []
+        for w in got.get("works") or []:
+            papers.append(_paper({"title": w.get("title"), "year": w.get("year"), "venue": w.get("venue"),
+                                  "authors": w.get("authors"), "url": w.get("url"), "doi": w.get("doi"),
+                                  "abstract": w.get("abstract"), "citation_count": w.get("cited_by_count"),
+                                  "source": "openalex", "id": w.get("id"), "work_type": w.get("type")}, "live"))
+        return {"count": got.get("count"), "papers": papers}
 
     def search_with_status(self, query: str, limit: int = 6, *, agent: str = "",
                            purpose: str = "") -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -405,8 +564,8 @@ def citation(p: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The compact form stored on an idea."""
     if not p:
         return None
-    return {k: p.get(k) for k in ("title", "year", "venue", "url", "doi", "source", "via")
-            if p.get(k) not in (None, "")}
+    return {k: p.get(k) for k in ("title", "authors", "authors_cut", "year", "venue", "url", "doi", "source", "via")
+            if p.get(k) not in (None, "", [])}
 
 
 def strip_refs(text: Any) -> str:

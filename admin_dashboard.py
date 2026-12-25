@@ -749,6 +749,10 @@ def _test_provider_api_key(provider: str, candidate_key: str) -> Dict[str, Any]:
         "xai":       ("https://api.x.ai/v1/models",
                       {"Authorization": f"Bearer {candidate_key}"}),
     }
+    if provider == "local":
+        import config as cfg
+        probes["local"] = (str(getattr(cfg, "LOCAL_LLM_BASE_URL", "")).rstrip("/") + "/models",
+                           {"Authorization": f"Bearer {candidate_key}"})
     probe = probes.get(provider)
     if not probe:
         return {"ok": False, "status_code": None,
@@ -759,6 +763,11 @@ def _test_provider_api_key(provider: str, candidate_key: str) -> Dict[str, Any]:
     except Exception as e:
         return {"ok": False, "status_code": None,
                 "message": f"network error: {type(e).__name__}: {str(e)[:150]}"}
+    if r.status_code == 200 and provider == "local":
+        from preflight import _installed_models
+        names = _installed_models(r)
+        return {"ok": True, "status_code": 200, "message": "✅ Local server answers. Installed models: "
+                + (", ".join(names[:12]) if names else "none found") + "."}
     if r.status_code == 200:
         return {"ok": True, "status_code": 200,
                 "message": "✅ Key works — auth + endpoint reachable."}
@@ -969,7 +978,7 @@ def _render_llm_provider_panel(st) -> None:
         rows.append({
             "Provider": f"{meta[1]} {meta[0]}",
             "Default model": cfg._DEFAULT_MODELS.get(p, ""),
-            "API key": "✓ set" if key else "— missing",
+            "API key": "not needed" if p == "local" else "✓ set" if key else "— missing",
             "Input $/M": f"{r.get('input', 0):.2f}",
             "Output $/M": f"{r.get('output', 0):.2f}",
             "Active": "● yes" if p == active_provider else "",
@@ -1255,6 +1264,7 @@ def _render_llm_provider_panel(st) -> None:
         "gemini":    "AIza...  (Google AI Studio — NOT gen-lang-client-...)",
         "azure":     "Azure resource key",
         "kimi":      "sk-...  (Moonshot / Kimi)",
+        "local":     "Not needed for Ollama or LM Studio",
     }.get(new_provider, "Paste API key")
     new_api_key = st.text_input(
         f"{new_provider.title()} API key",

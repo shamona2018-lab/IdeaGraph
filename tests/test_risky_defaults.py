@@ -221,6 +221,6 @@ def test_password_check_is_constant_time(tmp_db, monkeypatch):
     assert tmp_db.login_user("alice", "pw123456") == uid
     assert tmp_db.login_user("alice", "wrong") is None
     assert calls
-    assert tmp_db.change_password(uid, "wrong", "newpass1")["ok"] is False
-    assert tmp_db.change_password(uid, "pw123456", "newpass1")["ok"] is True
-    assert tmp_db.login_user("alice", "newpass1") == uid
+    assert tmp_db.change_password(uid, "wrong", "new-password-123")["ok"] is False
+    assert tmp_db.change_password(uid, "pw123456", "new-password-123")["ok"] is True
+    assert tmp_db.login_user("alice", "new-password-123") == uid

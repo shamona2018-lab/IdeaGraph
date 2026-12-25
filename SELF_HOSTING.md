@@ -11,6 +11,18 @@ run_local.bat             # Windows
 
 The launcher creates `.env` from `.env.example` the first time. Add `--demo` to try it with a stand-in model before you set anything up.
 
+To start it by hand instead:
+
+```bash
+pip install -r requirements.txt
+cp .env.example .env
+IDEAGRAPH_SINGLE_USER=1 streamlit run app.py --server.address 127.0.0.1
+```
+
+On Windows, put `IDEAGRAPH_SINGLE_USER=1` in `.env` instead of in front of the command.
+
+`IDEAGRAPH_SINGLE_USER=1` means only you use this copy: you can choose the AI model, code the AI writes may run on this computer, and you stay signed in. Leave it out on a server that other people can reach.
+
 ## 2. Turn off plan limits
 
 Add this line to `.env`:
@@ -42,19 +54,35 @@ For Claude, set `IDEAGRAPH_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, and `ANTHRO
 Run any OpenAI-compatible model server on your machine. With [Ollama](https://ollama.com):
 
 ```bash
-ollama pull llama3.1
-ollama serve              # if it isn't already running
+OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+ollama pull qwen3.5:9b    # in a second terminal
 ```
+
+On a computer with less than 24 GB of graphics memory, Ollama reads only about 4,000 tokens at a time unless you set the context length, and IdeaGraph's longer prompts would be cut. If you use the Ollama app instead of `ollama serve`, set the context length with the slider in its settings.
 
 Then set in `.env`:
 
 ```bash
 IDEAGRAPH_PROVIDER=local
-IDEAGRAPH_MODEL=llama3.1
+IDEAGRAPH_MODEL=qwen3.5:9b
 # LOCAL_LLM_BASE_URL=http://localhost:11434/v1   # Ollama's default
 ```
 
 For LM Studio, set `LOCAL_LLM_BASE_URL=http://localhost:1234/v1` and use the model name it shows. llama.cpp's `llama-server` works the same way. Small local models give rougher ideas than large hosted ones, so try a few.
+
+| Model | Download | Good for |
+|---|---|---|
+| `qwen3.5:9b` | 6.6 GB | The suggested model |
+| `qwen3.5:4b` | 3.3 GB | Computers with 8 GB of memory |
+| `hf.co/IFM/Jais-3-7B-GGUF:Q4_K_M` | 5.6 GB | Arabic and English. Not yet tested with IdeaGraph. Needs a recent build of llama.cpp; its makers also list it for Ollama |
+
+All three have the Apache 2.0 license.
+
+What changes with a local model:
+
+- Every run is free, but slower. The swarm runs two agents at a time and waits longer for each one.
+- IdeaGraph asks the model not to think first when it needs data or a short answer. If your server doesn't support that, it still works, only slower.
+- The gap finder's AI reader is off. In our test on 36 topics a small Qwen (4B) chose no better than the free order, and usually took one to five minutes per topic on a 4-core machine without a graphics card. With a larger model, try `IDEAGRAPH_GAP_JUDGE=on`.
 
 ## 4. Check the setup
 
@@ -62,7 +90,7 @@ For LM Studio, set `LOCAL_LLM_BASE_URL=http://localhost:1234/v1` and use the mod
 python preflight.py
 ```
 
-This tells you whether your key is set or your local server is reachable.
+This tells you whether your key is set, or whether your local server is reachable and has the model you chose.
 
 ## Images and video
 

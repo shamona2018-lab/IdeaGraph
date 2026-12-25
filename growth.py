@@ -221,7 +221,7 @@ def get_challenge_progress(user_id: int) -> Dict[str, Any]:
                 elif goal == "unique_topics":
                     row = conn.execute(
                         "SELECT COUNT(DISTINCT topic) FROM results "
-                        "WHERE user_id = ? AND created_at >= ?",
+                        "WHERE user_id = ? AND created_at >= ? AND substr(topic, 1, 7) != '[gaps] '",
                         (user_id, week_start),
                     ).fetchone()
                     progress = row[0] if row else 0
@@ -381,113 +381,116 @@ def render_trending_feed(st_module) -> None:
 # 3. RESEARCH PROPOSAL EXPORT
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _novelty_check(idea: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], List[str]]:
+    """(label, closest papers, sources) of the idea's literature check; the
+    label is "" when it was never checked."""
+    check = idea.get("novelty_check")
+    check = check if isinstance(check, dict) else {}
+    label = str(check.get("label") or "").strip().lower()
+    closest = check.get("closest") or []
+    agents = (idea.get("execution_meta") or {}).get("agents") if isinstance(idea.get("execution_meta"), dict) else None
+    if not label and isinstance(agents, dict) and agents.get("label_checked"):
+        # an idea from the agent team keeps its check there
+        label = str(agents.get("novelty_label") or "").strip().lower()
+        closest = agents.get("closest_paper") or []
+    if isinstance(closest, dict):
+        closest = [closest]
+    papers = [p for p in closest if isinstance(p, dict) and p.get("title") and p.get("via") != "offline_index"]
+    return label, papers, [str(s) for s in check.get("sources") or []]
+
+
 def generate_proposal_markdown(
     idea: Dict[str, Any],
     dag_papers: List[Dict[str, Any]] = None,
     topic: str = "",
 ) -> str:
     """
-    Generate a 2-page research proposal in Markdown from an idea.
-    Includes: title, abstract, motivation, related work, method, expected
-    results, timeline, budget estimate.
+    A short research proposal in Markdown from an idea. Novelty is what the
+    literature check found (or "not checked"), references are real paper
+    records only, and dates, costs and equipment are blanks to fill in.
     """
-    title = idea.get("title", "Untitled Research Proposal")
-    motivation = idea.get("motivation", "")
-    method = idea.get("method", "")
-    hypothesis = idea.get("hypothesis", "")
-    resources = idea.get("resources", "")
-    expected_outcome = idea.get("expected_outcome", "")
-    risk = idea.get("risk_assessment", "")
-    quality = idea.get("quality_score", 0)
+    import gap_report as gr
+    label, closest, sources = _novelty_check(idea)
+    dag = gr.unique_papers(dag_papers or [])
+    refs = gr.unique_papers(closest + dag[:8])
 
-    # Build related work from DAG papers
-    related_work = ""
-    if dag_papers:
-        related_work = "## Related Work\n\n"
-        for p in dag_papers[:6]:
-            p_title = p.get("title", "")
-            p_year = p.get("year", "")
-            p_abstract = (p.get("abstract", "") or "")[:150]
-            if p_title:
-                related_work += f"- **{p_title}** ({p_year}): {p_abstract}...\n"
-        related_work += "\n"
+    def field(key: str) -> str:
+        return str(idea.get(key) or "").strip() or f"**[To fill in: {key.replace('_', ' ')}]**"
 
-    # Build timeline
-    timeline = """## Timeline
+    def cite(p: Dict[str, Any]) -> str:
+        yr = gr.year_of(p)
+        return f"{gr.clean(p.get('title'))}" + (f" ({yr})" if yr else "")
 
-| Phase | Duration | Deliverable |
-|-------|----------|-------------|
-| Literature review & data collection | Weeks 1-2 | Annotated bibliography, dataset ready |
-| Method implementation | Weeks 3-5 | Working prototype, baseline results |
-| Experiments & analysis | Weeks 6-8 | Full experimental results, ablations |
-| Paper writing & revision | Weeks 9-10 | Submission-ready manuscript |
-| Buffer & revisions | Weeks 11-12 | Final polished version |
-"""
+    related = ""
+    if dag:
+        related = "## Related Work\n\n"
+        for p in dag[:6]:
+            abstract = gr.clean(p.get("abstract"))
+            related += f"- **{cite(p)}**" + (f": {abstract[:150]}{'...' if len(abstract) > 150 else ''}" if abstract else "") + "\n"
+        related += "\n"
+    novelty = "\n\n".join(f"**{text}:** {cite(p)}" if p else text
+                          for text, p in gr.novelty_lines(label, closest, sources))
+    if closest:
+        novelty += "\n\n**[To fill in: how this study differs from the closest paper]**"
+    quality = idea.get("quality_score")
+    score = f"**IdeaGraph score (automatic, not a review):** {quality:.2f}/1.00\n" \
+        if isinstance(quality, (int, float)) and quality else ""
 
-    # Build budget
-    budget = """## Budget Estimate
+    proposal = f"""# Research Proposal: {idea.get("title") or "Untitled Research Proposal"}
 
-| Item | Cost | Justification |
-|------|------|---------------|
-| GPU compute (cloud) | $500-2,000 | Training on A100 instances |
-| Dataset access | $0-200 | Public benchmarks + optional licensed data |
-| Software licenses | $0 | Open-source stack (PyTorch, etc.) |
-| Publication fees | $0-500 | Open access APC if applicable |
-| **Total** | **$500-2,700** | |
-"""
-
-    proposal = f"""# Research Proposal: {title}
-
-**Topic:** {topic or 'Research Investigation'}
-**Quality Score:** {quality:.2f}/1.00
-**Date:** {datetime.now().strftime('%B %d, %Y')}
+**Topic:** {topic or '[To fill in]'}
+{score}**Date:** {datetime.now().strftime('%B %d, %Y')}
 
 ---
 
-## Abstract
-
-{motivation}
-
-**Hypothesis:** {hypothesis}
-
 ## Motivation & Significance
 
-{motivation}
+{field("motivation")}
 
-This research addresses a critical gap in the current literature. {expected_outcome}
+**Hypothesis:** {field("hypothesis")}
 
-{related_work}## Proposed Method
+## Novelty
 
-{method}
+{novelty}
 
-### Key Innovation
+{related}## Proposed Method
 
-The core novelty of this approach lies in the combination of techniques described above,
-which has not been previously explored in the literature.
+{field("method")}
 
 ## Expected Results
 
-{expected_outcome}
+{field("expected_outcome")}
 
 ## Risk Assessment & Mitigation
 
-{risk}
+{field("risk_assessment")}
 
-{timeline}
-{budget}
+## Timeline
+
+| Phase | Dates | Deliverable |
+|-------|-------|-------------|
+| Literature review | [To fill in] | [To fill in] |
+| Data or materials | [To fill in] | [To fill in] |
+| Main study | [To fill in] | [To fill in] |
+| Analysis | [To fill in] | [To fill in] |
+| Writing | [To fill in] | [To fill in] |
+
+## Budget
+
+| Item | Cost | Justification |
+|------|------|---------------|
+| Equipment or computing | [To fill in] | [To fill in] |
+| Data, participants or materials | [To fill in] | [To fill in] |
+| Travel or fieldwork | [To fill in] | [To fill in] |
+| Publication fees | [To fill in] | [To fill in] |
+| **Total** | [To fill in] | |
+
 ## References
 
 """
-    if dag_papers:
-        for i, p in enumerate(dag_papers[:8], 1):
-            p_title = p.get("title", "")
-            p_year = p.get("year", "")
-            authors = p.get("authors", "")
-            if isinstance(authors, list):
-                authors = ", ".join(a.get("name", "") for a in authors[:3])
-            proposal += f"[{i}] {authors}. \"{p_title}\". {p_year}.\n\n"
-
-    proposal += "\n---\n*Generated by IdeaGraph — AI-Powered Research Ideation*\n"
+    proposal += "\n\n".join(f"[{i}] {gr.ref_text(p)}" for i, p in enumerate(refs, 1)) \
+        or "No paper is linked to this idea yet. **[To fill in: references]**"
+    proposal += "\n\n---\n*Generated by IdeaGraph — AI-Powered Research Ideation*\n"
     return proposal
 
 
@@ -495,41 +498,53 @@ def export_proposal_docx(idea: Dict[str, Any], dag_papers: List = None, topic: s
     """Export a research proposal as DOCX bytes."""
     try:
         from docx import Document
-        from docx.shared import Inches, Pt
         from docx.enum.text import WD_ALIGN_PARAGRAPH
     except ImportError:
         return None
+    import re
+    import gap_report as gr
 
-    md = generate_proposal_markdown(idea, dag_papers, topic)
+    def write(par: Any, text: str, bold: bool = False, italic: bool = False) -> Any:
+        """Text with its **bold** parts, blanks marked, links live."""
+        if gr.mostly_arabic(text):
+            gr.set_rtl(par)
+        for i, part in enumerate(re.split(r"\*\*(.+?)\*\*", text)):
+            for bit in re.split(r"(\[To fill in[^\]]*\]|https?://\S+)", part):
+                gr.add_run(par, bit, bold=bold or i % 2 == 1, italic=italic, blank=bit.startswith("[To fill in"),
+                           link=bit if re.match(r"https?://\S+$", bit) else "")
+        return par
+
     doc = Document()
+    title = write(doc.add_heading("", level=0), str(idea.get("title") or "Research Proposal"))
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
-    # Title
-    title_para = doc.add_heading(idea.get("title", "Research Proposal"), level=0)
-    title_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    # Parse markdown sections into DOCX
-    current_section = ""
-    for line in md.split("\n"):
-        line = line.strip()
-        if line.startswith("# "):
-            continue  # skip top title (already added)
+    lines = [ln.strip() for ln in generate_proposal_markdown(idea, dag_papers, topic).split("\n")]
+    at = 0
+    while at < len(lines):
+        line = lines[at]
+        at += 1
+        if line.startswith("| "):
+            rows = [line]
+            while at < len(lines) and lines[at].startswith("|"):
+                rows.append(lines[at])
+                at += 1
+            cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows if not re.fullmatch(r"[|\s:-]+", r)]
+            table = doc.add_table(rows=0, cols=max(len(r) for r in cells), style="Table Grid")
+            for n, row in enumerate(cells):
+                for cell, text in zip(table.add_row().cells, row):
+                    write(cell.paragraphs[0], text, bold=n == 0)
+        elif line.startswith("# ") or line.startswith("---") or not line:
+            continue                            # the title is already there; a rule is only for Markdown
         elif line.startswith("## "):
-            doc.add_heading(line[3:], level=1)
+            write(doc.add_heading("", level=1), line[3:])
         elif line.startswith("### "):
-            doc.add_heading(line[4:], level=2)
-        elif line.startswith("| "):
-            # Simple table row (skip complex parsing, add as text)
-            doc.add_paragraph(line, style="List Bullet")
+            write(doc.add_heading("", level=2), line[4:])
         elif line.startswith("- "):
-            doc.add_paragraph(line[2:], style="List Bullet")
-        elif line.startswith("**") and line.endswith("**"):
-            p = doc.add_paragraph()
-            run = p.add_run(line.strip("*"))
-            run.bold = True
-        elif line.startswith("---"):
-            doc.add_page_break()
-        elif line:
-            doc.add_paragraph(line)
+            write(doc.add_paragraph(style="List Bullet"), line[2:])
+        elif re.fullmatch(r"\*[^*]+\*", line):
+            write(doc.add_paragraph(), line.strip("*"), italic=True)
+        else:
+            write(doc.add_paragraph(), line)
 
     buf = __import__("io").BytesIO()
     doc.save(buf)
@@ -635,7 +650,7 @@ def render_evolution_tree_plotly(ideas: List[Dict[str, Any]]):
     )
     fig.update_layout(
         title="Idea Evolution Tree (color = quality, size = specificity)",
-        template="plotly_dark",
+        template="plotly_white",
         height=500,
         margin=dict(t=50, l=10, r=10, b=10),
     )
