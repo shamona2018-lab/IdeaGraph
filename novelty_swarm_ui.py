@@ -1397,7 +1397,7 @@ def _render_result(st: Any, d: Dict[str, Any], ideas: List[Dict[str, Any]],
             chips = _score_chip(_tl(st, "c_overall"), comp, color)
             for ax in JUDGE_AXES:
                 if ax in sc:
-                    chips += _score_chip(_axis_label(st, ax), float(sc[ax]), "#0ea5e9")
+                    chips += _score_chip(_axis_label(st, ax), float(sc[ax]), "#6366f1")
             if "prior_art" in sc:
                 chips += _score_chip(_tl(st, "c_prior_art"), float(sc["prior_art"]), "#8b5cf6")
             if "beyond_obvious" in sc:
@@ -1845,7 +1845,7 @@ def render_start_here(st: Any, *, provider_ok: bool) -> Optional[str]:
     action: Optional[str] = None
     with st.container(border=True):
         st.markdown(
-            '<div style="font-size:21px;font-weight:800;color:#0c4a6e;margin-bottom:2px">'
+            '<div style="font-size:21px;font-weight:800;color:#1e1b4b;margin-bottom:2px">'
             f'{_tr("ask", L)}</div>'
             '<div style="font-size:14.5px;color:#334155;margin-bottom:6px">'
             f'{_tr("ask_sub", L)}</div>',

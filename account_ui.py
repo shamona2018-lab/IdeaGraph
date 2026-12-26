@@ -166,13 +166,13 @@ def _render_profile(st_module, user_id: int) -> None:
             info = billing.get_plan(user_id)
             plan = info["_plan"]
             st_module.markdown(
-                f"<div style='background:#f0f9ff;border:1px solid #bae6fd;"
+                f"<div style='background:#eef2ff;border:1px solid #c7d2fe;"
                 f"border-radius:8px;padding:10px 14px;margin-top:8px;"
                 f"display:flex;justify-content:space-between;align-items:center'>"
                 f"<div>"
-                f"<div style='font-size:11px;color:#0369a1;font-weight:700;"
+                f"<div style='font-size:11px;color:#4338ca;font-weight:700;"
                 f"text-transform:uppercase;letter-spacing:0.05em'>Current plan</div>"
-                f"<div style='font-size:18px;font-weight:700;color:#0c4a6e'>"
+                f"<div style='font-size:18px;font-weight:700;color:#1e1b4b'>"
                 f"{plan.label}</div></div>"
                 f"<div style='font-size:13px;color:#475569'>"
                 f"${plan.price_usd_monthly:.0f}/mo</div></div>",

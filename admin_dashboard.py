@@ -549,7 +549,7 @@ def _render_population_panel(st) -> None:
         ))
         fig.add_trace(go.Scatter(
             x=xs, y=cov_fed, mode="lines+markers", name="Federated",
-            line=dict(color="#0ea5e9", width=2.5),
+            line=dict(color="#6366f1", width=2.5),
             marker=dict(size=6),
         ))
         fig.update_layout(

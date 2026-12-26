@@ -728,6 +728,8 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
                         st.markdown(detail)
                 except Exception:  # noqa: BLE001 — an expander inside an expander is refused by Streamlit
                     st.caption(detail)
+            if final:
+                _protocol_button(st, res, g, i, lang)
             mine = [t for t in titles if t.get("gap_index") == i]
             if mine:
                 st.caption(_tx(lang, "titles"))
@@ -756,6 +758,25 @@ def _render_result(st: Any, res: Dict[str, Any], lang: str, final: bool = True) 
     st.caption(_tx(lang, "trust") + " " + _tx(lang, "sent_to", model=_sent_model(res, lang))
                + (" " + _tx(lang, "sent_judge").lstrip(". ") + "." if judged else "") + _tx(lang, "stored")
                + (_tx(lang, "kept") if st.session_state.get("user_id") else ""))
+
+
+def _protocol_button(st: Any, res: Dict[str, Any], g: Dict[str, Any], i: int, lang: str) -> None:
+    """Open Protocol Studio with this gap: its first title (or the gap) as the
+    question, and the papers that state the gap as references."""
+    import hashlib
+    try:
+        import protocol_studio_ui as psui
+        key = hashlib.sha1((str(res.get("topic")) + "\x00" + str(i) + str(g.get("statement"))).encode(
+            "utf-8", "replace")).hexdigest()[:12]
+        if not st.button(psui._t(lang, "gap_btn"), key="gapflow_proto_" + key):
+            return
+        first = next((t.get("title") for t in res.get("titles") or [] if t.get("gap_index") == i and t.get("title")), "")
+        psui.open_studio(st.session_state, question=first or str(res.get("topic") or ""),
+                         papers=list(g.get("sources") or []), gap=str(g.get("statement") or ""))
+        st.rerun()
+    except Exception as e:  # noqa: BLE001 - the card is already on screen
+        if type(e).__name__ in ("RerunException", "StopException"):
+            raise
 
 
 def _built(st: Any, res: Dict[str, Any], kind: str, build: Any) -> Any:

@@ -653,7 +653,7 @@ def render_credit_packs(st_module, user_id: int, key_prefix: str = "") -> None:
     """
     balance = credit_balance(user_id)
     st_module.markdown(
-        "<div style='font-size:11px;color:#0369a1;font-weight:700;"
+        "<div style='font-size:11px;color:#4338ca;font-weight:700;"
         "text-transform:uppercase;letter-spacing:0.06em;"
         "margin:18px 0 4px 0'>Extra runs</div>",
         unsafe_allow_html=True,
@@ -691,23 +691,23 @@ def render_plan_card(st_module, user_id: Optional[int],
 
     # ── Header card ─────────────────────────────────────────────────────
     st_module.markdown(
-        f"<div style='border:1px solid #bae6fd;border-radius:12px;"
+        f"<div style='border:1px solid #c7d2fe;border-radius:12px;"
         f"padding:16px 18px;margin:8px 0;"
-        f"background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 100%)'>"
+        f"background:linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%)'>"
         f"<div style='display:flex;justify-content:space-between;"
         f"align-items:flex-start;gap:12px;flex-wrap:wrap'>"
         f"<div>"
-        f"<div style='font-size:11px;color:#0369a1;font-weight:700;"
+        f"<div style='font-size:11px;color:#4338ca;font-weight:700;"
         f"text-transform:uppercase;letter-spacing:0.06em'>"
         f"Current plan</div>"
-        f"<div style='font-size:22px;font-weight:800;color:#0c4a6e;"
+        f"<div style='font-size:22px;font-weight:800;color:#1e1b4b;"
         f"margin-top:2px'>{plan.label}</div>"
         f"<div style='font-size:12px;color:#475569;margin-top:4px;"
         f"max-width:340px'>{plan.tagline}</div>"
         f"</div>"
         f"<div style='text-align:right'>"
         f"<div style='font-size:11px;color:#64748b'>Price</div>"
-        f"<div style='font-size:24px;font-weight:800;color:#0c4a6e'>"
+        f"<div style='font-size:24px;font-weight:800;color:#1e1b4b'>"
         f"${plan.price_usd_monthly:.0f}"
         f"<span style='font-size:12px;color:#64748b'>"
         f"/mo</span></div>"
@@ -740,7 +740,7 @@ def render_plan_card(st_module, user_id: Optional[int],
 
     # ── Feature checklist ──────────────────────────────────────────────
     st_module.markdown(
-        f"<div style='font-size:11px;color:#0369a1;font-weight:700;"
+        f"<div style='font-size:11px;color:#4338ca;font-weight:700;"
         f"text-transform:uppercase;letter-spacing:0.06em;margin:14px 0 4px 0'>"
         f"What's included</div>",
         unsafe_allow_html=True,
@@ -779,7 +779,7 @@ def render_plan_card(st_module, user_id: Optional[int],
     ]
     if higher_tiers and user_id:
         st_module.markdown(
-            "<div style='font-size:11px;color:#0369a1;font-weight:700;"
+            "<div style='font-size:11px;color:#4338ca;font-weight:700;"
             "text-transform:uppercase;letter-spacing:0.06em;"
             "margin:18px 0 4px 0'>Upgrade options</div>",
             unsafe_allow_html=True,

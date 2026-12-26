@@ -61,7 +61,7 @@ st.markdown(
     <meta name="keywords" content="research ideation, AI, LLM, quality-diversity, MAP-Elites, novelty search, PhD, research assistant, idea generation, scientific writing">
     <meta name="author" content="IdeaGraph">
     <meta name="robots" content="index, follow">
-    <meta name="theme-color" content="#0ea5e9">
+    <meta name="theme-color" content="#6366f1">
     <meta name="color-scheme" content="light">
 
     <!-- Open Graph (Facebook, LinkedIn, Slack, Discord) -->
@@ -145,7 +145,7 @@ st.markdown("""<style>
     position: absolute;
     top: -100px;
     left: 0;
-    background: #0c4a6e;
+    background: #1e1b4b;
     color: #fff;
     padding: 12px 20px;
     text-decoration: none;
@@ -157,7 +157,7 @@ st.markdown("""<style>
 .skip-to-content:focus,
 .skip-to-content:focus-visible {
     top: 0;
-    outline: 3px solid #0ea5e9;
+    outline: 3px solid #6366f1;
     outline-offset: 2px;
 }
 
@@ -169,7 +169,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-    outline: 3px solid #0ea5e9 !important;
+    outline: 3px solid #6366f1 !important;
     outline-offset: 2px !important;
     border-radius: 4px;
 }
@@ -181,13 +181,13 @@ select:focus-visible {
 
 /* ── Sidebar: sky blue gradient ──────────────────────────────────────────── */
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 100%) !important;
-    border-right: 1px solid #bae6fd;
+    background: linear-gradient(180deg, #e0e7ff 0%, #eef2ff 100%) !important;
+    border-right: 1px solid #c7d2fe;
 }
 
 /* ── Buttons: sky blue ───────────────────────────────────────────────────── */
 .stButton > button[kind="primary"] {
-    background: #0ea5e9 !important;
+    background: #6366f1 !important;
     border: none !important;
     border-radius: 8px !important;
     color: white !important;
@@ -195,56 +195,56 @@ select:focus-visible {
     transition: all 0.2s ease;
 }
 .stButton > button[kind="primary"]:hover {
-    background: #0284c7 !important;
-    box-shadow: 0 4px 12px rgba(14,165,233,0.3);
+    background: #4f46e5 !important;
+    box-shadow: 0 4px 12px rgba(99,102,241,0.3);
 }
 .stButton > button[kind="secondary"] {
     border-radius: 8px !important;
-    border: 1px solid #bae6fd !important;
-    color: #0369a1 !important;
+    border: 1px solid #c7d2fe !important;
+    color: #4338ca !important;
     background: white !important;
 }
 .stButton > button[kind="secondary"]:hover {
-    background: #f0f9ff !important;
-    border-color: #0ea5e9 !important;
+    background: #eef2ff !important;
+    border-color: #6366f1 !important;
 }
 
 /* ── Expanders (idea cards): soft sky border ──────────────────────────────── */
 [data-testid="stExpander"] {
-    border: 1px solid #e0f2fe !important;
+    border: 1px solid #e0e7ff !important;
     border-radius: 10px !important;
     margin-bottom: 8px !important;
     background: white;
     transition: box-shadow 0.2s ease;
 }
 [data-testid="stExpander"]:hover {
-    box-shadow: 0 2px 12px rgba(14,165,233,0.12);
-    border-color: #7dd3fc !important;
+    box-shadow: 0 2px 12px rgba(99,102,241,0.12);
+    border-color: #a5b4fc !important;
 }
 
 /* ── Metrics: sky card style ─────────────────────────────────────────────── */
 [data-testid="stMetric"] {
-    background: #f0f9ff;
+    background: #eef2ff;
     border-radius: 10px;
     padding: 10px 14px;
-    border: 1px solid #e0f2fe;
+    border: 1px solid #e0e7ff;
 }
 [data-testid="stMetric"] label {
-    color: #0369a1 !important;
+    color: #4338ca !important;
     font-size: 0.72rem !important;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
 [data-testid="stMetric"] [data-testid="stMetricValue"] {
-    color: #0c4a6e !important;
+    color: #1e1b4b !important;
     font-weight: 700;
 }
 
 /* ── Tabs: sky underline ─────────────────────────────────────────────────── */
 .stTabs [data-baseweb="tab-list"] {
     gap: 2px;
-    border-bottom: 2px solid #e0f2fe;
+    border-bottom: 2px solid #e0e7ff;
 }
 .stTabs [data-baseweb="tab"] {
     padding: 8px 14px !important;
@@ -252,8 +252,8 @@ select:focus-visible {
     color: #64748b;
 }
 .stTabs [aria-selected="true"] {
-    color: #0284c7 !important;
-    border-bottom: 2px solid #0ea5e9 !important;
+    color: #4f46e5 !important;
+    border-bottom: 2px solid #6366f1 !important;
     font-weight: 600;
 }
 
@@ -266,13 +266,13 @@ select:focus-visible {
 }
 [data-testid="stTextInput"] input:focus,
 [data-testid="stTextArea"] textarea:focus {
-    border-color: #38bdf8 !important;
-    box-shadow: 0 0 0 3px rgba(56,189,248,0.15) !important;
+    border-color: #818cf8 !important;
+    box-shadow: 0 0 0 3px rgba(129,140,248,0.15) !important;
 }
 
 /* ── Progress bar: sky gradient ──────────────────────────────────────────── */
 .stProgress > div > div {
-    background: linear-gradient(90deg, #38bdf8, #0ea5e9) !important;
+    background: linear-gradient(90deg, #818cf8, #6366f1) !important;
     border-radius: 4px;
 }
 
@@ -283,26 +283,26 @@ select:focus-visible {
 
 /* ── Dividers ────────────────────────────────────────────────────────────── */
 hr {
-    border-color: #e0f2fe !important;
+    border-color: #e0e7ff !important;
 }
 
 /* ── Scrollbar: subtle ───────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #bae6fd; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #7dd3fc; }
+::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #a5b4fc; }
 
 /* ── Container borders (st.container(border=True)) ───────────────────────── */
 [data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] {
-    border: 1px solid #e0f2fe !important;
+    border: 1px solid #e0e7ff !important;
     border-radius: 10px !important;
-    background: #fafeff;
+    background: #fbfbff;
 }
 
 /* ── Selectbox & multiselect ─────────────────────────────────────────────── */
 [data-baseweb="select"] > div {
     border-radius: 8px !important;
-    border-color: #bae6fd !important;
+    border-color: #c7d2fe !important;
 }
 
 /* ── Checkbox ────────────────────────────────────────────────────────────── */
@@ -313,18 +313,18 @@ hr {
 /* ── Download button ─────────────────────────────────────────────────────── */
 [data-testid="stDownloadButton"] button {
     border-radius: 8px !important;
-    border: 1px solid #bae6fd !important;
-    color: #0369a1 !important;
+    border: 1px solid #c7d2fe !important;
+    color: #4338ca !important;
     font-weight: 500;
-    background: #f0f9ff !important;
+    background: #eef2ff !important;
 }
 [data-testid="stDownloadButton"] button:hover {
-    background: #e0f2fe !important;
+    background: #e0e7ff !important;
 }
 
 /* ── Slider ──────────────────────────────────────────────────────────────── */
 [data-testid="stSlider"] [role="slider"] {
-    background: #0ea5e9 !important;
+    background: #6366f1 !important;
 }
 
 /* ── Expander header font ────────────────────────────────────────────────── */
@@ -348,7 +348,7 @@ footer {visibility: hidden;}
 }
 .running-indicator {
     animation: pulse 1.5s ease-in-out infinite;
-    color: #0ea5e9;
+    color: #6366f1;
     font-weight: 600;
 }
 
@@ -521,7 +521,7 @@ button, [role="tab"], summary {
 
 /* ── Headings: tight, deep navy ─────────────────────────────────────────── */
 h1, h2, h3 {
-    color: #0c4a6e !important;
+    color: #1e1b4b !important;
     letter-spacing: -0.02em;
     font-weight: 700 !important;
 }
@@ -543,23 +543,23 @@ h3 { font-size: 1.15rem !important; }
     padding: 4px 0;
 }
 [data-testid="stSidebar"] [data-testid="stSlider"] [role="slider"] {
-    background: #0ea5e9 !important;
+    background: #6366f1 !important;
     border: 2px solid white !important;
-    box-shadow: 0 1px 3px rgba(14,165,233,0.4);
+    box-shadow: 0 1px 3px rgba(99,102,241,0.4);
 }
 
 /* ── Sidebar select-slider track ────────────────────────────────────────── */
 [data-testid="stSidebar"] [data-baseweb="slider"] > div > div {
-    background: #bae6fd !important;
+    background: #c7d2fe !important;
 }
 [data-testid="stSidebar"] [data-baseweb="slider"] > div > div > div {
-    background: #0ea5e9 !important;
+    background: #6366f1 !important;
 }
 
 /* ── Sidebar selectbox dropdown ──────────────────────────────────────────── */
 [data-testid="stSidebar"] [data-baseweb="select"] > div {
     background: white !important;
-    border: 1px solid #bae6fd !important;
+    border: 1px solid #c7d2fe !important;
     border-radius: 8px !important;
 }
 
@@ -570,7 +570,7 @@ h3 { font-size: 1.15rem !important; }
     transition: background 0.15s;
 }
 [data-testid="stSidebar"] [data-testid="stCheckbox"]:hover {
-    background: rgba(14,165,233,0.08);
+    background: rgba(99,102,241,0.08);
 }
 [data-testid="stSidebar"] [data-testid="stCheckbox"] label {
     font-size: 0.82rem !important;
@@ -580,7 +580,7 @@ h3 { font-size: 1.15rem !important; }
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"] {
     font-size: 0.78rem !important;
     font-weight: 600;
-    color: #075985 !important;
+    color: #3730a3 !important;
 }
 
 /* ── Buttons: smoother shadow + active state ─────────────────────────────── */
@@ -589,12 +589,12 @@ h3 { font-size: 1.15rem !important; }
 }
 .stButton > button[kind="primary"]:active {
     transform: translateY(1px);
-    box-shadow: 0 1px 4px rgba(14,165,233,0.4);
+    box-shadow: 0 1px 4px rgba(99,102,241,0.4);
 }
 
 /* ── Primary button: subtle gradient ─────────────────────────────────────── */
 .stButton > button[kind="primary"] {
-    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
 }
 
 /* ── Caption text: warmer color ──────────────────────────────────────────── */
@@ -611,20 +611,20 @@ h3 { font-size: 1.15rem !important; }
 
 /* ── Code blocks: sky tinted ─────────────────────────────────────────────── */
 code, [data-testid="stCode"] {
-    background: #f0f9ff !important;
-    color: #0c4a6e !important;
+    background: #eef2ff !important;
+    color: #1e1b4b !important;
     border-radius: 4px;
     padding: 1px 6px;
     font-size: 0.85em !important;
 }
 pre code {
-    border: 1px solid #e0f2fe;
+    border: 1px solid #e0e7ff;
     padding: 8px 12px;
 }
 
 /* ── Markdown bold: navy weight ──────────────────────────────────────────── */
 strong, b {
-    color: #0c4a6e;
+    color: #1e1b4b;
     font-weight: 700;
 }
 
@@ -642,7 +642,7 @@ strong, b {
 
 /* ── Tooltip / help icon ─────────────────────────────────────────────────── */
 [data-testid="stTooltipIcon"] svg {
-    fill: #0ea5e9 !important;
+    fill: #6366f1 !important;
 }
 
 /* ── Form submit button: full sky ────────────────────────────────────────── */
@@ -655,13 +655,13 @@ strong, b {
 [data-testid="stDataFrame"] {
     border-radius: 10px;
     overflow: hidden;
-    border: 1px solid #e0f2fe;
+    border: 1px solid #e0e7ff;
 }
 
 /* ── Code copy button ────────────────────────────────────────────────────── */
 [data-testid="stCodeCopyButton"] {
     border-radius: 6px;
-    background: rgba(14,165,233,0.1) !important;
+    background: rgba(99,102,241,0.1) !important;
 }
 
 /* ── Number input ────────────────────────────────────────────────────────── */
@@ -670,8 +670,8 @@ strong, b {
     border: 1px solid #cbd5e1 !important;
 }
 [data-testid="stNumberInput"] input:focus {
-    border-color: #38bdf8 !important;
-    box-shadow: 0 0 0 3px rgba(56,189,248,0.15) !important;
+    border-color: #818cf8 !important;
+    box-shadow: 0 0 0 3px rgba(129,140,248,0.15) !important;
 }
 
 /* ── Color picker, date input ────────────────────────────────────────────── */
@@ -685,25 +685,25 @@ strong, b {
 
 /* ── Spinner sky color ──────────────────────────────────────────────────── */
 [data-testid="stSpinner"] > div > i {
-    border-top-color: #0ea5e9 !important;
+    border-top-color: #6366f1 !important;
 }
 
 /* ── Radio buttons: pill style ──────────────────────────────────────────── */
 [data-testid="stRadio"] label {
     background: white;
-    border: 1px solid #bae6fd;
+    border: 1px solid #c7d2fe;
     border-radius: 20px;
     padding: 4px 12px;
     margin: 2px 4px 2px 0;
     transition: all 0.15s;
 }
 [data-testid="stRadio"] label:hover {
-    background: #f0f9ff;
+    background: #eef2ff;
 }
 
 /* ── Empty containers: subtle dotted background ──────────────────────────── */
 [data-testid="stVerticalBlock"] > [data-testid="stVerticalBlockBorderWrapper"]:empty {
-    background-image: radial-gradient(#bae6fd 1px, transparent 1px);
+    background-image: radial-gradient(#c7d2fe 1px, transparent 1px);
     background-size: 12px 12px;
     min-height: 40px;
 }
@@ -1037,6 +1037,13 @@ div[style*="border-radius:10px"]:not([data-testid]) {
 </style>
 """, unsafe_allow_html=True)
 
+# Round 12 look (theme.py): indigo brand, softer cards, home tiles.
+try:
+    import theme as _theme
+    _theme.inject(st)
+except Exception:  # noqa: BLE001 — styling must never take the page down
+    pass
+
 # ── Database init ─────────────────────────────────────────────────────────────
 import db
 import db_cache  # @st.cache_data wrappers for read-only db calls
@@ -1176,6 +1183,20 @@ elif _checkout_flag == "cancel":
 if query_params.get("landing") == "1":
     from landing import render_landing_page
     render_landing_page()
+    st.stop()
+
+# Protocol Studio needs no account (it stores nothing); signed-out visitors
+# reach it from the landing page. The AI paragraph is offered only when signed in.
+if not auth_ui.is_logged_in() and st.session_state.get("_show_protocol_studio"):
+    try:
+        import protocol_studio_ui
+        from i18n import lang as _ps_lang0
+        protocol_studio_ui.render_protocol_studio(st, _ps_lang0(st))
+    except Exception as _ps_err0:
+        if type(_ps_err0).__name__ in ("RerunException", "StopException"):
+            raise
+        from run_guard import show_error
+        show_error(st, "Protocol Studio failed to render", _ps_err0)
     st.stop()
 
 # ── Auth gate ─────────────────────────────────────────────────────────────────
@@ -1808,6 +1829,18 @@ with st.sidebar:
     except Exception:  # noqa: BLE001 — never block the sidebar on this
         _ui_lang, _ui_mode = "en", "guided"
 
+    # ── Protocol Studio: question → study protocol (protocol_studio_ui) ──
+    try:
+        import protocol_studio_ui as _psui_side
+        if st.button(_psui_side._t(_ui_lang, "open_btn"), key="sidebar_protocol_studio",
+                     use_container_width=True, type="primary",
+                     help=_psui_side._t(_ui_lang, "open_help")):
+            st.session_state[_psui_side.SHOW] = True
+            st.session_state["_show_account_page"] = False
+            st.rerun()
+    except Exception:  # noqa: BLE001 — never block the sidebar on this
+        pass
+
     # ── Runtime control (pause-on-budget / pause-on-network) ─────────────
     with st.expander(_i18n.t("rc_title", _ui_lang), expanded=False):
         st.session_state["_runtime_control_enabled"] = st.checkbox(
@@ -1845,6 +1878,9 @@ with st.sidebar:
         )
 
     # ── User stats widget (streak, XP, level) ─────────────────────────────
+    # Folded into one box (Round 12 redesign) so the sidebar leads with tools.
+    _progress_box = st.expander(_i18n.t("st_box", _ui_lang), expanded=False)
+    _progress_box.__enter__()
     try:
         import engagement
         _uid_side = st.session_state.get("user_id")
@@ -1871,27 +1907,27 @@ with st.sidebar:
             # Stats row — styled cards
             _xp_pct = int(progress * 100)
             st.markdown(
-                f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
-                f'border:1px solid #bae6fd;border-radius:12px;padding:14px 16px;margin:4px 0 10px 0">'
+                f'<div style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);'
+                f'border:1px solid #c7d2fe;border-radius:12px;padding:14px 16px;margin:4px 0 10px 0">'
                 # Level + Streak row
                 f'<div style="display:flex;justify-content:space-between;margin-bottom:10px">'
                 f'<div style="text-align:center;flex:1">'
-                f'<div style="font-size:11px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">{_i18n.t("st_level", _ui_lang)}</div>'
-                f'<div style="font-size:24px;font-weight:800;color:#0c4a6e">{level}</div>'
+                f'<div style="font-size:11px;color:#4338ca;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">{_i18n.t("st_level", _ui_lang)}</div>'
+                f'<div style="font-size:24px;font-weight:800;color:#1e1b4b">{level}</div>'
                 f'</div>'
-                f'<div style="width:1px;background:#bae6fd"></div>'
+                f'<div style="width:1px;background:#c7d2fe"></div>'
                 f'<div style="text-align:center;flex:1">'
-                f'<div style="font-size:11px;color:#0369a1;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">{_i18n.t("st_streak", _ui_lang)}</div>'
-                f'<div style="font-size:24px;font-weight:800;color:#0c4a6e">🔥 {streak}{"" if _ui_lang == "ar" else "d"}</div>'
+                f'<div style="font-size:11px;color:#4338ca;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">{_i18n.t("st_streak", _ui_lang)}</div>'
+                f'<div style="font-size:24px;font-weight:800;color:#1e1b4b">🔥 {streak}{"" if _ui_lang == "ar" else "d"}</div>'
                 f'</div>'
                 f'</div>'
                 # XP progress bar
                 f'<div style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">'
-                f'<span style="font-size:11px;font-weight:600;color:#0369a1">{xp_in}/{xp_needed} XP</span>'
+                f'<span style="font-size:11px;font-weight:600;color:#4338ca">{xp_in}/{xp_needed} XP</span>'
                 f'<span style="font-size:11px;color:#64748b">{_xp_pct}%</span>'
                 f'</div>'
-                f'<div style="background:#bae6fd;border-radius:6px;height:10px;overflow:hidden">'
-                f'<div style="background:linear-gradient(90deg,#0ea5e9,#38bdf8);'
+                f'<div style="background:#c7d2fe;border-radius:6px;height:10px;overflow:hidden">'
+                f'<div style="background:linear-gradient(90deg,#6366f1,#818cf8);'
                 f'height:100%;width:{_xp_pct}%;border-radius:6px;'
                 f'transition:width 0.5s ease"></div>'
                 f'</div>'
@@ -1965,6 +2001,8 @@ with st.sidebar:
     except Exception:
         pass
 
+    _progress_box.__exit__(None, None, None)
+
     st.divider()
 
     # Guided mode folds the whole pipeline (provider to "Save as preset") into
@@ -1979,7 +2017,7 @@ with st.sidebar:
         st.session_state.setdefault(_pk, _pv)     # defaults live here so a preset can replace them
 
     st.markdown(
-        '<div style="font-size:12px;font-weight:700;color:#0369a1;'
+        '<div style="font-size:12px;font-weight:700;color:#4338ca;'
         'text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">'
         '⚙️ Configuration</div>',
         unsafe_allow_html=True,
@@ -2099,7 +2137,7 @@ with st.sidebar:
         _preset_names = ["— No preset —"] + [p.name for p in _all_presets]
 
         st.markdown(
-            '<div style="font-size:12px;font-weight:700;color:#0369a1;'
+            '<div style="font-size:12px;font-weight:700;color:#4338ca;'
             'text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">'
             '⭐ Presets</div>',
             unsafe_allow_html=True,
@@ -2136,7 +2174,7 @@ with st.sidebar:
         pass
 
     st.markdown(
-        '<div style="font-size:12px;font-weight:700;color:#0369a1;'
+        '<div style="font-size:12px;font-weight:700;color:#4338ca;'
         'text-transform:uppercase;letter-spacing:0.08em;margin:8px 0 8px 0">'
         '🎯 Research Topic</div>',
         unsafe_allow_html=True,
@@ -2200,7 +2238,7 @@ with st.sidebar:
 
     # ── Ideation Knobs (creativity, time, risk) ───────────────────────────
     st.markdown(
-        '<div style="font-size:12px;font-weight:700;color:#0369a1;'
+        '<div style="font-size:12px;font-weight:700;color:#4338ca;'
         'text-transform:uppercase;letter-spacing:0.08em;margin:8px 0">'
         '🎛️ Ideation Knobs</div>',
         unsafe_allow_html=True,
@@ -2237,7 +2275,7 @@ with st.sidebar:
     )
     # ── Enhancement toggle cards (Repro / FMEA / Adversarial) ────────────
     st.markdown(
-        '<div style="font-size:11px;font-weight:600;color:#0369a1;margin:6px 0 4px 0;'
+        '<div style="font-size:11px;font-weight:600;color:#4338ca;margin:6px 0 4px 0;'
         'text-transform:uppercase;letter-spacing:0.05em">✨ Idea Enhancements</div>',
         unsafe_allow_html=True,
     )
@@ -2282,7 +2320,7 @@ with st.sidebar:
 
     knob_repro = _toggle_card(
         _kc1, "knob_repro", True, "🔬", "Repro Specs",
-        "#0ea5e9", "#cbd5e1",
+        "#6366f1", "#cbd5e1",
         "Force concrete reproducibility specs (versions, GPU-hours, seeds)",
     )
     knob_fmea = _toggle_card(
@@ -2331,16 +2369,16 @@ with st.sidebar:
         _est_cost = prediction['estimated_cost_usd']
         _est_min = prediction['estimated_minutes']
         st.markdown(
-            f'<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;'
+            f'<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;'
             f'padding:8px 12px;margin:4px 0 8px 0;display:flex;justify-content:space-around">'
             f'<div style="text-align:center">'
-            f'<div style="font-size:10px;color:#0369a1;font-weight:600">EST. COST</div>'
-            f'<div style="font-size:16px;font-weight:700;color:#0c4a6e">${_est_cost:.3f}</div>'
+            f'<div style="font-size:10px;color:#4338ca;font-weight:600">EST. COST</div>'
+            f'<div style="font-size:16px;font-weight:700;color:#1e1b4b">${_est_cost:.3f}</div>'
             f'</div>'
-            f'<div style="width:1px;background:#bae6fd"></div>'
+            f'<div style="width:1px;background:#c7d2fe"></div>'
             f'<div style="text-align:center">'
-            f'<div style="font-size:10px;color:#0369a1;font-weight:600">EST. TIME</div>'
-            f'<div style="font-size:16px;font-weight:700;color:#0c4a6e">~{_est_min:.0f} min</div>'
+            f'<div style="font-size:10px;color:#4338ca;font-weight:600">EST. TIME</div>'
+            f'<div style="font-size:16px;font-weight:700;color:#1e1b4b">~{_est_min:.0f} min</div>'
             f'</div>'
             f'</div>',
             unsafe_allow_html=True,
@@ -2537,6 +2575,18 @@ with st.sidebar:
 # area for the dedicated account page and short-circuit the rest of the
 # app (tabs, pipeline runner, etc.). The page renders a "← Back" button
 # that clears the flag.
+if st.session_state.get("_show_protocol_studio"):
+    try:
+        import protocol_studio_ui
+        from i18n import lang as _ps_lang
+        protocol_studio_ui.render_protocol_studio(st, _ps_lang(st))
+    except Exception as _ps_err:
+        if type(_ps_err).__name__ in ("RerunException", "StopException"):
+            raise
+        from run_guard import show_error
+        show_error(st, "Protocol Studio failed to render", _ps_err)
+    st.stop()
+
 if st.session_state.get("_show_account_page") and st.session_state.get("user_id"):
     try:
         import account_ui
@@ -2546,17 +2596,35 @@ if st.session_state.get("_show_account_page") and st.session_state.get("user_id"
         show_error(st, "Account page failed to render", _acct_err)
     st.stop()
 
-# Skip-to-content target + ARIA main landmark for screen readers.
-st.markdown(
-    '<main id="main-content" role="main" aria-label="IdeaGraph main content">'
-    '<div style="margin-bottom:4px">'
-    '<span style="font-size:26px;font-weight:700;color:#0c4a6e">🧠 IdeaGraph</span>'
-    '<span style="font-size:14px;color:#0369a1;margin-inline-start:10px">'
-    f'{_i18n.t("tagline", _i18n.lang(st))}</span>'
-    '</div>'
-    '</main>',
-    unsafe_allow_html=True,
-)
+# Skip-to-content target + ARIA main landmark for screen readers. While the
+# home screen is idle it shows the Round 12 hero and three tool tiles
+# (theme.render_home); otherwise a compact header.
+st.markdown('<main id="main-content" role="main" aria-label="IdeaGraph main content"></main>',
+            unsafe_allow_html=True)
+_home_tiles_action = None
+if not st.session_state.running and not st.session_state.done and not st.session_state.get("_home_swarm_open"):
+    try:
+        import theme as _theme_home
+        _home_tiles_action = _theme_home.render_home(st, _i18n.lang(st), st.session_state.get("username"))
+    except Exception:  # noqa: BLE001
+        _home_tiles_action = None
+else:
+    st.markdown(
+        '<div style="margin-bottom:4px">'
+        '<span style="font-size:26px;font-weight:800;color:#1e1b4b;letter-spacing:-0.02em">🧠 IdeaGraph</span>'
+        '<span style="font-size:14px;color:#4338ca;margin-inline-start:10px">'
+        f'{_i18n.t("tagline", _i18n.lang(st))}</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+if _home_tiles_action == "protocol":
+    st.session_state["_show_protocol_studio"] = True
+    st.rerun()
+elif _home_tiles_action == "swarm":
+    import page_jump
+    page_jump.ask(st.session_state)
+    st.session_state["_home_swarm_open"] = True
+    st.rerun()
 
 # ── First-run guidance: "no AI provider" banner, Start-here card, demo ──────
 # Shown only while idle with nothing to look at; the banner only while no
@@ -2686,7 +2754,7 @@ def _phase_badge(label: str, active: bool, done: bool) -> str:
         return (
             f'<div style="text-align:center;padding:6px 4px">'
             f'<div style="font-size:18px" class="running-indicator">⚙️</div>'
-            f'<div style="font-size:11px;color:#0ea5e9;font-weight:600">{label}</div>'
+            f'<div style="font-size:11px;color:#6366f1;font-weight:600">{label}</div>'
             f'</div>'
         )
     return (
@@ -2750,7 +2818,7 @@ if st.session_state.running or (st.session_state.done and not results_ready):
             _is_network = _rc_state == "paused_network"
             _is_user = _rc_state == "paused_user"
             _hdr_color = ("#dc2626" if _is_network
-                           else "#f59e0b" if _is_budget else "#0ea5e9")
+                           else "#f59e0b" if _is_budget else "#6366f1")
             _hdr_icon = ("🔌" if _is_network
                           else "💰" if _is_budget else "⏸️")
             _hdr_text = ("Network unreachable" if _is_network
@@ -2898,10 +2966,10 @@ if st.session_state.running or (st.session_state.done and not results_ready):
         _stage_now = next((m for m in reversed(_text_messages) if str(m).strip()), "Starting up…")
         _stage_now = _html_run.escape(str(_stage_now).strip()[:140])
         st.markdown(
-            f'<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;'
+            f'<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:10px;'
             f'padding:14px 18px;margin:8px 0">'
             f'<span class="running-indicator">⚡ Generating ideas…</span>'
-            f'<span style="color:#0369a1;font-size:0.85rem;margin-left:12px">'
+            f'<span style="color:#4338ca;font-size:0.85rem;margin-left:12px">'
             f'{_n_logs} steps completed | ~{_elapsed_est}s elapsed</span>'
             f'<div style="color:#334155;font-size:0.85rem;margin-top:6px;word-break:break-word">'
             f'Now: {_stage_now}</div>'
@@ -2994,11 +3062,11 @@ if results_ready:
     elif decision in ("strong_accept", "accept"):
         _banner_bg = "#f0fdf4"; _banner_border = "#bbf7d0"; _banner_icon = "🎉"; _banner_text = _ws("Paper Accepted!")
     elif is_swarm:
-        _banner_bg = "#f0f9ff"; _banner_border = "#bae6fd"; _banner_icon = "💡"
+        _banner_bg = "#eef2ff"; _banner_border = "#c7d2fe"; _banner_icon = "💡"
         _banner_text = _i18n.t("ws_swarm_demo" if results.get("demo") else "ws_swarm", _ui_lang,
                                n=len(ideas), k=len(ideas))
     elif coverage >= 0.4:
-        _banner_bg = "#f0f9ff"; _banner_border = "#bae6fd"; _banner_icon = "✅"; _banner_text = _ws("Pipeline Complete")
+        _banner_bg = "#eef2ff"; _banner_border = "#c7d2fe"; _banner_icon = "✅"; _banner_text = _ws("Pipeline Complete")
     else:
         _banner_bg = "#fffbeb"; _banner_border = "#fde68a"; _banner_icon = "⚠️"; _banner_text = _ws("Partial Results")
 
@@ -3010,7 +3078,7 @@ if results_ready:
         f'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">'
         f'<div style="flex:1;min-width:0">'
         f'<span style="font-size:20px;margin-right:6px">{_banner_icon}</span>'
-        f'<span style="font-size:17px;font-weight:700;color:#0c4a6e">{_banner_text}</span>'
+        f'<span style="font-size:17px;font-weight:700;color:#1e1b4b">{_banner_text}</span>'
         f'<div style="color:#64748b;font-size:13px;margin-top:4px;'
         f'word-break:break-word">{_safe_topic}</div>'
         f'</div>'
@@ -3051,7 +3119,7 @@ if results_ready:
                                 reverse=True)
         _top_n = min(5, len(_ranked_ideas))
         st.markdown(
-            f'<div style="font-size:13px;font-weight:700;color:#0c4a6e;'
+            f'<div style="font-size:13px;font-weight:700;color:#1e1b4b;'
             f'margin:14px 0 6px 0;text-transform:uppercase;letter-spacing:0.06em">'
             f'🏆 {_ws("Top {} ideas", _top_n)}</div>',
             unsafe_allow_html=True,
@@ -3071,7 +3139,7 @@ if results_ready:
                 f'padding:10px 14px;margin:5px 0;display:flex;'
                 f'justify-content:space-between;align-items:flex-start;gap:12px">'
                 f'<div style="flex:1;min-width:0">'
-                f'<div style="font-size:14px;font-weight:700;color:#0c4a6e;'
+                f'<div style="font-size:14px;font-weight:700;color:#1e1b4b;'
                 f'word-break:break-word">'
                 f'#{_rank}. {_full_title}</div>'
                 f'<div style="font-size:11px;color:#64748b;margin-top:2px">'
@@ -3470,7 +3538,7 @@ if results_ready:
                 table_html = (
                     "<table style='width:100%;border-collapse:separate;border-spacing:3px;"
                     "font-size:13px'>"
-                    f"<thead><tr style='background:#f0f9ff;color:#0369a1'>{header}</tr></thead>"
+                    f"<thead><tr style='background:#eef2ff;color:#4338ca'>{header}</tr></thead>"
                     f"<tbody>{''.join(rows)}</tbody></table>"
                 )
                 st.markdown(table_html, unsafe_allow_html=True)
@@ -3531,14 +3599,14 @@ if results_ready:
         if not ideas:
             st.markdown(
                 "<div role='status' aria-live='polite' "
-                "style='background:linear-gradient(135deg,#f0f9ff,#e0f2fe);"
-                "border:1px solid #7dd3fc;border-radius:12px;"
+                "style='background:linear-gradient(135deg,#eef2ff,#e0e7ff);"
+                "border:1px solid #a5b4fc;border-radius:12px;"
                 "padding:32px 24px;text-align:center;margin:16px 0'>"
                 "<div style='font-size:56px;line-height:1'>💡</div>"
                 "<div style='font-size:20px;font-weight:700;"
-                "color:#0c4a6e;margin-top:10px'>"
+                "color:#1e1b4b;margin-top:10px'>"
                 + _ws("No ideas yet — let's generate some") + "</div>"
-                "<div style='font-size:14px;color:#0369a1;margin-top:8px;"
+                "<div style='font-size:14px;color:#4338ca;margin-top:8px;"
                 "max-width:520px;margin-left:auto;margin-right:auto'>"
                 "Open the sidebar (top-left ←), enter a research topic, "
                 "and click <b>Run pipeline</b>. The Quality-Diversity "
@@ -4179,9 +4247,9 @@ if results_ready:
                 if _section_label:
                     st.markdown(
                         f"<div style='margin-top:18px;margin-bottom:6px;"
-                        f"padding:8px 14px;background:#f0f9ff;"
-                        f"border-left:4px solid #0ea5e9;border-radius:6px;"
-                        f"font-size:13px;font-weight:700;color:#0c4a6e;"
+                        f"padding:8px 14px;background:#eef2ff;"
+                        f"border-left:4px solid #6366f1;border-radius:6px;"
+                        f"font-size:13px;font-weight:700;color:#1e1b4b;"
                         f"text-transform:uppercase;letter-spacing:0.05em'>"
                         f"{_ws(_section_label)} "
                         f"<span style='color:#64748b;font-weight:400;"
@@ -4270,7 +4338,7 @@ if results_ready:
                                         f"<div style='flex:1;min-width:70px'>"
                                         f"<div style='font-size:10px;color:#64748b;margin-bottom:2px'>"
                                         f"{_ws(pk.replace('_',' ').title())}</div>"
-                                        f"<div style='background:#e0f2fe;border-radius:4px;height:6px;overflow:hidden'>"
+                                        f"<div style='background:#e0e7ff;border-radius:4px;height:6px;overflow:hidden'>"
                                         f"<div style='background:{bar_color};height:100%;width:{pct}%;border-radius:4px'></div>"
                                         f"</div>"
                                         f"<div style='font-size:9px;color:#94a3b8;text-align:right'>{pv:.2f}</div>"
@@ -4397,15 +4465,15 @@ if results_ready:
                                 if _repro:
                                     _rs = _repro.get("score", 0)
                                     _rc = "#10b981" if _rs >= 0.7 else "#f59e0b" if _rs >= 0.4 else "#ef4444"
-                                    _rgrad_l = "#f0f9ff" if _rs >= 0.7 else "#fef3c7" if _rs >= 0.4 else "#fef2f2"
-                                    _rgrad_r = "#e0f2fe" if _rs >= 0.7 else "#fde68a" if _rs >= 0.4 else "#fecaca"
+                                    _rgrad_l = "#eef2ff" if _rs >= 0.7 else "#fef3c7" if _rs >= 0.4 else "#fef2f2"
+                                    _rgrad_r = "#e0e7ff" if _rs >= 0.7 else "#fde68a" if _rs >= 0.4 else "#fecaca"
                                     st.markdown(
                                         f'<div style="background:linear-gradient(135deg,{_rgrad_l},{_rgrad_r});'
                                         f'border:1px solid {_rc}40;'
                                         f'border-radius:10px;padding:10px 12px;text-align:center;'
                                         f'box-shadow:0 1px 3px rgba(0,0,0,0.04)">'
                                         f'<div style="font-size:18px;margin-bottom:2px">🔬</div>'
-                                        f'<div style="font-size:9px;color:#0369a1;font-weight:700;'
+                                        f'<div style="font-size:9px;color:#4338ca;font-weight:700;'
                                         f'text-transform:uppercase;letter-spacing:0.06em">{_ws("Reproducibility")}</div>'
                                         f'<div style="font-size:22px;font-weight:800;color:{_rc};line-height:1.2">'
                                         f'{_rs:.0%}</div>'
@@ -5739,7 +5807,7 @@ if results_ready:
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">💬</span>'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">'
             '' + _ws("Chat with this result") + '</span></div>',
             unsafe_allow_html=True,
         )
@@ -5771,7 +5839,7 @@ if results_ready:
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🔄</span>'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">'
             '' + _ws("Regenerate Ideas") + '</span></div>',
             unsafe_allow_html=True,
         )
@@ -5918,7 +5986,7 @@ if results_ready:
                         if _diverge:
                             st.markdown(
                                 f"<div style='background:#dbeafe;"
-                                f"border-left:4px solid #0ea5e9;"
+                                f"border-left:4px solid #6366f1;"
                                 f"padding:8px 12px;border-radius:6px;"
                                 f"font-size:13px;color:#1e3a8a;"
                                 f"margin-bottom:10px'>"
@@ -6093,7 +6161,7 @@ if results_ready:
 
                 _cfg = REGEN_MODES[_mode]
                 st.markdown(
-                    f"<div style='background:#f0f9ff;border-left:4px solid #0ea5e9;"
+                    f"<div style='background:#eef2ff;border-left:4px solid #6366f1;"
                     f"padding:10px 14px;margin:8px 0;border-radius:6px;'>"
                     f"<b>{_cfg['label']}</b> — {_cfg['description']}</div>",
                     unsafe_allow_html=True,
@@ -6145,7 +6213,7 @@ if results_ready:
                     f"border-radius:8px;padding:12px 16px;margin:8px 0;'>"
                     f"<div style='font-size:11px;color:#64748b;text-transform:uppercase;"
                     f"letter-spacing:0.06em;font-weight:700'>Parent</div>"
-                    f"<div style='font-size:15px;font-weight:700;color:#0c4a6e;"
+                    f"<div style='font-size:15px;font-weight:700;color:#1e1b4b;"
                     f"margin-top:2px;word-break:break-word'>{_parent_title_safe}</div>"
                     f"<div style='font-size:12px;color:#64748b;margin-top:4px'>"
                     f"q={_q:.2f} · {_meth.replace('_',' ')} × {_nov} · "
@@ -6406,7 +6474,7 @@ if results_ready:
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🧪</span>'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">'
             '' + _ws("Novelty Lab") + '</span></div>',
             unsafe_allow_html=True,
         )
@@ -6643,7 +6711,7 @@ if results_ready:
                     _score = _crit.get("originality_score", 0.0)
                     _color = ("#ef4444" if _score < 0.30
                                 else "#f59e0b" if _score < 0.55
-                                else "#0ea5e9" if _score < 0.75
+                                else "#6366f1" if _score < 0.75
                                 else "#10b981")
                     st.markdown(
                         f"<div style='background:#fef2f2;border:2px solid {_color};"
@@ -6788,7 +6856,7 @@ if results_ready:
                     for _ix, _c in enumerate(_cons_state, 1):
                         _sev = _c.get("severity", 0)
                         _bar_color = ("#dc2626" if _sev >= 0.75
-                                        else "#f59e0b" if _sev >= 0.50 else "#0ea5e9")
+                                        else "#f59e0b" if _sev >= 0.50 else "#6366f1")
                         st.markdown(
                             f"<div style='background:#fafafa;border:1px solid #e2e8f0;"
                             f"border-left:5px solid {_bar_color};border-radius:8px;"
@@ -6797,7 +6865,7 @@ if results_ready:
                             f"font-weight:700;text-transform:uppercase'>"
                             f"Contradiction #{_ix} · severity {_sev:.2f}</div>"
                             f"<div style='font-size:14px;font-weight:700;"
-                            f"color:#0c4a6e;margin-top:2px'>"
+                            f"color:#1e1b4b;margin-top:2px'>"
                             f"{_c.get('statement','')}</div>"
                             f"<div style='font-size:12px;color:#64748b;margin-top:4px'>"
                             f"<b>↗</b> {_c.get('forces_a','')}<br>"
@@ -6823,7 +6891,7 @@ if results_ready:
                             if _meta_c.get("resolution_mechanism"):
                                 st.markdown(
                                     f"<div style='background:#dbeafe;"
-                                    f"border-left:4px solid #0ea5e9;"
+                                    f"border-left:4px solid #6366f1;"
                                     f"padding:8px 12px;border-radius:6px;"
                                     f"font-size:13px;color:#1e3a8a;"
                                     f"margin-bottom:10px'>"
@@ -7310,7 +7378,7 @@ if results_ready:
                     if _fr_a.get("frontier_description"):
                         st.markdown(
                             f"<div style='background:#dbeafe;"
-                            f"border-left:4px solid #0ea5e9;padding:10px 14px;"
+                            f"border-left:4px solid #6366f1;padding:10px 14px;"
                             f"border-radius:6px;font-size:13px;color:#1e3a8a'>"
                             f"<b>Frontier:</b> "
                             f"{_fr_a['frontier_description']}</div>",
@@ -7604,7 +7672,7 @@ if results_ready:
                     for _ix, _b in enumerate(_h_beliefs_state, 1):
                         _conf = _b.get("confidence", 0)
                         _color = ("#dc2626" if _conf >= 0.75
-                                    else "#f59e0b" if _conf >= 0.50 else "#0ea5e9")
+                                    else "#f59e0b" if _conf >= 0.50 else "#6366f1")
                         st.markdown(
                             f"<div style='background:#fafafa;border:1px solid #e2e8f0;"
                             f"border-left:5px solid {_color};border-radius:8px;"
@@ -7612,7 +7680,7 @@ if results_ready:
                             f"<div style='font-size:11px;color:{_color};"
                             f"font-weight:700;text-transform:uppercase'>"
                             f"Belief #{_ix} · canonical-confidence {_conf:.2f}</div>"
-                            f"<div style='font-size:14px;font-weight:700;color:#0c4a6e;margin-top:2px'>"
+                            f"<div style='font-size:14px;font-weight:700;color:#1e1b4b;margin-top:2px'>"
                             f"{_b.get('statement','')}</div>"
                             f"<div style='font-size:12px;color:#64748b;margin-top:4px'>"
                             f"<b>Evidence cited:</b> {_b.get('evidence_cited','')}<br>"
@@ -7815,9 +7883,9 @@ if results_ready:
 
             if LITERATURE_KINDS is not None:
                 st.markdown(
-                    '<div style="background:#f0f9ff;border:1px solid #0ea5e9;'
+                    '<div style="background:#eef2ff;border:1px solid #6366f1;'
                     'border-radius:10px;padding:12px 16px;margin:8px 0;'
-                    'color:#0c4a6e;font-size:13px">'
+                    'color:#1e1b4b;font-size:13px">'
                     '<b>ℹ️ Note.</b> Counterfactual literature entries are '
                     '<i>imagined by the LLM</i> as creative seeds — they are '
                     'not real papers. The point is to push the LLM out of '
@@ -8950,7 +9018,7 @@ if results_ready:
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🎬</span>'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">'
             '' + _ws("Visual Simulation") + '</span>'
             '</div>',
             unsafe_allow_html=True,
@@ -9360,11 +9428,11 @@ if results_ready:
                         "be high-risk"
                     )
                     st.markdown(
-                        f'<div style="background:#f0f9ff;border:1px solid #bae6fd;'
+                        f'<div style="background:#eef2ff;border:1px solid #c7d2fe;'
                         f'border-radius:10px;padding:14px 18px;margin-top:12px">'
-                        f'<div style="font-size:13px;font-weight:700;color:#0369a1;'
+                        f'<div style="font-size:13px;font-weight:700;color:#4338ca;'
                         f'margin-bottom:6px">' + _ws("📋 Simulation Summary") + f'</div>'
-                        f'<div style="font-size:13px;color:#0c4a6e;line-height:1.6">'
+                        f'<div style="font-size:13px;color:#1e1b4b;line-height:1.6">'
                         f'Based on {_stats["n_trials"]} Monte Carlo trials, this idea would '
                         f'<b>{_success_label}</b> with a median performance of '
                         f'<b>{_stats["p50"]:.1f}%</b> ({_stats["p10"]:.1f}%–{_stats["p90"]:.1f}% range). '
@@ -9382,7 +9450,7 @@ if results_ready:
                     # ═══════════════════════════════════════════════════════
                     st.markdown("---")
                     st.markdown(
-                        '<div style="font-size:14px;font-weight:700;color:#0c4a6e;'
+                        '<div style="font-size:14px;font-weight:700;color:#1e1b4b;'
                         'margin:6px 0">' + _ws("🔬 Advanced Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
@@ -9428,7 +9496,7 @@ if results_ready:
                                 _delta = _wi_data_obj["delta_p50"]
                                 _delta_color = "#10b981" if _delta > 0 else "#ef4444" if _delta < 0 else "#94a3b8"
                                 st.markdown(
-                                    f'<div style="background:#f0f9ff;border-left:4px solid {_delta_color};'
+                                    f'<div style="background:#eef2ff;border-left:4px solid {_delta_color};'
                                     f'padding:8px 14px;margin-top:8px;border-radius:6px">'
                                     f'<b style="color:{_delta_color}">Net effect: {_delta:+.1f}% on median</b> '
                                     f'<span style="color:#64748b;font-size:12px">'
@@ -9503,7 +9571,7 @@ if results_ready:
                                     _stats_html = (
                                         '<table style="width:100%;border-collapse:collapse;'
                                         'font-size:12px;margin-top:8px">'
-                                        '<tr style="background:#f0f9ff;color:#0369a1">'
+                                        '<tr style="background:#eef2ff;color:#4338ca">'
                                         '<th style="padding:6px;text-align:left">Idea</th>'
                                         '<th style="padding:6px">P10</th>'
                                         '<th style="padding:6px">P50</th>'
@@ -9512,19 +9580,19 @@ if results_ready:
                                     )
                                     for s in _multi_summaries:
                                         _stats_html += (
-                                            f'<tr><td style="padding:6px;border-top:1px solid #e0f2fe">'
+                                            f'<tr><td style="padding:6px;border-top:1px solid #e0e7ff">'
                                             f'<span style="display:inline-block;width:10px;height:10px;'
                                             f'border-radius:50%;background:{s["color"]};'
                                             f'margin-right:6px"></span>{s["title"]}</td>'
                                             f'<td style="padding:6px;text-align:center;'
-                                            f'border-top:1px solid #e0f2fe">{s["p10"]:.0f}%</td>'
+                                            f'border-top:1px solid #e0e7ff">{s["p10"]:.0f}%</td>'
                                             f'<td style="padding:6px;text-align:center;'
-                                            f'border-top:1px solid #e0f2fe;font-weight:700">'
+                                            f'border-top:1px solid #e0e7ff;font-weight:700">'
                                             f'{s["p50"]:.0f}%</td>'
                                             f'<td style="padding:6px;text-align:center;'
-                                            f'border-top:1px solid #e0f2fe">{s["p90"]:.0f}%</td>'
+                                            f'border-top:1px solid #e0e7ff">{s["p90"]:.0f}%</td>'
                                             f'<td style="padding:6px;text-align:center;'
-                                            f'border-top:1px solid #e0f2fe">{s["success_pct"]:.0f}%</td></tr>'
+                                            f'border-top:1px solid #e0e7ff">{s["success_pct"]:.0f}%</td></tr>'
                                         )
                                     _stats_html += '</table>'
                                     st.markdown(_stats_html, unsafe_allow_html=True)
@@ -9559,7 +9627,7 @@ if results_ready:
                     # ═══════════════════════════════════════════════════════
                     st.markdown("---")
                     st.markdown(
-                        '<div style="font-size:14px;font-weight:700;color:#0c4a6e;'
+                        '<div style="font-size:14px;font-weight:700;color:#1e1b4b;'
                         'margin:6px 0">' + _ws("🎬 Pro Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
@@ -9649,7 +9717,7 @@ if results_ready:
                     # ═══════════════════════════════════════════════════════
                     st.markdown("---")
                     st.markdown(
-                        '<div style="font-size:14px;font-weight:700;color:#0c4a6e;'
+                        '<div style="font-size:14px;font-weight:700;color:#1e1b4b;'
                         'margin:6px 0">' + _ws("💎 Elite Analytics") + '</div>',
                         unsafe_allow_html=True,
                     )
@@ -9750,7 +9818,7 @@ if results_ready:
                     st.markdown("---")
                     st.markdown(
                         '<div style="font-size:14px;font-weight:700;'
-                        'background:linear-gradient(90deg,#a855f7,#0ea5e9);'
+                        'background:linear-gradient(90deg,#a855f7,#6366f1);'
                         '-webkit-background-clip:text;-webkit-text-fill-color:transparent;'
                         'margin:6px 0">' + _ws("✨ Novelty Analytics") + '</div>',
                         unsafe_allow_html=True,
@@ -9825,18 +9893,18 @@ if results_ready:
                             _chat = simulate_reviewer_chat(_sim_idea)
                             for _msg in _chat:
                                 _color = {
-                                    "verdict": _msg.get("color", "#0ea5e9"),
+                                    "verdict": _msg.get("color", "#6366f1"),
                                     "positive": "#10b981",
                                     "negative": "#ef4444",
                                     "neutral": "#f59e0b",
-                                }.get(_msg["sentiment"], "#0ea5e9")
+                                }.get(_msg["sentiment"], "#6366f1")
                                 _bg = {
-                                    "verdict": "#0c4a6e",
+                                    "verdict": "#1e1b4b",
                                     "positive": "#f0fdf4",
                                     "negative": "#fef2f2",
                                     "neutral": "#fffbeb",
-                                }.get(_msg["sentiment"], "#f0f9ff")
-                                _text_color = "white" if _msg["sentiment"] == "verdict" else "#0c4a6e"
+                                }.get(_msg["sentiment"], "#eef2ff")
+                                _text_color = "white" if _msg["sentiment"] == "verdict" else "#1e1b4b"
                                 st.markdown(
                                     f'<div style="background:{_bg};border-left:4px solid {_color};'
                                     f'border-radius:8px;padding:10px 14px;margin:6px 0">'
@@ -9931,7 +9999,7 @@ if results_ready:
                                     f'<b>{_u["name"]}</b>'
                                     f'<span style="color:#64748b;font-size:12px;'
                                     f'margin-left:8px">{_u["description"]}</span><br>'
-                                    f'<span style="color:#0c4a6e">P50: <b>{_u["p50"]}%</b></span> '
+                                    f'<span style="color:#1e1b4b">P50: <b>{_u["p50"]}%</b></span> '
                                     f'<span style="color:{_delta_color};font-weight:600;'
                                     f'margin-left:8px">{_u["verdict"]} ({_u["delta"]:+.1f}%)</span>'
                                     f'</div>',
@@ -10100,7 +10168,7 @@ if results_ready:
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🔁</span>'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">'
             '' + _ws("Execution-Aware Revision Loop") + '</span></div>',
             unsafe_allow_html=True,
         )
@@ -10225,9 +10293,9 @@ if results_ready:
                             _fig.add_trace(_go.Scatter(
                                 x=_xs, y=_blend_qs, name="Bayesian blend",
                                 mode="lines+markers",
-                                marker=dict(size=10, color="#0ea5e9",
+                                marker=dict(size=10, color="#6366f1",
                                               line=dict(width=2, color="white")),
-                                line=dict(width=3, color="#0ea5e9"),
+                                line=dict(width=3, color="#6366f1"),
                                 hovertemplate="<b>Blend: %{y:.2f}</b><extra></extra>",
                             ))
                             _fig.update_layout(
@@ -10323,7 +10391,7 @@ if results_ready:
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">📜</span>'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">'
             '' + _ws("Reviewer Lens — venue-aware acceptance prediction") + '</span></div>',
             unsafe_allow_html=True,
         )
@@ -10395,7 +10463,7 @@ if results_ready:
 
                 _profile = _venue_profiles[_venue]
                 st.markdown(
-                    f"<div style='background:#f0f9ff;border-left:4px solid #0ea5e9;"
+                    f"<div style='background:#eef2ff;border-left:4px solid #6366f1;"
                     f"padding:10px 14px;margin:6px 0;border-radius:6px;font-size:13px'>"
                     f"<b>{_venue}</b> — {_profile['description']}</div>",
                     unsafe_allow_html=True,
@@ -10609,7 +10677,7 @@ if results_ready:
         st.markdown(
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
             '<span style="font-size:22px">🧬</span>'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">'
             '' + _ws("Idea Provenance & Trust-Calibration Study") + '</span></div>',
             unsafe_allow_html=True,
         )
@@ -10948,16 +11016,16 @@ if results_ready:
 
                     # Side-by-side matrix as HTML table
                     _idea_titles = [t[:35] for t in _summary["titles"]]
-                    _table_rows = ['<tr style="background:#f0f9ff">'
+                    _table_rows = ['<tr style="background:#eef2ff">'
                                    '<th style="text-align:left;padding:8px 10px;font-size:11px;'
-                                   'color:#0369a1;text-transform:uppercase;letter-spacing:0.04em">'
+                                   'color:#4338ca;text-transform:uppercase;letter-spacing:0.04em">'
                                    'Dimension</th>']
                     for n, t in enumerate(_idea_titles):
                         _is_overall = (n == _winner_idx)
                         _bg = "#fef3c7" if _is_overall else "transparent"
                         _table_rows.append(
                             f'<th style="text-align:center;padding:8px 10px;font-size:11px;'
-                            f'color:#0369a1;text-transform:uppercase;letter-spacing:0.04em;'
+                            f'color:#4338ca;text-transform:uppercase;letter-spacing:0.04em;'
                             f'background:{_bg}">'
                             f'{"🏆 " if _is_overall else ""}Idea {chr(65+n)}<br>'
                             f'<span style="font-weight:400;font-size:10px;color:#64748b">{t}</span>'
@@ -10969,8 +11037,8 @@ if results_ready:
                         _winner_for_row = _mtx["winners"].get(label)
                         _row_html = (
                             '<tr>'
-                            f'<td style="padding:6px 10px;font-size:12px;font-weight:600;color:#0c4a6e;'
-                            'border-top:1px solid #e0f2fe">{label}</td>'
+                            f'<td style="padding:6px 10px;font-size:12px;font-weight:600;color:#1e1b4b;'
+                            'border-top:1px solid #e0e7ff">{label}</td>'
                         ).format(label=label)
                         for c_idx, val in enumerate(row_vals):
                             _is_winner_cell = (_winner_for_row == c_idx)
@@ -10980,7 +11048,7 @@ if results_ready:
                             _row_html += (
                                 f'<td style="padding:6px 10px;text-align:center;font-size:12px;'
                                 f'color:{_color};font-weight:{_wt};background:{_bg};'
-                                f'border-top:1px solid #e0f2fe">'
+                                f'border-top:1px solid #e0e7ff">'
                                 f'{"✓ " if _is_winner_cell else ""}{val}</td>'
                             )
                         _row_html += '</tr>'
@@ -10988,7 +11056,7 @@ if results_ready:
 
                     _table_html = (
                         '<table style="width:100%;border-collapse:collapse;border-radius:8px;'
-                        'overflow:hidden;border:1px solid #bae6fd;background:white">'
+                        'overflow:hidden;border:1px solid #c7d2fe;background:white">'
                         + ''.join(_table_rows) + '</table>'
                     )
                     st.markdown(_table_html, unsafe_allow_html=True)
@@ -10998,12 +11066,12 @@ if results_ready:
                     for n, (title, wins) in enumerate(zip(_summary["titles"],
                                                            _summary["wins_per_idea"])):
                         _pct = int(wins / max(len(_mtx["headers"]), 1) * 100)
-                        _bar_color = "#f59e0b" if n == _winner_idx else "#0ea5e9"
+                        _bar_color = "#f59e0b" if n == _winner_idx else "#6366f1"
                         st.markdown(
                             f'<div style="margin:4px 0">'
-                            f'<div style="font-size:12px;color:#0c4a6e;margin-bottom:2px">'
+                            f'<div style="font-size:12px;color:#1e1b4b;margin-bottom:2px">'
                             f'<b>Idea {chr(65+n)}:</b> {title} — {wins} wins ({_pct}%)</div>'
-                            f'<div style="background:#e0f2fe;border-radius:4px;height:8px;overflow:hidden">'
+                            f'<div style="background:#e0e7ff;border-radius:4px;height:8px;overflow:hidden">'
                             f'<div style="background:{_bar_color};width:{_pct}%;height:100%"></div>'
                             f'</div>'
                             f'</div>',
@@ -11883,7 +11951,7 @@ if results_ready:
     st.markdown(
         '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
         '<span style="font-size:20px">📦</span>'
-        '<span style="font-size:18px;font-weight:700;color:#0c4a6e">' + _ws("Export & Save") + '</span>'
+        '<span style="font-size:18px;font-weight:700;color:#1e1b4b">' + _ws("Export & Save") + '</span>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -11958,7 +12026,7 @@ if results_ready:
 
         # Row 1: PDF exports (primary)
         if HAS_REPORTLAB and ideas:
-            st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("📄 PDF Downloads") + '</div>', unsafe_allow_html=True)
+            st.markdown('<div style="font-size:13px;font-weight:700;color:#4338ca;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("📄 PDF Downloads") + '</div>', unsafe_allow_html=True)
             pdf1, pdf2 = st.columns(2)
             from export import generate_ideas_pdf, generate_paper_pdf
 
@@ -11997,7 +12065,7 @@ if results_ready:
                     st.caption(_ws("No paper to export"))
 
         # Row 2: Other formats
-        st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("📋 Other Formats") + '</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:13px;font-weight:700;color:#4338ca;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("📋 Other Formats") + '</div>', unsafe_allow_html=True)
         row2_c1, row2_c2, row2_c3, row2_c4 = st.columns(4)
 
         with row2_c1:
@@ -12060,7 +12128,7 @@ if results_ready:
 
         # ── Row 3: Research tool exports (Zotero + Notion) ───────────────
         if ideas:
-            st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("🔬 Research Tools") + '</div>', unsafe_allow_html=True)
+            st.markdown('<div style="font-size:13px;font-weight:700;color:#4338ca;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("🔬 Research Tools") + '</div>', unsafe_allow_html=True)
             row3_c1, row3_c2 = st.columns(2)
             try:
                 from export import export_ideas_bibtex, export_ideas_notion
@@ -12096,7 +12164,7 @@ if results_ready:
                 st.caption(f"Tool export: {e}")
 
         # ── Row 4: LaTeX export ──────────────────────────────────────────
-        st.markdown('<div style="font-size:13px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("🎓 Academic Exports") + '</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:13px;font-weight:700;color:#4338ca;text-transform:uppercase;letter-spacing:0.05em;margin:4px 0 8px 0">' + _ws("🎓 Academic Exports") + '</div>', unsafe_allow_html=True)
         _latex_col1, _latex_col2 = st.columns(2)
         with _latex_col1:
             try:
@@ -12144,9 +12212,9 @@ if results_ready:
     # ── "Run Again" button ──────────────────────────────────────────────────
     st.divider()
     st.markdown(
-        '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;'
+        '<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:10px;'
         'padding:16px 20px;margin:4px 0 12px 0">'
-        '<div style="color:#0369a1;font-size:14px;margin-bottom:8px">'
+        '<div style="color:#4338ca;font-size:14px;margin-bottom:8px">'
         '💡 ' + _ws("Want to explore further? Adjust settings in the sidebar and run again.") + '</div>'
         '</div>',
         unsafe_allow_html=True,
@@ -12191,11 +12259,11 @@ elif not st.session_state.running and not st.session_state.done:
     _hub_guide_busy = _ob_flags["show_card"] or bool(st.session_state.get("_home_swarm_open"))
     if not _hub_guide_busy:
         st.markdown(
-            f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
-            f'border:1px solid #bae6fd;border-radius:14px;padding:24px 22px;margin-bottom:16px">'
-            f'<div style="font-size:24px;font-weight:700;color:#0c4a6e;margin-bottom:6px">'
+            f'<div style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);'
+            f'border:1px solid #c7d2fe;border-radius:14px;padding:24px 22px;margin-bottom:16px">'
+            f'<div style="font-size:24px;font-weight:700;color:#1e1b4b;margin-bottom:6px">'
             f'{_i18n.t("welcome", _ui_lang, name=_html_hub.escape(str(_username)))}</div>'
-            f'<div style="font-size:14px;color:#0369a1;line-height:1.5">'
+            f'<div style="font-size:14px;color:#4338ca;line-height:1.5">'
             f'{_i18n.t("welcome_sub", _ui_lang)}</div>'
             f'</div>',
             unsafe_allow_html=True,
@@ -12210,25 +12278,25 @@ elif not st.session_state.running and not st.session_state.done:
             _total_steps = len(engagement.ONBOARDING_STEPS)
             _pct = int((step_idx / max(_total_steps, 1)) * 100)
             st.markdown(
-                f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
-                f'border:1px solid #7dd3fc;border-radius:12px;padding:16px 18px;'
+                f'<div style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);'
+                f'border:1px solid #a5b4fc;border-radius:12px;padding:16px 18px;'
                 f'margin-bottom:10px">'
                 # Header
                 f'<div style="display:flex;justify-content:space-between;align-items:center;'
                 f'margin-bottom:8px">'
                 f'<div>'
                 f'<span style="font-size:22px;margin-right:6px">{step["emoji"]}</span>'
-                f'<span style="font-size:15px;font-weight:700;color:#0c4a6e">'
+                f'<span style="font-size:15px;font-weight:700;color:#1e1b4b">'
                 f'Step {step_idx + 1}/{_total_steps}: {step["title"]}</span>'
                 f'</div>'
-                f'<span style="font-size:13px;font-weight:700;color:#0284c7">{_pct}%</span>'
+                f'<span style="font-size:13px;font-weight:700;color:#4f46e5">{_pct}%</span>'
                 f'</div>'
                 # Description
                 f'<div style="font-size:13px;color:#334155;margin-bottom:10px;line-height:1.5">'
                 f'{step["desc"]}</div>'
                 # Progress bar
-                f'<div style="background:#bae6fd;border-radius:6px;height:10px;overflow:hidden">'
-                f'<div style="background:linear-gradient(90deg,#0ea5e9,#38bdf8);'
+                f'<div style="background:#c7d2fe;border-radius:6px;height:10px;overflow:hidden">'
+                f'<div style="background:linear-gradient(90deg,#6366f1,#818cf8);'
                 f'height:100%;width:{_pct}%;border-radius:6px;'
                 f'transition:width 0.5s ease"></div>'
                 f'</div>'
@@ -12272,11 +12340,11 @@ elif not st.session_state.running and not st.session_state.done:
         _stats_html = '<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">'
         for _icon, _label, _val in _stats_items:
             _stats_html += (
-                f'<div style="flex:1;min-width:80px;background:#f0f9ff;border:1px solid #e0f2fe;'
+                f'<div style="flex:1;min-width:80px;background:#eef2ff;border:1px solid #e0e7ff;'
                 f'border-radius:10px;padding:10px 8px;text-align:center">'
                 f'<div style="font-size:16px">{_icon}</div>'
-                f'<div style="font-size:16px;font-weight:700;color:#0c4a6e">{_val}</div>'
-                f'<div style="font-size:10px;color:#0369a1;font-weight:600;'
+                f'<div style="font-size:16px;font-weight:700;color:#1e1b4b">{_val}</div>'
+                f'<div style="font-size:10px;color:#4338ca;font-weight:600;'
                 f'text-transform:uppercase;letter-spacing:0.04em">{_label}</div>'
                 f'</div>'
             )
@@ -12299,7 +12367,7 @@ elif not st.session_state.running and not st.session_state.done:
     for _tab in open_tab(hub_tabs[0]):
         st.markdown(
             '<div style="margin-bottom:12px">'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">' + _i18n.tr("🌟 Your Daily Research Idea", _ui_lang) + '</span>'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">' + _i18n.tr("🌟 Your Daily Research Idea", _ui_lang) + '</span>'
             '<span style="font-size:12px;color:#64748b;margin-inline-start:8px">' + _i18n.tr("Refreshed every 24 hours", _ui_lang) + '</span>'
             '</div>',
             unsafe_allow_html=True,
@@ -12316,22 +12384,22 @@ elif not st.session_state.running and not st.session_state.done:
                 _dq_novelty = _html_hub.escape(str(pick.get("novelty_level") or "?").capitalize())
 
                 st.markdown(
-                    f'<div style="background:white;border:1px solid #e0f2fe;border-radius:12px;'
-                    f'padding:18px 20px;box-shadow:0 2px 8px rgba(14,165,233,0.08)">'
+                    f'<div style="background:white;border:1px solid #e0e7ff;border-radius:12px;'
+                    f'padding:18px 20px;box-shadow:0 2px 8px rgba(99,102,241,0.08)">'
                     # Title + grade
                     f'<div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">'
-                    f'<div style="font-size:17px;font-weight:700;color:#0c4a6e;flex:1">'
+                    f'<div style="font-size:17px;font-weight:700;color:#1e1b4b;flex:1">'
                     f'{_html_hub.escape(" ".join(str(pick.get("title") or "Untitled").split()))}</div>'
                     f'<div style="background:{_dq_color};color:white;font-weight:700;font-size:14px;'
                     f'padding:4px 10px;border-radius:6px;margin-left:10px">{_dq_grade}</div>'
                     f'</div>'
                     # Tags row
                     f'<div style="display:flex;gap:8px;margin-bottom:12px">'
-                    f'<span style="background:#f0f9ff;color:#0369a1;font-size:11px;font-weight:600;'
+                    f'<span style="background:#eef2ff;color:#4338ca;font-size:11px;font-weight:600;'
                     f'padding:3px 8px;border-radius:4px">{_dq_method}</span>'
-                    f'<span style="background:#f0f9ff;color:#0369a1;font-size:11px;font-weight:600;'
+                    f'<span style="background:#eef2ff;color:#4338ca;font-size:11px;font-weight:600;'
                     f'padding:3px 8px;border-radius:4px">{_dq_novelty}</span>'
-                    f'<span style="background:#f0f9ff;color:#0369a1;font-size:11px;font-weight:600;'
+                    f'<span style="background:#eef2ff;color:#4338ca;font-size:11px;font-weight:600;'
                     f'padding:3px 8px;border-radius:4px">q={q:.2f}</span>'
                     f'</div>'
                     # Content
@@ -12358,7 +12426,7 @@ elif not st.session_state.running and not st.session_state.done:
 
     # ── Mutation Lab Tab ─────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[1]):
-        st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🧬 Idea Mutation Lab</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:18px;font-weight:700;color:#1e1b4b;margin-bottom:8px">🧬 Idea Mutation Lab</div>', unsafe_allow_html=True)
         st.caption("Click any mutation to see an instant 'what-if' variant of your idea.")
 
         if _uid_hub:
@@ -12402,7 +12470,7 @@ elif not st.session_state.running and not st.session_state.done:
 
     # ── Blind Peer Review Tab ────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[2]):
-        st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🎯 Blind Peer Review</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:18px;font-weight:700;color:#1e1b4b;margin-bottom:8px">🎯 Blind Peer Review</div>', unsafe_allow_html=True)
         st.caption("The mentor takes the opposite stance and tries to destroy your idea. You'll emerge stronger.")
 
         if _uid_hub:
@@ -12450,7 +12518,7 @@ elif not st.session_state.running and not st.session_state.done:
 
     # ── Manifesto Tab ────────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[3]):
-        st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">📜 Research Manifesto</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:18px;font-weight:700;color:#1e1b4b;margin-bottom:8px">📜 Research Manifesto</div>', unsafe_allow_html=True)
         st.caption("Your auto-generated research identity — shareable as your 'Research DNA.'")
 
         if _uid_hub:
@@ -12460,20 +12528,20 @@ elif not st.session_state.running and not st.session_state.done:
                 _manifesto = generate_manifesto(_all_ideas_man, _username)
 
                 st.markdown(
-                    f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
-                    f'border:1px solid #7dd3fc;border-radius:14px;padding:20px 22px;'
+                    f'<div style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);'
+                    f'border:1px solid #a5b4fc;border-radius:14px;padding:20px 22px;'
                     f'margin-bottom:12px">'
-                    f'<div style="font-size:13px;color:#0369a1;font-weight:600;'
+                    f'<div style="font-size:13px;color:#4338ca;font-weight:600;'
                     f'text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px">'
                     f'{_manifesto.get("style","Researcher")} | {_username}</div>'
-                    f'<div style="font-size:15px;color:#0c4a6e;line-height:1.6;font-style:italic">'
+                    f'<div style="font-size:15px;color:#1e1b4b;line-height:1.6;font-style:italic">'
                     f'"{_manifesto.get("manifesto","")}"</div>'
                     f'<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">',
                     unsafe_allow_html=True,
                 )
                 for _theme in _manifesto.get("themes", []):
                     st.markdown(
-                        f'<span style="background:#e0f2fe;color:#0369a1;font-size:11px;'
+                        f'<span style="background:#e0e7ff;color:#4338ca;font-size:11px;'
                         f'padding:2px 8px;border-radius:4px;font-weight:500">{_theme}</span>',
                         unsafe_allow_html=True,
                     )
@@ -12487,8 +12555,8 @@ elif not st.session_state.running and not st.session_state.done:
                     _vals = list(_dims.values()) + [list(_dims.values())[0]]
                     _fig = go.Figure(go.Scatterpolar(
                         r=_vals, theta=_cats, fill="toself",
-                        line=dict(color="#0ea5e9", width=2),
-                        fillcolor="rgba(14,165,233,0.15)",
+                        line=dict(color="#6366f1", width=2),
+                        fillcolor="rgba(99,102,241,0.15)",
                     ))
                     _fig.update_layout(
                         polar=dict(radialaxis=dict(visible=True, range=[0, 1])),
@@ -12507,7 +12575,7 @@ elif not st.session_state.running and not st.session_state.done:
 
     # ── Roulette Tab ─────────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[4]):
-        st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🎰 Idea Roulette</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:18px;font-weight:700;color:#1e1b4b;margin-bottom:8px">🎰 Idea Roulette</div>', unsafe_allow_html=True)
         st.caption("Spin to discover a random high-quality idea from the community.")
 
         if st.button("🎰 SPIN!", type="primary", use_container_width=True, key="spin_roulette"):
@@ -12548,7 +12616,7 @@ elif not st.session_state.running and not st.session_state.done:
 
     # ── Prophecy Tab ─────────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[5]):
-        st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🔮 Idea Prophecy</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:18px;font-weight:700;color:#1e1b4b;margin-bottom:8px">🔮 Idea Prophecy</div>', unsafe_allow_html=True)
         st.caption("Which of your ideas will trend next week?")
 
         if _uid_hub:
@@ -12564,10 +12632,10 @@ elif not st.session_state.running and not st.session_state.done:
                     for _p in _predictions:
                         _conf_color = "#10b981" if _p["confidence"] == "high" else "#f59e0b" if _p["confidence"] == "medium" else "#94a3b8"
                         st.markdown(
-                            f'<div style="background:white;border:1px solid #e0f2fe;border-radius:8px;'
+                            f'<div style="background:white;border:1px solid #e0e7ff;border-radius:8px;'
                             f'padding:10px 14px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">'
                             f'<div style="flex:1">'
-                            f'<div style="font-size:13px;font-weight:600;color:#0c4a6e">{_p["title"]}</div>'
+                            f'<div style="font-size:13px;font-weight:600;color:#1e1b4b">{_p["title"]}</div>'
                             f'<div style="font-size:11px;color:#64748b">{_p["reason"]}</div>'
                             f'</div>'
                             f'<div style="background:{_conf_color};color:white;font-size:12px;font-weight:700;'
@@ -12584,7 +12652,7 @@ elif not st.session_state.running and not st.session_state.done:
 
     # ── Olympics Tab ─────────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[6]):
-        st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🏅 Idea Olympics</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:18px;font-weight:700;color:#1e1b4b;margin-bottom:8px">🏅 Idea Olympics</div>', unsafe_allow_html=True)
 
         try:
             from creative_lab import get_current_olympic_dimension, compute_olympic_score
@@ -12611,7 +12679,7 @@ elif not st.session_state.running and not st.session_state.done:
 
     # ── Collaborators Tab ────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[7]):
-        st.markdown('<div style="font-size:18px;font-weight:700;color:#0c4a6e;margin-bottom:8px">🤝 Find Collaborators</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:18px;font-weight:700;color:#1e1b4b;margin-bottom:8px">🤝 Find Collaborators</div>', unsafe_allow_html=True)
         st.caption("Researchers with complementary strengths on similar topics.")
 
         if _uid_hub:
@@ -12638,7 +12706,7 @@ elif not st.session_state.running and not st.session_state.done:
     for _tab in open_tab(hub_tabs[8]):
         st.markdown(
             '<div style="margin-bottom:12px">'
-            '<span style="font-size:18px;font-weight:700;color:#0c4a6e">🏆 Your Achievements</span>'
+            '<span style="font-size:18px;font-weight:700;color:#1e1b4b">🏆 Your Achievements</span>'
             '</div>',
             unsafe_allow_html=True,
         )
