@@ -452,9 +452,9 @@ def render_provenance_card_html(record: ProvenanceRecord) -> str:
             f'<div style="flex:1;background:#e2e8f0;border-radius:4px;height:10px;'
             f'position:relative;overflow:hidden">'
             f'<div style="position:absolute;left:0;top:0;bottom:0;'
-            f'width:{j["value"]*100:.0f}%;background:#0ea5e9"></div></div>'
+            f'width:{j["value"]*100:.0f}%;background:#6366f1"></div></div>'
             f'<div style="width:42px;text-align:right;font-size:11px;'
-            f'font-variant-numeric:tabular-nums;color:#0c4a6e">'
+            f'font-variant-numeric:tabular-nums;color:#1e1b4b">'
             f'<b>{j["value"]:.2f}</b></div></div>'
             for j in record.quality_journey
         )
@@ -470,16 +470,16 @@ def render_provenance_card_html(record: ProvenanceRecord) -> str:
 
     return (
         f'<div style="background:#f8fafc;border:1px solid #e2e8f0;'
-        f'border-left:4px solid #0ea5e9;border-radius:8px;'
+        f'border-left:4px solid #6366f1;border-radius:8px;'
         f'padding:12px 16px;margin:8px 0;font-family:system-ui,sans-serif">'
         f'<div style="display:flex;justify-content:space-between;'
         f'align-items:flex-start;gap:12px">'
         f'<div>'
-        f'<div style="font-size:11px;color:#0ea5e9;font-weight:700;'
+        f'<div style="font-size:11px;color:#6366f1;font-weight:700;'
         f'text-transform:uppercase;letter-spacing:0.06em">Provenance</div>'
-        f'<div style="font-size:13px;color:#0c4a6e;margin:1px 0;'
+        f'<div style="font-size:13px;color:#1e1b4b;margin:1px 0;'
         f'font-style:italic">{e(record.idea_title)}</div>'
-        f'<div style="font-size:14px;font-weight:700;color:#0c4a6e;margin:2px 0">'
+        f'<div style="font-size:14px;font-weight:700;color:#1e1b4b;margin:2px 0">'
         f'{record.strategy_icon} {e(record.strategy_label)}</div>'
         f'<div style="font-size:12px;color:#475569">'
         f'{e(record.strategy_description)}</div>'
@@ -519,7 +519,7 @@ def build_provenance_figure(record: ProvenanceRecord):
     nodes_x.append(idea_x)
     nodes_y.append(idea_y)
     nodes_text.append(f"<b>💡 {record.idea_title[:48]}</b>")
-    nodes_color.append("#0ea5e9")
+    nodes_color.append("#6366f1")
     nodes_size.append(34)
 
     # Left column: inputs
@@ -575,7 +575,7 @@ def build_provenance_figure(record: ProvenanceRecord):
         text=nodes_text,
         textposition=["middle right" if x < 0.5 else "middle left"
                        for x in nodes_x],
-        textfont=dict(size=11, color="#0c4a6e"),
+        textfont=dict(size=11, color="#1e1b4b"),
         hovertemplate="%{text}<extra></extra>",
         showlegend=False,
     ))

@@ -561,7 +561,7 @@ def _render_idea_index(
       👁 View → toggles an inline expander showing the full idea body
     """
     st_module.markdown(
-        "<div style='font-size:11px;color:#0369a1;font-weight:700;"
+        "<div style='font-size:11px;color:#4338ca;font-weight:700;"
         "text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px'>"
         "📌 Ideas in this result</div>",
         unsafe_allow_html=True,
@@ -606,12 +606,12 @@ def _render_idea_index(
             # itself lives on the next line as a clickable button so users
             # can jump straight to the Ideas tab via title click.
             badge_html = (
-                "<span style='background:#0ea5e9;color:white;"
+                "<span style='background:#6366f1;color:white;"
                 "font-size:9px;font-weight:700;padding:1px 6px;"
                 "border-radius:8px'>💬 chat</span>"
                 if is_hot else ""
             )
-            border_color = "#0ea5e9" if is_hot else "#e0f2fe"
+            border_color = "#6366f1" if is_hot else "#e0e7ff"
             st_module.markdown(
                 f"<div style='border-left:3px solid {border_color};"
                 f"padding-left:8px;margin-top:8px;'>"
@@ -695,7 +695,7 @@ def _render_idea_full_inline(
         if not value:
             continue
         rendered.append(
-            f"<div style='font-size:10px;color:#0369a1;font-weight:700;"
+            f"<div style='font-size:10px;color:#4338ca;font-weight:700;"
             f"text-transform:uppercase;letter-spacing:0.05em;"
             f"margin-top:6px'>{label}</div>"
             f"<div style='font-size:11px;color:#334155;line-height:1.4'>"
@@ -724,7 +724,7 @@ def _render_mentions_chips(
     if not mention_indices:
         return
     st_module.markdown(
-        "<div style='font-size:11px;color:#0369a1;font-weight:700;"
+        "<div style='font-size:11px;color:#4338ca;font-weight:700;"
         "text-transform:uppercase;letter-spacing:0.05em;margin:8px 0 4px 0'>"
         "💡 Ideas just mentioned</div>",
         unsafe_allow_html=True,

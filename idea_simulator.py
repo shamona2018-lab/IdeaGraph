@@ -116,7 +116,7 @@ def build_method_flow(idea: Dict[str, Any]):
             ax=xs[i] + 0.05, ay=ys[i],
             xref="x", yref="y", axref="x", ayref="y",
             showarrow=True, arrowhead=3, arrowsize=1.4, arrowwidth=2,
-            arrowcolor="#0ea5e9",
+            arrowcolor="#6366f1",
         )
 
     # Stage nodes as text-marker scatter
@@ -125,13 +125,13 @@ def build_method_flow(idea: Dict[str, Any]):
         mode="markers+text",
         marker=dict(
             size=80,
-            color="#f0f9ff",
-            line=dict(color="#0ea5e9", width=2),
+            color="#eef2ff",
+            line=dict(color="#6366f1", width=2),
             symbol="square",
         ),
         text=stages,
         textposition="middle center",
-        textfont=dict(size=14, color="#0c4a6e", family="Arial"),
+        textfont=dict(size=14, color="#1e1b4b", family="Arial"),
         hoverinfo="text",
         hovertext=[f"Stage {i+1}: {s}" for i, s in enumerate(stages)],
     ))
@@ -218,7 +218,7 @@ def build_outcome_distribution(idea: Dict[str, Any]):
     fig = go.Figure()
     fig.add_trace(go.Histogram(
         x=trials, nbinsx=30,
-        marker=dict(color="#0ea5e9", line=dict(color="#0284c7", width=1)),
+        marker=dict(color="#6366f1", line=dict(color="#4f46e5", width=1)),
         opacity=0.85,
         name="Outcomes",
     ))
@@ -228,7 +228,7 @@ def build_outcome_distribution(idea: Dict[str, Any]):
         (sim["baseline"], "#94a3b8", "Baseline"),
         (sim["p10"], "#f59e0b", "P10 (worst-case)"),
         (sim["p50"], "#10b981", "P50 (median)"),
-        (sim["p90"], "#0ea5e9", "P90 (best-case)"),
+        (sim["p90"], "#6366f1", "P90 (best-case)"),
     ]:
         fig.add_vline(
             x=pct, line=dict(color=color, width=2, dash="dash"),
@@ -270,13 +270,13 @@ def build_timeline(idea: Dict[str, Any], total_weeks: Optional[int] = None):
     # Phase distribution: ~25% setup, 40% development, 25% experiments, 10% paper
     phases = [
         ("📚 Literature & Setup", 0,
-         max(1, int(total_weeks * 0.20)), "#bae6fd"),
+         max(1, int(total_weeks * 0.20)), "#c7d2fe"),
         ("🔨 Method Implementation", max(1, int(total_weeks * 0.20)),
-         max(2, int(total_weeks * 0.55)), "#7dd3fc"),
+         max(2, int(total_weeks * 0.55)), "#a5b4fc"),
         ("🧪 Experiments & Ablations", max(2, int(total_weeks * 0.55)),
-         max(3, int(total_weeks * 0.85)), "#0ea5e9"),
+         max(3, int(total_weeks * 0.85)), "#6366f1"),
         ("📝 Paper Writing", max(3, int(total_weeks * 0.85)),
-         total_weeks, "#0284c7"),
+         total_weeks, "#4f46e5"),
     ]
 
     fig = go.Figure()
@@ -284,7 +284,7 @@ def build_timeline(idea: Dict[str, Any], total_weeks: Optional[int] = None):
         fig.add_trace(go.Bar(
             y=[phase_name], x=[end - start], base=start,
             orientation="h",
-            marker=dict(color=color, line=dict(color="#0c4a6e", width=1)),
+            marker=dict(color=color, line=dict(color="#1e1b4b", width=1)),
             text=f"Weeks {start+1}–{end}",
             textposition="inside",
             textfont=dict(size=11, color="white"),
@@ -312,7 +312,7 @@ def build_timeline(idea: Dict[str, Any], total_weeks: Optional[int] = None):
         title=dict(text=f"📅 Project Timeline ({total_weeks} weeks)",
                    x=0.5, font=dict(size=14)),
         xaxis=dict(title="Week", range=[-0.5, total_weeks + 0.5],
-                   showgrid=True, gridcolor="#e0f2fe"),
+                   showgrid=True, gridcolor="#e0e7ff"),
         yaxis=dict(autorange="reversed"),
         height=280, margin=dict(l=160, r=30, t=50, b=60),
         showlegend=False,
@@ -414,7 +414,7 @@ def build_resource_gauges(idea: Dict[str, Any]):
             number={"suffix": suffix, "font": {"size": 18}},
             gauge={
                 "axis": {"range": [0, max_val]},
-                "bar": {"color": "#0ea5e9"},
+                "bar": {"color": "#6366f1"},
                 "steps": [{"range": [s[0], s[1]], "color": s[2]} for s in steps],
                 "threshold": {
                     "line": {"color": "#dc2626", "width": 3},
@@ -519,7 +519,7 @@ def build_what_if_chart(
     ))
     fig.add_trace(go.Histogram(
         x=adj["trials"], nbinsx=25,
-        marker=dict(color="#0ea5e9", line=dict(color="#0284c7", width=1)),
+        marker=dict(color="#6366f1", line=dict(color="#4f46e5", width=1)),
         opacity=0.75, name=f"Adjusted (P50={adj['p50']:.0f}%)",
     ))
     delta = adj["p50"] - base["p50"]
@@ -548,7 +548,7 @@ def build_multi_outcome_overlay(ideas: List[Dict[str, Any]]):
     if not HAS_PLOTLY or not ideas:
         return None
 
-    palette = ["#0ea5e9", "#10b981", "#f59e0b", "#a855f7", "#ef4444"]
+    palette = ["#6366f1", "#10b981", "#f59e0b", "#a855f7", "#ef4444"]
     fig = go.Figure()
 
     summaries = []
@@ -666,7 +666,7 @@ def build_sensitivity_tornado(idea: Dict[str, Any]):
             showlegend=False,
         ))
 
-    fig.add_vline(x=0, line=dict(color="#0c4a6e", width=2))
+    fig.add_vline(x=0, line=dict(color="#1e1b4b", width=2))
     fig.update_layout(
         title=dict(
             text=f"🌀 Sensitivity Analysis (baseline P50 = {base:.1f}%)",
@@ -734,7 +734,7 @@ def build_pareto_scatter(ideas: List[Dict[str, Any]]):
         mode="markers+text",
         marker=dict(
             color=colors, size=sizes,
-            line=dict(color="#0c4a6e", width=1),
+            line=dict(color="#1e1b4b", width=1),
             symbol=["star" if o else "circle" for o in on_frontier],
         ),
         text=[t[:25] for t in titles],
@@ -835,13 +835,13 @@ def build_risk_waterfall(idea: Dict[str, Any]):
     labels.append("Adjusted")
     values.append(max(0, cur))
     measures.append("total")
-    colors.append("#0ea5e9")
+    colors.append("#6366f1")
 
     fig = go.Figure(go.Waterfall(
         x=labels, y=values, measure=measures,
         increasing=dict(marker=dict(color="#10b981")),
         decreasing=dict(marker=dict(color="#ef4444")),
-        totals=dict(marker=dict(color="#0ea5e9")),
+        totals=dict(marker=dict(color="#6366f1")),
         text=[f"{v:+.1f}%" if m == "relative" else f"{v:.1f}%"
               for v, m in zip(values, measures)],
         textposition="outside",
@@ -897,7 +897,7 @@ def build_execution_playback(idea: Dict[str, Any]):
             data=[go.Bar(
                 y=[f"{s} {st}" for s, st in zip(stages, statuses)],
                 x=durations, orientation="h",
-                marker=dict(color=colors, line=dict(color="#0c4a6e", width=1)),
+                marker=dict(color=colors, line=dict(color="#1e1b4b", width=1)),
                 text=[f"{d}w" for d in durations],
                 textposition="inside",
                 textfont=dict(color="white", size=11),
@@ -917,7 +917,7 @@ def build_execution_playback(idea: Dict[str, Any]):
         data=[go.Bar(
             y=[f"{s} ⏳" for s in stages],
             x=durations, orientation="h",
-            marker=dict(color=["#cbd5e1"] * n, line=dict(color="#0c4a6e", width=1)),
+            marker=dict(color=["#cbd5e1"] * n, line=dict(color="#1e1b4b", width=1)),
             text=[f"{d}w" for d in durations],
             textposition="inside",
             textfont=dict(color="white", size=11),
@@ -928,7 +928,7 @@ def build_execution_playback(idea: Dict[str, Any]):
     fig.update_layout(
         title=dict(text=f"▶️ Execution Replay — Stage 0/{n} (0/{total_w} weeks)",
                    x=0.5, font=dict(size=14)),
-        xaxis=dict(title="Weeks", showgrid=True, gridcolor="#e0f2fe"),
+        xaxis=dict(title="Weeks", showgrid=True, gridcolor="#e0e7ff"),
         yaxis=dict(autorange="reversed"),
         height=300,
         margin=dict(l=140, r=20, t=70, b=70),
@@ -1015,22 +1015,22 @@ def build_confidence_cone(idea: Dict[str, Any]):
     # P90 upper bound
     fig.add_trace(go.Scatter(
         x=weeks, y=p90_curve, mode="lines",
-        line=dict(color="rgba(14,165,233,0.0)", width=0),
+        line=dict(color="rgba(99,102,241,0.0)", width=0),
         showlegend=False, hoverinfo="skip",
     ))
     # P10 lower bound + fill to P90
     fig.add_trace(go.Scatter(
         x=weeks, y=p10_curve, mode="lines",
-        fill="tonexty", fillcolor="rgba(14,165,233,0.2)",
-        line=dict(color="rgba(14,165,233,0.0)", width=0),
+        fill="tonexty", fillcolor="rgba(99,102,241,0.2)",
+        line=dict(color="rgba(99,102,241,0.0)", width=0),
         name="P10–P90 confidence band",
         hovertemplate="Week %{x}<br>P10: %{y:.1f}%<extra></extra>",
     ))
     # Median line
     fig.add_trace(go.Scatter(
         x=weeks, y=p50_curve, mode="lines+markers",
-        line=dict(color="#0ea5e9", width=3),
-        marker=dict(size=6, color="#0ea5e9"),
+        line=dict(color="#6366f1", width=3),
+        marker=dict(size=6, color="#6366f1"),
         name="Predicted median",
         hovertemplate="Week %{x}<br>Median: %{y:.1f}%<extra></extra>",
     ))
@@ -1099,8 +1099,8 @@ def build_budget_burndown(idea: Dict[str, Any]):
     fig.add_trace(go.Scatter(
         x=weeks, y=cum_gpu,
         mode="lines+markers", name="GPU-hours",
-        line=dict(color="#0ea5e9", width=3),
-        fill="tozeroy", fillcolor="rgba(14,165,233,0.15)",
+        line=dict(color="#6366f1", width=3),
+        fill="tozeroy", fillcolor="rgba(99,102,241,0.15)",
         hovertemplate="Week %{x}<br>%{y:.0f} GPU-hrs<extra></extra>",
         yaxis="y",
     ))
@@ -1150,14 +1150,14 @@ def build_3d_idea_space(ideas: List[Dict[str, Any]], highlight_idx: int = -1):
             colors.append("#f59e0b")
         else:
             sizes.append(7)
-            colors.append("#0ea5e9")
+            colors.append("#6366f1")
 
     fig = go.Figure(go.Scatter3d(
         x=xs, y=ys, z=zs,
         mode="markers",
         marker=dict(
             size=sizes, color=colors, opacity=0.85,
-            line=dict(color="#0c4a6e", width=1),
+            line=dict(color="#1e1b4b", width=1),
             symbol=["diamond" if i == highlight_idx else "circle"
                     for i in range(len(ideas))],
         ),
@@ -1177,9 +1177,9 @@ def build_3d_idea_space(ideas: List[Dict[str, Any]], highlight_idx: int = -1):
             xaxis_title="💰 Cost (USD)",
             yaxis_title="📊 Quality (%)",
             zaxis_title="🎯 Novelty (%)",
-            xaxis=dict(backgroundcolor="#f0f9ff", gridcolor="#bae6fd"),
-            yaxis=dict(backgroundcolor="#f0f9ff", gridcolor="#bae6fd"),
-            zaxis=dict(backgroundcolor="#f0f9ff", gridcolor="#bae6fd"),
+            xaxis=dict(backgroundcolor="#eef2ff", gridcolor="#c7d2fe"),
+            yaxis=dict(backgroundcolor="#eef2ff", gridcolor="#c7d2fe"),
+            zaxis=dict(backgroundcolor="#eef2ff", gridcolor="#c7d2fe"),
         ),
         height=480,
         margin=dict(l=10, r=10, t=50, b=10),
@@ -1210,10 +1210,10 @@ def build_probe_sunburst(idea: Dict[str, Any]):
     labels = ["Idea"]   # root
     parents = [""]
     values = [0]
-    colors = ["#0c4a6e"]
+    colors = ["#1e1b4b"]
 
     group_colors = {
-        "🔧 Feasibility": "#0ea5e9",
+        "🔧 Feasibility": "#6366f1",
         "✨ Quality": "#10b981",
         "🌟 Impact": "#f59e0b",
     }
@@ -1328,7 +1328,7 @@ def build_carbon_footprint(idea: Dict[str, Any]):
                 {"range": [40, 70], "color": "#fde68a"},
                 {"range": [70, 100], "color": "#bbf7d0"},
             ],
-            "bgcolor": "#f0f9ff",
+            "bgcolor": "#eef2ff",
         },
     ))
     # CO2 number
@@ -1337,7 +1337,7 @@ def build_carbon_footprint(idea: Dict[str, Any]):
         value=c["kg_co2"],
         domain={"x": [0.5, 0.75], "y": [0.5, 1]},
         title={"text": "💨 CO₂ Emissions", "font": {"size": 12}},
-        number={"suffix": " kg", "font": {"size": 22, "color": "#0c4a6e"}},
+        number={"suffix": " kg", "font": {"size": 22, "color": "#1e1b4b"}},
     ))
     # kWh number
     fig.add_trace(go.Indicator(
@@ -1345,7 +1345,7 @@ def build_carbon_footprint(idea: Dict[str, Any]):
         value=c["kwh"],
         domain={"x": [0.75, 1.0], "y": [0.5, 1]},
         title={"text": "⚡ Energy", "font": {"size": 12}},
-        number={"suffix": " kWh", "font": {"size": 22, "color": "#0c4a6e"}},
+        number={"suffix": " kWh", "font": {"size": 22, "color": "#1e1b4b"}},
     ))
     # Miles equivalent
     fig.add_trace(go.Indicator(
@@ -1426,14 +1426,14 @@ def build_citation_forecast(idea: Dict[str, Any]):
         yearly.append(f["cumulative"][i] - f["cumulative"][i - 1])
 
     # Color bars by intensity (sky blue gradient)
-    colors = ["#bae6fd", "#7dd3fc", "#38bdf8", "#0ea5e9", "#0284c7"]
+    colors = ["#c7d2fe", "#a5b4fc", "#818cf8", "#6366f1", "#4f46e5"]
 
     fig = go.Figure()
     fig.add_trace(go.Bar(
         x=[f"Year {y}" for y in years], y=yearly,
-        marker=dict(color=colors, line=dict(color="#0c4a6e", width=1)),
+        marker=dict(color=colors, line=dict(color="#1e1b4b", width=1)),
         text=[f"+{v}" for v in yearly], textposition="outside",
-        textfont=dict(size=11, color="#0c4a6e"),
+        textfont=dict(size=11, color="#1e1b4b"),
         name="Per-year citations",
     ))
     # Cumulative line on secondary axis
@@ -1509,7 +1509,7 @@ def build_similarity_network(ideas: List[Dict[str, Any]],
         fig.add_trace(go.Scatter(
             x=[xs[i], xs[j]], y=[ys[i], ys[j]],
             mode="lines",
-            line=dict(width=width, color=f"rgba(14,165,233,{opacity:.2f})"),
+            line=dict(width=width, color=f"rgba(99,102,241,{opacity:.2f})"),
             hoverinfo="text",
             hovertext=f"{ideas[i].get('title', '?')[:30]} ↔ {ideas[j].get('title', '?')[:30]}<br>Similarity: {s:.0%}",
             showlegend=False,
@@ -1522,7 +1522,7 @@ def build_similarity_network(ideas: List[Dict[str, Any]],
         for i, idea in enumerate(ideas)
     ]
     colors = [
-        "#f59e0b" if i == highlight_idx else "#0ea5e9"
+        "#f59e0b" if i == highlight_idx else "#6366f1"
         for i in range(n)
     ]
     fig.add_trace(go.Scatter(
@@ -1530,7 +1530,7 @@ def build_similarity_network(ideas: List[Dict[str, Any]],
         mode="markers+text",
         marker=dict(
             size=sizes, color=colors,
-            line=dict(color="#0c4a6e", width=1.5),
+            line=dict(color="#1e1b4b", width=1.5),
             opacity=0.9,
         ),
         text=[f"{i+1}" for i in range(n)],
@@ -1554,7 +1554,7 @@ def build_similarity_network(ideas: List[Dict[str, Any]],
         margin=dict(l=10, r=10, t=50, b=10),
         xaxis=dict(visible=False, scaleanchor="y", scaleratio=1),
         yaxis=dict(visible=False),
-        plot_bgcolor="#f0f9ff",
+        plot_bgcolor="#eef2ff",
     )
     return fig
 
@@ -1597,10 +1597,10 @@ def build_success_funnel(idea: Dict[str, Any]):
         textinfo="value+percent initial",
         textfont=dict(size=12, color="white"),
         marker=dict(
-            color=["#0ea5e9", "#0284c7", "#0369a1", "#075985", "#0c4a6e"],
+            color=["#6366f1", "#4f46e5", "#4338ca", "#3730a3", "#1e1b4b"],
             line=dict(color="white", width=2),
         ),
-        connector=dict(line=dict(color="#bae6fd", dash="dot", width=2)),
+        connector=dict(line=dict(color="#c7d2fe", dash="dot", width=2)),
         hovertemplate="<b>%{label}</b><br>P(reach this stage): %{x:.1f}%<extra></extra>",
     ))
 
@@ -1689,10 +1689,10 @@ def build_stage_criticality(idea: Dict[str, Any]):
 
     fig = go.Figure(go.Bar(
         y=labels, x=values, orientation="h",
-        marker=dict(color=colors, line=dict(color="#0c4a6e", width=1)),
+        marker=dict(color=colors, line=dict(color="#1e1b4b", width=1)),
         text=[f"{v:.1f}% drop" for v in values],
         textposition="outside",
-        textfont=dict(size=11, color="#0c4a6e"),
+        textfont=dict(size=11, color="#1e1b4b"),
         hovertemplate="<b>%{y}</b><br>Removing this stage drops success by %{x:.1f}%<extra></extra>",
     ))
     fig.update_layout(
@@ -1746,8 +1746,8 @@ def build_novelty_constellation(
         fig.add_trace(go.Scatter(
             x=[p[0] for p in ps], y=[p[1] for p in ps],
             mode="markers",
-            marker=dict(size=4, color="#bae6fd", opacity=0.5,
-                        line=dict(color="#7dd3fc", width=0.5)),
+            marker=dict(size=4, color="#c7d2fe", opacity=0.5,
+                        line=dict(color="#a5b4fc", width=0.5)),
             text=[p.get("title", "?")[:60] for p in dag_papers],
             hoverinfo="text",
             name="Literature",
@@ -1762,8 +1762,8 @@ def build_novelty_constellation(
             mode="markers",
             marker=dict(
                 size=[10 + 8 * q for q in os_q],
-                color="#0ea5e9", opacity=0.6,
-                line=dict(color="#0284c7", width=1),
+                color="#6366f1", opacity=0.6,
+                line=dict(color="#4f46e5", width=1),
                 symbol="circle",
             ),
             text=[i.get("title", "?")[:60] for i in other_ideas],
@@ -1844,7 +1844,7 @@ def _idea_dna_bands(idea: Dict[str, Any]) -> List[Tuple[str, float]]:
     probe = idea.get("probe_scores") or {}
 
     # Get 16 bands: 6 from probe scores + 10 from hash
-    palette = ["#0ea5e9", "#10b981", "#f59e0b", "#a855f7",
+    palette = ["#6366f1", "#10b981", "#f59e0b", "#a855f7",
                "#ef4444", "#3b82f6", "#84cc16", "#06b6d4",
                "#ec4899", "#14b8a6", "#f97316", "#8b5cf6"]
     bands = []
@@ -1986,7 +1986,7 @@ def build_time_machine(idea: Dict[str, Any]):
     for y in years:
         age = current_year - y
         if age <= 3:    colors.append("#10b981")  # cutting-edge
-        elif age <= 8:  colors.append("#0ea5e9")  # mainstream
+        elif age <= 8:  colors.append("#6366f1")  # mainstream
         elif age <= 15: colors.append("#f59e0b")  # mature
         else:           colors.append("#94a3b8")  # vintage
 
@@ -2011,7 +2011,7 @@ def build_time_machine(idea: Dict[str, Any]):
         text=labels,
         textposition=["top center" if i % 2 == 0 else "bottom center"
                       for i in range(len(labels))],
-        textfont=dict(size=10, color="#0c4a6e"),
+        textfont=dict(size=10, color="#1e1b4b"),
         hovertemplate="<b>%{text}</b><br>Introduced: %{x}<extra></extra>",
         showlegend=False,
     ))
@@ -2254,7 +2254,7 @@ def generate_tarot(idea: Dict[str, Any]) -> List[Dict[str, str]]:
 
 # Type system: each idea gets one of these primary types based on methodology
 _POKE_TYPES = {
-    "empirical_study":         {"name": "Empirical",   "color": "#0ea5e9", "icon": "📊"},
+    "empirical_study":         {"name": "Empirical",   "color": "#6366f1", "icon": "📊"},
     "theoretical_analysis":    {"name": "Theoretical", "color": "#a855f7", "icon": "📐"},
     "system_design":           {"name": "Engineering", "color": "#f59e0b", "icon": "⚙️"},
     "dataset_creation":        {"name": "Curatorial",  "color": "#10b981", "icon": "📚"},
@@ -2315,9 +2315,9 @@ def build_pokemon_card(idea: Dict[str, Any]) -> str:
         return (
             f'<div style="display:flex;align-items:center;margin:3px 0;font-size:11px">'
             f'<span style="width:60px;color:#475569;font-weight:600">{label}</span>'
-            f'<span style="width:30px;color:#0c4a6e;font-weight:700;text-align:right;'
+            f'<span style="width:30px;color:#1e1b4b;font-weight:700;text-align:right;'
             f'margin-right:8px">{value}</span>'
-            f'<div style="flex:1;background:#e0f2fe;border-radius:3px;height:8px;overflow:hidden">'
+            f'<div style="flex:1;background:#e0e7ff;border-radius:3px;height:8px;overflow:hidden">'
             f'<div style="background:{color};height:100%;width:{pct}%;border-radius:3px"></div>'
             f'</div></div>'
         )
@@ -2352,7 +2352,7 @@ def build_pokemon_card(idea: Dict[str, Any]) -> str:
         f'<div style="background:white;border-radius:6px;padding:8px 10px">'
         f'{_stat_bar("⚔️ ATK", attack, "#ef4444")}'
         f'{_stat_bar("🛡️ DEF", defense, "#10b981")}'
-        f'{_stat_bar("⚡ SPD", speed, "#0ea5e9")}'
+        f'{_stat_bar("⚡ SPD", speed, "#6366f1")}'
         f'{_stat_bar("✨ SP", special, "#a855f7")}'
         f'</div>'
         # Footer
@@ -2462,7 +2462,7 @@ _TWIN_UNIVERSES = [
         "compute_multiplier": 0.25,
         "data_quality_boost": 0.0,
         "novelty_bet": 0.0,
-        "color": "#0ea5e9",
+        "color": "#6366f1",
     },
     {
         "name": "🌟 Universe B: Premium Resources",
@@ -2721,7 +2721,7 @@ def build_probability_cloud(idea: Dict[str, Any]):
         ],
         text=[[f"{v:.0f}%" for v in row] for row in z],
         texttemplate="%{text}",
-        textfont=dict(size=11, color="#0c4a6e"),
+        textfont=dict(size=11, color="#1e1b4b"),
         hovertemplate=(
             "Compute: %{x}<br>"
             "Data boost: %{y}<br>"
@@ -2899,7 +2899,7 @@ def trailer_to_html(t: Dict[str, Any]) -> str:
         # Pitch
         f'<div style="background:rgba(255,255,255,0.05);border-radius:8px;'
         f'padding:12px 14px;margin:12px 0;font-size:13px;line-height:1.6;'
-        f'color:#e0f2fe">{t["pitch"]}</div>'
+        f'color:#e0e7ff">{t["pitch"]}</div>'
         # Cast
         f'<div style="margin:14px 0">'
         f'<div style="font-size:10px;font-weight:700;color:#fbbf24;'
@@ -3006,7 +3006,7 @@ def quest_log_to_html(quests: List[Dict[str, Any]]) -> str:
                    {"🌟 Main Quest": "linear-gradient(135deg,#f59e0b,#dc2626)",
                     "📜 Side Quest": "linear-gradient(135deg,#3b82f6,#1e40af)",
                     "🏆 Endgame Quest": "linear-gradient(135deg,#a855f7,#7c2d92)"}.get(
-                       q["type"], "linear-gradient(135deg,#0ea5e9,#0c4a6e)"))
+                       q["type"], "linear-gradient(135deg,#6366f1,#1e1b4b)"))
         lock_badge = ('<span style="background:rgba(0,0,0,0.4);color:#cbd5e1;'
                       'padding:2px 8px;border-radius:8px;font-size:10px;'
                       'font-weight:700">🔒 LOCKED</span>' if is_locked else
@@ -3024,7 +3024,7 @@ def quest_log_to_html(quests: List[Dict[str, Any]]) -> str:
             f'{lock_badge}'
             f'</div>'
             f'<div style="font-size:14px;font-weight:700;margin-bottom:4px">{q["title"]}</div>'
-            f'<div style="font-size:12px;line-height:1.5;color:#e0f2fe;'
+            f'<div style="font-size:12px;line-height:1.5;color:#e0e7ff;'
             f'margin-bottom:8px">{q["objective"]}</div>'
             f'<div style="display:flex;justify-content:space-between;font-size:11px;'
             f'color:#fbbf24;font-weight:700">'
@@ -3058,7 +3058,7 @@ _CONFERENCES = [
         "tier": "A*", "deadline": "Jan 31",
         "acceptance_rate": 27, "min_quality": 0.60,
         "weight_novelty": 0.35, "weight_significance": 0.30, "weight_testability": 0.35,
-        "color": "#0ea5e9",
+        "color": "#6366f1",
     },
     {
         "name": "ICLR",
@@ -3145,11 +3145,11 @@ def conference_match_to_html(matches: List[Dict[str, Any]]) -> str:
         rank_emoji = "🥇" if i == 0 else "🥈" if i == 1 else "🥉" if i == 2 else "  "
         items.append(
             f'<div style="background:white;border-left:5px solid {m["color"]};'
-            f'border:1px solid #e0f2fe;border-radius:10px;padding:12px 16px;'
+            f'border:1px solid #e0e7ff;border-radius:10px;padding:12px 16px;'
             f'margin:6px 0;box-shadow:0 1px 3px rgba(0,0,0,0.04);'
             f'display:flex;justify-content:space-between;align-items:center">'
             f'<div style="flex:1">'
-            f'<div style="font-size:14px;font-weight:700;color:#0c4a6e">'
+            f'<div style="font-size:14px;font-weight:700;color:#1e1b4b">'
             f'{rank_emoji} {m["name"]} '
             f'<span style="background:{m["color"]};color:white;font-size:10px;'
             f'padding:2px 8px;border-radius:8px;font-weight:700;margin-left:6px">'
@@ -3193,8 +3193,8 @@ def build_idea_mosaic(idea: Dict[str, Any]):
     # 6×6 grid (36 tiles), each colored from a palette modulated by hash
     n_rows, n_cols = 6, 6
     palettes = {
-        "high_q":   ["#0c4a6e", "#0369a1", "#0284c7", "#0ea5e9", "#38bdf8",
-                     "#7dd3fc", "#bae6fd", "#e0f2fe"],
+        "high_q":   ["#1e1b4b", "#4338ca", "#4f46e5", "#6366f1", "#818cf8",
+                     "#a5b4fc", "#c7d2fe", "#e0e7ff"],
         "mid_q":    ["#3a3a4a", "#5a5a6a", "#7a7a8a", "#9a9aaa", "#babacc",
                      "#dadaee", "#f0f0f8", "#a855f7"],
         "low_q":    ["#7c2d12", "#9a3412", "#c2410c", "#dc2626", "#ef4444",

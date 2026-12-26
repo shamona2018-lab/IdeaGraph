@@ -441,7 +441,7 @@ def render_iqd_panel(
         )
         row_cols[0].markdown(
             f"<div style='padding-top:18px;font-weight:600;"
-            f"color:#0c4a6e;font-size:12px'>"
+            f"color:#1e1b4b;font-size:12px'>"
             f"{m_label.replace('_', ' ').title()}</div>",
             unsafe_allow_html=True,
         )
@@ -588,7 +588,7 @@ def _render_cell_card(
         f"<div style='font-size:10px;color:#64748b;font-weight:600;"
         f"text-transform:uppercase;letter-spacing:0.05em'>"
         f"{novelty_label}</div>"
-        f"<div style='font-size:11px;font-weight:600;color:#0c4a6e;"
+        f"<div style='font-size:11px;font-weight:600;color:#1e1b4b;"
         f"line-height:1.3;margin-top:2px;overflow:hidden;"
         f"text-overflow:ellipsis;display:-webkit-box;"
         f"-webkit-line-clamp:2;-webkit-box-orient:vertical'>"

@@ -76,13 +76,13 @@ VIDEO_STYLES: Dict[str, Dict[str, Any]] = {
 
 _GRADIENTS = {
     "documentary": [
-        "linear-gradient(135deg,#0c4a6e 0%,#0ea5e9 100%)",
+        "linear-gradient(135deg,#1e1b4b 0%,#6366f1 100%)",
         "linear-gradient(135deg,#581c87 0%,#a855f7 100%)",
         "linear-gradient(135deg,#7c2d12 0%,#f59e0b 100%)",
         "linear-gradient(135deg,#064e3b 0%,#10b981 100%)",
         "linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%)",
         "linear-gradient(135deg,#831843 0%,#ec4899 100%)",
-        "linear-gradient(135deg,#0c4a6e 0%,#0369a1 100%)",
+        "linear-gradient(135deg,#1e1b4b 0%,#4338ca 100%)",
         "linear-gradient(135deg,#1e293b 0%,#475569 100%)",
     ],
     "trailer": [
@@ -112,13 +112,13 @@ _GRADIENTS = {
     ],
     "pitch_deck": [
         "linear-gradient(135deg,#0f172a 0%,#1e293b 100%)",
-        "linear-gradient(135deg,#0f172a 0%,#0c4a6e 100%)",
+        "linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)",
         "linear-gradient(135deg,#0f172a 0%,#064e3b 100%)",
         "linear-gradient(135deg,#0f172a 0%,#581c87 100%)",
         "linear-gradient(135deg,#0f172a 0%,#7c2d12 100%)",
         "linear-gradient(135deg,#0f172a 0%,#831843 100%)",
         "linear-gradient(135deg,#0f172a 0%,#1e293b 100%)",
-        "linear-gradient(135deg,#0f172a 0%,#0c4a6e 100%)",
+        "linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)",
         "linear-gradient(135deg,#0f172a 0%,#064e3b 100%)",
         "linear-gradient(135deg,#10b981 0%,#064e3b 100%)",
     ],
@@ -603,7 +603,7 @@ def _visual_to_html(viz: Dict[str, Any]) -> str:
         for it in viz.get("items", [])[:6]:
             lbl = _html.escape(str(it.get("label", "")))
             val = max(0, min(100, float(it.get("value", 0))))
-            color = _html.escape(str(it.get("color", "#0ea5e9")))
+            color = _html.escape(str(it.get("color", "#6366f1")))
             rows.append(
                 f'<div class="ig-bar-row">'
                 f'<span class="ig-bar-label">{lbl}</span>'
@@ -636,7 +636,7 @@ def _visual_to_html(viz: Dict[str, Any]) -> str:
             f'data-target="{val}" data-arclen="{arc_len}" '
             f'style="stroke-dasharray:{arc_len};stroke-dashoffset:{arc_len}"/>'
             f'<defs><linearGradient id="ig-grad" x1="0" x2="1">'
-            f'<stop offset="0%" stop-color="#0ea5e9"/>'
+            f'<stop offset="0%" stop-color="#6366f1"/>'
             f'<stop offset="100%" stop-color="#10b981"/>'
             f'</linearGradient></defs>'
             f'</svg>'
@@ -803,7 +803,7 @@ _PLAYER_CSS = """
 /* Style: pitch deck — minimal, all caps, monospaced flavor */
 .ig-style-pitch_deck .ig-slide-title{font-size:34px;letter-spacing:0.02em;
   font-weight:900}
-.ig-style-pitch_deck .ig-slide-subtitle{color:#7dd3fc;
+.ig-style-pitch_deck .ig-slide-subtitle{color:#a5b4fc;
   font-family:ui-monospace,Menlo,monospace}
 
 /* Captions */
@@ -816,8 +816,8 @@ _PLAYER_CSS = """
 .ig-captions.visible{display:block}
 .ig-captions .word{transition:color 0.15s,background 0.15s;padding:0 1px;
   border-radius:3px}
-.ig-captions .word.active{background:rgba(14,165,233,0.45);color:#fff;
-  box-shadow:0 0 0 2px rgba(14,165,233,0.25)}
+.ig-captions .word.active{background:rgba(99,102,241,0.45);color:#fff;
+  box-shadow:0 0 0 2px rgba(99,102,241,0.25)}
 .ig-captions .word.spoken{color:rgba(255,255,255,0.55)}
 
 /* Lower-third doesn't conflict with captions: shift them up */
@@ -825,22 +825,22 @@ _PLAYER_CSS = """
 
 .ig-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
   padding:14px 20px;background:#0f172a;color:white}
-.ig-btn{background:#0ea5e9;border:none;color:white;width:44px;height:44px;
+.ig-btn{background:#6366f1;border:none;color:white;width:44px;height:44px;
   border-radius:50%;font-size:18px;cursor:pointer;display:flex;
   align-items:center;justify-content:center;transition:transform 0.1s}
-.ig-btn:hover{transform:scale(1.06);background:#0284c7}
+.ig-btn:hover{transform:scale(1.06);background:#4f46e5}
 .ig-btn-secondary{background:rgba(255,255,255,0.08);width:36px;height:36px;
   font-size:14px}
 .ig-btn-secondary:hover{background:rgba(255,255,255,0.18)}
 .ig-progress-track{flex:1;min-width:120px;height:6px;
   background:rgba(255,255,255,0.12);border-radius:3px;overflow:hidden;cursor:pointer}
-.ig-progress-fill{height:100%;background:linear-gradient(90deg,#0ea5e9,#38bdf8);
+.ig-progress-fill{height:100%;background:linear-gradient(90deg,#6366f1,#818cf8);
   width:0%;transition:width 0.2s ease}
 .ig-time{font-size:12px;color:rgba(255,255,255,0.7);
   font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
 .ig-status{padding:10px 20px;background:#1e293b;color:rgba(255,255,255,0.75);
   font-size:12px;border-top:1px solid rgba(255,255,255,0.05)}
-.ig-status b{color:#7dd3fc}
+.ig-status b{color:#a5b4fc}
 
 .ig-extras{display:flex;flex-wrap:wrap;align-items:center;gap:10px;
   padding:10px 20px;background:#0b1220;color:rgba(255,255,255,0.85);
@@ -852,7 +852,7 @@ _PLAYER_CSS = """
   border-radius:6px;padding:4px 8px;font-size:12px;outline:none}
 .ig-extras select{min-width:140px}
 .ig-extras input[type="range"]{width:120px;padding:0}
-.ig-rate-val{font-variant-numeric:tabular-nums;color:#7dd3fc;
+.ig-rate-val{font-variant-numeric:tabular-nums;color:#a5b4fc;
   min-width:38px;text-align:right}
 .ig-cap-toggle{cursor:pointer;user-select:none}
 
@@ -870,8 +870,8 @@ _PLAYER_CSS = """
 .ig-bar-track{height:14px;background:rgba(255,255,255,0.12);
   border-radius:7px;overflow:hidden;position:relative}
 .ig-bar-fill{height:100%;width:0%;border-radius:7px;
-  background:#0ea5e9;transition:width 1.1s cubic-bezier(.2,.7,.3,1);
-  box-shadow:0 0 12px rgba(14,165,233,0.4)}
+  background:#6366f1;transition:width 1.1s cubic-bezier(.2,.7,.3,1);
+  box-shadow:0 0 12px rgba(99,102,241,0.4)}
 .ig-bar-pct{font-variant-numeric:tabular-nums;color:rgba(255,255,255,0.9);
   font-weight:700;text-align:right;font-size:13px}
 
@@ -879,7 +879,7 @@ _PLAYER_CSS = """
 .ig-gauge-viz{display:flex;align-items:center;gap:18px;margin:10px 0}
 .ig-gauge-svg{width:160px;height:96px;flex-shrink:0}
 .ig-gauge-arc{transition:stroke-dashoffset 1.4s cubic-bezier(.2,.7,.3,1);
-  filter:drop-shadow(0 0 8px rgba(14,165,233,0.5))}
+  filter:drop-shadow(0 0 8px rgba(99,102,241,0.5))}
 .ig-gauge-num{display:flex;align-items:baseline;gap:2px}
 .ig-gauge-val{font-size:42px;font-weight:800;color:white;
   font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
@@ -899,10 +899,10 @@ _PLAYER_CSS = """
 .ig-histo-grid{display:flex;align-items:flex-end;gap:5px;
   height:90px;padding:0 2px}
 .ig-histo-bar{flex:1;height:0%;
-  background:linear-gradient(180deg,#7dd3fc 0%,#0284c7 100%);
+  background:linear-gradient(180deg,#a5b4fc 0%,#4f46e5 100%);
   border-radius:4px 4px 0 0;
   transition:height 1.0s cubic-bezier(.2,.7,.3,1) calc(var(--i,0)*60ms);
-  box-shadow:0 0 8px rgba(14,165,233,0.3)}
+  box-shadow:0 0 8px rgba(99,102,241,0.3)}
 
 /* Timeline */
 .ig-timeline-viz{position:relative;padding:24px 0 8px 0;margin:10px 0}
@@ -918,8 +918,8 @@ _PLAYER_CSS = """
     transform 0.6s ease var(--d,0ms)}
 .ig-tl-item.shown{opacity:1;transform:translateY(0)}
 .ig-tl-dot{width:14px;height:14px;border-radius:50%;
-  background:#0ea5e9;margin:0 auto 8px;
-  box-shadow:0 0 0 4px rgba(14,165,233,0.25);
+  background:#6366f1;margin:0 auto 8px;
+  box-shadow:0 0 0 4px rgba(99,102,241,0.25);
   border:2px solid white}
 .ig-tl-week{font-size:11px;color:rgba(255,255,255,0.7);font-weight:700;
   text-transform:uppercase;letter-spacing:0.06em}
@@ -1053,15 +1053,15 @@ _PLAYER_CSS = """
   padding:2px 8px;border-radius:6px;margin-right:8px;letter-spacing:0.06em;
   vertical-align:middle}
 .ig-cap-a .ig-cap-tag{background:#ec4899;color:white}
-.ig-cap-b .ig-cap-tag{background:#0ea5e9;color:white}
+.ig-cap-b .ig-cap-tag{background:#6366f1;color:white}
 .ig-cap-a .word.active{background:rgba(236,72,153,0.45)}
-.ig-cap-b .word.active{background:rgba(14,165,233,0.45)}
+.ig-cap-b .word.active{background:rgba(99,102,241,0.45)}
 
 .ig-speaker[data-host="A"] .ig-speaker-dot{background:#ec4899;
   box-shadow:0 0 0 0 rgba(236,72,153,0.6)}
 .ig-speaker[data-host="A"].live .ig-speaker-dot{
   animation:ig-speaker-pulse-a 1.4s ease-in-out infinite}
-.ig-speaker[data-host="B"] .ig-speaker-dot{background:#0ea5e9}
+.ig-speaker[data-host="B"] .ig-speaker-dot{background:#6366f1}
 .ig-speaker[data-host="B"].live .ig-speaker-dot{
   animation:ig-speaker-pulse-b 1.4s ease-in-out infinite}
 @keyframes ig-speaker-pulse-a{
@@ -1070,9 +1070,9 @@ _PLAYER_CSS = """
   100%{box-shadow:0 0 0 0 rgba(236,72,153,0)}
 }
 @keyframes ig-speaker-pulse-b{
-  0%{box-shadow:0 0 0 0 rgba(14,165,233,0.7)}
-  70%{box-shadow:0 0 0 10px rgba(14,165,233,0)}
-  100%{box-shadow:0 0 0 0 rgba(14,165,233,0)}
+  0%{box-shadow:0 0 0 0 rgba(99,102,241,0.7)}
+  70%{box-shadow:0 0 0 10px rgba(99,102,241,0)}
+  100%{box-shadow:0 0 0 0 rgba(99,102,241,0)}
 }
 .ig-speaker[data-host="A"] .ig-speaker-name::after{content:" — Host A"}
 .ig-speaker[data-host="B"] .ig-speaker-name::after{content:" — Host B"}
@@ -2084,7 +2084,7 @@ _PLAYER_JS_TEMPLATE = r"""
     const stage = root.querySelector('.ig-stage');
     confettiCanvas.width = stage.clientWidth;
     confettiCanvas.height = stage.clientHeight;
-    const colors = ['#0ea5e9','#a855f7','#f59e0b','#10b981','#ec4899','#fbbf24'];
+    const colors = ['#6366f1','#a855f7','#f59e0b','#10b981','#ec4899','#fbbf24'];
     const N = 120;
     const parts = [];
     for(let i=0;i<N;i++){
@@ -2265,7 +2265,7 @@ def build_video_embed(slides: List[Dict[str, Any]], idea: Dict[str, Any],
         'title="Conversational mode (hooks, fillers, breaths, rate arc)" '
         'style="width:auto;padding:0 12px;border-radius:6px;'
         'font-size:12px;height:30px">🧑 Human</button>'
-        f'<span style="margin-left:auto;color:#7dd3fc;font-weight:600">'
+        f'<span style="margin-left:auto;color:#a5b4fc;font-weight:600">'
         f'{_html.escape(style_cfg["label"])}</span>'
         '</div>'
     )

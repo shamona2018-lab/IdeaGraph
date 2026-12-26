@@ -387,7 +387,7 @@ def render_protocol_studio(st: Any, lang: str = "en") -> Dict[str, Any]:
                 parts.append(_t(lang, "per_group", a=res["n_by_group"][0], b=res["n_by_group"][1]))
             if res.get("clusters_by_group"):
                 parts.append(_t(lang, "clusters", c=res["clusters_by_group"][0]))
-            st.markdown(f'<div style="font-size:34px;font-weight:700;color:#0c4a6e">{_t(lang, "recruit")} {rec} '
+            st.markdown(f'<div style="font-size:34px;font-weight:700;color:#1e1b4b">{_t(lang, "recruit")} {rec} '
                         f'<span style="font-size:18px;font-weight:500">{_t(lang, "people")}</span></div>',
                         unsafe_allow_html=True)
             st.caption(" · ".join(parts))

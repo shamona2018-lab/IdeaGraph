@@ -295,11 +295,11 @@ def show_auth_page() -> None:
     st.markdown(
         '<div style="text-align:center;padding:40px 0 20px 0">'
         '<div style="font-size:48px;margin-bottom:8px">🧠</div>'
-        '<div style="font-size:32px;font-weight:700;color:#0c4a6e;letter-spacing:-0.5px">'
+        '<div style="font-size:32px;font-weight:700;color:#1e1b4b;letter-spacing:-0.5px">'
         'IdeaGraph</div>'
-        '<div style="font-size:15px;color:#0369a1;margin-top:4px">'
+        '<div style="font-size:15px;color:#4338ca;margin-top:4px">'
         f'{_t("a_tag", L)}</div>'
-        '<div style="width:60px;height:3px;background:linear-gradient(90deg,#38bdf8,#0ea5e9);'
+        '<div style="width:60px;height:3px;background:linear-gradient(90deg,#818cf8,#6366f1);'
         'border-radius:2px;margin:16px auto 0 auto"></div>'
         '</div>',
         unsafe_allow_html=True,
@@ -470,9 +470,9 @@ def _results_head(slot, count: int, L: str) -> None:
     slot.markdown(
         f'<div style="display:flex;justify-content:space-between;align-items:center;'
         f'margin-bottom:8px">'
-        f'<span style="font-size:12px;font-weight:700;color:#0369a1;'
+        f'<span style="font-size:12px;font-weight:700;color:#4338ca;'
         f'text-transform:uppercase;letter-spacing:0.08em">📚 {_t("my_results", L)}</span>'
-        f'<span style="background:#0ea5e9;color:white;font-size:10px;font-weight:700;'
+        f'<span style="background:#6366f1;color:white;font-size:10px;font-weight:700;'
         f'padding:2px 8px;border-radius:10px">{count}</span>'
         f'</div>',
         unsafe_allow_html=True,
@@ -498,7 +498,7 @@ def show_saved_results_sidebar() -> Optional[dict]:
     if total_count == 0:
         places["none"], places["new"] = st.empty(), st.container()
         places["none"].markdown(
-            '<div style="background:rgba(255,255,255,0.6);border:1px dashed #bae6fd;'
+            '<div style="background:rgba(255,255,255,0.6);border:1px dashed #c7d2fe;'
             'border-radius:8px;padding:14px 12px;text-align:center;color:#64748b;'
             f'font-size:12px">{_t("no_results", L)}</div>',
             unsafe_allow_html=True,
@@ -581,7 +581,7 @@ def _result_card(r: dict, user_id: int, L: str) -> None:
         f'<span style="background:#fef9c3;color:#854d0e;padding:1px 6px;'
         f'border-radius:4px;font-weight:600">🔎 {_t("gap_chip", L)}</span>'
     ) if is_gaps else (
-        f'<span style="background:#f0f9ff;color:#0369a1;padding:1px 6px;'
+        f'<span style="background:#eef2ff;color:#4338ca;padding:1px 6px;'
         f'border-radius:4px;font-weight:600">{_t("cov_chip", L, pct=f"{coverage:.0%}")}</span>'
         f'<span style="background:#f0fdf4;color:#166534;padding:1px 6px;'
         f'border-radius:4px;font-weight:600">{_t("ideas_chip", L, n=ideas_count, k=ideas_count)}</span>'
@@ -602,10 +602,10 @@ def _result_card(r: dict, user_id: int, L: str) -> None:
 
     # Modern card
     st.markdown(
-        f'<div style="background:white;border:1px solid #e0f2fe;border-left:3px solid {_q_color};'
+        f'<div style="background:white;border:1px solid #e0e7ff;border-left:3px solid {_q_color};'
         f'border-radius:8px;padding:10px 12px;margin-bottom:6px;'
-        f'box-shadow:0 1px 2px rgba(14,165,233,0.05)">'
-        f'<div style="font-size:12px;font-weight:600;color:#0c4a6e;'
+        f'box-shadow:0 1px 2px rgba(99,102,241,0.05)">'
+        f'<div style="font-size:12px;font-weight:600;color:#1e1b4b;'
         f'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px">'
         f'{topic}</div>'
         f'<div style="display:flex;gap:6px;align-items:center;font-size:10px">'

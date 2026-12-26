@@ -38,7 +38,7 @@ PIPELINE_STAGES: List[Dict[str, str]] = [
                     "links from the topic seed.",
         "inputs": "topic string",
         "outputs": "DAG: 30–80 nodes × 3 edge types",
-        "color": "#0ea5e9",
+        "color": "#6366f1",
     },
     {
         "icon": "🎯",
@@ -106,7 +106,7 @@ PIPELINE_STAGES: List[Dict[str, str]] = [
                     "21-cell grid: 7 methodologies × 3 novelty levels.",
         "inputs": "idea + cell incumbent",
         "outputs": "updated archive",
-        "color": "#0c4a6e",
+        "color": "#1e1b4b",
     },
     {
         "icon": "⚖️",
@@ -597,7 +597,7 @@ def architecture_figure():
             text=f"<b>{s['name']}</b><br><span style='font-size:9px;color:#64748b'>"
                  f"{s['agent']}</span>",
             showarrow=False,
-            font=dict(size=11, color="#0c4a6e"),
+            font=dict(size=11, color="#1e1b4b"),
             xref="x", yref="y",
         )
 
@@ -655,12 +655,12 @@ def dag_figure(run: FakeRun):
         }
 
     cluster_colors = [
-        "#0ea5e9", "#a855f7", "#10b981", "#f59e0b", "#ec4899",
+        "#6366f1", "#a855f7", "#10b981", "#f59e0b", "#ec4899",
         "#7c3aed", "#0d9488", "#e11d48",
     ]
 
     edge_styles = {
-        "forward":  {"color": "rgba(14,165,233,0.45)",  "width": 1.4},
+        "forward":  {"color": "rgba(99,102,241,0.45)",  "width": 1.4},
         "backward": {"color": "rgba(168,85,247,0.45)",  "width": 1.4},
         "lateral":  {"color": "rgba(245,158,11,0.55)",  "width": 1.6},
     }
@@ -787,7 +787,7 @@ def funnel_figure(run: FakeRun):
     fig = go.Figure(go.Funnel(
         y=["Generated", "Survived de-dup", "Passed probes", "Archived"],
         x=[total, deduped, probe_passed, archived],
-        marker=dict(color=["#0ea5e9", "#a855f7", "#f59e0b", "#10b981"]),
+        marker=dict(color=["#6366f1", "#a855f7", "#f59e0b", "#10b981"]),
         textinfo="value+percent initial",
     ))
     fig.update_layout(
@@ -971,7 +971,7 @@ def render_pipeline_simulator(st_module) -> None:
             f"margin:4px 0;background:#f8fafc;border-radius:4px'>"
             f"<span style='font-size:11px;color:{color};font-weight:700;"
             f"text-transform:uppercase;letter-spacing:0.04em'>{badge}</span> "
-            f"<b style='color:#0c4a6e'>{idea.title}</b>"
+            f"<b style='color:#1e1b4b'>{idea.title}</b>"
             f"<br><span style='font-size:11px;color:#64748b'>"
             f"{idea.method_type.replace('_',' ')} × {idea.novelty} · "
             f"q={q:.2f}{rev_extra}"

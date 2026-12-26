@@ -69,7 +69,7 @@ VERDICT_BANDS: List[Tuple[float, str, str, str, str]] = [
      "A near-identical work exists. Read it before investing further."),
     (0.70, "close",      "Closely related work exists", "#f59e0b",
      "Strong overlap. The idea needs a sharper differentiator."),
-    (0.50, "related",    "Related but distinct", "#0ea5e9",
+    (0.50, "related",    "Related but distinct", "#6366f1",
      "Neighbours exist; the framing or method appears to differ."),
     (0.00, "open",       "No close prior art found", "#10b981",
      "Nothing close surfaced in the queried sources."),
@@ -879,7 +879,7 @@ def render_prior_art_html(report: PriorArtReport) -> str:
         if h.citation_count:
             meta_bits.append(f"{h.citation_count} citations")
         meta_bits.append(e(_SOURCE_LABEL.get(h.source, h.source)))
-        link_open = f'<a href="{e(safe_url(h.url))}" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none">' if safe_url(h.url) else "<span>"
+        link_open = f'<a href="{e(safe_url(h.url))}" target="_blank" rel="noopener" style="color:#1e1b4b;text-decoration:none">' if safe_url(h.url) else "<span>"
         link_close = "</a>" if safe_url(h.url) else "</span>"
         snippet = e(h.abstract[:260] + ("…" if len(h.abstract) > 260 else "")) if h.abstract else ""
         parts.append(

@@ -154,9 +154,11 @@ def render_landing_page() -> None:
         """
         <style>
         .hero {
-            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%);
-            padding: 60px 30px;
-            border-radius: 16px;
+            background: radial-gradient(600px 260px at 85% 0%, rgba(255,255,255,0.18), transparent 70%),
+                        linear-gradient(120deg, #312e81 0%, #4f46e5 45%, #7c3aed 100%);
+            padding: 56px 30px 44px;
+            border-radius: 24px;
+            box-shadow: 0 22px 50px rgba(79,70,229,0.28);
             text-align: center;
             margin-bottom: 40px;
             color: white;
@@ -177,17 +179,30 @@ def render_landing_page() -> None:
             margin: 0 auto 24px auto;
             line-height: 1.6;
         }
+        .hero .l-badge { display: inline-block; background: rgba(255,255,255,0.16);
+            border: 1px solid rgba(255,255,255,0.3); border-radius: 999px; padding: 6px 14px;
+            font-size: 13px; font-weight: 600; margin-bottom: 18px; }
+        .hero .l-badge b { color: #fde68a; }
+        .hero .l-proof { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center;
+            font-size: 14px; opacity: .95; }
+        .l-vs { display: grid; grid-template-columns: 1.2fr 1fr 1fr; border: 1px solid #e6e8fb;
+            border-radius: 18px; overflow: hidden; background: #fff; margin: 8px 0 24px;
+            box-shadow: 0 10px 28px rgba(30,27,75,0.05); font-size: 14px; }
+        .l-vs div { padding: 11px 16px; border-bottom: 1px solid #eef0fb; color: #334155; }
+        .l-vs .h { font-weight: 700; color: #1e1b4b; background: #f5f3ff; }
+        .l-vs .us { color: #166534; font-weight: 600; }
+        .l-vs .them { color: #9a3412; }
         .pricing-card {
-            background: #f0f9ff;
-            border: 1px solid #bae6fd;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
             border-radius: 12px;
             padding: 24px;
             height: 100%;
         }
         .pricing-card.popular {
-            border: 2px solid #0ea5e9;
+            border: 2px solid #6366f1;
             position: relative;
-            background: #e0f2fe;
+            background: #e0e7ff;
         }
         .pricing-card.popular::before {
             content: "%s";
@@ -195,7 +210,7 @@ def render_landing_page() -> None:
             top: -12px;
             left: 50%;
             transform: translateX(-50%);
-            background: #0ea5e9;
+            background: #6366f1;
             color: white;
             padding: 4px 16px;
             border-radius: 20px;
@@ -206,7 +221,7 @@ def render_landing_page() -> None:
         .pricing-price {
             font-size: 36px;
             font-weight: 800;
-            color: #0284c7;
+            color: #4f46e5;
             margin: 8px 0;
         }
         .feature-icon {
@@ -214,15 +229,15 @@ def render_landing_page() -> None:
             margin-bottom: 12px;
         }
         .feature-card {
-            background: #f0f9ff;
-            border: 1px solid #e0f2fe;
+            background: #eef2ff;
+            border: 1px solid #e0e7ff;
             border-radius: 12px;
             padding: 24px;
             text-align: center;
             height: 100%;
         }
         .feature-card h3 {
-            color: #0c4a6e;
+            color: #1e1b4b;
             margin: 8px 0;
         }
         .feature-card p {
@@ -247,8 +262,10 @@ def render_landing_page() -> None:
     st.markdown(
         f"""
         <div class="hero">
+            <div class="l-badge">{_t("l_badge", L)}</div>
             <h1>{_t("l_h1", L)}</h1>
             <p>{_t("l_sub", L)}</p>
+            <div class="l-proof">{_t("l_proof", L)}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -311,20 +328,29 @@ def render_landing_page() -> None:
             if st.button(_t("l_how", L), type="secondary", use_container_width=True):
                 st.session_state["_show_demo"] = True
 
-        # Protocol Studio: open without an account (protocol_studio_ui).
-        try:
-            import protocol_studio_ui as _psui
-            if st.button(_psui._t(L, "landing_btn"), key="landing_protocol_studio", use_container_width=True,
-                         help=_psui._t(L, "open_help")):
-                st.session_state[_psui.SHOW] = True
-                st.rerun()
-        except Exception as e:  # noqa: BLE001 - the landing page must always render
-            if type(e).__name__ in ("RerunException", "StopException"):
-                raise
-
     if st.session_state.get("_show_demo"):
         st.markdown(_t("l_how_h", L))
         st.info(_t("l_how_body", L))
+
+    # Protocol Studio: open without an account (protocol_studio_ui), as a tile.
+    try:
+        import theme as _theme_l
+        import protocol_studio_ui as _psui
+        _p1, pcol, _p3 = st.columns([1, 3, 1])
+        with pcol:
+            st.markdown(_theme_l.tile_html("📋", "#fef3c7", _theme_l.t("t2", L), _theme_l.t("d2", L),
+                                           _theme_l.t("badge", L)), unsafe_allow_html=True)
+            if st.button(_psui._t(L, "landing_btn"), key="landing_protocol_studio", use_container_width=True,
+                         type="primary", help=_psui._t(L, "open_help")):
+                st.session_state[_psui.SHOW] = True
+                st.rerun()
+            rows = _t("l_vs", L).split("|")
+            cells = "".join(f'<div class="{c}">{v}</div>' for i, v in enumerate(rows)
+                            for c in [("h" if i < 3 else ("us" if i % 3 == 1 else "them" if i % 3 == 2 else ""))])
+            st.markdown(f'<div class="l-vs">{cells}</div>', unsafe_allow_html=True)
+    except Exception as e:  # noqa: BLE001 - the landing page must always render
+        if type(e).__name__ in ("RerunException", "StopException"):
+            raise
 
     st.divider()
 

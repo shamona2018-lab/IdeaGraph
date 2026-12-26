@@ -22,6 +22,23 @@ LANG_KEY = "_ui_lang"
 MODE_KEY = "_ui_mode"
 
 STRINGS: Dict[str, Dict[str, str]] = {
+    "l_badge": {"en": "<b>New</b> · Protocol Studio: from a gap to a study plan your supervisor can check",
+                "ar": "<b>جديد</b> · استوديو البروتوكول: من الفجوة إلى خطة دراسة يراجعها مشرفك"},
+    "l_proof": {"en": "<span>✓ Gaps quoted from real papers</span><span>✓ Every reference checked</span>"
+                      "<span>✓ Sample size computed in code</span><span>✓ English and Arabic</span>",
+                "ar": "<span>✓ فجوات مقتبسة من أبحاث حقيقية</span><span>✓ التحقق من كل مرجع</span>"
+                      "<span>✓ حجم العينة محسوب بالشيفرة</span><span>✓ العربية والإنجليزية</span>"},
+    "l_vs": {"en": "|IdeaGraph|A general chatbot|"
+                   "References|Each one checked against a real record|Can be invented|"
+                   "Research gaps|Quoted word for word, with the paper's link|Paraphrased, often unsourced|"
+                   "Sample size|Computed in code, every input shown|Often guessed, rarely shown|"
+                   "Supervisor-ready|12-point checklist + Word file|Free text to tidy up",
+             "ar": "|IdeaGraph|روبوت محادثة عام|"
+                   "المراجع|كل مرجع مُتحقق منه في سجل حقيقي|قد تُخترع|"
+                   "الفجوات البحثية|مقتبسة حرفياً مع رابط البحث|بصياغة عامة غالباً بلا مصدر|"
+                   "حجم العينة|محسوب بالشيفرة مع كل المدخلات|غالباً تقديري ولا يُعرض|"
+                   "جاهز للمشرف|قائمة تحقق من 12 بنداً + ملف وورد|نص حر يحتاج ترتيباً"},
+    "st_box": {"en": "🏆 Your progress and rewards", "ar": "🏆 تقدّمك ومكافآتك"},
     # view settings
     "language": {"en": "🌐 Language / اللغة", "ar": "🌐 اللغة / Language"},
     "mode": {"en": "How much to show", "ar": "مستوى العرض"},
