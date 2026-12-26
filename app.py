@@ -1178,6 +1178,20 @@ if query_params.get("landing") == "1":
     render_landing_page()
     st.stop()
 
+# Protocol Studio needs no account (it stores nothing); signed-out visitors
+# reach it from the landing page. The AI paragraph is offered only when signed in.
+if not auth_ui.is_logged_in() and st.session_state.get("_show_protocol_studio"):
+    try:
+        import protocol_studio_ui
+        from i18n import lang as _ps_lang0
+        protocol_studio_ui.render_protocol_studio(st, _ps_lang0(st))
+    except Exception as _ps_err0:
+        if type(_ps_err0).__name__ in ("RerunException", "StopException"):
+            raise
+        from run_guard import show_error
+        show_error(st, "Protocol Studio failed to render", _ps_err0)
+    st.stop()
+
 # ── Auth gate ─────────────────────────────────────────────────────────────────
 if not auth_ui.is_logged_in():
     # Show landing page by default, with auth form toggle
@@ -1807,6 +1821,18 @@ with st.sidebar:
         _ui_lang, _ui_mode = _nsui_view.render_view_settings(st)
     except Exception:  # noqa: BLE001 — never block the sidebar on this
         _ui_lang, _ui_mode = "en", "guided"
+
+    # ── Protocol Studio: question → study protocol (protocol_studio_ui) ──
+    try:
+        import protocol_studio_ui as _psui_side
+        if st.button(_psui_side._t(_ui_lang, "open_btn"), key="sidebar_protocol_studio",
+                     use_container_width=True, type="primary",
+                     help=_psui_side._t(_ui_lang, "open_help")):
+            st.session_state[_psui_side.SHOW] = True
+            st.session_state["_show_account_page"] = False
+            st.rerun()
+    except Exception:  # noqa: BLE001 — never block the sidebar on this
+        pass
 
     # ── Runtime control (pause-on-budget / pause-on-network) ─────────────
     with st.expander(_i18n.t("rc_title", _ui_lang), expanded=False):
@@ -2537,6 +2563,18 @@ with st.sidebar:
 # area for the dedicated account page and short-circuit the rest of the
 # app (tabs, pipeline runner, etc.). The page renders a "← Back" button
 # that clears the flag.
+if st.session_state.get("_show_protocol_studio"):
+    try:
+        import protocol_studio_ui
+        from i18n import lang as _ps_lang
+        protocol_studio_ui.render_protocol_studio(st, _ps_lang(st))
+    except Exception as _ps_err:
+        if type(_ps_err).__name__ in ("RerunException", "StopException"):
+            raise
+        from run_guard import show_error
+        show_error(st, "Protocol Studio failed to render", _ps_err)
+    st.stop()
+
 if st.session_state.get("_show_account_page") and st.session_state.get("user_id"):
     try:
         import account_ui

@@ -239,6 +239,30 @@ def tool_search_papers(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def tool_sample_size(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Protocol Studio's sample-size engine: formula, inputs and steps shown."""
+    import protocol_studio as ps
+    design = str(args.get("design") or "cross_sectional")
+    if design not in ps.DESIGNS:
+        raise ValueError(f"design must be one of {sorted(ps.DESIGNS)}")
+    otype = str(args.get("outcome_type") or "binary")
+    if otype not in ps.OUTCOME_TYPES:
+        raise ValueError("outcome_type must be binary or continuous")
+    keys = ("alpha", "power", "confidence", "margin", "population", "p1", "p2", "delta", "sd",
+            "cluster_size", "icc", "attrition")
+    return ps.sample_size(design, otype, {k: args[k] for k in keys if args.get(k) is not None})
+
+
+def tool_verify_references(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Check DOIs against OpenAlex: real record, title match, retraction."""
+    import protocol_studio as ps
+    dois = ps.find_dois(_text(args.get("text"), 20000))
+    if not dois:
+        raise ValueError("no DOI found in text")
+    rows = ps.verify_references(dois)
+    return {"checked": len(rows), "verified": sum(1 for r in rows if r["status"] == "verified"), "references": rows}
+
+
 def tool_find_gaps(args: Dict[str, Any]) -> Dict[str, Any]:
     """The app's own gap finder (gap_flow), plus the contradictions and empty
     cells the app hides when no model reads the claims."""
@@ -400,6 +424,25 @@ TOOLS: List[Dict[str, Any]] = [
             "n": {"type": "integer", "minimum": 1, "maximum": 6, "default": 3}}},
         "annotations": {"title": "Creative move", "readOnlyHint": True, "openWorldHint": True},
     },
+    {
+        "name": "sample_size",
+        "description": ("Compute a study's sample size in code, with the formula, inputs, steps and textbook source "
+                        "shown: cross-sectional survey, cohort, two-arm or cluster randomised trial, or before-after "
+                        "study; yes/no or numeric outcome; with drop-out allowance."),
+        "inputSchema": {"type": "object", "required": ["design"], "properties": {
+            "design": {"type": "string", "enum": ["cross_sectional", "cohort", "rct", "cluster_rct", "pre_post"]},
+            "outcome_type": {"type": "string", "enum": ["binary", "continuous"], "default": "binary"},
+            **{k: {"type": "number"} for k in ("alpha", "power", "confidence", "margin", "population", "p1", "p2",
+                                               "delta", "sd", "cluster_size", "icc", "attrition")}}},
+        "annotations": {"title": "Sample size", "readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "verify_references",
+        "description": ("Check every DOI in a text against OpenAlex: does it resolve to a real paper, and is that "
+                        "paper retracted? Use before handing over any reference list."),
+        "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": _STR}},
+        "annotations": {"title": "Verify references", "readOnlyHint": True, "openWorldHint": True},
+    },
 ]
 HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "generate_ideas": tool_generate_ideas,
@@ -408,6 +451,8 @@ HANDLERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "search_papers": tool_search_papers,
     "find_gaps": tool_find_gaps,
     "creative_move": tool_creative_move,
+    "sample_size": tool_sample_size,
+    "verify_references": tool_verify_references,
 }
 
 

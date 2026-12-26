@@ -311,6 +311,17 @@ def render_landing_page() -> None:
             if st.button(_t("l_how", L), type="secondary", use_container_width=True):
                 st.session_state["_show_demo"] = True
 
+        # Protocol Studio: open without an account (protocol_studio_ui).
+        try:
+            import protocol_studio_ui as _psui
+            if st.button(_psui._t(L, "landing_btn"), key="landing_protocol_studio", use_container_width=True,
+                         help=_psui._t(L, "open_help")):
+                st.session_state[_psui.SHOW] = True
+                st.rerun()
+        except Exception as e:  # noqa: BLE001 - the landing page must always render
+            if type(e).__name__ in ("RerunException", "StopException"):
+                raise
+
     if st.session_state.get("_show_demo"):
         st.markdown(_t("l_how_h", L))
         st.info(_t("l_how_body", L))
