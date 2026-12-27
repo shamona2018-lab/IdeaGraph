@@ -1,0 +1,308 @@
+{
+ "titles": {
+  "A001": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false,
+   "arabic_ok": true
+  },
+  "A002": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A003": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A004": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A005": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A006": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": false,
+   "fills_gap": false,
+   "arabic_ok": true
+  },
+  "A007": {
+   "problem": true,
+   "method": false,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A008": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false,
+   "arabic_ok": false
+  },
+  "A009": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false,
+   "arabic_ok": true
+  },
+  "A010": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A011": {
+   "problem": true,
+   "method": false,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A012": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A013": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A014": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A015": {
+   "problem": false,
+   "method": false,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A016": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A017": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A018": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A019": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A020": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A021": {
+   "problem": true,
+   "method": false,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A022": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A023": {
+   "problem": true,
+   "method": false,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A024": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false,
+   "arabic_ok": false
+  },
+  "A025": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false,
+   "arabic_ok": true
+  },
+  "A026": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A027": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A028": {
+   "problem": true,
+   "method": false,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A029": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A030": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false,
+   "arabic_ok": false
+  },
+  "A031": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A032": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A033": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": true
+  },
+  "A034": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  },
+  "A035": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true,
+   "arabic_ok": false
+  }
+ },
+ "notes": [
+  "A001: 'future' salinity via remote sensing has no climate-change projection; does not fill the prediction gap.",
+  "A004: 'European Ukrainian data standards for mapping after reconstruction' is ambiguous Arabic; a field survey of Kyiv neighbourhoods is an odd way to compare standards.",
+  "A005: 'خزان النيل' reads as a Nile dam reservoir, not an aquifer; 'حساب آثار' is unnatural.",
+  "A006: office workers, no remote-work element; a cross-sectional survey cannot show long-term impact.",
+  "A007: no study design named; 'بيانات إدارة الأعمال المدارة بالذكاء الاصطناعي' is a garbled phrase.",
+  "A008: studies causes of modern intrusion, not long-term impacts of paleo plus modern; 'لمعظم خزان' is broken; 'الخليج الفارسي' is a term many Arab researchers would reject.",
+  "A009: factor analysis of cross-sectional time-use data cannot test long-term causal loss.",
+  "A010: 'an organization that uses remote work' is a vague setting.",
+  "A011: no method, only a dataset; 'تغير المناخ المكثف' is a calque.",
+  "A014: 'coastal sites' is a vague setting.",
+  "A015: 'بيانات موقع القوافل' (caravan site) is a mistranslation of digital nomads; 'analysing patterns' is vague as problem and method.",
+  "A016: a sentence, not a title, with an agreement error (يحلل هذه الدراسة).",
+  "A020: 'القوافل الرقمية' and 'أداة مسح القوافل' mistranslate digital nomads.",
+  "A021: 'integrating standards' is an intervention, not a research method; no data or site.",
+  "A022: a sentence, not a title (تجري هذه التجربة...).",
+  "A023, A028: 'developing a platform' names no study method. A028: 'منصة جغرافية معلومات' is broken word order.",
+  "A024: SGD is rendered as groundwater withdrawal (سحب المياه الجوفية تحت الأرض), so the gap is missed; 'غير المحجزة' and 'مقاييس الحقول' are wrong terms.",
+  "A025: a cross-cultural comparison inside one country (India) cannot address cultural contexts.",
+  "A027: 'a hybrid work environment' is a vague setting.",
+  "A030: 'تسرب الملح' and 'نماذج خزان المياه المتوسطي' are wrong or vague terms; no climate change element, so the gap is missed.",
+  "A034: 'استطلاع الدخل الطويلي' is not an Arabic word; a diary study cannot run on an existing income survey.",
+  "A035: leftover Chinese characters (和不平等) and untranslated English dataset name."
+ ]
+}

@@ -63,3 +63,26 @@ by OpenAlex search on the same topics, in random order and with no source shown.
 title "real paper" or "app" and rates its interest from 1 to 5. The sheet is built from free data. The
 readers are people MOHAMMAD chooses; the app does not claim "better than human researchers" unless the
 returned sheets support it.
+
+## Free variant (written 2026-12-27 20:45 UTC, before running it)
+The paid run could not start because Anthropic rejected the Claude key on MOHAMMAD's PC, so nothing was
+spent. He asked to leave the paid step for later and carry on. Until a working key is in place, the same
+experiments run free, with the largest local model standing in for Claude as the leader. The results are
+labelled "free variant". They say nothing about Claude as the leader.
+
+- A0f (current free setup): Qwen3.5 4B writes 2 titles per gap with the app's prompt. These are the
+  round-2 titles, so nothing is regenerated.
+- A1f (mixed, free): Qwen3.5 9B leads. It judges the Qwen 4B and Jais 3 drafts and writes the final 2
+  titles, using the same prompt as A1.
+- Bf (swarm, free): the same design as B. Qwen3.5 4B plays the three writers and the critic.
+- Arabic: Jais 3 versus Qwen 4B on the 3 Arabic topics, graded blind (`arabic_ok` and the rubric fields).
+
+**Pass rules (fixed now).**
+- A1f passes if its title points beat A0f's by at least 2.0 in one blind batch, and it adds at most
+  90 seconds per gap on this 4-core CPU.
+- Bf passes if the cycle-6 board beats the cycle-1 board by at least 2.0 title points and beats A0f by at
+  least 2.0, in one blind batch.
+
+A free result that passes still needs the paid Claude run before anything changes the app's default
+for Claude users. A free result that passes may be offered as an option for users who run local models.
+- Change made before Bf ran (2026-12-27 21:20 UTC): on this CPU, Bf takes about 160 s per gap per cycle, which would be about 6 hours for all 22 gaps. So Bf uses only the first gap of each of the 5 topics (5 gaps, 6 cycles). The pass rules are unchanged. The paid B keeps all 22 gaps.

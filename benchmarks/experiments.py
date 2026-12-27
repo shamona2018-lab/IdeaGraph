@@ -38,6 +38,8 @@ CLAUDE_MODEL = "claude-sonnet-4-6"
 CRITIC_MODEL = "claude-haiku-4-5"
 B_TOPICS = [1, 2, 3, 5, 8]          # 0-based: green roofs, remote work, perovskite, groundwater, carbon pricing
 B_CYCLES = 6
+# Free variant only: the first gap of each topic (a 4-core CPU needs about 160 s per gap per cycle).
+B_GAPS_PER_TOPIC = int(os.environ.get("IDEAGRAPH_B_GAPS_PER_TOPIC", "0") or 0)
 AR_TOPICS = {                        # 0-based topic index -> the topic as an Arabic user types it
     2: "العمل عن بعد ورفاهية الموظفين",
     5: "تملح المياه الجوفية في الخزانات الساحلية",
@@ -94,7 +96,12 @@ def _key() -> str:
     return ""
 
 
+LOCAL_LEADER: Dict[str, str] = {}      # free variant: {"model": ..., "base_url": ...}, set by --local
+
+
 def _claude(model: str = CLAUDE_MODEL) -> Any:
+    if LOCAL_LEADER:
+        return _local(LOCAL_LEADER["model"], LOCAL_LEADER["base_url"])
     from claude_provider import ClaudeClient
     key = _key()
     if not key:
@@ -280,6 +287,9 @@ def cmd_b(a: argparse.Namespace) -> None:
     for cycle in range(1, B_CYCLES + 1):
         per_writer: List[List[Dict[str, Any]]] = [[] for _ in STANCES]
         for t, g in _all_gaps(B_TOPICS):
+            limit = B_GAPS_PER_TOPIC or (1 if LOCAL_LEADER else 0)
+            if limit and int(g["id"].split("-")[1]) > limit:
+                continue
             gid = g["id"]
             cands: List[Dict[str, Any]] = []
             for w, stance in enumerate(STANCES):
@@ -352,7 +362,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         s.add_argument("--model", default="qwen")
         s.add_argument("--base-url", default="http://127.0.0.1:8080/v1")
         s.add_argument("--n", type=int, default=4)
+        s.add_argument("--local", action="store_true",
+                       help="free variant: --model/--base-url lead in place of Claude; files get a _free suffix")
     a = p.parse_args(argv)
+    if a.local:
+        LOCAL_LEADER.update(model=a.model, base_url=a.base_url)
+        global _write
+        _plain_write = _write
+
+        def _write(name: str, obj: Any) -> None:  # noqa: F811
+            keep = name.startswith(("cands_", "ar_jais", "ar_qwen"))
+            _plain_write(name if keep else name.replace(".json", "_free.json"), obj)
     a.fn(a)
     return 0
 
