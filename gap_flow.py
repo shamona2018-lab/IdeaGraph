@@ -268,6 +268,10 @@ _TITLE_SYSTEM = (
     "the method, and the data or setting (a named population, dataset, site, instrument or measure). "
     "Make the titles differ in approach (for example a field or lab study, a study of existing data, "
     "a comparison of designs); do not make every title \"combine X with Y\". "
+    "Avoid the most obvious next step: at least one title should move to a different setting or "
+    "population than the listed papers, or borrow a method from a neighbouring field. "
+    "Never invent dataset names, standard numbers or sample sizes; name a real, well-known source "
+    "or describe the kind of data plainly, in the words of this topic. "
     "Plain academic English, at most 22 words each. Reply with JSON only."
 )
 
@@ -275,6 +279,9 @@ _TITLE_SYSTEM = (
 # "titles often lack a data source"); LLM idea sets crowd into "connect X and
 # Y" framings (board 1.3 / 5.1). The prompt now asks for all three parts and
 # for different approaches within one gap.
+# Round 2: Novel fell 1.5 as titles grew specific, and the judge noted invented
+# datasets (scores/batch3-judge.json notes), so the prompt asks for one less
+# obvious angle and forbids made-up dataset names.
 
 
 def _title_prompt(gap: Dict[str, Any], topic: str, n: int, language: str = "") -> str:
@@ -766,7 +773,7 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int,
                         or 100 * near * said["value"] / max(said["open"], 0.01) < READ_FOLD_OPEN
                         or (sims is not None and rel < READ_REL))
             g = dict(g, vague=vague, reader={k: round(v, 3) for k, v in said.items()})
-        side = None if fold else gap_rank.missing_side(topic, f"{sent} {title} {_head}")
+        side = None if fold else gap_rank.missing_side(topic, f"{sent} {title}")
         if side and "off_topic_facet" not in flags:
             flags = flags + ["off_topic_facet"]
             fold = True

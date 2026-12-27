@@ -167,7 +167,7 @@ def facet_heads(topic: str) -> List[List[str]]:
 
 
 def missing_side(topic: str, text: str) -> Optional[str]:
-    """A whole side of the topic that `text` (the gap with its paper's title
+    """A whole side of the topic that `text` (the gap with its paper's title;
     and opening) never mentions, else None. Field-best round 1: 8 of 30 gaps
     on the test topics were about a neighbouring field reached by a shared
     word (the judge's count)."""

@@ -99,3 +99,21 @@ def test_a_hidden_tab_is_never_entered():
 def test_report_a_bug_points_to_this_app():
     src = open("app.py", encoding="utf-8").read()
     assert "anthropics/claude-code/issues" not in src and "shamona2018-lab/IdeaGraph/issues" in src
+
+
+def test_round2_title_prompt_asks_for_an_unobvious_angle_and_no_invented_data():
+    import gap_flow
+    s = gap_flow._TITLE_SYSTEM
+    assert "most obvious next step" in s and "Never invent dataset names" in s
+
+
+def test_round2_off_topic_check_ignores_the_abstract_opening():
+    import inspect
+    import gap_flow
+    import gap_rank
+    src = inspect.getsource(gap_flow)
+    assert 'missing_side(topic, f"{sent} {title}")' in src
+    topic = "teacher feedback and student motivation in secondary school"
+    gap = ("Future research should explore the impacts of these strategies on vocabulary learning. "
+           "AI-assisted instructional strategies employed by English teachers in public secondary schools")
+    assert gap_rank.missing_side(topic, gap)
