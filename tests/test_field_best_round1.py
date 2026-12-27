@@ -117,3 +117,10 @@ def test_round2_off_topic_check_ignores_the_abstract_opening():
     gap = ("Future research should explore the impacts of these strategies on vocabulary learning. "
            "AI-assisted instructional strategies employed by English teachers in public secondary schools")
     assert gap_rank.missing_side(topic, gap)
+
+
+def test_jais_gets_low_reasoning_instead_of_enable_thinking():
+    from claude_provider import local_request_fields
+    assert local_request_fields("local", True, 400, "jais") == {
+        "reasoning_effort": "low", "chat_template_kwargs": {"reasoning_effort": "low"}}
+    assert local_request_fields("local", True, 400, "qwen")["chat_template_kwargs"] == {"enable_thinking": False}
