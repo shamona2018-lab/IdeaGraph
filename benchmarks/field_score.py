@@ -60,6 +60,11 @@ from benchmarks.gap_bench import TOPICS as _GAP_TOPICS  # noqa: E402
 # replaced before any measurement by a field from economics.
 TOPICS: List[str] = list(_GAP_TOPICS)
 TOPICS[8] = "carbon pricing and industrial emissions"
+# 2026-12-27, before round 1 was graded: the Claude judge (Opus 5.5) was stopped
+# by the same [bio] safety filter on a batch holding topics 2 and 5, so both were
+# replaced and the baseline was re-measured on the new set.
+TOPICS[1] = "urban heat islands and green roofs"
+TOPICS[4] = "e-commerce return policies and consumer trust"
 
 CLOSE_AT = 0.80
 UA = {"User-Agent": "IdeaGraph-field-score/1.0"}
