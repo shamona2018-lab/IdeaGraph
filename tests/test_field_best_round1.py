@@ -124,3 +124,28 @@ def test_jais_gets_low_reasoning_instead_of_enable_thinking():
     assert local_request_fields("local", True, 400, "jais") == {
         "reasoning_effort": "low", "chat_template_kwargs": {"reasoning_effort": "low"}}
     assert local_request_fields("local", True, 400, "qwen")["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_mixed_models_are_off_by_default_and_judge_drafts_when_listed(monkeypatch):
+    import json as _j
+    import gap_flow
+
+    class R:
+        def __init__(s, t): s.success, s.text = True, t
+
+    class C:
+        is_configured = True
+        def __init__(s, titles): s.titles, s.users = titles, []
+        def call(s, system="", user="", **kw):
+            s.users.append((system, user))
+            return R(_j.dumps({"titles": s.titles}))
+
+    gap = {"statement": "Future work should test X in Y.", "sources": []}
+    main = C(["Testing X in Y with survey data from Cairo"])
+    monkeypatch.delenv("IDEAGRAPH_DRAFT_MODELS", raising=False)
+    assert gap_flow.model_titles(gap, "X and Y", main, 1) == ["Testing X in Y with survey data from Cairo"]
+    assert "Draft titles" not in main.users[-1][1]
+    drafter = C(["Draft one about X in Y using census data", "Draft two about X in Y via a field trial"])
+    monkeypatch.setattr(gap_flow, "draft_clients", lambda: [drafter])
+    gap_flow.model_titles(gap, "X and Y", main, 1)
+    assert "Draft one about X" in main.users[-1][1] and "judge" in main.users[-1][0]

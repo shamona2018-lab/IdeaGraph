@@ -337,7 +337,61 @@ def model_titles_translated(gap: Dict[str, Any], topic: str, client: Any, n: int
     return [(t, tr[i] if i < len(tr) else "") for i, t in enumerate(en[:n])]
 
 
+# Mixed models (field-best experiment A, free variant, 2026-12-27): smaller
+# local models draft, the main model judges the drafts and writes the final
+# titles. Blind-graded on 33 gaps: title points 43.3 -> 47.1 with Qwen3.5 9B
+# leading Qwen3.5 4B and Jais 3 drafts, about 42 s more per gap on a 4-core
+# CPU. Off unless IDEAGRAPH_DRAFT_MODELS lists the drafters, as
+# "qwen@http://127.0.0.1:8080/v1,jais@http://127.0.0.1:8081/v1".
+_MIXED_EXTRA = (
+    " You are also the judge. Smaller models wrote draft titles below. Judge them against the gap: drop "
+    "drafts that are off topic, that invent datasets or standards, or that repeat a listed paper. Then write "
+    "the final titles: keep, merge or rewrite the best drafts, or write better ones. Reply with JSON only: "
+    "{\"titles\": [...]}."
+)
+
+
+def draft_clients() -> List[Any]:
+    spec = os.environ.get("IDEAGRAPH_DRAFT_MODELS", "").strip()
+    out = []
+    for item in [x.strip() for x in spec.split(",") if x.strip()]:
+        model, _, url = item.partition("@")
+        if model and url.startswith(("http://", "https://")):
+            from claude_provider import OpenAICompatClient
+            out.append(OpenAICompatClient(api_key="local", model=model, base_url=url, provider_name="local",
+                                          call_budget=10_000))
+    return out
+
+
+def mixed_drafts(gap: Dict[str, Any], topic: str, drafters: List[Any], n: int = 4) -> List[str]:
+    drafts: List[str] = []
+    for d in drafters:
+        try:
+            drafts += _plain_titles(gap, topic, d, n)
+        except Exception:  # noqa: BLE001 - a drafter that fails only means fewer drafts
+            pass
+    return drafts
+
+
 def model_titles(gap: Dict[str, Any], topic: str, client: Any, n: int = 2) -> List[str]:
+    if client is None or not getattr(client, "is_configured", True):
+        return []
+    drafters = draft_clients()
+    drafts = mixed_drafts(gap, topic, drafters) if drafters else []
+    if not drafts:
+        return _plain_titles(gap, topic, client, n)
+    try:
+        resp = client.call(system=_TITLE_SYSTEM + _MIXED_EXTRA,
+                           user=_title_prompt(gap, topic, n) + "\n\nDraft titles from smaller models:\n"
+                           + "\n".join(f"- {d}" for d in drafts),
+                           max_tokens=500, temperature=0.7, json_mode=True)
+    except Exception:  # noqa: BLE001
+        return _plain_titles(gap, topic, client, n)
+    titles = _parse_titles(getattr(resp, "text", "") or "")[:n] if getattr(resp, "success", False) else []
+    return titles or _plain_titles(gap, topic, client, n)
+
+
+def _plain_titles(gap: Dict[str, Any], topic: str, client: Any, n: int = 2) -> List[str]:
     if client is None or not getattr(client, "is_configured", True):
         return []
     try:

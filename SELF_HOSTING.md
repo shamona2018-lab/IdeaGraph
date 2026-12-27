@@ -95,3 +95,13 @@ This tells you whether your key is set, or whether your local server is reachabl
 ## Images and video
 
 Visual abstracts and Veo clips use separate image providers (FLUX, Imagen, Gemini or Grok) and need their own keys. Everything else works without them.
+
+## Optional: several local models together (mixed mode)
+
+Smaller local models can draft titles, and your main model then judges the drafts and writes the final titles. List the drafting models, each as `model@address`:
+
+```
+IDEAGRAPH_DRAFT_MODELS=qwen@http://127.0.0.1:8080/v1,jais@http://127.0.0.1:8081/v1
+```
+
+In a blind test on 33 gaps (December 2026), Qwen3.5 9B leading drafts from Qwen3.5 4B and Jais 3 3.7B raised the title score from 43.3 to 47.1 out of 55. It took about 42 seconds longer per gap on a 4-core CPU. Mixed mode is off unless this variable is set. For Arabic topics, Jais 3 wrote natural Arabic far more often than Qwen 4B (17 of 18 titles against 4 of 17). See `benchmarks/exp/results/`.

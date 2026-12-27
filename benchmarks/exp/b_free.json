@@ -1,0 +1,70 @@
+{
+ "cycles": [
+  {
+   "cycle": 1,
+   "board_mean_value": 0.81,
+   "board": {
+    "2-1": [
+     "Using Bayesian optimization to evaluate long-term green roof efficiency and water usage across diverse climatic zones.",
+     "Quantify long-term thermal stability of green roofs using 10-year satellite imagery in arid urban zones"
+    ],
+    "3-1": [
+     "Use computational word frequency tools on interview transcripts to detect burnout signs in high-stress remote settings.",
+     "Cross-cultural survey of remote work stress and long-term psychological wellbeing in Southeast Asia."
+    ],
+    "4-1": [
+     "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+     "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols"
+    ],
+    "6-1": [
+     "Using causal inference frameworks to quantify paleo-saltwater impact on future aquifer salinization in China.",
+     "Assessing paleo- and modern seawater intrusion dynamics in the Mekong Delta using hydrogeologic modeling."
+    ],
+    "9-1": [
+     "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+     "Use sentiment analysis on digital platforms to measure blockchain impact on industrial competitiveness."
+    ]
+   },
+   "new_titles_mean_value": 0.6321,
+   "spend_usd": 0.0,
+   "seconds": 531.3
+  }
+ ],
+ "memories": [
+  [
+   "Always specify the exact dataset or data source to satisfy the 'data' requirement.",
+   "Avoid generic terms like 'survey data' or 'interview transcripts' in favor of specific data types.",
+   "Ensure the proposed method is genuinely novel in the specific context of your research problem.",
+   "Exclude methods that are already extensively studied for your specific topic to avoid the 'close_paper' penalty.",
+   "Combine a specific method with a precise data source to maximize the research score.",
+   "Focus on the intersection of an under-explored field and a rigorous data set."
+  ],
+  [
+   "Always specify the exact data source (e.g., IEC 61701, ISOS B-2) to satisfy the 'data' criterion.",
+   "Avoid broad terms like 'diverse climates' or 'emerging markets' that imply studying already covered regions.",
+   "Ensure the proposed population or setting is explicitly distinct from those in existing literature.",
+   "Replace vague verbs like 'assessing dynamics' with concrete actions like 'validating' or 'testing efficacy'.",
+   "Remove redundant phrases such as 'long-term' if the data source inherently implies it.",
+   "Prioritize titles that combine a specific problem with a unique data source and a novel setting."
+  ],
+  [
+   "Ensure the data source is specific, novel, or experimental rather than generic historical records or standard simulations.",
+   "Avoid generic problem statements like 'climate sensitivity' or 'long-term impacts' by anchoring them to a specific mechanism or metric.",
+   "Do not rely on 'close_paper' data (simulated or historical); prefer in-situ measurements, new protocols, or accelerated aging tests.",
+   "Explicitly define the 'method' as a distinct analytical action (e.g., 'mapping', 'quantifying kinetics') rather than a passive 'analysis'.",
+   "Ensure the hypothesis directly challenges an assumption in existing literature by specifying the 'risky' or 'contrary' element clearly.",
+   "Verify that the proposed data source fills a genuine gap not already addressed by previous studies in the field."
+  ]
+ ],
+ "shared": [
+  "The most successful titles consistently paired a sophisticated cross-disciplinary method with a highly specific, named dataset (e.g., 'ISO 14812 accelerated stability testing data'), whereas lower-sco",
+  "The most successful titles combined a specific, standardized data protocol (like IEC 61701) with a clearly defined, unstudied setting, avoiding the trap of using broad geographic or temporal qualifier",
+  "The biggest mistake in low-scoring titles is using 'analysis of historical records' or 'simulated data' as the primary data source; these are often already studied. To score higher, always pair a spec"
+ ],
+ "writer_usage": {
+  "cost_usd": 0.0
+ },
+ "critic_usage": {
+  "cost_usd": 0.0
+ }
+}
