@@ -35,6 +35,8 @@ TEXT = {
         "no_gaps": "None of the {n} papers read names a gap. Try the topic in other or broader words.",
         "gap": "Gap {i}",
         "said_by": "Stated in",
+        "based_on": "Based on",
+        "inferred": "Pattern IdeaGraph inferred from these papers. Not a quote: check the papers.",
         "later": "May already be addressed by",
         "titles": "Titles that would fill this gap",
         "closest": "closest paper",
@@ -90,7 +92,7 @@ TEXT = {
         "w_limitations": "Limitations section", "w_future": "Future-work section", "w_conclusion": "Conclusion",
         "w_discussion": "Discussion", "w_abstract": "Abstract",
         "t_open": "Stated as open", "t_background": "Paper's own starting point", "t_review": "Named by a review",
-        "t_old": "Old gap: {year}", "t_many": "Stated by {n} papers",
+        "t_old": "Old gap: {year}", "t_many": "Stated by {n} papers", "t_inferred": "Inferred, not quoted",
         "fulltext": "full text, {lic}", "fulltext_nolic": "full text",
         "age_this": "Stated this year", "age_one": "Stated last year", "age_n": "Stated {n} years ago",
         "cite_n": "{n} citing papers found", "cite_one": "1 citing paper found",
@@ -192,6 +194,8 @@ TEXT = {
         "no_gaps": "لا يذكر أيٌّ من الأبحاث المقروءة ({n}) فجوةً. جرّب كلمات أخرى أو موضوعاً أوسع.",
         "gap": "الفجوة {i}",
         "said_by": "مذكورة في",
+        "based_on": "استناداً إلى",
+        "inferred": "نمط استنتجه IdeaGraph من هذه الأبحاث، وليس اقتباساً: راجع الأبحاث.",
         "later": "ربما عالجها",
         "titles": "عناوين تسدّ هذه الفجوة",
         "closest": "أقرب بحث",
@@ -204,7 +208,7 @@ TEXT = {
         "w_limitations": "قسم القيود", "w_future": "قسم العمل المستقبلي", "w_conclusion": "الخاتمة",
         "w_discussion": "المناقشة", "w_abstract": "الملخّص",
         "t_open": "مذكورة كفجوة مفتوحة", "t_background": "نقطة انطلاق الورقة نفسها", "t_review": "ذكرتها مراجعة",
-        "t_old": "فجوة قديمة: {year}", "t_many": "ذكرتها {waraqa}",
+        "t_old": "فجوة قديمة: {year}", "t_many": "ذكرتها {waraqa}", "t_inferred": "مستنتجة، ليست اقتباساً",
         "fulltext": "النص الكامل، {lic}", "fulltext_nolic": "النص الكامل",
         "age_this": "ذُكرت هذا العام", "age_one": "ذُكرت العام الماضي", "age_n": "ذُكرت قبل {sana}",
         "cite_n": "الأوراق المستشهِدة بها التي وُجدت: {n}", "cite_one": "وُجدت ورقة واحدة تستشهد بها",
@@ -441,6 +445,8 @@ def gap_tags(g: Dict[str, Any], lang: str = "en") -> str:
     srcs = g.get("sources") or []
     first = srcs[0] if srcs else {}
     kind = str(first.get("section_kind") or "")
+    if not is_quote(g):
+        return _tag(_tx(lang, "t_inferred"), "orange")
     out = [_tag(_tx(lang, "w_" + kind), "blue") if kind in ("limitations", "future", "conclusion", "discussion")
            else _tag(_tx(lang, "w_abstract"), "gray")]
     review = any(sx.get("review") for sx in srcs)
@@ -572,17 +578,28 @@ def gap_details(g: Dict[str, Any], lang: str = "en") -> str:
     return "\n\n".join(lines)
 
 
+def is_quote(g: Dict[str, Any]) -> bool:
+    """True when the gap's sentence is an author's own words (shown in quote
+    marks with "Stated in"). Contradictions and empty cells are sentences the
+    app wrote from a model's reading: they are labelled, never quoted."""
+    return bool(g.get("verbatim", g.get("kind", "stated") == "stated"))
+
+
 def gap_markdown(g: Dict[str, Any], i: int, lang: str = "en") -> str:
     """A card to scan: labels, the quoted sentence as the headline (word
     for word, in bold: it is the evidence), one source line, how old it is,
     and one short line on what to do before building on it. The Round 4
     card took a whole phone screen per gap, mostly its 40-word status
     sentence (Round 5 design audit); the detail now sits in an expander."""
-    lines = [f"{_tx(lang, 'gap', i=i)} {gap_tags(g, lang)}", f"**“{md(g.get('statement'))}”**"]
-    srcs = "; ".join(_src(sx, lang, 90, str(g.get("statement") or "") if n == 0 else "")
+    quote = is_quote(g)
+    head = f"**“{md(g.get('statement'))}”**" if quote else f"**{md(g.get('statement'))}**"
+    lines = [f"{_tx(lang, 'gap', i=i)} {gap_tags(g, lang)}", head]
+    if not quote:
+        lines.append(f"_{_tx(lang, 'inferred')}_")
+    srcs = "; ".join(_src(sx, lang, 90, str(g.get("statement") or "") if n == 0 and quote else "")
                      for n, sx in enumerate((g.get("sources") or [])[:3]))
     if srcs:
-        lines.append(f"{_tx(lang, 'said_by')}: {srcs}")
+        lines.append(f"{_tx(lang, 'said_by' if quote else 'based_on')}: {srcs}")
     reason = (g.get("judge") or {}).get("why")
     if reason:
         lines.append(_tx(lang, "judge_says", why=md(reason)))
@@ -616,13 +633,17 @@ def folded_line(g: Dict[str, Any], lang: str = "en") -> str:
     else:
         why = _tx(lang, "fold_why_vague")
     srcs = "; ".join(_src(sx, lang, 70) for sx in (g.get("sources") or [])[:1])
-    return f"- **{why[:1].upper() + why[1:]}:** “{md(g.get('statement'))}” · {srcs}"
+    said = f"“{md(g.get('statement'))}”" if is_quote(g) else f"{md(g.get('statement'))} _({_tx(lang, 'inferred')})_"
+    return f"- **{why[:1].upper() + why[1:]}:** {said} · {srcs}"
 
 
 def title_markdown(t: Dict[str, Any], lang: str = "en", draft: bool = False) -> str:
     lab = LABEL_TEXT.get(lang, LABEL_TEXT["en"]).get(str(t.get("label") or "checking"), "")
     tag = f" _({_tx(lang, 'draft')})_" if draft else ""
-    line = f"- **{md(t.get('title'))}**{tag}  \n  {lab}"
+    if lang == "ar" and t.get("title_ar"):
+        line = f"- **{md(t['title_ar'])}**{tag}  \n  _{md(t.get('title'))}_  \n  {lab}"
+    else:
+        line = f"- **{md(t.get('title'))}**{tag}  \n  {lab}"
     c = t.get("closest") or {}
     if c.get("title") and t.get("label") in ("known", "adjacent", "new", "near"):
         short = dict(c, title=(str(c["title"])[:70] + "…") if len(str(c["title"])) > 70 else c["title"])

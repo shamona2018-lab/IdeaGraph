@@ -39,7 +39,7 @@ st.set_page_config(
             "contradictions, persona swap, corpus-anchored novelty, "
             "and more). Built for PhD students and research groups."
         ),
-        "Report a bug": "https://github.com/anthropics/claude-code/issues",
+        "Report a bug": "https://github.com/shamona2018-lab/IdeaGraph/issues",
     },
 )
 
@@ -1042,6 +1042,7 @@ import db
 import db_cache  # @st.cache_data wrappers for read-only db calls
 import auth_ui
 from open_tabs import make_tabs, open_tab
+import ui_flags
 
 db.init_db()
 
@@ -1809,46 +1810,48 @@ with st.sidebar:
         _ui_lang, _ui_mode = "en", "guided"
 
     # ── Runtime control (pause-on-budget / pause-on-network) ─────────────
-    with st.expander(_i18n.t("rc_title", _ui_lang), expanded=False):
-        st.session_state["_runtime_control_enabled"] = st.checkbox(
-            _i18n.t("rc_on", _ui_lang),
-            value=st.session_state.get("_runtime_control_enabled", True),
-            help=_i18n.t("rc_on_help", _ui_lang),
-            key="_rc_toggle",
-        )
-        st.session_state["_runtime_budget_pause_threshold"] = st.slider(
-            _i18n.t("rc_budget", _ui_lang),
-            min_value=0.50, max_value=0.99,
-            value=float(st.session_state.get(
-                "_runtime_budget_pause_threshold", 0.85)),
-            step=0.05,
-            help=_i18n.t("rc_budget_help", _ui_lang),
-            key="_rc_budget_thresh",
-        )
-        st.session_state["_runtime_max_network_failures"] = st.slider(
-            _i18n.t("rc_net", _ui_lang),
-            min_value=2, max_value=10,
-            value=int(st.session_state.get(
-                "_runtime_max_network_failures", 4)),
-            step=1,
-            help=_i18n.t("rc_net_help", _ui_lang),
-            key="_rc_net_thresh",
-        )
-        st.session_state["_runtime_decision_timeout_s"] = st.slider(
-            _i18n.t("rc_wait", _ui_lang),
-            min_value=60, max_value=1800,
-            value=int(st.session_state.get(
-                "_runtime_decision_timeout_s", 600)),
-            step=30,
-            help=_i18n.t("rc_wait_help", _ui_lang),
-            key="_rc_timeout",
-        )
+    # Trial row 17: unwired (no controller is ever created), hidden unless IDEAGRAPH_SHOW_ALL=1.
+    if ui_flags.show_all():
+        with st.expander(_i18n.t("rc_title", _ui_lang), expanded=False):
+            st.session_state["_runtime_control_enabled"] = st.checkbox(
+                _i18n.t("rc_on", _ui_lang),
+                value=st.session_state.get("_runtime_control_enabled", True),
+                help=_i18n.t("rc_on_help", _ui_lang),
+                key="_rc_toggle",
+            )
+            st.session_state["_runtime_budget_pause_threshold"] = st.slider(
+                _i18n.t("rc_budget", _ui_lang),
+                min_value=0.50, max_value=0.99,
+                value=float(st.session_state.get(
+                    "_runtime_budget_pause_threshold", 0.85)),
+                step=0.05,
+                help=_i18n.t("rc_budget_help", _ui_lang),
+                key="_rc_budget_thresh",
+            )
+            st.session_state["_runtime_max_network_failures"] = st.slider(
+                _i18n.t("rc_net", _ui_lang),
+                min_value=2, max_value=10,
+                value=int(st.session_state.get(
+                    "_runtime_max_network_failures", 4)),
+                step=1,
+                help=_i18n.t("rc_net_help", _ui_lang),
+                key="_rc_net_thresh",
+            )
+            st.session_state["_runtime_decision_timeout_s"] = st.slider(
+                _i18n.t("rc_wait", _ui_lang),
+                min_value=60, max_value=1800,
+                value=int(st.session_state.get(
+                    "_runtime_decision_timeout_s", 600)),
+                step=30,
+                help=_i18n.t("rc_wait_help", _ui_lang),
+                key="_rc_timeout",
+            )
 
     # ── User stats widget (streak, XP, level) ─────────────────────────────
     try:
         import engagement
         _uid_side = st.session_state.get("user_id")
-        if _uid_side:
+        if _uid_side and ui_flags.show_all():      # trial row 16: XP and streaks hidden
             stats = engagement.get_user_stats(_uid_side)
             level = stats.get("level", 1)
             xp = stats.get("xp", 0)
@@ -2380,39 +2383,41 @@ with st.sidebar:
     _uid_save_preset = st.session_state.get("user_id")
     if _uid_save_preset:
         # A popover in Guided mode: older Streamlit refuses an expander in an expander.
-        with (st.popover("💾 Save as preset", use_container_width=True) if _guided
-              else st.expander("💾 Save as preset")):
-            _new_preset_name = st.text_input(
-                "Preset name", placeholder="e.g. My GNN Research",
-                key="new_preset_name", autocomplete="off",
-            )
-            if st.button("Save", key="save_preset_btn", use_container_width=True,
-                         disabled=not _new_preset_name.strip()):
-                try:
-                    from speed_optimizer import Preset, save_preset
-                    _p = Preset(
-                        name=_new_preset_name.strip(),
-                        topic=topic_input.strip()[:300],
-                        provider=provider_select,
-                        model=model_input.strip() or default_model,
-                        budget_usd=float(budget_slider),
-                        iterations=int(iterations_slider),
-                        debate_enabled=bool(debate_checkbox),
-                        creativity=float(knob_creativity),
-                        time_weeks=int(knob_time),
-                        risk=str(knob_risk),
-                        domain=str(knob_domain),
-                        enable_repro=bool(knob_repro),
-                        enable_fmea=bool(knob_fmea),
-                        enable_adversarial=bool(knob_adv),
-                    )
-                    if save_preset(_uid_save_preset, _p):
-                        st.success(f"Saved: {_p.name}")
-                        st.rerun()
-                    else:
-                        st.error("Failed to save")
-                except Exception as e:
-                    _show_error(st, "Error", e)
+        # Trial row 23.
+        if ui_flags.show_all():
+            with (st.popover("💾 Save as preset", use_container_width=True) if _guided
+                  else st.expander("💾 Save as preset")):
+                _new_preset_name = st.text_input(
+                    "Preset name", placeholder="e.g. My GNN Research",
+                    key="new_preset_name", autocomplete="off",
+                )
+                if st.button("Save", key="save_preset_btn", use_container_width=True,
+                             disabled=not _new_preset_name.strip()):
+                    try:
+                        from speed_optimizer import Preset, save_preset
+                        _p = Preset(
+                            name=_new_preset_name.strip(),
+                            topic=topic_input.strip()[:300],
+                            provider=provider_select,
+                            model=model_input.strip() or default_model,
+                            budget_usd=float(budget_slider),
+                            iterations=int(iterations_slider),
+                            debate_enabled=bool(debate_checkbox),
+                            creativity=float(knob_creativity),
+                            time_weeks=int(knob_time),
+                            risk=str(knob_risk),
+                            domain=str(knob_domain),
+                            enable_repro=bool(knob_repro),
+                            enable_fmea=bool(knob_fmea),
+                            enable_adversarial=bool(knob_adv),
+                        )
+                        if save_preset(_uid_save_preset, _p):
+                            st.success(f"Saved: {_p.name}")
+                            st.rerun()
+                        else:
+                            st.error("Failed to save")
+                    except Exception as e:
+                        _show_error(st, "Error", e)
     _pipe_box.__exit__(None, None, None)
 
     # ── Stripe return-flow banner ─────────────────────────────────────────
@@ -2450,7 +2455,7 @@ with st.sidebar:
     # ── 🔔 Scoop watch alerts ─────────────────────────────────────────────
     try:
         _sw_uid = st.session_state.get("user_id")
-        if _sw_uid:
+        if _sw_uid and ui_flags.show_all():      # trial row 25
             _sw_watches = db.list_scoop_watches(int(_sw_uid))
             _sw_alerts = db.list_scoop_alerts(int(_sw_uid))
             if _sw_watches or _sw_alerts:
@@ -2492,7 +2497,7 @@ with st.sidebar:
     try:
         import billing as _billing_mod
         uid_sub = st.session_state.get("user_id")
-        if uid_sub:
+        if uid_sub and (ui_flags.show_all() or _billing_mod.plans_enforced()):   # trial row 26
             _info = _billing_mod.get_plan(uid_sub)
             _plan = _info["_plan"]
             _used = int(_info.get("runs_this_month") or 0)
@@ -2514,22 +2519,24 @@ with st.sidebar:
 
     # ── Smart Recommender ─────────────────────────────────────────────────
     st.divider()
-    with st.expander(_i18n.t("rec_title", _ui_lang)):
-        if st.button(_i18n.t("rec_go", _ui_lang), key="recommend_btn"):
-            uid_rec = st.session_state.get("user_id")
-            if uid_rec:
-                with st.spinner("Analyzing..."):
-                    try:
-                        from agents.topic_recommender import TopicRecommender
-                        all_ideas_rec = db_cache.get_all_user_ideas(uid_rec)
-                        domains = sorted(set(i.get("_topic", "")[:50] for i in all_ideas_rec))
-                        rec = TopicRecommender()
-                        suggestions = rec.recommend(all_ideas_rec, domains)
-                        for s in suggestions:
-                            st.markdown(f"**{s.get('topic', '')}**")
-                            st.caption(f"{s.get('gap_type', '')} — {s.get('rationale', '')}")
-                    except Exception as e:
-                        _show_error(st, "Recommender failed", e)
+    # Trial row 27: duplicates the gap finder; hidden unless IDEAGRAPH_SHOW_ALL=1.
+    if ui_flags.show_all():
+        with st.expander(_i18n.t("rec_title", _ui_lang)):
+            if st.button(_i18n.t("rec_go", _ui_lang), key="recommend_btn"):
+                uid_rec = st.session_state.get("user_id")
+                if uid_rec:
+                    with st.spinner("Analyzing..."):
+                        try:
+                            from agents.topic_recommender import TopicRecommender
+                            all_ideas_rec = db_cache.get_all_user_ideas(uid_rec)
+                            domains = sorted(set(i.get("_topic", "")[:50] for i in all_ideas_rec))
+                            rec = TopicRecommender()
+                            suggestions = rec.recommend(all_ideas_rec, domains)
+                            for s in suggestions:
+                                st.markdown(f"**{s.get('topic', '')}**")
+                                st.caption(f"{s.get('gap_type', '')} — {s.get('rationale', '')}")
+                        except Exception as e:
+                            _show_error(st, "Recommender failed", e)
 
 
 # ── Main area ─────────────────────────────────────────────────────────────────
@@ -3121,8 +3128,10 @@ if results_ready:
     _drawn = ["Ideas"] + [n for n in tab_names if n != "Ideas"] if is_swarm else tab_names
     if _ui_lang == "ar":
         st.caption(_WS_NOTE)
+    # Trial rows 37-38: four result tabs stay in view; IDEAGRAPH_SHOW_ALL=1 shows all 25.
     tabs = make_tabs(_drawn, key="_result_tabs_swarm" if is_swarm else "_result_tabs", data=results, size=len(ideas),
-                     shown=[_tab_label(n, _ui_lang) for n in _drawn])
+                     shown=[_tab_label(n, _ui_lang) for n in _drawn],
+                     hide=ui_flags.hidden(_drawn, ui_flags.KEPT_RESULT_TABS))
     tabs = [tabs[_drawn.index(n)] for n in tab_names]
     tab_offset = 1 if is_v2 else 0
 
@@ -12286,14 +12295,17 @@ elif not st.session_state.running and not st.session_state.done:
     # Before a first result most tabs below only say "Run a pipeline first":
     # they wait behind one switch, off by default. This is the last block of
     # the script, so stopping here leaves nothing else out.
-    if _uid_hub and not (_s_runs or _s_ideas or db.get_user_results(_uid_hub)) \
+    if ui_flags.show_all() and _uid_hub and not (_s_runs or _s_ideas or db.get_user_results(_uid_hub)) \
             and not st.toggle(_i18n.t("extras", _ui_lang), key="_hub_extras"):
         st.stop()
 
     st.divider()
 
     # ── Home tabs: Daily Pick, Achievements, Feed, How it Works ───────────
-    hub_tabs = make_tabs([_i18n.tr(_n, _ui_lang) for _n in ("🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works")], key="_hub_tabs")
+    _hub_names = ("🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works")
+    # Trial rows 13-14: only How it Works stays in view (IDEAGRAPH_SHOW_ALL=1 shows all).
+    hub_tabs = make_tabs([_i18n.tr(_n, _ui_lang) for _n in _hub_names], key="_hub_tabs",
+                         hide={_i18n.tr(_n, _ui_lang) for _n in ui_flags.hidden(_hub_names, ui_flags.KEPT_HUB_TABS)})
 
     # ── Daily Pick Tab ────────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[0]):

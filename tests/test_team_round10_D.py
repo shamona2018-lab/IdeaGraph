@@ -171,7 +171,9 @@ def test_landing_and_sign_up_have_the_language_switch(user):
     text = " ".join(str(m.value) for m in at.markdown)
     assert "اعثر على فجوة حقيقية" in text and "direction: rtl" in text
     assert at.button(key="_landing_ex_0").label in i18n.SEARCH_PHRASES
-    at.button(key="_landing_ex_0").click().run()
+    # an example now shows gaps with no account (field-best round 1); the
+    # sign-up form is reached from the sign-in button
+    next(b for b in at.button if b.label == i18n.t("l_signin", "ar")).click().run()
     assert at.session_state[i18n.LANG_KEY] == "ar"
     assert at.text_input(key="reg_username").label == "اسم المستخدم"
     captions = [c.value for c in at.caption]
@@ -282,7 +284,11 @@ def test_guided_mode_folds_the_pipeline_and_the_mode_survives_a_language_change(
     assert at.radio(key=i18n.MODE_KEY).value == "power" and at.session_state[i18n.MODE_KEY] == "power"
 
 
-def test_a_new_user_sees_the_hub_tabs_only_on_request(user):
+def test_a_new_user_sees_the_hub_tabs_only_on_request(user, monkeypatch):
+    at = _app(user)
+    assert not any("Daily Pick" in t.label for t in at.tabs)
+    assert not [t for t in at.toggle if t.key == "_hub_extras"]      # trial row 15: hidden by default
+    monkeypatch.setenv("IDEAGRAPH_SHOW_ALL", "1")
     at = _app(user)
     assert not any("Daily Pick" in t.label for t in at.tabs)
     at.toggle(key="_hub_extras").set_value(True).run()

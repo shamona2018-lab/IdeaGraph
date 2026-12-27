@@ -264,18 +264,29 @@ def template_titles(gap: Dict[str, Any], topic: str, n: int = 2) -> List[str]:
 
 _TITLE_SYSTEM = (
     "You write research titles for a student. Each title must address the stated gap, must not "
-    "restate the title of any paper listed, and must name a concrete population, setting, method or "
-    "measure. Plain academic English, at most 20 words each. Reply with JSON only."
+    "restate or paraphrase the title of any paper listed, and must name all three of: the problem, "
+    "the method, and the data or setting (a named population, dataset, site, instrument or measure). "
+    "Make the titles differ in approach (for example a field or lab study, a study of existing data, "
+    "a comparison of designs); do not make every title \"combine X with Y\". "
+    "Plain academic English, at most 22 words each. Reply with JSON only."
 )
 
+# Field-best round 1: titles named the data in about half the cases (Newcomer:
+# "titles often lack a data source"); LLM idea sets crowd into "connect X and
+# Y" framings (board 1.3 / 5.1). The prompt now asks for all three parts and
+# for different approaches within one gap.
 
-def _title_prompt(gap: Dict[str, Any], topic: str, n: int) -> str:
+
+def _title_prompt(gap: Dict[str, Any], topic: str, n: int, language: str = "") -> str:
     src = "\n".join(f"- {s.get('title', '')}" + (f" ({s['year']})" if s.get("year") else "")
                     for s in gap.get("sources") or [])
     return (f"Field: {topic}\n\nGap (quoted from the papers below):\n{gap.get('statement', '')}\n\n"
             f"Papers that state this gap:\n{src}\n\n"
-            f"Write {n} different research titles that would fill this gap.\n"
-            'Return JSON: {"titles": ["...", "..."]}')
+            f"Write {n} different research titles that would fill this gap. Each names the problem, "
+            "the method and the data or setting.\n"
+            + (f"Also give each title in {language}, in the same order.\n"
+               'Return JSON: {"titles": ["...", "..."], "translated": ["...", "..."]}' if language else
+               'Return JSON: {"titles": ["...", "..."]}'))
 
 
 def usable_title(t: str) -> bool:
@@ -284,7 +295,7 @@ def usable_title(t: str) -> bool:
     return len(re.findall(r"[^\W\d_]{2,}", t)) >= 4 and not re.search(r"\.\.\.|<[^>]*>|^\W*$", t)
 
 
-def _parse_titles(raw: str) -> List[str]:
+def _parse_titles(raw: str, key: str = "titles") -> List[str]:
     m = re.search(r"\{.*\}", raw or "", re.S)
     if not m:
         return []
@@ -292,9 +303,31 @@ def _parse_titles(raw: str) -> List[str]:
         obj = json.loads(m.group(0))
     except ValueError:
         return []
-    items = obj.get("titles") if isinstance(obj, dict) else None
+    items = obj.get(key) if isinstance(obj, dict) else None
     out = [re.sub(r"\s+", " ", str(t)).strip()[:300] for t in items or []]
+    if key != "titles":
+        return out[:5]
     return [t for t in out if usable_title(t)][:5]
+
+
+LAST_TRANSLATIONS: Dict[str, str] = {}
+
+
+def model_titles_translated(gap: Dict[str, Any], topic: str, client: Any, n: int, language: str) -> List[tuple]:
+    """(English title, title in `language`) pairs; the English one is what the
+    literature check searches, the other is what the user reads."""
+    if client is None or not getattr(client, "is_configured", True):
+        return []
+    try:
+        resp = client.call(system=_TITLE_SYSTEM, user=_title_prompt(gap, topic, n, language),
+                           max_tokens=700, temperature=0.7, json_mode=True)
+    except Exception:  # noqa: BLE001
+        return []
+    if not getattr(resp, "success", False):
+        return []
+    text = getattr(resp, "text", "") or ""
+    en, tr = _parse_titles(text), _parse_titles(text, "translated")
+    return [(t, tr[i] if i < len(tr) else "") for i, t in enumerate(en[:n])]
 
 
 def model_titles(gap: Dict[str, Any], topic: str, client: Any, n: int = 2) -> List[str]:
@@ -646,11 +679,16 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int,
     per paper and one per saying, show up to `max_gaps`, and keep up to
     `max_folded` broader ones behind a fold ("fold": True). A gap is folded
     when it scores under gap_rank.FOLD_BELOW or its source paper misses a
-    topic word; the best gap of a topic is never folded. Gaps of other
-    kinds (found by a model) keep their place in front."""
+    topic word; the best gap of a topic is never folded.
+
+    Gaps of other kinds (contradictions and empty cells built from a model's
+    reading) are sentences the app wrote, not quotes. They go after the
+    author-stated gaps and behind the fold whenever an author-stated gap is
+    shown (field-best round 1: the Newcomer saw them first, in quote marks,
+    as "Stated by 3 papers", and stopped trusting the app)."""
     import gap_mining
     import gap_rank
-    other = [g for g in gaps if g.get("kind") != "stated"][:max_gaps]
+    other = [dict(g, verbatim=False) for g in gaps if g.get("kind") != "stated"][:max_gaps]
     tw = list(dict.fromkeys(gap_mining._topic_words(topic)))
     todo = [g for g in gaps if g.get("kind") == "stated"]
 
@@ -728,6 +766,10 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int,
                         or 100 * near * said["value"] / max(said["open"], 0.01) < READ_FOLD_OPEN
                         or (sims is not None and rel < READ_REL))
             g = dict(g, vague=vague, reader={k: round(v, 3) for k, v in said.items()})
+        side = None if fold else gap_rank.missing_side(topic, f"{sent} {title} {_head}")
+        if side and "off_topic_facet" not in flags:
+            flags = flags + ["off_topic_facet"]
+            fold = True
         g = dict(g, rank=score, why_rank=reasons[:-1][:4], flags=flags, fold=fold)
         stated.append(g)
     # A sentence that is on the topic only through its paper (it names no
@@ -756,10 +798,17 @@ def rank_and_fold(gaps: List[Dict[str, Any]], topic: str, max_gaps: int,
             best["fold"] = False
             kept.remove(best)
             kept.insert(0, best)
-    room = max(0, max_gaps - len(other))
-    main = [g for g in kept if not g["fold"]][:room]
+    for g in kept:
+        g["verbatim"] = True
+    main = [g for g in kept if not g["fold"]][:max_gaps]
     folded = [g for g in kept if g["fold"]][:max_folded]
-    return other + main + folded
+    if main:
+        for g in other:
+            g["fold"] = True
+        return main + folded + other[:max(0, max_folded - len(folded))]
+    for g in other:
+        g["fold"] = False
+    return other + folded
 
 
 def _judged(client: Any, pool: List[Dict[str, Any]], topic: str, max_gaps: int) -> Optional[List[Dict[str, Any]]]:
@@ -1092,6 +1141,7 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
     asked = topic
     topic = clean_topic(topic)        # a question or a casual sentence is searched by its key words
     no_english = phrase_failed = False
+    translate_to = "Arabic" if re.search(r"[\u0600-\u06ff]", str(topic or "")) else ""
     if tool is not None and needs_english(topic):
         phrase = english_phrase(topic, client)
         no_english = not phrase
@@ -1279,7 +1329,15 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
 
     source = "model" if client is not None and getattr(client, "is_configured", True) else "template"
 
+    translated: Dict[str, str] = {}
+
     def _titles_for(g: Dict[str, Any]) -> List[str]:
+        if source == "model" and translate_to:
+            pairs = model_titles_translated(g, topic, client, titles_per_gap, translate_to)
+            for en, tr in pairs:
+                if tr:
+                    translated[en] = tr
+            return [en for en, _ in pairs]
         if source == "model":
             return model_titles(g, topic, client, titles_per_gap)
         # No model: word-shuffled drafts were judged unusable as thesis
@@ -1303,7 +1361,8 @@ def _find(topic: str, *, tool: Any, client: Any = None, on_event: Optional[Event
                 continue
             seen_titles.add(key)
             kept += 1
-            titles.append({"title": t, "gap_index": gi, "gap": g.get("statement"), "label": "checking"})
+            titles.append({"title": t, "gap_index": gi, "gap": g.get("statement"), "label": "checking",
+                           **({"title_ar": translated[t]} if t in translated else {})})
         if not kept:
             g["no_title_reason"] = "model" if source == "template" else "empty"
     timings["titles"] = round(time.time() - t0, 2)

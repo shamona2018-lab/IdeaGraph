@@ -33,7 +33,8 @@ TEXT = {
         "searched_as": "Searched as: {q}",
         "intro": "Each gap below is a sentence quoted word for word from the paper named under it. Check the paper "
                  "before building on it; later work may have filled the gap.",
-        "gap": "Gap {i}", "folded": "Broader or less certain gaps", "source": "Stated in",
+        "gap": "Gap {i}", "folded": "Broader or less certain gaps", "source": "Stated in", "based_on": "Based on",
+        "inferred": "A pattern IdeaGraph inferred from these papers, not a quote. Check the papers.",
         "abstract": "abstract", "read_first": "Read first (a later paper that may work on this)",
         "ai_reader": "AI reader (a model's opinion, not evidence)",
         "titles": "Titles that would fill this gap", "closest": "closest paper",
@@ -67,7 +68,8 @@ TEXT = {
         "searched_as": "بحثنا عن: {q}",
         "intro": "كل فجوة أدناه جملة مقتبسة حرفياً من البحث المذكور تحتها. راجع البحث قبل البناء عليها؛ فقد تكون أعمال "
                  "لاحقة قد سدّت الفجوة.",
-        "gap": "الفجوة {i}", "folded": "فجوات أعمّ أو أقل يقيناً", "source": "مذكورة في",
+        "gap": "الفجوة {i}", "folded": "فجوات أعمّ أو أقل يقيناً", "source": "مذكورة في", "based_on": "استناداً إلى",
+        "inferred": "نمط استنتجه IdeaGraph من هذه الأبحاث، وليس اقتباساً. راجع الأبحاث.",
         "abstract": "الملخّص", "read_first": "اقرأ أولاً (بحث لاحق ربما يعمل على هذه الفجوة)",
         "ai_reader": "قارئ الذكاء الاصطناعي (رأي نموذج، لا دليل)",
         "titles": "عناوين تسدّ هذه الفجوة", "closest": "أقرب بحث",
@@ -365,11 +367,20 @@ def _plain(s: str) -> str:
     return re.sub(r"^[^\w“\"(]+", "", s)
 
 
+def _statement_blocks(g: Dict[str, Any], lang: str) -> List[Block]:
+    """The gap sentence: in quote marks only when it is an author's words."""
+    import gap_flow_ui as ui
+    if ui.is_quote(g):
+        return [("quote", [_r("“" + clean(g.get("statement")) + "”")])]
+    return [("p", [_r(clean(g.get("statement")), "b")]), ("note", [_r(tx(lang, "inferred"), "i")])]
+
+
 def _gap_blocks(g: Dict[str, Any], refs: Dict[str, int], lang: str) -> List[Block]:
     import gap_flow_ui as ui
-    out: List[Block] = [("quote", [_r("“" + clean(g.get("statement")) + "”")])]
+    out: List[Block] = _statement_blocks(g, lang)
+    label = tx(lang, "source" if ui.is_quote(g) else "based_on")
     for sx in (g.get("sources") or [])[:3]:
-        out.append(("p", [_r(tx(lang, "source") + ": ", "b")] + _paper_runs(sx, refs) + [_r(", " + _where(sx, lang))]))
+        out.append(("p", [_r(label + ": ", "b")] + _paper_runs(sx, refs) + [_r(", " + _where(sx, lang))]))
     lw = g.get("later_work") or {}
     if lw.get("title"):
         out.append(("p", [_r(tx(lang, "read_first") + ": ", "b")] + _paper_runs(lw, refs)))
@@ -415,9 +426,10 @@ def report_blocks(res: Dict[str, Any], lang: str = "en") -> List[Block]:
     if folded:
         out.append(("h1", [_r(tx(lang, "folded"))]))
         for g in folded:
-            out.append(("quote", [_r("“" + clean(g.get("statement")) + "”")]))
+            out += _statement_blocks(g, lang)
             for sx in (g.get("sources") or [])[:1]:
-                out.append(("p", [_r(tx(lang, "source") + ": ", "b")] + _paper_runs(sx, refs)
+                out.append(("p", [_r(tx(lang, "source" if ui.is_quote(g) else "based_on") + ": ", "b")]
+                           + _paper_runs(sx, refs)
                             + [_r(", " + _where(sx, lang))]))
     return out + _refs(papers, lang)
 

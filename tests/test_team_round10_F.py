@@ -179,14 +179,16 @@ def test_tabs_of_a_swarm_run_start_with_ideas_and_keep_their_bodies():
     for swarm, first, key in ((True, "Ideas", "_result_tabs_swarm"), (False, "Analytics", "_result_tabs")):
         seen = {}
 
-        def make_tabs(labels, key, data, size, shown):
-            seen.update(labels=labels, key=key)
+        def make_tabs(labels, key, data, size, shown, hide=None):
+            seen.update(labels=labels, key=key, hide=hide)
             return [f"tab:{x}" for x in labels]
+        import ui_flags
         ns = dict(tab_names=names, is_swarm=swarm, make_tabs=make_tabs, results={}, ideas=[],
-                  _ui_lang="en", _tab_label=lambda n, lang: n)
+                  _ui_lang="en", _tab_label=lambda n, lang: n, ui_flags=ui_flags)
         exec("if True:\n" + block, ns)
         assert seen["labels"][0] == first and seen["key"] == key
         assert ns["tabs"] == [f"tab:{x}" for x in names]
+        assert seen["hide"] == {"Analytics", "Archive", "Log"}      # trial: only Ideas of these stays
 
 
 # ── 4. a run saved after the sidebar was drawn ───────────────────────────────
@@ -236,8 +238,8 @@ def test_arabic_sidebar_and_home_tabs(real_st, monkeypatch):
     for word in ("نتائجي", "بحث عن فجوات", "3 أفكار", "تجريبي", "افتح", "عرض المزيد"):
         assert word in text
     assert "[swarm" not in text and "My results" not in text and "Load" not in text
-    a = APP.index("hub_tabs = make_tabs(")
-    names = [x.split('"')[0] for x in APP[a:APP.index("key=", a)].split('"')[1::2]]
+    a = APP.index("_hub_names = (")
+    names = [x.split('"')[0] for x in APP[a:APP.index(")", a)].split('"')[1::2]]
     assert len(names) == 12 and all(i18n.tr(n, "ar") != n for n in names)
 
 
