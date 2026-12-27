@@ -590,8 +590,14 @@ def language_choice(st: Any) -> str:
     """The visible English / العربية switch for pages without the sidebar
     (landing, sign-in). Same state as the sidebar's; returns the language."""
     keep_view(st)
-    st.radio("Language / اللغة", options=list(LANGUAGES), format_func=LANGUAGES.get, key=LANG_KEY,
-             horizontal=True, label_visibility="collapsed")
+    # Field-best round 3: one button that names the other language, instead
+    # of two radio buttons (one choice fewer on the first screen).
+    other = "ar" if lang(st) == "en" else "en"
+
+    def _flip() -> None:
+        st.session_state[LANG_KEY] = other
+
+    st.button(LANGUAGES[other], key="_lang_flip", on_click=_flip, help="Language / اللغة")
     L = lang(st)
     if L == "ar":
         st.markdown(rtl_css(), unsafe_allow_html=True)

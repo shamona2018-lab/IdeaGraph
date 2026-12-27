@@ -534,7 +534,7 @@ def _sign_in(addr, pw):
     at = _page(addr)
     at.text_input(key="login_username").set_value("Victim")
     at.text_input(key="login_password").set_value(pw)
-    at.button[0].click().run()
+    [b for b in at.button if b.key != "_lang_flip"][0].click().run()
     return any("IN Victim" in m.value for m in at.markdown), " ".join(e.value for e in at.error)
 
 
@@ -556,7 +556,7 @@ def test_sign_ups_are_capped_per_address(limits):
         at.text_input(key="reg_username").set_value(name)
         at.text_input(key="reg_password").set_value(PW)
         at.text_input(key="reg_password2").set_value(PW)
-        at.button[1].click().run()
+        [b for b in at.button if b.key != "_lang_flip"][1].click().run()
         return any(f"IN {name}" in m.value for m in at.markdown)
     assert [sign_up("6.6.6.6", f"spam{i}") for i in range(3)] == [True, True, False]
     assert sign_up("7.7.7.7", "someone")

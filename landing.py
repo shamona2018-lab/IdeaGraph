@@ -231,6 +231,8 @@ def render_landing_page() -> None:
             font-size: 14px;
             line-height: 1.5;
         }
+        /* The hero title is not a link target: no hover anchor (round 3). */
+        .hero [data-testid="stHeaderActionElements"], .hero h1 a { display: none !important; }
         /* Example topics wrap instead of ending in "…". */
         [class*="st-key-_landing_ex_"] button * { white-space: normal !important; overflow: visible !important; }
         [class*="st-key-_landing_ex_"] button { height: 100%; }

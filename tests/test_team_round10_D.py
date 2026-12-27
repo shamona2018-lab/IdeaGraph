@@ -167,7 +167,8 @@ def test_landing_and_sign_up_have_the_language_switch(user):
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=240).run()
     assert not at.exception, [e.value for e in at.exception]
-    at.radio(key=i18n.LANG_KEY).set_value("ar").run()
+    assert at.button(key="_lang_flip").label == "العربية"   # one button names the other language (round 3)
+    at.button(key="_lang_flip").click().run()
     text = " ".join(str(m.value) for m in at.markdown)
     assert "اعثر على فجوة حقيقية" in text and "direction: rtl" in text
     assert at.button(key="_landing_ex_0").label in i18n.SEARCH_PHRASES
