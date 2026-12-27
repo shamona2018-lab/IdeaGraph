@@ -1,24 +1,119 @@
 {
  "titles": {
-  "1-1": [],
-  "1-2": [],
-  "2-1": [],
-  "2-2": [],
-  "2-3": [],
-  "2-4": [],
-  "2-5": [],
-  "3-1": [],
-  "3-2": [],
-  "3-3": [],
-  "3-4": [],
-  "3-5": [],
-  "4-1": [],
-  "4-2": [],
-  "4-3": [],
-  "4-4": [],
-  "4-5": [],
-  "5-1": [],
-  "6-1": [],
+  "1-1": [
+   "Comparing context window sizes for synthesizing German Neurovascular Guidelines using retrieval-augmented generation.",
+   "Testing variable context lengths on English Clinical Practice Guidelines to optimize medical retrieval-augmented generation.",
+   "Analyzing context window performance against the PubMed dataset for complex clinical question answering.",
+   "Evaluating multi-section synthesis of French Cardiology Guidelines using retrieval-augmented generation with dynamic context."
+  ],
+  "1-2": [
+   "Does domain-specific fine-tuning improve LLM accuracy on the ADPKD Tolvaptan Expert Panel dataset?",
+   "Can integrating current clinical guidelines into retrieval-augmented generation reduce errors in the ADPKD Tolvaptan study?",
+   "Comparing fine-tuned versus retrieval-augmented models for patient questions on the ADPKD Tolvaptan expert panel.",
+   "Does incorporating guideline-based retrieval lower inaccuracies in LLM responses to the ADPKD Tolvaptan expert dataset?"
+  ],
+  "2-1": [
+   "Assessing long-term thermal performance of diverse green roof plants in the Phoenix Metropolitan area using 10-year satellite data.",
+   "Comparing water-use efficiency of native versus non-native vegetation on green roofs in Seattle via controlled field experiments.",
+   "Analyzing multi-decade cooling efficacy of green roofs in Berlin using municipal energy consumption records from 1990 to 2024.",
+   "Evaluating climate zone optimization for green roof species through simulation modeling based on historical weather data from Los Angeles."
+  ],
+  "2-2": [
+   "Evaluate night-time UHI mitigation using experimental green roof density in Chicago neighborhoods.",
+   "Compare irrigation sustainability and cooling effects across three green roof designs using Berlin city sensor data.",
+   "Model optimal green area distribution for daytime ozone reduction using existing New York City land-use datasets.",
+   "Adapt agricultural canopy sensing techniques to measure urban heat island intensity on green roofs in Austin."
+  ],
+  "2-3": [
+   "Comparing aggregate cooling benefits of green roofs versus reflective pavement using city-scale temperature data from Chicago",
+   "Estimating landscape-level energy savings of green roofs through comparative life-cycle cost analysis of New York City projects",
+   "Evaluating holistic cost-benefit tradeoffs of green roofs against traditional green spaces using municipal expenditure records from Austin",
+   "Assessing ecosystem service efficacy of green roofs versus permeable concrete via sensor networks at a park in Philadelphia"
+  ],
+  "2-4": [
+   "Assessing green roof impacts on urban resident mental health using survey data from Lagos, Nigeria",
+   "Comparing social cohesion indices between green roof communities and control areas in Johannesburg using mixed methods",
+   "Measuring quality of life improvements for residents living beneath green walls in Berlin via longitudinal interviews",
+   "Analyzing mental health trends in green roof neighborhoods versus conventional urban blocks using national census health data"
+  ],
+  "2-5": [
+   "Assessing green roof economic impacts on Lagos small businesses using local survey data.",
+   "Testing community economic resilience via green infrastructure in Detroit using census records.",
+   "Comparing green roof investment returns across three US cities using public financial datasets.",
+   "Modeling urban economic growth from green roofs in Brazil using remote sensing and GDP data."
+  ],
+  "3-1": [
+   "Examining how unmanageable remote stress predicts long-term burnout using survey data from the 2020-2021 global workforce.",
+   "A longitudinal field study tracking excessive job expectations and mental health outcomes among remote workers in mid-sized US firms.",
+   "Comparing the impact of demanding tasks on psychological wellbeing via experience sampling data collected from distributed teams.",
+   "Adapting organizational climate measures to assess pandemic stress effects on employee emotional exhaustion in the UK healthcare sector."
+  ],
+  "3-2": [
+   "Examining emotional contagion from virtual meeting artifacts using Zoom transcript sentiment analysis on remote staff",
+   "Measuring how physical office clutter spreads frustration via video chat, using a lab study of telecommuters",
+   "Comparing emotional contagion pathways in hybrid offices versus fully remote settings using employee self-report surveys",
+   "Analyzing how environmental cues in video calls trigger anger using a field study of employees at major tech firms"
+  ],
+  "3-3": [
+   "Cross-cultural analysis of remote mental health using the Gallup World Poll dataset.",
+   "Experimental lab study testing AI workload tools on UK remote worker performance.",
+   "Field survey of remote employee wellbeing integrating machine learning workload predictors.",
+   "Comparative field study of remote work mental health across three distinct cultural regions."
+  ],
+  "3-4": [
+   "Longitudinal diary study on gendered boundaries and family strain among remote workers in the UK",
+   "Mixed-methods analysis of remote inequality using time-use data from the American Time Use Survey",
+   "Qualitative field study of digital boundary work across diverse family structures in Canadian remote offices",
+   "Comparative cross-sectional and longitudinal survey on remote wellbeing disparities by gender and household income in the US"
+  ],
+  "3-5": [
+   "How digital nomads manage work boundaries using mobile geolocation tracking in Southeast Asia",
+   "Comparing boundaryless dynamics among remote freelancers using self-reported diaries and sensor data from a digital nomad hub",
+   "Lab-based simulation of nomadic work disruptions measured via physiological wearables and ecological momentary assessment",
+   "Analyzing boundary permeability in digital nomad communities using longitudinal survey data from the Bali coworking network"
+  ],
+  "4-1": [
+   "Testing lead-sequestration encapsulation efficacy under ISO 62546 accelerated stress protocols using outdoor monolithic modules.",
+   "Comparing lead-trapping layer integration in perovskite devices via ISO 62546 humidity-bias cycling and electrochemical impedance spectroscopy.",
+   "Evaluating long-term lead scavenger functionality within module packages under ISO 14863 thermal cycling conditions.",
+   "Assessing lead-sequestration integration performance on commercial substrates via accelerated IEC 61215 thermal-humidity freeze testing."
+  ],
+  "4-2": [
+   "Investigating moisture-induced phase degradation in commercial PSCs via accelerated aging tests",
+   "Comparing encapsulation barrier efficacy across three laboratory-scale perovskite modules",
+   "Analyzing thermal hysteresis effects on stability using in-situ X-ray diffraction data",
+   "Adapting silicon defect passivation strategies to perovskite substrates in outdoor field trials"
+  ],
+  "4-3": [
+   "Measuring gamma radiation damage on perovskite cells using the NASA NSSDC dataset",
+   "Quantifying gamma-induced degradation in perovskite films via Monte Carlo simulations",
+   "Comparing gamma ray effects on perovskite stability with standard proton irradiation results",
+   "Testing perovskite solar cell resilience under gamma irradiation in a laboratory field study"
+  ],
+  "4-4": [
+   "Assessing operational lifetime of perovskite cells using real-world weather data from the UK Met Office",
+   "Comparing encapsulation strategies via accelerated aging tests on 1000 commercial-grade modules",
+   "Measuring degradation rates in perovskite stacks under simulated desert sunlight from the Desert Research Institute",
+   "Applying Bayesian reliability modeling to perovskite failure patterns observed in the NREL database"
+  ],
+  "4-5": [
+   "Optimizing CsPbI2Br interface layers via X-ray photoelectron spectroscopy on simulated humid environments.",
+   "Comparing encapsulation strategies for moisture resistance using Accelerated Weathering Test data on commercial modules.",
+   "Refining CsPbI2Br film preparation through in-situ spectroscopy to enhance long-term operational stability.",
+   "Testing moisture-resistant interfacial coatings on CsPbI2Br cells via electrochemical impedance spectroscopy in real rain cycles."
+  ],
+  "5-1": [
+   "Comparative analysis of return policy trust across electronics and fashion in UK online shoppers",
+   "Survey of how return policies affect trust among students versus professionals using Amazon India data",
+   "Field experiment testing policy impacts on trust for clothing versus gadgets in New York stores",
+   "Cross-sectional study of return policy effects on trust across demographics using Global E-Commerce Survey data"
+  ],
+  "6-1": [
+   "Quantifying paleo-saltwater persistence using paleo-hydrological proxies in the Arabian Peninsula aquifers.",
+   "Modeling modern seawater intrusion impacts on coastal aquifers using MODFLOW with NASA MODIS satellite data.",
+   "Assessing combined climate and pumping effects on salinization through field lysimeter arrays in the Delaware Basin.",
+   "Comparing paleo and modern intrusion drivers via Bayesian inversion of historical well records in the Mekong Delta."
+  ],
   "6-2": [
    "Assessing projected sea-level rise impacts on Mediterranean aquifers using historical salinity data",
    "Comparing static and dynamic hydrogeological models for climate-driven salinization in coastal zones",
@@ -105,25 +200,25 @@
   ]
  },
  "seconds": {
-  "1-1": 3.4,
-  "1-2": 3.3,
-  "2-1": 3.4,
-  "2-2": 3.3,
-  "2-3": 3.2,
-  "2-4": 3.2,
-  "2-5": 3.4,
-  "3-1": 3.2,
-  "3-2": 3.2,
-  "3-3": 3.3,
-  "3-4": 3.4,
-  "3-5": 3.1,
-  "4-1": 3.1,
-  "4-2": 3.1,
-  "4-3": 3.2,
-  "4-4": 3.2,
-  "4-5": 3.1,
-  "5-1": 3.1,
-  "6-1": 3.2,
+  "1-1": 18.8,
+  "1-2": 24.0,
+  "2-1": 21.3,
+  "2-2": 19.1,
+  "2-3": 20.6,
+  "2-4": 18.7,
+  "2-5": 12.9,
+  "3-1": 23.2,
+  "3-2": 16.0,
+  "3-3": 12.2,
+  "3-4": 16.7,
+  "3-5": 17.6,
+  "4-1": 20.6,
+  "4-2": 16.0,
+  "4-3": 14.1,
+  "4-4": 15.8,
+  "4-5": 16.3,
+  "5-1": 13.0,
+  "6-1": 18.0,
   "6-2": 15.6,
   "6-3": 15.4,
   "7-1": 15.5,
