@@ -1,0 +1,108 @@
+{
+ "titles": {
+  "3-1": [
+   {
+    "en": "Examining if remote job stress predicts long-term mental health decline using longitudinal data from the UK Work and Health Survey.",
+    "ar": "فحص ما إذا كان الضغط الوظيفي الناتج عن العمل عن بعد يتنبأ بالتدهور طويل الأمد في الصحة النفسية باستخدام بيانات طولية من استبيان العمل والصحة في المملكة المتحدة."
+   },
+   {
+    "en": "Testing whether demanding work tasks during remote employment cause lasting psychological well-being loss via structural equation modeling on the American Time Use Survey.",
+    "ar": "اختبار ما إذا كانت المهام الوظيفية المجهدة أثناء العمل عن بعد تسبب في خسارة طويلة الأمد في الرفاهية النفسية عبر التحليل العاملي للبيانات من استبيان استخدام الوقت الأمريكي."
+   }
+  ],
+  "3-2": [
+   {
+    "en": "Using time-lagged surveys on emotional contagion, this study analyzes data from remote workers in the Saudi Ministry of Health to see how environmental cues drive negative emotions.",
+    "ar": "استخدام استبيانات متسلسلة زمنياً للعدوى العاطفية، يحلل هذه الدراسة بيانات الموظفين عن بعد في وزارة الصحة السعودية لرؤية كيف تؤدي الإشارات البيئية إلى مشاعر سلبية."
+   },
+   {
+    "en": "This lab experiment uses a virtual office setting and measures emotional contagion via facial coding to test how environmental cues cause frustration among remote employees.",
+    "ar": "تجري هذه التجربة في مختبر باستخدام بيئة مكتب افتراضية وتقيس العدوى العاطفية عبر تحليل تعابير الوجه لتختبر كيف تسبب الإشارات البيئية الإحباط بين الموظفين عن بعد."
+   }
+  ],
+  "3-3": [
+   {
+    "en": "Examining long-term mental health impacts on remote workers using AI workload data from Saudi HR records",
+    "ar": "فحص آثار الصحة النفسية طويلة المدى على الموظفين عن بعد باستخدام بيانات إدارة الأعمال المدارة بالذكاء الاصطناعي من سجلات الموارد البشرية السعودية"
+   },
+   {
+    "en": "Comparing cultural variations in remote performance via a lab study with AI-managed tasks among Indian employees",
+    "ar": "مقارنة الاختلافات الثقافية في الأداء عن بعد عبر دراسة مخبرية مع مهام مدارة بالذكاء الاصطناعي بين موظفي الهند"
+   }
+  ],
+  "3-4": [
+   {
+    "en": "A longitudinal diary study of remote work, gender, and family strain using UK Household Longitudinal Survey data.",
+    "ar": "دراسة يوميات طولية حول العمل عن بعد، والتوتر العائلي، والجنس باستخدام بيانات استطلاع الدخل الطويلي في المملكة المتحدة."
+   },
+   {
+    "en": "Mixed-methods analysis of remote work boundaries and inequality via qualitative interviews and the Gallup Global Emotions dataset.",
+    "ar": "تحليل مختلط حول حدود العمل عن بعد和不平等 من خلال المقابلات النوعية وبيانات Gallup Global Emotions."
+   }
+  ],
+  "3-5": [
+   {
+    "en": "A comparative field study of digital nomad boundary management using the nomad survey tool.",
+    "ar": "دراسة ميدانية مقارنة حول إدارة الحدود لدى القوافل الرقمية باستخدام أداة مسح القوافل."
+   },
+   {
+    "en": "An analysis of remote well-being patterns among freelance photographers using the Nomad List dataset.",
+    "ar": "تحليل الأنماط المتعلقة برفاهية العمل عن بعد بين المصورين المستقلين باستخدام بيانات موقع القوافل."
+   }
+  ],
+  "6-1": [
+   {
+    "en": "Quantify long-term salinization impacts using paleo-salt water proxies in the Nile Delta aquifer system.",
+    "ar": "حساب آثار التملح طويلة الأمد باستخدام مؤشرات المياه المالحة القديمة في نظام خزان النيل."
+   },
+   {
+    "en": "Model modern seawater intrusion drivers via hydrochemical analysis of coastal groundwater samples from the Persian Gulf.",
+    "ar": "نمذجة أسباب غزو المياه المالحة الحديثة من خلال التحليل الكيميائي لمعظم خزان المياه الساحلية من الخليج الفارسي."
+   }
+  ],
+  "6-2": [
+   {
+    "en": "Projecting climate saltwater intrusion using machine learning on Mediterranean aquifer models.",
+    "ar": "توقع تسرب الملح باستخدام التعلم الآلي على نماذج خزان المياه المتوسطي."
+   },
+   {
+    "en": "Assessing future salinity shifts via satellite remote sensing in coastal zones of the Eastern Mediterranean.",
+    "ar": "تقييم تحولات الملوحة المستقبلية عبر الاستشعار عن بُعد في المناطق الساحلية لشرق البحر المتوسط."
+   }
+  ],
+  "6-3": [
+   {
+    "en": "Comparing cross-timescale salinity dynamics and SGD using field lysimeters and groundwater monitoring data from unconfined and semi-confined coastal aquifers.",
+    "ar": "مقارنة الديناميكيات المتعددة المقاييس لتركيز الملح وسحب المياه الجوفية تحت الأرض باستخدام مقاييس الحقول ومراقبة المياه الجوفية من الخزانات الساحلية غير المحجزة وشبه المحجزة."
+   }
+  ],
+  "8-1": [
+   {
+    "en": "Developing a harmonized geospatial platform for post-war housing reconstruction using open-source satellite imagery from Ukraine.",
+    "ar": "تطوير منصة جغرافية معلومات متناسقة لإعادة إعمار المساكن بعد الحرب باستخدام صور الأقمار الصناعية المفتوحة المصدر من أوكرانيا."
+   },
+   {
+    "en": "Comparing European and Ukrainian data standards for post-war housing mapping via field surveys in Kyiv neighborhoods.",
+    "ar": "مقارنة معايير البيانات الأوروبية الأوكرانية لرسم الخرائط بعد إعادة إعمار المساكن عبر مسح ميداني في أحياء كييف."
+   }
+  ]
+ },
+ "seconds": {
+  "3-1": 25.9,
+  "3-2": 26.0,
+  "3-3": 22.9,
+  "3-4": 20.1,
+  "3-5": 17.2,
+  "6-1": 21.9,
+  "6-2": 15.2,
+  "6-3": 16.4,
+  "8-1": 20.0
+ },
+ "model": "qwen",
+ "topics_ar": {
+  "2": "العمل عن بعد ورفاهية الموظفين",
+  "5": "تملح المياه الجوفية في الخزانات الساحلية",
+  "7": "إعادة إعمار المساكن بعد الحرب"
+ },
+ "usage": {}
+}

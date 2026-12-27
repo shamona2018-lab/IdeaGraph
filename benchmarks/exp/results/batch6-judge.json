@@ -1,0 +1,239 @@
+{
+ "gaps": {},
+ "titles": {
+  "T001": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": false,
+   "fills_gap": true
+  },
+  "T002": {
+   "problem": true,
+   "method": false,
+   "data": true,
+   "on_topic": false,
+   "fills_gap": false
+  },
+  "T003": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T004": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T005": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T006": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T007": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T008": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T009": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T010": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T011": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T012": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T013": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T014": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T015": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T016": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": false,
+   "fills_gap": false
+  },
+  "T017": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T018": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T019": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T020": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T021": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T022": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T023": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T024": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T025": {
+   "problem": true,
+   "method": false,
+   "data": true,
+   "on_topic": false,
+   "fills_gap": false
+  },
+  "T026": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T027": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T028": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": true
+  },
+  "T029": {
+   "problem": true,
+   "method": true,
+   "data": true,
+   "on_topic": true,
+   "fills_gap": false
+  },
+  "T030": {
+   "problem": true,
+   "method": true,
+   "data": false,
+   "on_topic": true,
+   "fills_gap": true
+  }
+ },
+ "notes": {
+  "T001": "Detects burnout signs now; no COVID link or long-term mental health outcome.",
+  "T002": "No carbon pricing/tax; 'test' names no design; satellite land-use data does not fit a competitiveness question (misapplied).",
+  "T003": "Synthetic simulation data is not a real named dataset; addresses the blockchain-tracking part of the gap.",
+  "T007": "Same text as T003.",
+  "T008": "NASA POWER is real but holds weather/solar data, not plant or green-roof performance; cannot answer which plants; no green roofs or long-term.",
+  "T009": "'Sentinel-2 coastal aquifer dataset' looks invented: Sentinel-2 is optical imagery and cannot observe aquifer salinity. Data false.",
+  "T012": "'China Coastal Aquifer Database (2024-2026)' looks invented; a 2-year window cannot trace paleo-saltwater or long-term impacts.",
+  "T013": "Current exhaustion from chat logs; no COVID-stress link or long-term outcome.",
+  "T014": "ISO 17024 is a personnel-certification standard, not a PV degradation protocol (invented/misapplied). Data false; 'standard lab modules' is vague.",
+  "T015": "No named data or site ('diverse climatic zones' is vague); plant choice not addressed.",
+  "T016": "No carbon element; 'digital platforms' is vague; sentiment cannot measure competitiveness.",
+  "T017": "Reconstructs shelf paleo-mixing; does not assess impacts on groundwater resources.",
+  "T018": "ISO 14812 is an intelligent-transport vocabulary standard, not a PV stability protocol (misapplied; ISOS is the field's protocol). Data false; no package integration.",
+  "T020": "Same text as T018.",
+  "T021": "ISO 14812 misapplied as in T018; models encapsulation only, no lead sequestration.",
+  "T022": "Same text as T021.",
+  "T023": "'China Global Land Survey' is not a known dataset (Global Land Survey is a USGS Landsat product) - looks invented/misapplied. Data false.",
+  "T024": "'ISOS-1' is an imprecise name for ISOS protocols (e.g. ISOS-L-1); judged as the real ISOS family.",
+  "T025": "IEC 61701 is a PV salt-mist corrosion test, misapplied to burnout sensors; 'remote' healthcare workers in the Arctic is remote location, not remote work; 'testing' names no design.",
+  "T027": "Single city; no climatic-zone comparison or long-term performance.",
+  "T029": "Global Carbon Project data is real but national/global emissions; cannot measure firm blockchain compliance or competitiveness.",
+  "T030": "'National employee wellbeing datasets' names no specific dataset or country."
+ }
+}

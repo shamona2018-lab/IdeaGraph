@@ -17,6 +17,7 @@ import streamlit as st
 
 import db
 import newsletter
+import ui_flags
 from i18n import language_choice, t as _t, tr
 from stripe_integration import format_tier_comparison
 
@@ -230,6 +231,8 @@ def render_landing_page() -> None:
             font-size: 14px;
             line-height: 1.5;
         }
+        /* The hero title is not a link target: no hover anchor (round 3). */
+        .hero [data-testid="stHeaderActionElements"], .hero h1 a { display: none !important; }
         /* Example topics wrap instead of ending in "…". */
         [class*="st-key-_landing_ex_"] button * { white-space: normal !important; overflow: visible !important; }
         [class*="st-key-_landing_ex_"] button { height: 100%; }
@@ -278,24 +281,37 @@ def render_landing_page() -> None:
             st.session_state["_landing_examples"] = starter_topics(3, lang=L)
         st.session_state["_landing_examples_lang"] = L
         ex = list(st.session_state["_landing_examples"])
-        ecols = st.columns(len(ex) + 1)
+        surprise = ui_flags.show_all()          # trial row 2: merged into the examples (same job)
+        ecols = st.columns(len(ex) + (1 if surprise else 0))
         picked = None
         for i, t in enumerate(ex):
             if ecols[i].button(t, key=f"_landing_ex_{i}", use_container_width=True):
                 picked = t
-        if ecols[-1].button(_t("l_surprise", L), key="_landing_surprise", use_container_width=True):
+        if surprise and ecols[-1].button(_t("l_surprise", L), key="_landing_surprise", use_container_width=True):
             picked = surprise_topic(lang=L)
+        # Field-best round 1: the first gaps come before any sign-up. The
+        # Newcomer waited ~6 minutes, through a register form, before a first
+        # gap card; rivals open with one box and a result (board 2.x).
         if picked:
-            st.session_state["_pending_topic"] = picked
-            st.session_state["_show_auth"] = True
+            st.session_state["_landing_run_topic"] = picked
             st.rerun()
         if try_go:
             if str(try_topic or "").strip():
-                st.session_state["_pending_topic"] = str(try_topic).strip()[:300]
-                st.session_state["_show_auth"] = True
+                st.session_state["_landing_run_topic"] = str(try_topic).strip()[:300]
                 st.rerun()
             else:
                 st.warning(_t("l_empty", L))
+
+    run_topic = st.session_state.get("_landing_run_topic")
+    if run_topic:
+        _r1, run_col, _r3 = st.columns([1, 6, 1])
+        with run_col:
+            import gap_flow_ui
+            if st.button(_t("l_save_signup", L), type="primary", key="_landing_save"):
+                st.session_state["_pending_topic"] = run_topic
+                st.session_state["_show_auth"] = True
+                st.rerun()
+            gap_flow_ui.render_gap_finder(st, run_topic, lang=L)
 
     # CTA buttons
     cta_col1, cta_col2, cta_col3 = st.columns([1, 2, 1])
@@ -307,9 +323,10 @@ def render_landing_page() -> None:
             if st.button(_t("l_signin", L), type="secondary", use_container_width=True):
                 st.session_state["_show_auth"] = True
                 st.rerun()
-        with c2:
-            if st.button(_t("l_how", L), type="secondary", use_container_width=True):
-                st.session_state["_show_demo"] = True
+        if ui_flags.show_all():          # trial row 4: it only showed a text box
+            with c2:
+                if st.button(_t("l_how", L), type="secondary", use_container_width=True):
+                    st.session_state["_show_demo"] = True
 
     if st.session_state.get("_show_demo"):
         st.markdown(_t("l_how_h", L))
@@ -354,6 +371,16 @@ def render_landing_page() -> None:
     if showcase_enabled():
         _render_public_leaderboard()
 
+    # Trial rows 5-6: payments are deferred and the digest is never sent, so
+    # pricing and the email box are hidden unless IDEAGRAPH_SHOW_ALL=1.
+    if ui_flags.show_all():
+        _pricing_and_digest(L)
+
+    # ── Footer ────────────────────────────────────────────────────────────
+    _footer(L)
+
+
+def _pricing_and_digest(L: str) -> None:
     # ── Pricing Section ───────────────────────────────────────────────────
     st.markdown(_t("l_price", L))
     st.caption(_t("l_price_sub", L))
@@ -415,7 +442,8 @@ def render_landing_page() -> None:
 
     st.divider()
 
-    # ── Footer ────────────────────────────────────────────────────────────
+
+def _footer(L: str) -> None:
     st.markdown(
         f"""
         <div class="ig-centre" style="text-align: center; padding: 30px; color: #475569; font-size: 12px;">

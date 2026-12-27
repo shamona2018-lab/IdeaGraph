@@ -323,13 +323,14 @@ STRINGS: Dict[str, Dict[str, str]] = {
     "l_ph": {"en": "Your field, e.g. microplastics in freshwater fish",
              "ar": "مجالك، مثل: اللدائن الدقيقة في أسماك المياه العذبة"},
     "l_go": {"en": "🔎 Find gaps", "ar": "🔎 ابحث عن الفجوات"},
-    "l_free": {"en": "Free account, no card. Your gaps and titles start the moment you sign up.",
-               "ar": "حساب مجاني بلا بطاقة. يبدأ البحث عن الفجوات فور إنشاء الحساب."},
+    "l_free": {"en": "No account needed to see gaps. Takes about a minute; papers are real and linked.",
+               "ar": "لا حاجة إلى حساب لرؤية الفجوات. يستغرق نحو دقيقة؛ الأبحاث حقيقية وبروابط."},
     "l_try": {"en": "Not sure what to type? Try one:", "ar": "لا تعرف ماذا تكتب؟ جرّب أحد هذه المواضيع:"},
     "l_surprise": {"en": "🎲 Surprise me", "ar": "🎲 فاجئني"},
     "l_empty": {"en": "Type your field first, then press Find gaps.",
                 "ar": "اكتب مجالك أولًا، ثم اضغط «ابحث عن الفجوات»."},
     "l_signin": {"en": "Sign in or create an account", "ar": "سجّل الدخول أو أنشئ حسابًا"},
+    "l_save_signup": {"en": "💾 Save these results: create a free account", "ar": "💾 احفظ هذه النتائج: أنشئ حسابًا مجانيًا"},
     "l_how": {"en": "👀 See how it works", "ar": "👀 شاهد طريقة العمل"},
     "l_how_h": {"en": "### 👀 How it works", "ar": "### 👀 طريقة العمل"},
     "l_how_body": {
@@ -589,8 +590,14 @@ def language_choice(st: Any) -> str:
     """The visible English / العربية switch for pages without the sidebar
     (landing, sign-in). Same state as the sidebar's; returns the language."""
     keep_view(st)
-    st.radio("Language / اللغة", options=list(LANGUAGES), format_func=LANGUAGES.get, key=LANG_KEY,
-             horizontal=True, label_visibility="collapsed")
+    # Field-best round 3: one button that names the other language, instead
+    # of two radio buttons (one choice fewer on the first screen).
+    other = "ar" if lang(st) == "en" else "en"
+
+    def _flip() -> None:
+        st.session_state[LANG_KEY] = other
+
+    st.button(LANGUAGES[other], key="_lang_flip", on_click=_flip, help="Language / اللغة")
     L = lang(st)
     if L == "ar":
         st.markdown(rtl_css(), unsafe_allow_html=True)

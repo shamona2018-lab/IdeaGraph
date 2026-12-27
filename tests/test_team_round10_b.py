@@ -408,7 +408,7 @@ def _login(pw):
     at = AppTest.from_function(_auth, default_timeout=60).run()
     at.text_input(key="login_username").set_value("Victim")
     at.text_input(key="login_password").set_value(pw)
-    at.button[0].click().run()
+    [b for b in at.button if b.key != "_lang_flip"][0].click().run()
     return any("IN Victim" in m.value for m in at.markdown), " ".join(e.value for e in at.error)
 
 
@@ -449,7 +449,7 @@ def test_sign_up_cap(tmp_db, monkeypatch):
         at.text_input(key="reg_username").set_value(f"new{i}")
         at.text_input(key="reg_password").set_value(PW)
         at.text_input(key="reg_password2").set_value(PW)
-        at.button[1].click().run()
+        [b for b in at.button if b.key != "_lang_flip"][1].click().run()
         made += any(f"IN new{i}" in m.value for m in at.markdown)
     assert made == 2 and tmp_db.login_user("new2", PW) is None
 

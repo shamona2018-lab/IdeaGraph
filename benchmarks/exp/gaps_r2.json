@@ -1,0 +1,633 @@
+[
+ {
+  "topic_index": 0,
+  "topic": "retrieval-augmented generation for clinical question answering",
+  "seconds": 2.65,
+  "gaps": [
+   {
+    "id": "1-1",
+    "statement": "Future research should investigate how different context window sizes affect the performance of medical RAG systems, particularly for highly specialized clinical questions requiring synthesis of information from multiple guideline sections.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Evaluating Retrieval Augmented Generation-enhanced Large Language Models for Question Answering On German Neurovascular Guidelines",
+      "doi": "10.1007/s00062-025-01562-z",
+      "url": "https://doi.org/10.1007/s00062-025-01562-z",
+      "year": 2025,
+      "pmcid": "13009108",
+      "section": "Discussion",
+      "source": "openalex",
+      "abstract_head": "PURPOSE: To investigate the feasibility of Retrieval-augmented Generation (RAG)-enhanced Large Language Models (LLMs) in answering questions about two German neurovascular guidelines. METHODS: Four LLMs (GPT-4o-mini, Llama 3.1 405B Instruct Turbo, Mixtral 8 × 22B Instruct, and Claude 3.5 Sonnet) with RAG as well as GPT-4o-mini without RAG were evaluated for generating answers about two German neurovascular guidelines (\"S3 Guideline for Diagnosis, Treatment, and Follow-up of Extracranial Carotid Stenosis\" and \"S2e Guideline for Acute Therapy of Ischemic Stroke\"). The answers were"
+     }
+    ]
+   },
+   {
+    "id": "1-2",
+    "statement": "Future studies should explore whether domain-specific fine-tuning or retrieval-augmented generation incorporating current guidelines could further reduce inaccuracies.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "ERA26-RES-3084 Accuracy of large language model responses to patient questions on tolvaptan treatment in ADPKD: an expert panel evaluation",
+      "doi": "10.1093/ndt/gfag160.680",
+      "url": "https://doi.org/10.1093/ndt/gfag160.680",
+      "year": 2026,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Background and aims Tolvaptan remains the only pharmacotherapy proven to slow kidney function decline in ADPKD patients at risk of rapid progression. Its use requires careful patient education regarding titration, fluid intake, hepatic monitoring, and lifestyle modifications. Patients increasingly consult large language models (LLMs) for health information, yet the accuracy of these tools for ADPKD-specific treatment queries is unknown. We aimed to compare the accuracy of four commercially available LLMs in responding to common patient questions about tolvaptan therapy in"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 1,
+  "topic": "urban heat islands and green roofs",
+  "seconds": 2.34,
+  "gaps": [
+   {
+    "id": "2-1",
+    "statement": "Future research should focus on the long-term performance of green roofs, as they are a recent solution to the anthropogenic climate-induced UHI effect, and determine which plants are optimized for efficiency across different climatic zones and water usage.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "The Efficacy of Green Roofs in Mitigating the Urban Heat Island Effect",
+      "doi": "10.70251/hyjr2348.4410611068",
+      "url": "https://doi.org/10.70251/hyjr2348.4410611068",
+      "year": 2026,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "The Urban Heat Island (UHI) effect is a phenomenon where urban cities experience significantly warmer temperatures than their surrounding rural areas due to human activities and darker-colored surfaces. The UHI effect poses significant environmental, economic, and public health risks. This literature review synthesizes existing research to investigate green roofs as a nature-based solution, their impact, and evaluates the effectiveness of extensive and intensive green roof types. An analysis of the three mechanisms that green roofs use to impact temperature: evapotranspiration,"
+     }
+    ]
+   },
+   {
+    "id": "2-2",
+    "statement": "Future research should, using robust study design, address identified evidence gaps and evaluate optimal design of urban green areas for specific circumstances, such as mitigating day or night-time urban heat island effect, availability of sustainable irrigation or optimal density and distribution of green areas.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "How effective is ‘greening’ of urban areas in reducing human exposure to ground-level ozone concentrations, UV exposure and the ‘urban heat island effect’? An updated systematic review",
+      "doi": "10.1186/s13750-021-00226-y",
+      "url": "https://doi.org/10.1186/s13750-021-00226-y",
+      "year": 2021,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Background This review updates a systematic review published in 2010 (http://www.environmentalevidence.org/completed-reviews/how-effective-is-greening-of-urban-areas-in-reducing-human-exposure-to-ground-level-ozone-concentrations-uv-exposure-and-the-urban-heat-island-effect) which addressed the question: How effective is ‘greening’ of urban areas in reducing human exposure to ground-level ozone concentrations, UV exposure and the ‘urban heat island effect’? Methods Searches of multiple databases and journals for relevant published articles and grey literature were conducted. Organisational websites were searched for unpublished articles. Eligibility criteria were applied at title, abstract and full text and included studies were critically appraised. Consistency checks of"
+     }
+    ]
+   },
+   {
+    "id": "2-3",
+    "statement": "Further research into green-roof technology should assess the efficacy of green roofs compared to other technologies with similar ends, and ultimately focus on estimates of aggregate benefits at landscape scales and on more holistic cost-benefit analyses.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Green Roofs as Urban Ecosystems: Ecological Structures, Functions, and Services",
+      "doi": "10.1641/b571005",
+      "url": "https://doi.org/10.1641/b571005",
+      "year": 2007,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Abstract Green roofs (roofs with a vegetated surface and substrate) provide ecosystem services in urban areas, including improved storm-water management, better regulation of building temperatures, reduced urban heat-island effects, and increased urban wildlife habitat. This article reviews the evidence for these benefits and examines the biotic and abiotic components that contribute to overall ecosystem services. We emphasize the potential for improving green-roof function by understanding the interactions between its ecosystem elements, especially the relationships among growing media, soil biota, and"
+     }
+    ]
+   },
+   {
+    "id": "2-4",
+    "statement": "There is a need for quantitative studies that measure the specific social outcomes of green roofs and walls, such as improvements in mental health metrics, social cohesion indices, and quality of life indicators.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Evaluating the effectiveness of green roofs and walls in Nigeria’s urban centers: a mixed-methods approach",
+      "doi": "10.1038/s41598-024-71086-y",
+      "url": "https://doi.org/10.1038/s41598-024-71086-y",
+      "year": 2025,
+      "pmcid": "12852825",
+      "section": "Future-work section",
+      "source": "openalex",
+      "abstract_head": "This study evaluated the effectiveness of green roofs and walls in Nigerian urban centers, focusing on their environmental, economic, and social benefits. Utilizing a mixed-method research approach, the research integrated quantitative surveys and qualitative interviews to provide a comprehensive analysis. The quantitative strand involved a survey of 1000 residents from Lagos, Abuja, and Port Harcourt, while the qualitative strand included in-depth interviews with 30 urban planners, architects, and environmental scientists. Data were analyzed using descriptive statistics, t-tests, ANOVA, and multiple"
+     }
+    ]
+   },
+   {
+    "id": "2-5",
+    "statement": "Future research should investigate how the adoption of green infrastructure can stimulate economic growth and support local communities.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Evaluating the effectiveness of green roofs and walls in Nigeria’s urban centers: a mixed-methods approach",
+      "doi": "10.1038/s41598-024-71086-y",
+      "url": "https://doi.org/10.1038/s41598-024-71086-y",
+      "year": 2025,
+      "pmcid": "12852825",
+      "section": "Future-work section",
+      "source": "openalex",
+      "abstract_head": "This study evaluated the effectiveness of green roofs and walls in Nigerian urban centers, focusing on their environmental, economic, and social benefits. Utilizing a mixed-method research approach, the research integrated quantitative surveys and qualitative interviews to provide a comprehensive analysis. The quantitative strand involved a survey of 1000 residents from Lagos, Abuja, and Port Harcourt, while the qualitative strand included in-depth interviews with 30 urban planners, architects, and environmental scientists. Data were analyzed using descriptive statistics, t-tests, ANOVA, and multiple"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 2,
+  "topic": "remote work and employee wellbeing",
+  "seconds": 2.25,
+  "gaps": [
+   {
+    "id": "3-1",
+    "statement": "Future research should investigate whether COVID-19-related unmanageable workplace stress, demanding work tasks, and excessive job expectations led to long-term negative impacts on mental health and psychological wellbeing.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Remote work burnout, professional job stress, and employee emotional exhaustion during the COVID-19 pandemic",
+      "doi": "10.3389/fpsyg.2023.1193854",
+      "url": "https://doi.org/10.3389/fpsyg.2023.1193854",
+      "year": 2023,
+      "pmcid": "10267312",
+      "section": "Limitations section",
+      "source": "openalex",
+      "abstract_head": "Many studies have investigated how organizational support systems, remote work adaptation, and control over scheduling reduced psychological burnout and occupational stress, thus improving employee wellbeing during the COVID-19 pandemic. This systematic literature review has analyzed significant published peer-reviewed evidence concerning how remote employees lacking constant organizational support during the COVID-19 outbreak experienced escalated job demands, professional strain, low satisfaction and performance, and increased burnout. Throughout February 2023, a quantitative literature review covering scholarly databases such as the Web of Science,"
+     }
+    ]
+   },
+   {
+    "id": "3-2",
+    "statement": "Hence, future studies may examine how the spreading of emotional contagion rooted into environmental cues exchanged during interactions at work contributes to the escalation of negative emotions (e.g., frustration and anger) that boost employee detachment and compromise the “we” feeling leading to employee wellbeing and engaged performance.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Remote, Disconnected, or Detached? Examining the Effects of Psychological Disconnectedness and Cynicism on Employee Performance, Wellbeing, and Work–Family Interface",
+      "doi": "10.3390/ijerph20136318",
+      "url": "https://doi.org/10.3390/ijerph20136318",
+      "year": 2023,
+      "pmcid": "10342056",
+      "section": "Limitations section",
+      "source": "openalex",
+      "abstract_head": "Owing to the COVID-19 pandemic, organizations worldwide have implemented remote working arrangements that have blurred the work-family boundaries and brought to the forefront employees' sense of disconnectedness from their workplace (i.e., organizational disconnectedness) as a concern for multiple organizational outcomes. Cynicism, a job burnout subdimension, refers to a negative and excessively detached response to relational overload at work. While both workplace disconnectedness and cynicism involve a toxic sense of detachment, they refer to different psychological mechanisms. The present study aims"
+     }
+    ]
+   },
+   {
+    "id": "3-3",
+    "statement": "Future research should investigate long-term effects on mental health, performance across different cultural contexts, and integration with AI-driven workload management systems.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Employee Well-Being and Remote Work: Assessing the Impact of Work-Life Integration on Productivity and Retention",
+      "doi": "10.1109/icicnct66124.2025.11233084",
+      "url": "https://doi.org/10.1109/icicnct66124.2025.11233084",
+      "year": 2025,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "The shift to remote work, accelerated by the COVID-19 pandemic, has profoundly impacted employee wellbeing, productivity, and retention. Traditional work-life balance frameworks often fail to capture the complexities of blurred personal-professional boundaries. This study introduces work-life integration as a conceptual framework and analyzes its role in remote work outcomes using survey data from 1,200 remote employees across multiple industries. Advanced statistical models were applied to evaluate relationships among flexibility, digital collaboration tools, supportive policies, and employee outcomes. Findings indicate that"
+     }
+    ]
+   },
+   {
+    "id": "3-4",
+    "statement": "Future research should employ longitudinal or diary-based qualitative designs, as well as mixed-methods approaches to examine the intersection with gender, family status, and inequality.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Maintaining wellbeing in remote work: a digital ethnography into resources, boundaries, and time",
+      "doi": "10.3389/fpsyg.2026.1730559",
+      "url": "https://doi.org/10.3389/fpsyg.2026.1730559",
+      "year": 2026,
+      "pmcid": "12932218",
+      "section": "Future-work section",
+      "source": "openalex",
+      "abstract_head": "Aim: This study examines remote work as a form of virtual mobility and its implications for employees' subjective wellbeing (SWB). Using the complementary perspectives of Conservation of Resources (COR) and boundary theory, it presents a theoretical framework that explains how resource dynamics, boundary permeability, and time perceptions influence wellbeing in remote work. Methods: The study employs a digital ethnographic design based on 11 semi-structured interviews. These are complemented by field notes and an experiential elicitation task. The data were analyzed"
+     }
+    ]
+   },
+   {
+    "id": "3-5",
+    "statement": "Second, future research should expand its scope to include diverse occupational groups, particularly self-employed workers like digital nomads (Miguel et al., 2025) to better understand how boundaryless dynamics manifest outside typical work population.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Editorial: Employee well-being and health in a boundaryless workplace",
+      "doi": "10.3389/forgp.2026.1845361",
+      "url": "https://doi.org/10.3389/forgp.2026.1845361",
+      "year": 2026,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "The next two articles concentrate on the structure and implications of remote work arrangements while further clarifying how boundaryless work can function as either a resource or a demand depending on its configuration. Mergener and his colleagues (2025) distinguish between recognized telework and informal overtime at home, revealing that unrecognized overtime work is strongly associated with mental health complaints, whereas formally acknowledged telework is generally beneficial. However, these benefits diminish when remote work becomes excessive, underscoring the importance of organizational"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 3,
+  "topic": "perovskite solar cell stability",
+  "seconds": 2.06,
+  "gaps": [
+   {
+    "id": "4-1",
+    "statement": "Further research is needed in the integration of the lead-sequestration function into the device package to demonstrate functionality under different standard accelerated stability testing protocols.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Encapsulation and Stability Testing of Perovskite Solar Cells for Real Life Applications",
+      "doi": "10.1021/acsmaterialsau.1c00045",
+      "url": "https://doi.org/10.1021/acsmaterialsau.1c00045",
+      "year": 2022,
+      "pmcid": "9888620",
+      "section": "Future-work section",
+      "source": "openalex",
+      "abstract_head": "With the progress in the development of perovskite solar cells, increased efforts have been devoted to enhancing their stability. With more devices being able to survive harsher stability testing conditions, such as damp heat or outdoor testing, there is increased interest in encapsulation techniques suitable for this type of tests, since both device architecture compatible with increased stability and effective encapsulation are necessary for those testing conditions. A variety of encapsulation techniques and materials have been reported to date for"
+     }
+    ]
+   },
+   {
+    "id": "4-2",
+    "statement": "In comparison with Si-based solar cells, PSCs are promising for the successful realization of solar technology due to their continuously increasing PCE; however, the stability of the perovskite structure should be addressed from fundamental science and applications perspectives.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Improvement Strategies for Stability and Efficiency of Perovskite Solar Cells",
+      "doi": "10.3390/nano12193295",
+      "url": "https://doi.org/10.3390/nano12193295",
+      "year": 2022,
+      "pmcid": "9565258",
+      "section": "Conclusion",
+      "source": "openalex",
+      "abstract_head": "Recently, perovskites have garnered great attention owing to their outstanding characteristics, such as tunable bandgap, rapid absorption reaction, low cost and solution-based processing, leading to the development of high-quality and low-cost photovoltaic devices. However, the key challenges, such as stability, large-area processing, and toxicity, hinder the commercialization of perovskite solar cells (PSCs). In recent years, several studies have been carried out to overcome these issues and realize the commercialization of PSCs. Herein, the stability and photovoltaic efficiency improvement strategies of"
+     }
+    ]
+   },
+   {
+    "id": "4-3",
+    "statement": "While proton and electron irradiation of perovskite thin films and solar cells was thoroughly investigated, the impact of gamma rays, the most hazardous type of irradiation, is yet to be well understood.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Exploring the radiation stability of perovskite solar cells",
+      "doi": "10.29363/nanoge.hope-pv.2020.012",
+      "url": "https://doi.org/10.29363/nanoge.hope-pv.2020.012",
+      "year": 2020,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Complex lead halides with perovskite crystal structure continue being one of the hot topics in material science. One of the main application areas for perovskite semiconductor materials are various optoelectronic devices, including solar cells and electromagnetic waves detectors. Along with simple and cheap fabrication process, complex lead halides were found to be extremely tolerant to high-energy particles (>1 MeV) as opposed to conventional inorganic semiconductor materials. While proton and electron irradiation of perovskite thin films and solar cells was thoroughly"
+     }
+    ]
+   },
+   {
+    "id": "4-4",
+    "statement": "As one of the most promising photovoltaic materials with high efficiency, today organic–inorganic metal halide perovskites draw tremendous attention from fundamental research, but their practical relevance still remains unclear owing to the notorious short device operation time.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Addressing the stability issue of perovskite solar cells for commercial applications",
+      "doi": "10.1038/s41467-018-07255-1",
+      "url": "https://doi.org/10.1038/s41467-018-07255-1",
+      "year": 2018,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "When translating photovoltaic technology from laboratory to commercial products, low cost, high power conversion efficiency, and high stability (long lifetime) are the three key metrics to consider in addition to other factors, such as low toxicity, low energy payback time, etc. As one of the most promising photovoltaic materials with high efficiency, today organic–inorganic metal halide perovskites draw tremendous attention from fundamental research, but their practical relevance still remains unclear owing to the notorious short device operation time. In this"
+     }
+    ]
+   },
+   {
+    "id": "4-5",
+    "statement": "Future research should focus on refining film preparation methods, developing sophisticated interfacial layers, exploring compatible charge transport materials, and ensuring device durability through encapsulation and moisture-resistant materials.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Advancements and Strategies in CsPbI2Br Perovskite Solar Cells for Enhanced Efficiency and Stability",
+      "doi": "10.3390/nano15070483",
+      "url": "https://doi.org/10.3390/nano15070483",
+      "year": 2025,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "In recent years, inorganic perovskite solar cells (IPSCs), especially those based on CsPbI2Br, have attracted considerable attention owing to their exceptional thermal stability and a well-balanced combination of light absorption and phase stability. This review provides an extensive overview of the latest progress in CsPbI2Br PSCs, focusing on film deposition techniques, crystallization control, interface engineering, and charge transport layers (CTLs). High-efficiency CsPbI2Br PSCs can be achieved through the optimization of these key aspects. Various strategies, such as solvent engineering, component/additive"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 4,
+  "topic": "e-commerce return policies and consumer trust",
+  "seconds": 0.95,
+  "gaps": [
+   {
+    "id": "5-1",
+    "statement": "Future research may explore comparative studies across different product categories and demographic segments to gain deeper insights into online consumer behavior.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Influence of Risk Relievers on Perceived Risk Among the Customers in the Purchase of Home Appliances through Online in Hyderabad City, Telangana State",
+      "doi": "10.69980/kuey.v30i1.11859",
+      "url": "https://doi.org/10.69980/kuey.v30i1.11859",
+      "year": 2025,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "The rapid growth of e-commerce has significantly transformed consumer purchasing behavior, particularly in the home appliance sector. Despite the convenience and accessibility offered by online platforms, consumers often experience various forms of perceived risk while purchasing home appliances online. To minimize these risks, risk relievers such as brand reputation, customer reviews, service centres, return policies, warranties, cash-on-delivery options, and secure payment systems. The present study aims to examine the influence of risk relievers on consumers’ perceived risk in the online"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 5,
+  "topic": "groundwater salinization in coastal aquifers",
+  "seconds": 1.25,
+  "gaps": [
+   {
+    "id": "6-1",
+    "statement": "Future research should address the long-term impacts of paleo-saltwater and modern seawater intrusion on groundwater resources, particularly under intensified climate change and human activities.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Paleo–salt water dominates coastal aquifer salinization: A continental-scale study in China",
+      "doi": "10.1126/sciadv.ady2322",
+      "url": "https://doi.org/10.1126/sciadv.ady2322",
+      "year": 2026,
+      "pmcid": "13189118",
+      "section": "Future-work section",
+      "source": "openalex",
+      "abstract_head": "Seawater intrusion poses a major threat to freshwater resources in coastal aquifers worldwide. In China alone, these types of aquifers provide a vital groundwater source for nearly 400 million people. Whereas modern seawater intrusion is often attributed to human activities and climate change, the role of paleo-salt water remains poorly quantified. This continental-scale investigation of seawater intrusion in China reveals that paleo-salt water, not modern seawater, dominates salinity patterns in large sedimentary basins. Analysis of over 2100 water samples shows"
+     }
+    ]
+   },
+   {
+    "id": "6-2",
+    "statement": "Finally, the number of studies focusing on predictions of climate change effects on coastal aquifers are growing but are still very limited and surely need further research.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "The Issue of Groundwater Salinization in Coastal Areas of the Mediterranean Region: A Review",
+      "doi": "10.3390/w13010090",
+      "url": "https://doi.org/10.3390/w13010090",
+      "year": 2021,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "The Mediterranean area is undergoing intensive demographic, social, cultural, economic, and environmental changes. This generates multiple environmental pressures such as increased demand for water resources, generation of pollution related to wastewater discharge, and land consumption. In the Mediterranean area, recent climate change studies forecast large impacts on the hydrologic cycle. Thus, in the next years, surface and ground-water resources will be gradually more stressed, especially in coastal areas. In this review paper, the historical and geographical distribution of peer-review studies"
+     }
+    ]
+   },
+   {
+    "id": "6-3",
+    "statement": "To date, no study has systematically compared the cross-timescale dynamics of salinity distribution and submarine groundwater discharge (SGD) in unconfined and semi-confined aquifers under leakage conditions.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Dynamic Mechanisms of Flow and Transport in Coastal Aquifer-Aquitard Systems",
+      "doi": "10.5194/egusphere-egu26-7387",
+      "url": "https://doi.org/10.5194/egusphere-egu26-7387",
+      "year": 2026,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Alternating deposition of marine and terrestrial sediments commonly produces multi-layered aquifer-aquitard systems in coastal zones. Under the influence of vertical hydraulic gradients, hydraulic connections may develop between adjacent aquifers, leading to the formation of interlayer leakage. However, the extent to which the vertical leakage influences groundwater flow and freshwater-saltwater mixing processes in coastal aquifers remains poorly understood. Moreover, submarine groundwater discharge (SGD) and salinity dynamics vary across daily, monthly, and annual timescales in response to tidal, spring-neap and seasonal forcings."
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 6,
+  "topic": "teacher feedback and student motivation in secondary school",
+  "seconds": 2.08,
+  "gaps": [
+   {
+    "id": "7-1",
+    "statement": "On the other hand, many more cases like the four presented in the article are necessary to draw conclusions on how common patterns in teacher self-efficacy are amongst teachers, how they relate to other characteristics of teachers (such as years of experience, the school context) and how teacher and student experiences relate to each other.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "An experience sampling study on the links between daily teacher self-efficacy, need-supportive teaching and student intrinsic motivation",
+      "doi": "10.3389/fpsyg.2023.1159108",
+      "url": "https://doi.org/10.3389/fpsyg.2023.1159108",
+      "year": 2023,
+      "pmcid": "10400435",
+      "section": "Limitations section",
+      "source": "openalex",
+      "abstract_head": "Introduction: Why are some teachers more successful at motivating students than others? We know from previous literature that teachers' self-efficacy relates to the extent in which they engage in need-supportive teaching in the classroom, which in turn relates to student intrinsic motivation. However, teachers' self-efficacy is hypothesized to be dependent on their previous mastery experiences, e.g., of engaging students in the classroom. This \"feedback loop\" where the teacher not only influences the student but also the other way around, in"
+     }
+    ]
+   },
+   {
+    "id": "7-2",
+    "statement": "Furthermore, longitudinal research is needed to assess whether the specific SDT-aligned reforms proposed in lead to sustained improvements in students' intrinsic motivation, engagement, and long-term physical activity participation.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Pedagogical value and emotional impact of fitness testing in secondary physical education: student and teacher perspectives",
+      "doi": "10.3389/fspor.2026.1701809",
+      "url": "https://doi.org/10.3389/fspor.2026.1701809",
+      "year": 2026,
+      "pmcid": "12950691",
+      "section": "Conclusion",
+      "source": "openalex",
+      "abstract_head": "Introduction: Fitness testing is widely used in school physical education (PE) yet is often criticised for demotivating students and being misaligned with educative aims. This study investigates its enactment in a \"critical case\": a high socioeconomic status (SES), independent boys' school with extensive resources and a strong sporting culture. Theoretically, if the dominant performance-oriented testing model were to succeed anywhere, it should be in this \"ideal\" context. Methods: Semi-structured interviews with PE teachers (n = 7) and focus groups with"
+     }
+    ]
+   },
+   {
+    "id": "7-3",
+    "statement": "AI feedback in gamified PE has not been studied to determine whether it enhances self-awareness and metacognitive processing or merely motivates.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Gamified Physical Education and Cognitive Performance Among Chinese Secondary School Students: Cross-Sectional Moderation Mediation Study",
+      "doi": "10.2196/81086",
+      "url": "https://doi.org/10.2196/81086",
+      "year": 2026,
+      "pmcid": "12910268",
+      "section": "Future-work section",
+      "source": "openalex",
+      "abstract_head": "BACKGROUND: Educators are exploring new methods to educate beyond the classroom as global concerns about students' cognitive, emotional, and social well-being grow. Physical education (PE) has been demonstrated to boost cognitive and psychological outcomes in several studies. Most research has neglected the benefits of gamification and artificial intelligence (AI)-based feedback in PE, focusing instead on conventional PE formats. The impacts of technologically enhanced PE settings on students' cognitive performance through feedback and reward mechanisms remain understudied. OBJECTIVE: This study aimed"
+     }
+    ]
+   },
+   {
+    "id": "7-4",
+    "statement": "Longitudinal or intervention-based studies would be required to verify whether specific instructional practices lead to sustained changes in L2 motivation.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Teacher motivational practices and their perceived influence on L2 motivation in Libyan secondary EFL classrooms",
+      "doi": "10.3389/fpsyg.2026.1701372",
+      "url": "https://doi.org/10.3389/fpsyg.2026.1701372",
+      "year": 2026,
+      "pmcid": "12956704",
+      "section": "Limitations section",
+      "source": "openalex",
+      "abstract_head": "Learner motivation is a critical factor in the success of foreign language learning. This study investigated the instructional practices employed by Libyan secondary school EFL teachers and their perceived influence on learners' motivation, engagement, and confidence. In this study, learner motivation, engagement, and confidence are operationalised exclusively through teachers' perceptions rather than direct learner self-reports. A quantitative survey design was adopted, drawing on responses from 250 teachers across five secondary schools. A researcher-developed Likert-scale questionnaire, validated through expert review and"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 7,
+  "topic": "post-war housing reconstruction",
+  "seconds": 1.2,
+  "gaps": [
+   {
+    "id": "8-1",
+    "statement": "Further research should focus on the development of a national geospatial data platform, harmonization of standards with European norms, strengthening interdepartmental coordination and training of specialists.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "THE IMPORTANCE OF GEODESY AND LAND MANAGEMENT IN THE PROCESSES OF POST-WAR INFRASTRUCTURE RECONSTRUCTION: UKRAINIAN PRACTICAL DIMENSION",
+      "doi": "10.32347/2786-7269.2025.13.645-661",
+      "url": "https://doi.org/10.32347/2786-7269.2025.13.645-661",
+      "year": 2025,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "The article is devoted to the analysis of the role of geodesy and land management in the restoration of Ukraine's infrastructure after armed conflicts, emphasizing their strategic importance for spatial planning and socio-economic rehabilitation. In the context of unprecedented destruction caused by a full-scale war, geodesy and land management are of key importance for creating a reliable geospatial base necessary for the restoration of infrastructure, ensuring property rights and integrating international assistance. The purpose of the article is to determine"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 8,
+  "topic": "carbon pricing and industrial emissions",
+  "seconds": 2.52,
+  "gaps": [
+   {
+    "id": "9-1",
+    "statement": "Future research should examine the long-term impact of carbon taxation on industrial competitiveness and explore the role of digital innovations, such as blockchain-based carbon tracking, in enhancing tax compliance and corporate sustainability initiatives.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Navigating Carbon Pricing: The Economic and Strategic Implications for Industrial Enterprises",
+      "doi": "10.61194/ijat.v2i2.489",
+      "url": "https://doi.org/10.61194/ijat.v2i2.489",
+      "year": 2024,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Carbon taxation has emerged as a crucial policy tool for reducing industrial carbon emissions and promoting sustainability. This study examines the financial and strategic implications of carbon taxes on industrial firms, particularly in Indonesia, where the policy is gaining traction. Using a qualitative case study approach, data were collected through in-depth interviews with 12 key stakeholders, including corporate tax officers, policymakers, business owners, and representatives from small and medium enterprises (SMEs). The findings reveal that carbon taxes impose additional financial"
+     }
+    ]
+   },
+   {
+    "id": "9-2",
+    "statement": "Knowledge gaps exist in understanding the interaction of pricing instruments with other climate policy instruments and how governments manage these policies to achieve optimum emissions reductions with lower administrative costs.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Carbon pricing in practice: a review of existing emissions trading systems",
+      "doi": "10.1080/14693062.2018.1467827",
+      "url": "https://doi.org/10.1080/14693062.2018.1467827",
+      "year": 2018,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "This article analyses the implementation of emissions trading systems (ETSs) in eight jurisdictions: the EU, Switzerland, the Regional Greenhouse Gas Initiative (RGGI) and California in the US, Québec in Canada, New Zealand, the Republic of Korea and pilot schemes in China. The article clarifies what is working, what isn’t and why, when it comes to the practice of implementing an ETS. The eight ETSs are evaluated against five main criteria: environmental effectiveness, economic efficiency, market management, revenue management and stakeholder"
+     }
+    ]
+   },
+   {
+    "id": "9-3",
+    "statement": "Future research should emphasize comparable industrial case studies, uncertainty assessment, and validation of accounting methods under operating conditions.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Carbon accounting for manufacturing decarbonization: integrating process-level emissions, carbon pricing, and sustainable industrial decision-making",
+      "doi": "10.1093/ijlct/ctag165",
+      "url": "https://doi.org/10.1093/ijlct/ctag165",
+      "year": 2026,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Carbon accounting is increasingly used to evaluate greenhouse gas emissions, financial exposure, and decarbonization options in manufacturing. However, the relationship between process-level emission estimates, carbon-pricing mechanisms, and industrial decisions is not consistently addressed across existing research. This review examines emission-factor methods, activity-based carbon accounting, process-based life-cycle assessment, hybrid approaches, and digital monitoring systems. Their suitability is evaluated according to assessment boundaries, data requirements, uncertainty, and managerial applications. The review also considers translating emissions into financial exposure through carbon taxes, emissions"
+     }
+    ]
+   },
+   {
+    "id": "9-4",
+    "statement": "Future research should concentrate on the synergy of an optimized combination of hydrogen and carbon capture, utilization, and storage (CCUS), along with pertinent policies, to provide a coordinated optimal strategy for cost-effectively assisting the energy industry in its decarbonization efforts.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "The Future of Hydrogen and Carbon Capture in Oil and Gas Decarburization",
+      "doi": "10.47772/ijriss.2025.908000433",
+      "url": "https://doi.org/10.47772/ijriss.2025.908000433",
+      "year": 2025,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Purpose: This research examined and assessed two primary methods of emission reduction in the energy sector: hydrogen technology and carbon capture and storage (CCS). Concerns encompass issues related to demand and supply, including elevated production costs, storage limitations, and insufficient infrastructure for green hydrogen technology. Methodology: This research examined the influence of policy and regulation on the decarbonization of the oil and gas sector, employing secondary research or desk-based research as its methodology. Data sources were from academic institutions, prominent"
+     }
+    ]
+   },
+   {
+    "id": "9-5",
+    "statement": "Intelligent manufacturing can reduce the industry’s carbon emissions, so the potential for technological innovation needs to be further explored to provide a lasting driver for the green development of production.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "Intelligent Manufacturing and Carbon Emissions Reduction: Evidence from the Use of Industrial Robots in China",
+      "doi": "10.3390/ijerph192315538",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/36497614/",
+      "year": 2022,
+      "pmcid": "9737826",
+      "section": "Conclusion",
+      "source": "pubmed",
+      "abstract_head": "Driven by the information technology revolution, using artificial intelligence to promote intelligent manufacturing while achieving carbon emissions reduction is increasingly the focus of international attention. Given this, based on the fact that China's industrial manufacturing is more intelligent, this paper uses industrial sector data and robot data from 2000 to 2017 to examine the impact of intelligent manufacturing on industrial carbon dioxide emissions and to discuss its internal mechanism. The research found that intelligent manufacturing significantly inhibits carbon dioxide emissions"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "topic_index": 9,
+  "topic": "graph neural networks for traffic forecasting",
+  "seconds": 1.28,
+  "gaps": [
+   {
+    "id": "10-1",
+    "statement": "Uncertainty quantification: Nearly all models produce point forecasts; probabilistic or Bayesian GNNs remain underexplored.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "6G conditioned spatiotemporal graph neural networks for real time traffic flow prediction",
+      "doi": "10.1038/s41598-025-32795-0",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/41605975/",
+      "year": 2026,
+      "pmcid": "12855894",
+      "section": "Future-work section",
+      "source": "pubmed",
+      "abstract_head": "Accurate, low-latency traffic forecasting is a cornerstone capability for next-generation Intelligent Transportation Systems (ITS). This paper investigates how emerging 6G-era network context specifically per node slice-bandwidth and channel-quality indicators can be fused with spatio-temporal graph models to improve short-term freeway speed prediction while respecting strict real-time constraints. Building on the METR-LA benchmark, we construct a reproducible pipeline that (i) cleans and temporally imputes loop-detector speeds, (ii) constructs a sparse Gaussian-kernel sensor graph, and (iii) synthesizes realistic per-sensor 6G signals aligned"
+     }
+    ]
+   },
+   {
+    "id": "10-2",
+    "statement": "While extensive research exists on traffic forecasting at sensor-equipped locations, spatial traffic volume estimation-predicting traffic flow at unmonitored sites-remains underexplored.",
+    "kind": "stated",
+    "sources": [
+     {
+      "title": "TrafficFlowNet: A Deep-Learning Spatio-Temporal Model for Network-Wide Traffic Flow Profiles Estimation",
+      "doi": "10.1109/mt-its68460.2025.11223525",
+      "url": "https://doi.org/10.1109/mt-its68460.2025.11223525",
+      "year": 2025,
+      "pmcid": null,
+      "section": null,
+      "source": "openalex",
+      "abstract_head": "Accurate network-wide traffic volume estimation is essential for optimizing urban mobility, improving traffic management, and supporting environmental monitoring. While extensive research exists on traffic forecasting at sensor-equipped locations, spatial traffic volume estimation-predicting traffic flow at unmonitored sites-remains underexplored. Traditional methods to solve this problem tend to either neglect spatial correlations or rely on complex graph neural networks that are difficult to train and present limited interpretability. To address these limitations, we propose a novel deep-learning approach leveraging attention mechanisms to"
+     }
+    ]
+   }
+  ]
+ }
+]

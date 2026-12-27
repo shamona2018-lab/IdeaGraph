@@ -376,7 +376,7 @@ class BaseAgent:
         from claude_provider import (LOCAL_MIN_MAX_TOKENS, LOCAL_TIMEOUT_S,
                                      drop_refused_field, local_request_fields)
         asked, local = body["max_tokens"], provider == "local"
-        body = dict(body, **local_request_fields(provider, json_mode, asked))
+        body = dict(body, **local_request_fields(provider, json_mode, asked, str(body.get("model") or "")))
         if local:
             body["max_tokens"] = max(asked, LOCAL_MIN_MAX_TOKENS)
         refused = _REFUSED_FIELDS.setdefault((provider, str(getattr(client, "base_url", ""))), set())

@@ -554,12 +554,17 @@ def strip_thinking(text: str) -> str:
     return text[m.end():] if m else text
 
 
-def local_request_fields(provider: str, json_mode: bool, max_tokens: int) -> Dict[str, Any]:
+def local_request_fields(provider: str, json_mode: bool, max_tokens: int, model: str = "") -> Dict[str, Any]:
     """Extra body fields for a local server when the caller wants JSON or a
     short answer: do not think first. Ollama and llama.cpp read
     reasoning_effort, vLLM and llama.cpp read chat_template_kwargs."""
     if provider != "local" or not (json_mode or max_tokens <= SHORT_ANSWER_TOKENS):
         return {}
+    if "jais" in str(model or "").lower():
+        # Jais 3's template ignores enable_thinking and thinks unless
+        # reasoning_effort is "low"; a top-level "none" makes llama.cpp think
+        # again (field-best, 2026-12-27: about 900 thinking tokens per answer).
+        return {"reasoning_effort": "low", "chat_template_kwargs": {"reasoning_effort": "low"}}
     return {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
 
 
@@ -698,7 +703,7 @@ class OpenAICompatClient:
             body["response_format"] = {"type": "json_object"}
         if self.provider_name == "local":
             body["max_tokens"] = max(int(max_tokens), LOCAL_MIN_MAX_TOKENS)
-            body.update(local_request_fields("local", json_mode, max_tokens))
+            body.update(local_request_fields("local", json_mode, max_tokens, self.model))
         for k in tuple(self._refused_fields):
             body.pop(k, None)
 

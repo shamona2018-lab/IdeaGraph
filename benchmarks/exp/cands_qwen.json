@@ -1,0 +1,239 @@
+{
+ "titles": {
+  "1-1": [
+   "Comparing context window sizes for synthesizing German Neurovascular Guidelines using retrieval-augmented generation.",
+   "Testing variable context lengths on English Clinical Practice Guidelines to optimize medical retrieval-augmented generation.",
+   "Analyzing context window performance against the PubMed dataset for complex clinical question answering.",
+   "Evaluating multi-section synthesis of French Cardiology Guidelines using retrieval-augmented generation with dynamic context."
+  ],
+  "1-2": [
+   "Does domain-specific fine-tuning improve LLM accuracy on the ADPKD Tolvaptan Expert Panel dataset?",
+   "Can integrating current clinical guidelines into retrieval-augmented generation reduce errors in the ADPKD Tolvaptan study?",
+   "Comparing fine-tuned versus retrieval-augmented models for patient questions on the ADPKD Tolvaptan expert panel.",
+   "Does incorporating guideline-based retrieval lower inaccuracies in LLM responses to the ADPKD Tolvaptan expert dataset?"
+  ],
+  "2-1": [
+   "Assessing long-term thermal performance of diverse green roof plants in the Phoenix Metropolitan area using 10-year satellite data.",
+   "Comparing water-use efficiency of native versus non-native vegetation on green roofs in Seattle via controlled field experiments.",
+   "Analyzing multi-decade cooling efficacy of green roofs in Berlin using municipal energy consumption records from 1990 to 2024.",
+   "Evaluating climate zone optimization for green roof species through simulation modeling based on historical weather data from Los Angeles."
+  ],
+  "2-2": [
+   "Evaluate night-time UHI mitigation using experimental green roof density in Chicago neighborhoods.",
+   "Compare irrigation sustainability and cooling effects across three green roof designs using Berlin city sensor data.",
+   "Model optimal green area distribution for daytime ozone reduction using existing New York City land-use datasets.",
+   "Adapt agricultural canopy sensing techniques to measure urban heat island intensity on green roofs in Austin."
+  ],
+  "2-3": [
+   "Comparing aggregate cooling benefits of green roofs versus reflective pavement using city-scale temperature data from Chicago",
+   "Estimating landscape-level energy savings of green roofs through comparative life-cycle cost analysis of New York City projects",
+   "Evaluating holistic cost-benefit tradeoffs of green roofs against traditional green spaces using municipal expenditure records from Austin",
+   "Assessing ecosystem service efficacy of green roofs versus permeable concrete via sensor networks at a park in Philadelphia"
+  ],
+  "2-4": [
+   "Assessing green roof impacts on urban resident mental health using survey data from Lagos, Nigeria",
+   "Comparing social cohesion indices between green roof communities and control areas in Johannesburg using mixed methods",
+   "Measuring quality of life improvements for residents living beneath green walls in Berlin via longitudinal interviews",
+   "Analyzing mental health trends in green roof neighborhoods versus conventional urban blocks using national census health data"
+  ],
+  "2-5": [
+   "Assessing green roof economic impacts on Lagos small businesses using local survey data.",
+   "Testing community economic resilience via green infrastructure in Detroit using census records.",
+   "Comparing green roof investment returns across three US cities using public financial datasets.",
+   "Modeling urban economic growth from green roofs in Brazil using remote sensing and GDP data."
+  ],
+  "3-1": [
+   "Examining how unmanageable remote stress predicts long-term burnout using survey data from the 2020-2021 global workforce.",
+   "A longitudinal field study tracking excessive job expectations and mental health outcomes among remote workers in mid-sized US firms.",
+   "Comparing the impact of demanding tasks on psychological wellbeing via experience sampling data collected from distributed teams.",
+   "Adapting organizational climate measures to assess pandemic stress effects on employee emotional exhaustion in the UK healthcare sector."
+  ],
+  "3-2": [
+   "Examining emotional contagion from virtual meeting artifacts using Zoom transcript sentiment analysis on remote staff",
+   "Measuring how physical office clutter spreads frustration via video chat, using a lab study of telecommuters",
+   "Comparing emotional contagion pathways in hybrid offices versus fully remote settings using employee self-report surveys",
+   "Analyzing how environmental cues in video calls trigger anger using a field study of employees at major tech firms"
+  ],
+  "3-3": [
+   "Cross-cultural analysis of remote mental health using the Gallup World Poll dataset.",
+   "Experimental lab study testing AI workload tools on UK remote worker performance.",
+   "Field survey of remote employee wellbeing integrating machine learning workload predictors.",
+   "Comparative field study of remote work mental health across three distinct cultural regions."
+  ],
+  "3-4": [
+   "Longitudinal diary study on gendered boundaries and family strain among remote workers in the UK",
+   "Mixed-methods analysis of remote inequality using time-use data from the American Time Use Survey",
+   "Qualitative field study of digital boundary work across diverse family structures in Canadian remote offices",
+   "Comparative cross-sectional and longitudinal survey on remote wellbeing disparities by gender and household income in the US"
+  ],
+  "3-5": [
+   "How digital nomads manage work boundaries using mobile geolocation tracking in Southeast Asia",
+   "Comparing boundaryless dynamics among remote freelancers using self-reported diaries and sensor data from a digital nomad hub",
+   "Lab-based simulation of nomadic work disruptions measured via physiological wearables and ecological momentary assessment",
+   "Analyzing boundary permeability in digital nomad communities using longitudinal survey data from the Bali coworking network"
+  ],
+  "4-1": [
+   "Testing lead-sequestration encapsulation efficacy under ISO 62546 accelerated stress protocols using outdoor monolithic modules.",
+   "Comparing lead-trapping layer integration in perovskite devices via ISO 62546 humidity-bias cycling and electrochemical impedance spectroscopy.",
+   "Evaluating long-term lead scavenger functionality within module packages under ISO 14863 thermal cycling conditions.",
+   "Assessing lead-sequestration integration performance on commercial substrates via accelerated IEC 61215 thermal-humidity freeze testing."
+  ],
+  "4-2": [
+   "Investigating moisture-induced phase degradation in commercial PSCs via accelerated aging tests",
+   "Comparing encapsulation barrier efficacy across three laboratory-scale perovskite modules",
+   "Analyzing thermal hysteresis effects on stability using in-situ X-ray diffraction data",
+   "Adapting silicon defect passivation strategies to perovskite substrates in outdoor field trials"
+  ],
+  "4-3": [
+   "Measuring gamma radiation damage on perovskite cells using the NASA NSSDC dataset",
+   "Quantifying gamma-induced degradation in perovskite films via Monte Carlo simulations",
+   "Comparing gamma ray effects on perovskite stability with standard proton irradiation results",
+   "Testing perovskite solar cell resilience under gamma irradiation in a laboratory field study"
+  ],
+  "4-4": [
+   "Assessing operational lifetime of perovskite cells using real-world weather data from the UK Met Office",
+   "Comparing encapsulation strategies via accelerated aging tests on 1000 commercial-grade modules",
+   "Measuring degradation rates in perovskite stacks under simulated desert sunlight from the Desert Research Institute",
+   "Applying Bayesian reliability modeling to perovskite failure patterns observed in the NREL database"
+  ],
+  "4-5": [
+   "Optimizing CsPbI2Br interface layers via X-ray photoelectron spectroscopy on simulated humid environments.",
+   "Comparing encapsulation strategies for moisture resistance using Accelerated Weathering Test data on commercial modules.",
+   "Refining CsPbI2Br film preparation through in-situ spectroscopy to enhance long-term operational stability.",
+   "Testing moisture-resistant interfacial coatings on CsPbI2Br cells via electrochemical impedance spectroscopy in real rain cycles."
+  ],
+  "5-1": [
+   "Comparative analysis of return policy trust across electronics and fashion in UK online shoppers",
+   "Survey of how return policies affect trust among students versus professionals using Amazon India data",
+   "Field experiment testing policy impacts on trust for clothing versus gadgets in New York stores",
+   "Cross-sectional study of return policy effects on trust across demographics using Global E-Commerce Survey data"
+  ],
+  "6-1": [
+   "Quantifying paleo-saltwater persistence using paleo-hydrological proxies in the Arabian Peninsula aquifers.",
+   "Modeling modern seawater intrusion impacts on coastal aquifers using MODFLOW with NASA MODIS satellite data.",
+   "Assessing combined climate and pumping effects on salinization through field lysimeter arrays in the Delaware Basin.",
+   "Comparing paleo and modern intrusion drivers via Bayesian inversion of historical well records in the Mekong Delta."
+  ],
+  "6-2": [
+   "Assessing projected sea-level rise impacts on Mediterranean aquifers using historical salinity data",
+   "Comparing static and dynamic hydrogeological models for climate-driven salinization in coastal zones",
+   "Validating climate prediction models against observed groundwater chemistry in the Po Delta",
+   "Adapting ocean circulation theory to forecast coastal aquifer saltwater intrusion under warming scenarios"
+  ],
+  "6-3": [
+   "Quantifying cross-timescale salinity and SGD dynamics in unconfined aquifers using lysimeter data from the Great Salt Lake region.",
+   "Comparing salinity distribution patterns in semi-confined aquifers via numerical modeling of leakage scenarios in the Salton Sea basin.",
+   "Investigating temporal shifts in salinity and SGD flux in coastal unconfined aquifers using groundwater monitoring data from the Monterey Bay area.",
+   "Assessing leakage-driven salinity dynamics in semi-confined aquifers by coupling hydrological models with tidal gauge records from the Louisiana coast."
+  ],
+  "7-1": [
+   "Examine how teacher self-efficacy relates to student motivation using experience sampling data from 40 secondary classes.",
+   "Investigate links between teacher experience and motivation patterns via repeated measures data from 50 secondary teachers.",
+   "Compare how teacher characteristics predict student motivation using survey data from 200 secondary classrooms across three districts.",
+   "Analyze patterns in teacher self-efficacy and student motivation using classroom observation logs from 30 diverse secondary schools."
+  ],
+  "7-2": [
+   "Longitudinal assessment of teacher feedback impact on intrinsic motivation using national secondary school datasets",
+   "Comparing feedback designs on physical activity engagement via classroom observation logs from three UK schools",
+   "Field experiment testing SDT-aligned feedback reforms on sustained motivation across four high schools",
+   "Borrowing psychometric modeling from health psychology to track motivation changes in a national cohort"
+  ],
+  "7-3": [
+   "Using machine learning to assess self-awareness via AI feedback in a UK secondary school PE dataset",
+   "Comparing lab and field designs to test if AI feedback fosters metacognition among Chinese secondary school students",
+   "Adapting gamification from video games to examine metacognitive gains from AI feedback using existing UK secondary PE logs",
+   "Evaluating whether AI feedback improves self-awareness in an open-world PE simulation compared to traditional secondary school settings"
+  ],
+  "7-4": [
+   "A longitudinal study of teacher feedback practices and sustained L2 motivation in a Libyan secondary school cohort.",
+   "An intervention trial testing specific feedback strategies on L2 motivation levels within a Libyan secondary EFL classroom.",
+   "A comparative analysis of two feedback methods on sustained L2 motivation using pre-test/post-test data from Libyan secondary students.",
+   "A field experiment examining the impact of automated feedback on L2 motivation across multiple Libyan secondary schools."
+  ],
+  "8-1": [
+   "Mapping Ukraine's post-war housing losses using satellite imagery and standardized European geodesy protocols",
+   "Comparing national and European geospatial standards for reconstructing Ukrainian housing zones via field surveys",
+   "Training specialists on harmonized European geodesy norms for Ukrainian post-war infrastructure data integration",
+   "Developing a unified Ukrainian geospatial platform for housing reconstruction by synthesizing local records and European datasets"
+  ],
+  "9-1": [
+   "Comparing blockchain tracking adoption against traditional reporting in German steel manufacturing firms.",
+   "Using machine learning to model tax compliance shifts across US manufacturing sectors over ten years.",
+   "Testing digital ledger impacts on emission reporting speed within UK automotive supply chains via field surveys.",
+   "Analyzing long-term carbon tax effects on European industrial competitiveness using World Bank industry-level data."
+  ],
+  "9-2": [
+   "Compare carbon pricing interactions with renewable subsidies using US state regulatory reports.",
+   "Analyze administrative costs of combined carbon taxes and cap-and-trade using EU emissions data.",
+   "Evaluate policy coordination effectiveness in California's dual climate regulation framework.",
+   "Assess trade-offs between pricing instruments using global industry emissions statistics."
+  ],
+  "9-3": [
+   "Compare carbon pricing impacts across three distinct manufacturing sectors using internal audit logs.",
+   "Assess model uncertainty in emission accounting for real-time steel production via sensor data.",
+   "Validate process-based carbon accounting methods under variable operational conditions in chemical plants.",
+   "Adapt financial risk modeling from banking to evaluate carbon pricing uncertainty in industrial settings."
+  ],
+  "9-4": [
+   "A lab experiment optimizing hydrogen-CCUS blends using energy sector policy simulations.",
+   "Comparing industrial decarbonization strategies via retrospective analysis of oil and gas emissions data.",
+   "Field study assessing cost-effective hydrogen-CCUS policy integration within the UK energy sector.",
+   "Borrowing supply chain modeling from logistics to simulate hydrogen-CCUS policy impacts on global decarbonization."
+  ],
+  "9-5": [
+   "Using industrial robot adoption rates from China to measure technological innovation's impact on carbon emissions in manufacturing.",
+   "Comparing smart factory designs in Germany against China to assess how technological innovation drives emission reductions.",
+   "Analyzing existing manufacturing datasets to determine if technological innovation serves as a lasting driver for green development.",
+   "Applying machine learning methods to global manufacturing data to predict how technological innovation influences carbon emissions."
+  ],
+  "10-1": [
+   "Quantifying uncertainty in 6G-conditioned traffic forecasting using Bayesian graph neural networks on real-world sensor data",
+   "A Bayesian approach to probabilistic traffic prediction utilizing graph neural networks and historical vehicle trajectory datasets",
+   "Comparing Monte Carlo dropout against variational inference for uncertainty estimation in spatiotemporal graph models using city traffic logs",
+   "Borrowing Bayesian deep learning from natural language processing to quantify uncertainty in traffic flow prediction using public transportation datasets"
+  ],
+  "10-2": [
+   "Estimating unmonitored traffic volume using graph neural networks on the CAAS dataset",
+   "Predicting flow at unsensed sites via transfer learning from sensor-equipped road networks",
+   "Inferring missing traffic flows with graph convolutional networks using synthetic data from urban centers",
+   "Borrowing spatial imputation from image processing to estimate traffic at unmonitored intersections using real-world logs"
+  ]
+ },
+ "seconds": {
+  "1-1": 18.8,
+  "1-2": 24.0,
+  "2-1": 21.3,
+  "2-2": 19.1,
+  "2-3": 20.6,
+  "2-4": 18.7,
+  "2-5": 12.9,
+  "3-1": 23.2,
+  "3-2": 16.0,
+  "3-3": 12.2,
+  "3-4": 16.7,
+  "3-5": 17.6,
+  "4-1": 20.6,
+  "4-2": 16.0,
+  "4-3": 14.1,
+  "4-4": 15.8,
+  "4-5": 16.3,
+  "5-1": 13.0,
+  "6-1": 18.0,
+  "6-2": 15.6,
+  "6-3": 15.4,
+  "7-1": 15.5,
+  "7-2": 12.5,
+  "7-3": 15.0,
+  "7-4": 12.2,
+  "8-1": 13.7,
+  "9-1": 10.3,
+  "9-2": 10.5,
+  "9-3": 9.3,
+  "9-4": 14.9,
+  "9-5": 16.6,
+  "10-1": 18.9,
+  "10-2": 15.7
+ },
+ "model": "qwen",
+ "n": 4
+}

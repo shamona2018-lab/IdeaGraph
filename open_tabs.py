@@ -50,14 +50,29 @@ _ENDING = "The work you started before is still stopping. Press the button again
 _ENDING_AR = "العمل الذي بدأته سابقًا لم يتوقف بعد. اضغط الزر مرة أخرى بعد لحظات."
 
 
+class HiddenTab:
+    """Stands in for a tab that is hidden (ui_flags): open_tab never enters it."""
+    hidden = True
+    open = False
+
+
 def make_tabs(labels: Sequence[str], key: str, data: Any = None, size: int = 0,
-              shown: Optional[Sequence[str]] = None) -> List[Any]:
+              shown: Optional[Sequence[str]] = None, hide: Optional[Set[str]] = None) -> List[Any]:
     """st.tabs whose tabs know if they are open. `data` is the object the tabs
     show and `size` how many items it has. A closed tab forgets its kept values
     when `data` becomes another object, and its sliders when `size` changes,
     since their limits can depend on it. `labels` name the tabs; `shown` is
     what the visitor reads, in any language. Streamlit remembers the open tab
-    by the text shown, so a change of language carries it over here."""
+    by the text shown, so a change of language carries it over here. Labels
+    in `hide` get a HiddenTab and no tab on screen."""
+    if hide:
+        keep = [i for i, lab in enumerate(labels) if lab not in hide]
+        if not keep:
+            return [HiddenTab() for _ in labels]
+        sub = make_tabs([labels[i] for i in keep], key, data, size,
+                        [list(shown or labels)[i] for i in keep])
+        it = iter(sub)
+        return [next(it) if i in keep else HiddenTab() for i in range(len(labels))]
     shown = list(shown or labels)
     before, st.session_state[f"{key}_shown"] = st.session_state.get(f"{key}_shown"), shown
     if before and before != shown and len(before) == len(shown) and st.session_state.get(key) in before:
@@ -86,6 +101,8 @@ def _memory(tab: Any) -> Optional[Dict[str, Any]]:
 
 def open_tab(tab: Any) -> Iterator[Any]:
     """Yield once inside `tab` if it is open; yield nothing if it is closed."""
+    if isinstance(tab, HiddenTab):
+        return
     mem = _memory(tab)
     if mem is None or getattr(tab, "open", None) is None:
         with tab:
