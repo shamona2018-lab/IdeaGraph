@@ -149,3 +149,12 @@ def test_mixed_models_are_off_by_default_and_judge_drafts_when_listed(monkeypatc
     monkeypatch.setattr(gap_flow, "draft_clients", lambda: [drafter])
     gap_flow.model_titles(gap, "X and Y", main, 1)
     assert "Draft one about X" in main.users[-1][1] and "judge" in main.users[-1][0]
+
+
+def test_titles_naming_unsupported_standard_codes_are_dropped():
+    import gap_flow
+    gap = {"statement": "Test lead sequestration under accelerated stability protocols such as ISO 9001-like damp heat.",
+           "sources": [{"title": "Encapsulation and stability testing", "abstract_head": "IEC 61215 damp heat test"}]}
+    assert gap_flow.unsupported_standard("Model degradation under ISO 14812 aging data", gap)
+    assert not gap_flow.unsupported_standard("Damp heat tests per IEC 61215 on encapsulated cells", gap)
+    assert not gap_flow.unsupported_standard("Outdoor tests of encapsulated cells in Riyadh", gap)

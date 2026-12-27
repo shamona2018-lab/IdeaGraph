@@ -41,3 +41,13 @@ First screen choices went from 9 to 7. Time to the first gap was 6.3 s, still th
 Gap finding and titles are unchanged from round 2, so the other parts carry over: **79.3** (77.3 + 2.0), on the batch-4 basis. This gain comes from the choice count alone. It is a real but small cleanup, not a better answer.
 
 Plateau count: round 2 gained 2.0 and round 3 gained 2.0, so neither counts as under 2.
+
+## Round 4 (2026-12-27): mixed-model mode, off by default
+- Free experiment A passed: title points 43.3 → 47.1 in blind batch 5 (see experiment-a-free.md). It was added as an option (IDEAGRAPH_DRAFT_MODELS) for people who run local models. The default app is unchanged, so the gain in the default score is **0**.
+
+## Round 5 (2026-12-27): guard against invented standard codes
+- A title is dropped if it names an ISO, IEC, ASTM or similar code that neither the gap nor its papers mention. On batch 5 this removed 1 of 65 titles: 75.6 → 75.7 (**+0.1**).
+
+## Plateau
+- Rounds 4 and 5 each gained under 2 points, so the stopping rule is met.
+- Score by round, each compared in the same blind batch: baseline 68.0 → R1 70.6 (+2.6) → R2 +2.0 → R3 +2.0 (79.3 by carryover) → R4 +0 → R5 +0.1, so about 79.4.

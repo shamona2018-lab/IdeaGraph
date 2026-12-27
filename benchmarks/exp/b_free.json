@@ -28,38 +28,186 @@
    "new_titles_mean_value": 0.6321,
    "spend_usd": 0.0,
    "seconds": 531.3
+  },
+  {
+   "cycle": 2,
+   "board_mean_value": 0.97,
+   "board": {
+    "2-1": [
+     "Applying causal inference on NASA POWER datasets to model water-efficient plant optimization in UHI zones.",
+     "Using Bayesian optimization to evaluate long-term green roof efficiency and water usage across diverse climatic zones."
+    ],
+    "3-1": [
+     "Apply NLP sentiment extraction on anonymized Slack message logs from US tech firms to detect chronic exhaustion.",
+     "Testing efficacy of burnout markers using IEC 61701 sensor data from remote healthcare workers in Arctic regions."
+    ],
+    "4-1": [
+     "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+     "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols"
+    ],
+    "6-1": [
+     "Applying Bayesian change-point detection to paleo-saltwater intrusion trajectories using the China Coastal Aquifer Database (2024–2026).",
+     "Inferring paleo-seawater mixing ratios via paleoclimate proxy reconstruction of the Yellow Sea–East China Sea continental shelf."
+    ],
+    "9-1": [
+     "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+     "Use sentiment analysis on digital platforms to measure blockchain impact on industrial competitiveness."
+    ]
+   },
+   "new_titles_mean_value": 0.7604,
+   "spend_usd": 0.0,
+   "seconds": 1143.0
+  },
+  {
+   "cycle": 3,
+   "board_mean_value": 1.0,
+   "board": {
+    "2-1": [
+     "Applying causal inference on NASA POWER datasets to model water-efficient plant optimization in UHI zones.",
+     "Applying spectral unmixing to satellite imagery to optimize plant water efficiency in New York City green roofs."
+    ],
+    "3-1": [
+     "Apply NLP sentiment extraction on anonymized Slack message logs from US tech firms to detect chronic exhaustion.",
+     "Testing efficacy of burnout markers using IEC 61701 sensor data from remote healthcare workers in Arctic regions."
+    ],
+    "4-1": [
+     "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+     "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols"
+    ],
+    "6-1": [
+     "Applying Bayesian change-point detection to paleo-saltwater intrusion trajectories using the China Coastal Aquifer Database (2024–2026).",
+     "Inferring paleo-seawater mixing ratios via paleoclimate proxy reconstruction of the Yellow Sea–East China Sea continental shelf."
+    ],
+    "9-1": [
+     "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+     "Test blockchain verification efficacy on manufacturing competitiveness in the Mekong Delta using satellite land-use data and smart contract logs."
+    ]
+   },
+   "new_titles_mean_value": 0.62,
+   "spend_usd": 0.0,
+   "seconds": 1741.2
+  },
+  {
+   "cycle": 4,
+   "board_mean_value": 1.0,
+   "board": {
+    "2-1": [
+     "Applying causal inference on NASA POWER datasets to model water-efficient plant optimization in UHI zones.",
+     "Applying spectral unmixing to satellite imagery to optimize plant water efficiency in New York City green roofs."
+    ],
+    "3-1": [
+     "Apply NLP sentiment extraction on anonymized Slack message logs from US tech firms to detect chronic exhaustion.",
+     "Testing efficacy of burnout markers using IEC 61701 sensor data from remote healthcare workers in Arctic regions."
+    ],
+    "4-1": [
+     "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+     "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols"
+    ],
+    "6-1": [
+     "Applying Bayesian change-point detection to paleo-saltwater intrusion trajectories using the China Coastal Aquifer Database (2024–2026).",
+     "Inferring paleo-seawater mixing ratios via paleoclimate proxy reconstruction of the Yellow Sea–East China Sea continental shelf."
+    ],
+    "9-1": [
+     "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+     "Test blockchain verification efficacy on manufacturing competitiveness in the Mekong Delta using satellite land-use data and smart contract logs."
+    ]
+   },
+   "new_titles_mean_value": 0.7241,
+   "spend_usd": 0.0,
+   "seconds": 2280.2
+  },
+  {
+   "cycle": 5,
+   "board_mean_value": 1.0,
+   "board": {
+    "2-1": [
+     "Applying causal inference on NASA POWER datasets to model water-efficient plant optimization in UHI zones.",
+     "Applying spectral unmixing to satellite imagery to optimize plant water efficiency in New York City green roofs."
+    ],
+    "3-1": [
+     "Apply NLP sentiment extraction on anonymized Slack message logs from US tech firms to detect chronic exhaustion.",
+     "Testing efficacy of burnout markers using IEC 61701 sensor data from remote healthcare workers in Arctic regions."
+    ],
+    "4-1": [
+     "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+     "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols"
+    ],
+    "6-1": [
+     "Applying Bayesian change-point detection to paleo-saltwater intrusion trajectories using the China Coastal Aquifer Database (2024–2026).",
+     "Inferring paleo-seawater mixing ratios via paleoclimate proxy reconstruction of the Yellow Sea–East China Sea continental shelf."
+    ],
+    "9-1": [
+     "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+     "Test blockchain verification efficacy on manufacturing competitiveness in the Mekong Delta using satellite land-use data and smart contract logs."
+    ]
+   },
+   "new_titles_mean_value": 0.7466,
+   "spend_usd": 0.0,
+   "seconds": 2814.5
+  },
+  {
+   "cycle": 6,
+   "board_mean_value": 1.0,
+   "board": {
+    "2-1": [
+     "Applying causal inference on NASA POWER datasets to model water-efficient plant optimization in UHI zones.",
+     "Applying spectral unmixing to satellite imagery to optimize plant water efficiency in New York City green roofs."
+    ],
+    "3-1": [
+     "Apply NLP sentiment extraction on anonymized Slack message logs from US tech firms to detect chronic exhaustion.",
+     "Testing efficacy of burnout markers using IEC 61701 sensor data from remote healthcare workers in Arctic regions."
+    ],
+    "4-1": [
+     "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+     "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols"
+    ],
+    "6-1": [
+     "Applying Bayesian change-point detection to paleo-saltwater intrusion trajectories using the China Coastal Aquifer Database (2024–2026).",
+     "Inferring paleo-seawater mixing ratios via paleoclimate proxy reconstruction of the Yellow Sea–East China Sea continental shelf."
+    ],
+    "9-1": [
+     "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+     "Test blockchain verification efficacy on manufacturing competitiveness in the Mekong Delta using satellite land-use data and smart contract logs."
+    ]
+   },
+   "new_titles_mean_value": 0.582,
+   "spend_usd": 0.0,
+   "seconds": 3348.0
   }
  ],
  "memories": [
   [
-   "Always specify the exact dataset or data source to satisfy the 'data' requirement.",
-   "Avoid generic terms like 'survey data' or 'interview transcripts' in favor of specific data types.",
-   "Ensure the proposed method is genuinely novel in the specific context of your research problem.",
-   "Exclude methods that are already extensively studied for your specific topic to avoid the 'close_paper' penalty.",
-   "Combine a specific method with a precise data source to maximize the research score.",
-   "Focus on the intersection of an under-explored field and a rigorous data set."
+   "Always specify the exact dataset name, file type, or collection ID in the title to satisfy the data requirement.",
+   "Ensure the borrowed method is the primary analytical engine driving the study's core contribution.",
+   "Explicitly state the specific gap in current literature that this cross-field approach uniquely fills.",
+   "Verify the intersection of the new method and dataset creates a genuinely under-explored niche.",
+   "Avoid using standard industry protocols or dominant standards as the primary data source.",
+   "Clearly distinguish the novel cross-field application from existing research in the title wording."
   ],
   [
-   "Always specify the exact data source (e.g., IEC 61701, ISOS B-2) to satisfy the 'data' criterion.",
-   "Avoid broad terms like 'diverse climates' or 'emerging markets' that imply studying already covered regions.",
-   "Ensure the proposed population or setting is explicitly distinct from those in existing literature.",
-   "Replace vague verbs like 'assessing dynamics' with concrete actions like 'validating' or 'testing efficacy'.",
-   "Remove redundant phrases such as 'long-term' if the data source inherently implies it.",
-   "Prioritize titles that combine a specific problem with a unique data source and a novel setting."
+   "Replace vague outcome terms like 'assess' or 'monitor' with specific, measurable kinetic metrics or quantitative impacts.",
+   "Explicitly cite the exact data source standard (e.g., ISO 17025, raw telemetry) to satisfy the data criterion.",
+   "Ensure the proposed setting is geographically distinct from all existing literature in the specific domain.",
+   "Verify that the unique combination of method and setting creates a genuine research gap before finalizing.",
+   "Remove redundant temporal qualifiers if the selected data source inherently implies long-term observation.",
+   "Avoid using generic population descriptors like 'staff' or 'plants' without linking them to a specific, unstudied region."
   ],
   [
-   "Ensure the data source is specific, novel, or experimental rather than generic historical records or standard simulations.",
-   "Avoid generic problem statements like 'climate sensitivity' or 'long-term impacts' by anchoring them to a specific mechanism or metric.",
-   "Do not rely on 'close_paper' data (simulated or historical); prefer in-situ measurements, new protocols, or accelerated aging tests.",
-   "Explicitly define the 'method' as a distinct analytical action (e.g., 'mapping', 'quantifying kinetics') rather than a passive 'analysis'.",
-   "Ensure the hypothesis directly challenges an assumption in existing literature by specifying the 'risky' or 'contrary' element clearly.",
-   "Verify that the proposed data source fills a genuine gap not already addressed by previous studies in the field."
+   "Explicitly name the specific literature paper, author, or hypothesis being contradicted to satisfy the 'close_paper' criterion.",
+   "Replace generic dataset names with the exact physical mechanism or chemical process being measured to satisfy the 'problem' criterion.",
+   "Remove geographic qualifiers (e.g., 'Beijing', 'Chicago') that do not directly define the physical system or mechanism.",
+   "Ensure the proposed method (e.g., operando XRD) is explicitly linked to the specific risk profile or mechanism being tested.",
+   "Avoid listing multiple distinct datasets in one title; focus on the single most critical data source for the hypothesis.",
+   "Verify that the title clearly indicates the 'risky' or 'contrary' nature of the hypothesis rather than just the measurement."
   ]
  ],
  "shared": [
-  "The most successful titles consistently paired a sophisticated cross-disciplinary method with a highly specific, named dataset (e.g., 'ISO 14812 accelerated stability testing data'), whereas lower-sco",
-  "The most successful titles combined a specific, standardized data protocol (like IEC 61701) with a clearly defined, unstudied setting, avoiding the trap of using broad geographic or temporal qualifier",
-  "The biggest mistake in low-scoring titles is using 'analysis of historical records' or 'simulated data' as the primary data source; these are often already studied. To score higher, always pair a spec"
+  "The most common failure mode is omitting the specific dataset name; even a perfect method and gap analysis will fail if the data source is vague (e.g., 'unstructured logs' vs. 'Zoom transcript logs').",
+  "The most successful titles shared by the team (score 1.0) all explicitly named a specific data standard (ISO 17025, raw MES) and a concrete metric (latency, verification speed). When we forget to name",
+  "When a title includes a specific dataset but fails to name the exact paper or hypothesis it contradicts, it often scores low on 'close_paper'. Always pair a novel dataset with a direct reference to th",
+  "When a title fails to score on 'data', it's often because the specific source (e.g., 'raw sensor logs', 'unstructured Zoom transcriptions') is missing; always pair the method with the exact data type ",
+  "The highest-scoring titles (1.0) all share a specific, named data source (e.g., 'ISO 14064-3 verified sensor logs') paired with a highly specific, measurable outcome (e.g., 'cement plant competitivene",
+  "The difference between a 0.85 and a 1.0 score often comes down to the specificity of the 'data' claim; instead of saying 'new data', explicitly naming the instrument or method (like 'operando XRD' or "
  ],
  "writer_usage": {
   "cost_usd": 0.0

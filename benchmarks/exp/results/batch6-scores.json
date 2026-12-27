@@ -1,0 +1,26 @@
+{
+ "bf1": {
+  "precise": 12.5,
+  "novel": 15.0,
+  "creative": 4.38,
+  "title_points": 31.88,
+  "data": 5,
+  "fills": 7
+ },
+ "bf6": {
+  "precise": 12.0,
+  "novel": 2.5,
+  "creative": 0.0,
+  "title_points": 14.5,
+  "data": 6,
+  "fills": 1
+ },
+ "a0f": {
+  "precise": 13.0,
+  "novel": 15.0,
+  "creative": 4.6,
+  "title_points": 32.6,
+  "data": 6,
+  "fills": 7
+ }
+}

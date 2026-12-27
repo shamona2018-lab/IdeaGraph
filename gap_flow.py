@@ -373,7 +373,32 @@ def mixed_drafts(gap: Dict[str, Any], topic: str, drafters: List[Any], n: int = 
     return drafts
 
 
+# Round 5 (field-best, 2026-12-27): a learning swarm whose critic rewarded
+# "name the exact dataset" ended up inventing standards (an "ISO 14812"
+# for solar cells, an "IEC 61701" for burnout data). A title that names a
+# standard code which neither the gap nor its papers mention is dropped,
+# unless that would leave no title at all.
+_STD_CODE = re.compile(r"\b(?:ISO|IEC|ASTM|IEEE|ANSI|EN)\s?/?\s?\d{3,}(?:[-:.]\d+)*", re.I)
+
+
+def unsupported_standard(title: str, gap: Dict[str, Any]) -> bool:
+    codes = [re.sub(r"\W", "", c).lower() for c in _STD_CODE.findall(title or "")]
+    if not codes:
+        return False
+    ctx = " ".join([str(gap.get("statement") or "")] + [
+        f"{s.get('title') or ''} {s.get('abstract_head') or ''}" for s in gap.get("sources") or []
+        if isinstance(s, dict)])
+    ctx = re.sub(r"\W", "", ctx).lower()
+    return any(c not in ctx for c in codes)
+
+
 def model_titles(gap: Dict[str, Any], topic: str, client: Any, n: int = 2) -> List[str]:
+    titles = _model_titles(gap, topic, client, n)
+    kept = [t for t in titles if not unsupported_standard(t, gap)]
+    return kept or titles
+
+
+def _model_titles(gap: Dict[str, Any], topic: str, client: Any, n: int = 2) -> List[str]:
     if client is None or not getattr(client, "is_configured", True):
         return []
     drafters = draft_clients()

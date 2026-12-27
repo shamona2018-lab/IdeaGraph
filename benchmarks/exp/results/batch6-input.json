@@ -1,0 +1,185 @@
+{
+ "gaps": [],
+ "titles": [
+  {
+   "id": "T001",
+   "title": "Use computational word frequency tools on interview transcripts to detect burnout signs in high-stress remote settings.",
+   "topic": "remote work and employee wellbeing",
+   "gap": "Future research should investigate whether COVID-19-related unmanageable workplace stress, demanding work tasks, and excessive job expectations led to long-term negative impacts on mental health and psychological wellbeing."
+  },
+  {
+   "id": "T002",
+   "title": "Test blockchain verification efficacy on manufacturing competitiveness in the Mekong Delta using satellite land-use data and smart contract logs.",
+   "topic": "carbon pricing and industrial emissions",
+   "gap": "Future research should examine the long-term impact of carbon taxation on industrial competitiveness and explore the role of digital innovations, such as blockchain-based carbon tracking, in enhancing tax compliance and corporate sustainability initiatives."
+  },
+  {
+   "id": "T003",
+   "title": "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+   "topic": "carbon pricing and industrial emissions",
+   "gap": "Future research should examine the long-term impact of carbon taxation on industrial competitiveness and explore the role of digital innovations, such as blockchain-based carbon tracking, in enhancing tax compliance and corporate sustainability initiatives."
+  },
+  {
+   "id": "T004",
+   "title": "Assessing paleo- and modern seawater intrusion dynamics in the Mekong Delta using hydrogeologic modeling.",
+   "topic": "groundwater salinization in coastal aquifers",
+   "gap": "Future research should address the long-term impacts of paleo-saltwater and modern seawater intrusion on groundwater resources, particularly under intensified climate change and human activities."
+  },
+  {
+   "id": "T005",
+   "title": "Comparing tax avoidance designs with traditional ledgers versus blockchain systems via annual sustainability reports from European steel firms.",
+   "topic": "carbon pricing and industrial emissions",
+   "gap": "Future research should examine the long-term impact of carbon taxation on industrial competitiveness and explore the role of digital innovations, such as blockchain-based carbon tracking, in enhancing tax compliance and corporate sustainability initiatives."
+  },
+  {
+   "id": "T006",
+   "title": "Cross-cultural survey of remote work stress and long-term psychological wellbeing in Southeast Asia.",
+   "topic": "remote work and employee wellbeing",
+   "gap": "Future research should investigate whether COVID-19-related unmanageable workplace stress, demanding work tasks, and excessive job expectations led to long-term negative impacts on mental health and psychological wellbeing."
+  },
+  {
+   "id": "T007",
+   "title": "Model blockchain-enabled carbon tracking effects on industrial competitiveness using synthetic industry simulation data.",
+   "topic": "carbon pricing and industrial emissions",
+   "gap": "Future research should examine the long-term impact of carbon taxation on industrial competitiveness and explore the role of digital innovations, such as blockchain-based carbon tracking, in enhancing tax compliance and corporate sustainability initiatives."
+  },
+  {
+   "id": "T008",
+   "title": "Applying causal inference on NASA POWER datasets to model water-efficient plant optimization in UHI zones.",
+   "topic": "urban heat islands and green roofs",
+   "gap": "Future research should focus on the long-term performance of green roofs, as they are a recent solution to the anthropogenic climate-induced UHI effect, and determine which plants are optimized for efficiency across different climatic zones and water usage."
+  },
+  {
+   "id": "T009",
+   "title": "Assess climate-driven intrusion via remote sensing and the Sentinel-2 coastal aquifer dataset",
+   "topic": "groundwater salinization in coastal aquifers",
+   "gap": "Future research should address the long-term impacts of paleo-saltwater and modern seawater intrusion on groundwater resources, particularly under intensified climate change and human activities."
+  },
+  {
+   "id": "T010",
+   "title": "A longitudinal survey of remote workers in 2023 analyzing persistent burnout from pandemic stress.",
+   "topic": "remote work and employee wellbeing",
+   "gap": "Future research should investigate whether COVID-19-related unmanageable workplace stress, demanding work tasks, and excessive job expectations led to long-term negative impacts on mental health and psychological wellbeing."
+  },
+  {
+   "id": "T011",
+   "title": "Using causal inference frameworks to quantify paleo-saltwater impact on future aquifer salinization in China.",
+   "topic": "groundwater salinization in coastal aquifers",
+   "gap": "Future research should address the long-term impacts of paleo-saltwater and modern seawater intrusion on groundwater resources, particularly under intensified climate change and human activities."
+  },
+  {
+   "id": "T012",
+   "title": "Applying Bayesian change-point detection to paleo-saltwater intrusion trajectories using the China Coastal Aquifer Database (2024–2026).",
+   "topic": "groundwater salinization in coastal aquifers",
+   "gap": "Future research should address the long-term impacts of paleo-saltwater and modern seawater intrusion on groundwater resources, particularly under intensified climate change and human activities."
+  },
+  {
+   "id": "T013",
+   "title": "Apply NLP sentiment extraction on anonymized Slack message logs from US tech firms to detect chronic exhaustion.",
+   "topic": "remote work and employee wellbeing",
+   "gap": "Future research should investigate whether COVID-19-related unmanageable workplace stress, demanding work tasks, and excessive job expectations led to long-term negative impacts on mental health and psychological wellbeing."
+  },
+  {
+   "id": "T014",
+   "title": "Lead sequestration integration in perovskite cells tested against ISO 17024-3 accelerated degradation protocols on standard lab modules.",
+   "topic": "perovskite solar cell stability",
+   "gap": "Further research is needed in the integration of the lead-sequestration function into the device package to demonstrate functionality under different standard accelerated stability testing protocols."
+  },
+  {
+   "id": "T015",
+   "title": "Using Bayesian optimization to evaluate long-term green roof efficiency and water usage across diverse climatic zones.",
+   "topic": "urban heat islands and green roofs",
+   "gap": "Future research should focus on the long-term performance of green roofs, as they are a recent solution to the anthropogenic climate-induced UHI effect, and determine which plants are optimized for efficiency across different climatic zones and water usage."
+  },
+  {
+   "id": "T016",
+   "title": "Use sentiment analysis on digital platforms to measure blockchain impact on industrial competitiveness.",
+   "topic": "carbon pricing and industrial emissions",
+   "gap": "Future research should examine the long-term impact of carbon taxation on industrial competitiveness and explore the role of digital innovations, such as blockchain-based carbon tracking, in enhancing tax compliance and corporate sustainability initiatives."
+  },
+  {
+   "id": "T017",
+   "title": "Inferring paleo-seawater mixing ratios via paleoclimate proxy reconstruction of the Yellow Sea–East China Sea continental shelf.",
+   "topic": "groundwater salinization in coastal aquifers",
+   "gap": "Future research should address the long-term impacts of paleo-saltwater and modern seawater intrusion on groundwater resources, particularly under intensified climate change and human activities."
+  },
+  {
+   "id": "T018",
+   "title": "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols",
+   "topic": "perovskite solar cell stability",
+   "gap": "Further research is needed in the integration of the lead-sequestration function into the device package to demonstrate functionality under different standard accelerated stability testing protocols."
+  },
+  {
+   "id": "T019",
+   "title": "Testing long-term thermal performance of native plants across three US climate zones using remote sensing data.",
+   "topic": "urban heat islands and green roofs",
+   "gap": "Future research should focus on the long-term performance of green roofs, as they are a recent solution to the anthropogenic climate-induced UHI effect, and determine which plants are optimized for efficiency across different climatic zones and water usage."
+  },
+  {
+   "id": "T020",
+   "title": "Using machine learning regression to predict lead-sequestration efficacy across ISO 14812 accelerated aging protocols",
+   "topic": "perovskite solar cell stability",
+   "gap": "Further research is needed in the integration of the lead-sequestration function into the device package to demonstrate functionality under different standard accelerated stability testing protocols."
+  },
+  {
+   "id": "T021",
+   "title": "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+   "topic": "perovskite solar cell stability",
+   "gap": "Further research is needed in the integration of the lead-sequestration function into the device package to demonstrate functionality under different standard accelerated stability testing protocols."
+  },
+  {
+   "id": "T022",
+   "title": "Applying Bayesian inference to model encapsulation degradation under ISO 14812 accelerated stability testing data",
+   "topic": "perovskite solar cell stability",
+   "gap": "Further research is needed in the integration of the lead-sequestration function into the device package to demonstrate functionality under different standard accelerated stability testing protocols."
+  },
+  {
+   "id": "T023",
+   "title": "Quantify long-term salinization impacts using paleo-saltwater models and the China Global Land Survey",
+   "topic": "groundwater salinization in coastal aquifers",
+   "gap": "Future research should address the long-term impacts of paleo-saltwater and modern seawater intrusion on groundwater resources, particularly under intensified climate change and human activities."
+  },
+  {
+   "id": "T024",
+   "title": "Comparing lead scavenger efficacy via ISOS-1 lifetime cycling on commercial encapsulated perovskite device packages.",
+   "topic": "perovskite solar cell stability",
+   "gap": "Further research is needed in the integration of the lead-sequestration function into the device package to demonstrate functionality under different standard accelerated stability testing protocols."
+  },
+  {
+   "id": "T025",
+   "title": "Testing efficacy of burnout markers using IEC 61701 sensor data from remote healthcare workers in Arctic regions.",
+   "topic": "remote work and employee wellbeing",
+   "gap": "Future research should investigate whether COVID-19-related unmanageable workplace stress, demanding work tasks, and excessive job expectations led to long-term negative impacts on mental health and psychological wellbeing."
+  },
+  {
+   "id": "T026",
+   "title": "Comparing water efficiency and cooling impact of green roofs in Seattle versus Phoenix via field sensors.",
+   "topic": "urban heat islands and green roofs",
+   "gap": "Future research should focus on the long-term performance of green roofs, as they are a recent solution to the anthropogenic climate-induced UHI effect, and determine which plants are optimized for efficiency across different climatic zones and water usage."
+  },
+  {
+   "id": "T027",
+   "title": "Applying spectral unmixing to satellite imagery to optimize plant water efficiency in New York City green roofs.",
+   "topic": "urban heat islands and green roofs",
+   "gap": "Future research should focus on the long-term performance of green roofs, as they are a recent solution to the anthropogenic climate-induced UHI effect, and determine which plants are optimized for efficiency across different climatic zones and water usage."
+  },
+  {
+   "id": "T028",
+   "title": "Quantify long-term thermal stability of green roofs using 10-year satellite imagery in arid urban zones",
+   "topic": "urban heat islands and green roofs",
+   "gap": "Future research should focus on the long-term performance of green roofs, as they are a recent solution to the anthropogenic climate-induced UHI effect, and determine which plants are optimized for efficiency across different climatic zones and water usage."
+  },
+  {
+   "id": "T029",
+   "title": "A longitudinal field study tracking manufacturing competitiveness and blockchain compliance using the Global Carbon Project dataset.",
+   "topic": "carbon pricing and industrial emissions",
+   "gap": "Future research should examine the long-term impact of carbon taxation on industrial competitiveness and explore the role of digital innovations, such as blockchain-based carbon tracking, in enhancing tax compliance and corporate sustainability initiatives."
+  },
+  {
+   "id": "T030",
+   "title": "Comparing pre- and post-pandemic mental health scores using national employee wellbeing datasets to trace long-term effects.",
+   "topic": "remote work and employee wellbeing",
+   "gap": "Future research should investigate whether COVID-19-related unmanageable workplace stress, demanding work tasks, and excessive job expectations led to long-term negative impacts on mental health and psychological wellbeing."
+  }
+ ]
+}
