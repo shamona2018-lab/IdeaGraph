@@ -85,7 +85,7 @@ def _key() -> str:
     k = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if k:
         return k
-    env = os.path.join(ROOT, ".env")
+    env = os.environ.get("IDEAGRAPH_ENV_FILE") or os.path.join(ROOT, ".env")
     if os.path.exists(env):
         for line in open(env, encoding="utf-8", errors="ignore"):
             m = re.match(r"\s*ANTHROPIC_API_KEY\s*=\s*['\"]?([^'\"\s]+)", line)

@@ -1,0 +1,144 @@
+{
+ "titles": {
+  "1-1": [],
+  "1-2": [],
+  "2-1": [],
+  "2-2": [],
+  "2-3": [],
+  "2-4": [],
+  "2-5": [],
+  "3-1": [],
+  "3-2": [],
+  "3-3": [],
+  "3-4": [],
+  "3-5": [],
+  "4-1": [],
+  "4-2": [],
+  "4-3": [],
+  "4-4": [],
+  "4-5": [],
+  "5-1": [],
+  "6-1": [],
+  "6-2": [
+   "Assessing projected sea-level rise impacts on Mediterranean aquifers using historical salinity data",
+   "Comparing static and dynamic hydrogeological models for climate-driven salinization in coastal zones",
+   "Validating climate prediction models against observed groundwater chemistry in the Po Delta",
+   "Adapting ocean circulation theory to forecast coastal aquifer saltwater intrusion under warming scenarios"
+  ],
+  "6-3": [
+   "Quantifying cross-timescale salinity and SGD dynamics in unconfined aquifers using lysimeter data from the Great Salt Lake region.",
+   "Comparing salinity distribution patterns in semi-confined aquifers via numerical modeling of leakage scenarios in the Salton Sea basin.",
+   "Investigating temporal shifts in salinity and SGD flux in coastal unconfined aquifers using groundwater monitoring data from the Monterey Bay area.",
+   "Assessing leakage-driven salinity dynamics in semi-confined aquifers by coupling hydrological models with tidal gauge records from the Louisiana coast."
+  ],
+  "7-1": [
+   "Examine how teacher self-efficacy relates to student motivation using experience sampling data from 40 secondary classes.",
+   "Investigate links between teacher experience and motivation patterns via repeated measures data from 50 secondary teachers.",
+   "Compare how teacher characteristics predict student motivation using survey data from 200 secondary classrooms across three districts.",
+   "Analyze patterns in teacher self-efficacy and student motivation using classroom observation logs from 30 diverse secondary schools."
+  ],
+  "7-2": [
+   "Longitudinal assessment of teacher feedback impact on intrinsic motivation using national secondary school datasets",
+   "Comparing feedback designs on physical activity engagement via classroom observation logs from three UK schools",
+   "Field experiment testing SDT-aligned feedback reforms on sustained motivation across four high schools",
+   "Borrowing psychometric modeling from health psychology to track motivation changes in a national cohort"
+  ],
+  "7-3": [
+   "Using machine learning to assess self-awareness via AI feedback in a UK secondary school PE dataset",
+   "Comparing lab and field designs to test if AI feedback fosters metacognition among Chinese secondary school students",
+   "Adapting gamification from video games to examine metacognitive gains from AI feedback using existing UK secondary PE logs",
+   "Evaluating whether AI feedback improves self-awareness in an open-world PE simulation compared to traditional secondary school settings"
+  ],
+  "7-4": [
+   "A longitudinal study of teacher feedback practices and sustained L2 motivation in a Libyan secondary school cohort.",
+   "An intervention trial testing specific feedback strategies on L2 motivation levels within a Libyan secondary EFL classroom.",
+   "A comparative analysis of two feedback methods on sustained L2 motivation using pre-test/post-test data from Libyan secondary students.",
+   "A field experiment examining the impact of automated feedback on L2 motivation across multiple Libyan secondary schools."
+  ],
+  "8-1": [
+   "Mapping Ukraine's post-war housing losses using satellite imagery and standardized European geodesy protocols",
+   "Comparing national and European geospatial standards for reconstructing Ukrainian housing zones via field surveys",
+   "Training specialists on harmonized European geodesy norms for Ukrainian post-war infrastructure data integration",
+   "Developing a unified Ukrainian geospatial platform for housing reconstruction by synthesizing local records and European datasets"
+  ],
+  "9-1": [
+   "Comparing blockchain tracking adoption against traditional reporting in German steel manufacturing firms.",
+   "Using machine learning to model tax compliance shifts across US manufacturing sectors over ten years.",
+   "Testing digital ledger impacts on emission reporting speed within UK automotive supply chains via field surveys.",
+   "Analyzing long-term carbon tax effects on European industrial competitiveness using World Bank industry-level data."
+  ],
+  "9-2": [
+   "Compare carbon pricing interactions with renewable subsidies using US state regulatory reports.",
+   "Analyze administrative costs of combined carbon taxes and cap-and-trade using EU emissions data.",
+   "Evaluate policy coordination effectiveness in California's dual climate regulation framework.",
+   "Assess trade-offs between pricing instruments using global industry emissions statistics."
+  ],
+  "9-3": [
+   "Compare carbon pricing impacts across three distinct manufacturing sectors using internal audit logs.",
+   "Assess model uncertainty in emission accounting for real-time steel production via sensor data.",
+   "Validate process-based carbon accounting methods under variable operational conditions in chemical plants.",
+   "Adapt financial risk modeling from banking to evaluate carbon pricing uncertainty in industrial settings."
+  ],
+  "9-4": [
+   "A lab experiment optimizing hydrogen-CCUS blends using energy sector policy simulations.",
+   "Comparing industrial decarbonization strategies via retrospective analysis of oil and gas emissions data.",
+   "Field study assessing cost-effective hydrogen-CCUS policy integration within the UK energy sector.",
+   "Borrowing supply chain modeling from logistics to simulate hydrogen-CCUS policy impacts on global decarbonization."
+  ],
+  "9-5": [
+   "Using industrial robot adoption rates from China to measure technological innovation's impact on carbon emissions in manufacturing.",
+   "Comparing smart factory designs in Germany against China to assess how technological innovation drives emission reductions.",
+   "Analyzing existing manufacturing datasets to determine if technological innovation serves as a lasting driver for green development.",
+   "Applying machine learning methods to global manufacturing data to predict how technological innovation influences carbon emissions."
+  ],
+  "10-1": [
+   "Quantifying uncertainty in 6G-conditioned traffic forecasting using Bayesian graph neural networks on real-world sensor data",
+   "A Bayesian approach to probabilistic traffic prediction utilizing graph neural networks and historical vehicle trajectory datasets",
+   "Comparing Monte Carlo dropout against variational inference for uncertainty estimation in spatiotemporal graph models using city traffic logs",
+   "Borrowing Bayesian deep learning from natural language processing to quantify uncertainty in traffic flow prediction using public transportation datasets"
+  ],
+  "10-2": [
+   "Estimating unmonitored traffic volume using graph neural networks on the CAAS dataset",
+   "Predicting flow at unsensed sites via transfer learning from sensor-equipped road networks",
+   "Inferring missing traffic flows with graph convolutional networks using synthetic data from urban centers",
+   "Borrowing spatial imputation from image processing to estimate traffic at unmonitored intersections using real-world logs"
+  ]
+ },
+ "seconds": {
+  "1-1": 3.4,
+  "1-2": 3.3,
+  "2-1": 3.4,
+  "2-2": 3.3,
+  "2-3": 3.2,
+  "2-4": 3.2,
+  "2-5": 3.4,
+  "3-1": 3.2,
+  "3-2": 3.2,
+  "3-3": 3.3,
+  "3-4": 3.4,
+  "3-5": 3.1,
+  "4-1": 3.1,
+  "4-2": 3.1,
+  "4-3": 3.2,
+  "4-4": 3.2,
+  "4-5": 3.1,
+  "5-1": 3.1,
+  "6-1": 3.2,
+  "6-2": 15.6,
+  "6-3": 15.4,
+  "7-1": 15.5,
+  "7-2": 12.5,
+  "7-3": 15.0,
+  "7-4": 12.2,
+  "8-1": 13.7,
+  "9-1": 10.3,
+  "9-2": 10.5,
+  "9-3": 9.3,
+  "9-4": 14.9,
+  "9-5": 16.6,
+  "10-1": 18.9,
+  "10-2": 15.7
+ },
+ "model": "qwen",
+ "n": 4
+}

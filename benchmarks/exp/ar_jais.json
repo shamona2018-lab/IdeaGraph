@@ -1,0 +1,112 @@
+{
+ "titles": {
+  "3-1": [
+   {
+    "en": "A longitudinal cohort study of remote workers during the 2023 COVID-19 pandemic to assess whether unmanageable workplace stress, demanding tasks, and excessive job expectations predict sustained declines in mental health and psychological wellbeing",
+    "ar": "دراسة أترابية طولية للعاملين عن بعد خلال جائحة كوفيد-19 عام 2023 لتقييم ما إذا كان الضغط غير القابل للإدارة في مكان العمل، والمهام المتطلبة، والتوقعات الوظيفية المفرطة أدت إلى آثار سلبية طويلة المدى على الصحة النفسية والرفاهية النفسية"
+   },
+   {
+    "en": "A cross-sectional survey of office-based employees before and during the pandemic to compare the association of job demands with emotional exhaustion, using the Maslach Burnout Inventory and the Perceived Stress Scale",
+    "ar": "مسح مقطعي لموظفي المكاتب قبل وأثناء الجائحة لمقارنة ارتباط متطلبات العمل بالاحتراق النفسي باستخدام مقياس ماسلاش للاحتراق النفسي ومقياس الضغط المدرك"
+   }
+  ],
+  "3-2": [
+   {
+    "en": "Field Experiment on Environmental Cue Exchange and Emotional Contagion in a Hybrid Work Setting",
+    "ar": "تجربة ميدانية على تبادل الإشارات البيئية والعدوى العاطفية في بيئة عمل هجينة"
+   },
+   {
+    "en": "Observational Study of Negative Emotional Escalation and Employee Detachment in a Remote-First Organization",
+    "ar": "دراسة رصدية لتصاعد المشاعر السلبية وانفصال الموظفين في مؤسسة تعتمد العمل عن بعد"
+   }
+  ],
+  "3-3": [
+   {
+    "en": "Longitudinal Study of Mental Health, Productivity, and Work-Life Integration in a Global Sample of Remote Employees Using Quarterly Surveys and Objective Performance Metrics",
+    "ar": "دراسة طولية عن الصحة النفسية والإنتاجية وتكامل العمل والحياة لدى موظفين يعملون عن بعد في عينة عالمية باستخدام استبيانات ربع سنوية ومقاييس أداء موضوعية"
+   },
+   {
+    "en": "Cross-Cultural Comparison of Remote Work Effects on Employee Wellbeing and Performance Using Data from the European Social Survey and a Multi-Country Field Experiment with AI-Driven Workload Scheduling",
+    "ar": "مقارنة عبر الثقافات لآثار العمل عن بعد على رفاهية الموظفين وإنتاجيتهم باستخدام بيانات المسح الاجتماعي الأوروبي وتجربة ميدانية متعددة الدول مع جدولة عبء عمل مدعومة بالذكاء الاصطناعي"
+   }
+  ],
+  "3-4": [
+   {
+    "en": "Examining the intersection of gender, family status, and workplace inequality through a longitudinal mixed-methods diary study of remote workers in the European gig economy",
+    "ar": "دراسة طولية بطرق مختلطة باستخدام المذكرات لاستكشاف تقاطع النوع الاجتماعي والحالة العائلية وعدم المساواة في العمل عن بعد ضمن اقتصاد العمل الحر الأوروبي"
+   },
+   {
+    "en": "Applying a qualitative field study to track how remote work resources and boundary-setting evolve over time among mothers and fathers in a mid-sized technology firm",
+    "ar": "دراسة ميدانية نوعية لتتبع تطور الموارد وتحديد الحدود أثناء العمل عن بعد بين الآباء والأمهات في شركة تقنية متوسطة الحجم"
+   }
+  ],
+  "3-5": [
+   {
+    "en": "Comparative study of remote work boundary management among digital nomads and home-based employees using longitudinal well-being surveys",
+    "ar": "دراسة مقارنة لإدارة الحدود أثناء العمل عن بعد بين الرحل الرقميين والموظفين المنزليين باستخدام مسوحات طولية للرفاهية"
+   },
+   {
+    "en": "Field experiment evaluating how flexible scheduling affects health outcomes and work stress in self-employed professionals and remote office workers",
+    "ar": "تجربة ميدانية لتقييم تأثير الجداول الزمنية المرنة على النتائج الصحية وضغوط العمل بين المهنيين العاملين لحسابهم الخاص والموظفين عن بعد"
+   }
+  ],
+  "6-1": [
+   {
+    "en": "Long-term impacts of paleo-saltwater and seawater intrusion on groundwater resources under intensified climate change and human activities, using the Chinese coastal aquifer dataset",
+    "ar": "الآثار طويلة المدى لمياه البحر القديمة وغزو مياه البحر الحديث على موارد المياه الجوفية في ظل تغير المناخ المكثف والأنشطة البشرية، باستخدام مجموعة بيانات الخزانات الساحلية في الصين"
+   },
+   {
+    "en": "A coupled climate-hydrological simulation study of groundwater salinization in the Indo-Pacific coastal aquifers, integrating paleo-saltwater records and modern intrusion monitoring",
+    "ar": "دراسة محاكاة مناخية-هيدرولوجية مقترنة لتملح المياه الجوفية في الخزانات الساحلية في منطقة المحيط الهندي والهادئ، مع دمج سجلات مياه البحر القديمة ومراقبة الغزو الحديث"
+   }
+  ],
+  "6-2": [
+   {
+    "en": "Predicting climate change effects on coastal aquifer salinization using coupled climate-hydrological modeling and downscaled CMIP6 projections",
+    "ar": "توقع آثار تغير المناخ على تملح الخزانات الجوفية الساحلية باستخدام النمذجة المناخية-الهيدرولوجية المترابطة وتوقعات CMIP6 المصغرة"
+   },
+   {
+    "en": "Assessing future groundwater salinity in the North African coastal aquifer by integrating regional hydrogeological surveys with scenario-based sea-level rise models",
+    "ar": "تقييم ملوحة المياه الجوفية المستقبلية في الخزان الساحلي لشمال إفريقيا من خلال دمج المسوحات الهيدروجيولوجية الإقليمية مع نماذج ارتفاع مستوى سطح البحر القائمة على السيناريوهات"
+   }
+  ],
+  "6-3": [
+   {
+    "en": "A cross-timescale comparison of salinity mapping and submarine groundwater discharge quantification in unconfined versus semi-confined aquifers under leakage conditions using coupled hydrogeological modeling and in-situ monitoring in coastal sites",
+    "ar": "مقارنة منهجية بين ديناميكيات توزيع الملوحة وتصريف المياه الجوفية تحت سطح البحر في الخزانات الجوفية غير المحصورة وشبه المحصورة تحت ظروف التسرب، باستخدام النمذجة الهيدروجيولوجية المتكاملة والمراقبة الميدانية في المواقع الساحلية"
+   },
+   {
+    "en": "A comparative study of salinity dynamics and SGD flux estimation in unconfined and semi-confined aquifers under leakage, integrating long-term satellite altimetry, well water sampling, and pore-scale geochemical measurements",
+    "ar": "دراسة مقارنة لديناميكيات الملوحة وتقدير تدفق المياه الجوفية تحت سطح البحر في الخزانات الجوفية غير المحصورة وشبه المحصورة تحت ظروف التسرب، تدمج قياسات الارتفاع بالأقمار الصناعية الطويلة الأمد، وأخذ عينات مياه الآبار، والقياسات الجيوكيميائية على نطاق المسام"
+   }
+  ],
+  "8-1": [
+   {
+    "en": "Developing a national geospatial data platform for post-war residential reconstruction using Ukrainian cadastral and satellite imagery to harmonize European land management standards",
+    "ar": "تطوير منصة وطنية للبيانات الجيومكانية لإعادة إعمار المساكن بعد الحرب باستخدام صور الأقمار الصناعية والسجلات العقارية الأوكرانية لتوحيد معايير إدارة الأراضي الأوروبية"
+   },
+   {
+    "en": "Strengthening interdepartmental coordination and specialist training in post-war housing reconstruction by integrating Ukrainian geospatial standards with European norms",
+    "ar": "تعزيز التنسيق بين الإدارات وتدريب المتخصصين في إعادة إعمار المساكن بعد الحرب من خلال دمج المعايير الجيومكانية الأوكرانية مع المعايير الأوروبية"
+   }
+  ]
+ },
+ "seconds": {
+  "3-1": 35.3,
+  "3-2": 18.4,
+  "3-3": 24.2,
+  "3-4": 17.2,
+  "3-5": 18.3,
+  "6-1": 28.2,
+  "6-2": 21.5,
+  "6-3": 34.8,
+  "8-1": 20.8
+ },
+ "model": "jais",
+ "topics_ar": {
+  "2": "العمل عن بعد ورفاهية الموظفين",
+  "5": "تملح المياه الجوفية في الخزانات الساحلية",
+  "7": "إعادة إعمار المساكن بعد الحرب"
+ },
+ "usage": {}
+}

@@ -1,0 +1,239 @@
+{
+ "titles": {
+  "1-1": [
+   "How Context Window Size Impacts Retrieval-Augmented Generation for Highly Specialized Clinical Question Answering on German Neurovascular Guidelines",
+   "Benchmarking Context Window Lengths for Synthesizing Multi-Section Guideline Evidence in Medical RAG Systems",
+   "Effect of Context Window Expansion on Answer Accuracy for Complex Neurovascular Clinical Questions Using Clinical Guidelines",
+   "A Comparative Study of Context Window Sizes in RAG-Based QA for Multi-Source Medical Guideline Synthesis"
+  ],
+  "1-2": [
+   "Evaluating whether domain-specific fine-tuning of retrieval-augmented clinical question answering models reduces inaccuracy when answering patient questions about tolvaptan use in ADPKD",
+   "Assessing the effect of incorporating current clinical practice guidelines into retrieval-augmented generation for patient-facing explanations of tolvaptan treatment in autosomal dominant polycystic kidney disease",
+   "A controlled comparison of retrieval-augmented generation models that either apply domain-specific fine-tuning or embed current guidelines, measured against expert panel accuracy on ADPKD patient questions",
+   "Investigating whether retrieval-augmented generation models fine-tuned on guideline-based clinical notes improve answer accuracy for questions about tolvaptan therapy in patients with ADPKD"
+  ],
+  "2-1": [
+   "Long-term performance of green roofs in mitigating the urban heat island effect using multi-year temperature monitoring in a subtropical climate",
+   "Comparative plant species selection for green roof thermal efficiency across arid and temperate urban settings",
+   "Water-usage optimized green roof designs evaluated through remote sensing in a Mediterranean city",
+   "Sustained thermal regulation of green roofs across 15 years in a high-density European urban environment"
+  ],
+  "2-2": [
+   "A randomized controlled trial of roof vegetation density on night-time heat island effect in a high-rise residential district",
+   "Comparison of green roof designs for daytime and nighttime heat mitigation using urban microclimate monitoring stations",
+   "Assessment of irrigation constraints on optimal green roof distribution in drought-prone cities",
+   "A longitudinal field study evaluating green roof spacing and plant species mix on urban surface temperature across a mixed-use neighborhood"
+  ],
+  "2-3": [
+   "Comparative cost-benefit analysis of vegetated and conventional rooftop insulation in dense city districts",
+   "Landscape-scale aggregation of green roof ecosystem services using high-resolution satellite thermal imagery",
+   "Holistic life-cycle assessment of green roofs versus reflective roofing technologies in high-rise office complexes",
+   "Integrated urban microclimate and economic modeling of green roof adoption across mixed-use commercial developments"
+  ],
+  "2-4": [
+   "Mixed-methods assessment of green roof adoption on urban heat island residents' mental health and social cohesion in Lagos",
+   "Longitudinal survey of quality-of-life indicators among occupants of green roofs compared to conventional roof apartments in Berlin",
+   "Cross-city comparative study using WHOQOL-100 data to evaluate how green roof density correlates with neighborhood social cohesion in megacities",
+   "Qualitative case study of community well-being outcomes on green walls in a rapidly urbanizing African city, linked to measured temperature reductions"
+  ],
+  "2-5": [
+   "Assessing how green roof adoption in Lagos supports local business growth using household surveys",
+   "Linking green infrastructure uptake in Nigerian cities to employment rates via longitudinal municipal records",
+   "Evaluating green roof investment outcomes for community enterprises in Ibadan using panel data",
+   "Measuring the economic impact of green infrastructure on small-scale urban producers in Abuja through a mixed-methods study"
+  ],
+  "3-1": [
+   "Longitudinal tracking of workplace stress and burnout using weekly diary reports during the 2020–2022 pandemic",
+   "A quasi-experimental comparison of high versus low job demand schedules on mental health outcomes in remote employees",
+   "Mixed-methods study of perceived job demands and psychological wellbeing in a national remote work survey",
+   "Repeated measurement of emotional exhaustion and stress biomarkers in office-based control groups versus home-based workers during COVID-19"
+  ],
+  "3-2": [
+   "Field Study of Emotional Contagion in Virtual Teams: Tracking Causal Links from Environmental Cues to Negative Affect, Detachment, and Cynicism",
+   "Laboratory Experiment on Workplace Cue Exposure: Measuring How Real-Time Video Interactions Amplify Frustration and Erosion of Shared Team Identity",
+   "Longitudinal Survey of Remote Workers Using the WHO-5 and Work Disconnectedness Scale to Link Environmental Cue Exchange to Escalated Anger and Reduced Employee Wellbeing",
+   "Agent-Based Modeling of a Virtual Office: Simulating How Repeated Exposure to Negative Environmental Cues Propagates Frustration, Cynicism, and Detachment"
+  ],
+  "3-3": [
+   "Longitudinal assessment of remote work's effects on mental health, productivity, and retention across multi-country cultural contexts using nationally representative workplace surveys.",
+   "Integrating AI-driven workload management systems with remote work arrangements: a controlled field experiment measuring employee wellbeing and performance outcomes.",
+   "Cross-cultural comparison of remote work wellbeing, using the Global Work and Health dataset to link self-reported stress to objective output metrics.",
+   "Five-year longitudinal study tracking remote workers' mental health, performance, and retention in the post-pandemic technology sector."
+  ],
+  "3-4": [
+   "Longitudinal diary study of remote workers' wellbeing across gender and family status",
+   "Mixed-methods investigation of boundary work and inequality in home-based employment",
+   "Qualitative field study of remote workers' time use and resource allocation",
+   "Diary-based analysis of wellbeing trajectories among employees in hybrid work arrangements"
+  ],
+  "3-5": [
+   "Comparing boundaryless work and office-based work among self-employed digital nomads and corporate employees using the WHO-5 wellbeing survey",
+   "A mixed-methods study of boundaryless work dynamics among remote freelance designers in the global gig economy",
+   "Analyzing commuting distance and schedule flexibility to assess stress and wellbeing in self-employed remote workers",
+   "Longitudinal tracking of work-life boundaries in a population of remote digital nomads using ecological momentary assessment"
+  ],
+  "4-1": [
+   "Evaluating Lead-Sequestration Encapsulation Performance in Perovskite Solar Cells Under IEC 61215 and IEC 61646 Standards",
+   "Comparative Accelerated Stability Testing of Lead-Sorbing Device Packages Using 85°C, 85% Relative Humidity and UV Exposure",
+   "Long-Term Operational Stability of Lead-Sequestration Encapsulated Perovskite Modules in Real-World Rooftops",
+   "Integrating Lead-Sequestration Chemistry into Flexible Perovskite Solar Cell Packages for Outdoor Field Deployment"
+  ],
+  "4-2": [
+   "Understanding the role of interlayer engineering in mitigating moisture-induced degradation in perovskite solar cells",
+   "Quantitative evaluation of thermal cycling stress on the crystallinity and PCE of perovskite solar cells",
+   "Comparative analysis of encapsulation materials using real-world outdoor exposure data to improve solar cell stability",
+   "Fundamental investigation of ion migration in perovskite layers using in-situ spectroscopic techniques to address long-term stability"
+  ],
+  "4-3": [
+   "Gamma irradiation effects on the degradation and photovoltaic performance of perovskite solar cells",
+   "Evaluating the impact of high-energy gamma radiation on the stability of perovskite solar cell thin films",
+   "Comparative study of proton, electron, and gamma ray irradiation on perovskite solar cell longevity",
+   "Radiation damage induced by gamma rays in perovskite solar cells using accelerated aging protocols"
+  ],
+  "4-4": [
+   "Tackling the operational lifetime of perovskite solar cells using accelerated thermal cycling on a 1-sun module",
+   "Diagnosing the moisture-induced degradation of perovskite solar cells through in situ X-ray photoelectron spectroscopy under humid chamber conditions",
+   "Evaluating the long-term stability of perovskite tandem devices in a simulated commercial building environment using a 1000-hour solar simulator",
+   "Characterizing the oxidative degradation pathways of perovskite solar cells with time-resolved infrared spectroscopy on a standard 6-inch test fixture"
+  ],
+  "4-5": [
+   "Improving CsPbI2Br Perovskite Solar Cell Stability via a Novel Interfacial Layer and Encapsulation Strategy",
+   "Optimizing Film Preparation of Lead-Free Perovskite Solar Cells Using a Scalable Solution-Processed Route",
+   "Enhancing Charge Transport in Perovskite Solar Cells by Integrating a High-Conductivity Organic Spacer",
+   "Long-Term Moisture Resistance of Encapsulated Perovskite Solar Cells Assessed in Accelerated Aging Tests"
+  ],
+  "5-1": [
+   "Comparative study of e-commerce return policy effects across electronics, apparel, and home appliances using survey data from consumers in Hyderabad, Telangana",
+   "Demographic segmentation of online buyer behavior in Hyderabad City, Telangana, with risk-relief variables influencing perceived purchase risk",
+   "Cross-category analysis of customer trust in online retail among different age and income groups in Hyderabad City, Telangana",
+   "Field experiment measuring consumer trust responses to return policy changes across product categories among shoppers in Hyderabad City, Telangana"
+  ],
+  "6-1": [
+   "Long-term projections of seawater intrusion under climate change and groundwater extraction, using coupled climate–hydrogeological modeling of the California Central Coast aquifer",
+   "Integrated paleo–salinity and future climate scenarios to assess groundwater resource risks in the Nile Delta, combining sediment core archives with downscaled CMIP6 climate data",
+   "A multi-decadal field experiment comparing modern seawater intrusion and paleo-saltwater sources in the Indus Basin, using tracer analysis and isotopic fingerprinting",
+   "Evaluating future salinity trajectories in the Mediterranean coastal aquifer under accelerated sea-level rise and irrigation demand, using regional groundwater observation networks and RCP scenarios"
+  ],
+  "6-2": [
+   "Assessing climate change impacts on groundwater salinization using coupled hydrodynamic models for the Mediterranean coastal aquifer system",
+   "Evaluating future climate-driven groundwater salinity shifts in the Nile Delta using downscaled meteorological forcing and aquifer models",
+   "Comparative analysis of climate change scenarios for coastal aquifer salinization in the Gulf of Mexico using regional groundwater flow models",
+   "Integrating remote sensing precipitation data with hydrogeochemical modeling to project groundwater salinization under climate change in coastal aquifers of the Indo-Pacific region"
+  ],
+  "6-3": [
+   "Cross-timescale salinity and SGD dynamics in semi-confined coastal aquifers under leakage, using coupled hydrogeologic monitoring and tracer data",
+   "A field-based comparison of unconfined versus semi-confined aquifer leakage, integrating salinity time series with SGD flux measurements",
+   "Spatially resolved modeling of salinity distribution and submarine groundwater discharge in leakage-affected coastal aquifers, calibrated with site-specific hydrogeologic data",
+   "Temporal scaling of groundwater salinity and SGD in unconfined coastal aquifers during coastal leakage, assessed through sequential water-quality monitoring and geochemical tracers"
+  ],
+  "7-1": [
+   "Mapping daily teacher self-efficacy patterns across years of experience and school context in a secondary school setting",
+   "Linking teacher and student motivation reports using experience sampling data from a multi-grade classroom",
+   "Comparing need-supportive teaching effects on intrinsic motivation across experienced and novice teachers",
+   "Examining how school context moderates the relationship between teacher self-efficacy and student motivation in a longitudinal teacher study"
+  ],
+  "7-2": [
+   "Longitudinal assessment of SDT-aligned physical education reforms on intrinsic motivation, engagement, and physical activity participation in secondary schools",
+   "Tracking sustained changes in student motivation and long-term physical activity habits over a multi-year period following teacher-led fitness testing reforms",
+   "Comparing intrinsic motivation trajectories between schools implementing SDT-aligned fitness testing and those using traditional assessment methods",
+   "Evaluating whether SDT-aligned physical education reforms produce lasting increases in student engagement and physical activity over three academic years"
+  ],
+  "7-3": [
+   "Does AI-generated feedback in gamified physical education increase self-awareness and metacognitive processing among secondary school students in Shanghai?",
+   "Experimental comparison of teacher versus AI feedback on metacognitive processing in a gamified PE curriculum for Chinese middle school students.",
+   "A randomized controlled trial of AI feedback in a gamified PE setting to assess changes in self-awareness and metacognitive processing.",
+   "Investigating whether gamified PE feedback from AI improves self-awareness and metacognitive processing compared with standard teacher feedback in a secondary school context."
+  ],
+  "7-4": [
+   "A randomized controlled trial of teacher feedback practices on longitudinal L2 motivation in Libyan secondary EFL classrooms",
+   "An experimental study comparing teacher praise versus autonomy-supportive feedback on L2 motivation trajectories in Libyan secondary schools",
+   "A mixed-methods intervention evaluating whether specific instructional practices sustain L2 motivation over a school year in Libyan secondary EFL settings",
+   "A longitudinal field study of teacher feedback interventions and changes in student motivation in Libyan secondary EFL classrooms using the L2 Motivational Self System"
+  ],
+  "8-1": [
+   "Harmonizing geodetic and land-management standards with European norms for national geospatial data integration in post-war reconstruction",
+   "Establishing interdepartmental coordination and specialist training through a national geospatial data platform for Ukrainian infrastructure reconstruction",
+   "Mapping post-war housing reconstruction priorities using geospatial data platforms to harmonize standards across European jurisdictions",
+   "Evaluating interdepartmental coordination mechanisms and training curricula for geospatial specialists in post-war housing reconstruction"
+  ],
+  "9-1": [
+   "Assessing the long-term impact of carbon taxation on industrial competitiveness using longitudinal data from the European Emissions Trading System",
+   "Evaluating blockchain-based carbon tracking on corporate tax compliance and sustainability using transaction-level emissions data",
+   "Comparing carbon tax effects on industrial competitiveness across regions with different digital monitoring infrastructures",
+   "Modeling the strategic adaptation of factories to carbon pricing through agent-based simulations of supply-chain emissions"
+  ],
+  "9-2": [
+   "Evaluating the administrative cost and emissions reduction efficiency of integrated pricing and non-price climate policies using the European ETS and sectoral CO2 standards",
+   "A comparative analysis of how governments combine carbon taxes with renewable portfolio standards to balance emissions reductions and policy complexity",
+   "Simulating the optimal mix of carbon pricing and energy efficiency standards under varying administrative cost constraints using the World Bank climate policy database",
+   "Assessing the interaction between carbon pricing and climate adaptation spending in industrial sectors with a longitudinal study of the UK and German emissions trading systems"
+  ],
+  "9-3": [
+   "Uncertainty Assessment of Industrial Carbon Accounting Methods under Variable Operating Conditions using the EU ETS Dataset",
+   "Validation of Process-Level Emissions Accounting in a Steel Manufacturing Facility using Real-Time Production Data",
+   "Comparative Case Study of Carbon Pricing Impacts on Industrial Decarbonization Across Three Manufacturing Plants",
+   "Risk-Adjusted Carbon Pricing Models for Cement Production integrated with Process Flow Network Emissions Data"
+  ],
+  "9-4": [
+   "Evaluating Synergistic Cost-Effectiveness of Integrated Hydrogen and CCUS Pathways for Oil and Gas Decarbonization Using the IEA Hydrogen Roadmap Database",
+   "Modeling Coordinated Optimal Energy Transitions by Coupling CCUS Deployment with Hydrogen Production Policies in a Nationally Determined Contribution Framework",
+   "Assessing Policy-Drriven Synergy Between CCUS and Hydrogen Adoption in Industrial Emissions Using Historical US EPA Facility-Level Data",
+   "Quantifying Coordinated Carbon Reduction Outcomes from Hydrogen and Carbon Capture Strategies in a High-Emission Manufacturing Site Case Study"
+  ],
+  "9-5": [
+   "Estimating the effect of industrial robotics adoption on carbon intensity using firm-level Chinese manufacturing surveys",
+   "A difference-in-differences analysis of carbon emission reductions in Chinese plants adopting Industry 4.0 technologies",
+   "Linking automated process control diffusion to CO2 output using the Chinese Energy Statistical Yearbook",
+   "Experimental assessment of energy-saving potential from smart factory retrofits in heavy industry"
+  ],
+  "10-1": [
+   "Probabilistic spatiotemporal graph neural networks for 6G-conditioned real-time traffic flow prediction on the SUMO-6G dataset",
+   "Bayesian uncertainty quantification for traffic flow forecasting using graph neural networks on the London Cycle Tracker",
+   "Ensemble dropout GNNs for probabilistic traffic speed prediction from the KITTI sensor suite",
+   "Variational graph attention models for uncertainty-aware traffic flow estimation in a smart city microsimulation setting"
+  ],
+  "10-2": [
+   "Spatio-Temporal Graph Neural Network for Estimating Traffic Flow at Unmonitored Road Segments Using the Urban Traffic Dataset",
+   "Multi-Sensor Fusion with Graph Attention Networks to Predict Traffic Volume at Unmonitored Sites in the City of Chicago",
+   "Graph-Based Spatio-Temporal Modeling of Traffic Counts at Unmonitored Intersections Using Open Traffic Sensor Records",
+   "End-to-End Spatio-Temporal Graph Network for Estimating Flow at Unobserved Locations from High-Density GPS Probe Data"
+  ]
+ },
+ "seconds": {
+  "1-1": 10.6,
+  "1-2": 20.4,
+  "2-1": 14.8,
+  "2-2": 14.7,
+  "2-3": 11.0,
+  "2-4": 25.0,
+  "2-5": 13.3,
+  "3-1": 16.3,
+  "3-2": 27.8,
+  "3-3": 23.2,
+  "3-4": 15.0,
+  "3-5": 33.3,
+  "4-1": 19.3,
+  "4-2": 13.3,
+  "4-3": 12.6,
+  "4-4": 16.8,
+  "4-5": 14.7,
+  "5-1": 19.4,
+  "6-1": 22.6,
+  "6-2": 17.4,
+  "6-3": 22.0,
+  "7-1": 14.8,
+  "7-2": 16.7,
+  "7-3": 17.7,
+  "7-4": 16.1,
+  "8-1": 17.4,
+  "9-1": 16.5,
+  "9-2": 21.0,
+  "9-3": 15.8,
+  "9-4": 19.3,
+  "9-5": 15.3,
+  "10-1": 15.2,
+  "10-2": 17.9
+ },
+ "model": "jais",
+ "n": 4
+}
