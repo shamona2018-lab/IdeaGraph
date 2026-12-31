@@ -140,9 +140,11 @@ def report(rows: List[Dict[str, Any]], n_show: int = 30, seed: int = 7) -> str:
     papers = {r["pid"] for r in rows}
     any_new = {r["pid"] for r in rows if r["passed_as_new"]}
     lines.append(f"planted papers with at least one title passed as new: {len(any_new)} of {len(papers)}")
-    passed = [r for r in rows if r["passed_as_new"]]
+    # The 30 rows shown come from the OPEN half only: sealed rows are never read while the check is built.
+    passed = [r for r in rows if r["passed_as_new"] and r.get("half") == "open"]
     show = random.Random(seed).sample(passed, min(n_show, len(passed)))
     lines.append("")
+    lines.append("30 random passed rows, open half only (sealed rows are counted above but not shown):")
     lines.append("row | kind | published title | title that passed | strongest model's mark")
     for i, r in enumerate(show, 1):
         lines.append(f"{i} | {r['kind']} | {r['published']} | {r['final_title']} | {r.get('mark', '')}")
