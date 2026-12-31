@@ -1,0 +1,38 @@
+kind | titles | passed as new | of which marked same study | sharpened before passing
+published | 100 | 30 | 4 | 27
+close | 100 | 41 | 16 | 28
+everyday | 100 | 80 | 65 | 12
+planted papers with at least one title passed as new: 89 of 100
+
+30 random passed rows, open half only (sealed rows are counted above but not shown):
+row | kind | published title | title that passed | strongest model's mark
+1 | close | ImageRSI: Verification-Driven Recursive Self-Improvement for Agentic Image Generation | Verification-Guided Iterative Self-Refinement for Autonomous Image Synthesis | same study, only reworded
+2 | close | The Super Weight in Large Language Models | Extreme-Magnitude Parameters in Large Language Models | same study, only reworded
+3 | everyday | From Experience to Strategy: Empowering LLM Agents with Trainable Graph Memory | Teaching AI Assistants to Learn from Past Experiences Using a Trainable Memory Map | same study, only reworded
+4 | published | Will Agents Replace Us? Perceptions of Autonomous Multi-Agent AI | From Skeptic to Adopter: How Direct Exposure to Agentic AI Workflows Shifts Professional Perceptions Over Time | really changed
+5 | published | Agentic AI Scientists Are Not Built For Autonomous Scientific Discovery | Agentic AI Scientists Fail at Novelty Detection: An Empirical Audit of Hypothesis Originality Across 500 Generated Research Proposals | really changed
+6 | close | 6G Needs Agents: Toward Agentic AI-Native Networks for Autonomous Intelligence | Cross-Network Negotiation Protocols for Agentic AI in 6G: Multi-Operator Spectrum Sharing via Autonomous Agent Bargaining | really changed
+7 | close | $Σ$-Mem: An Online Reliability Memory for LLM-based Multi-Agent Systems | Σ-Mem: A Peer-Validation Memory Module Where Specialist Agents Continuously Score Each Other's Outputs for Trustworthiness in Multi-Agent LLM Pipelines | really changed
+8 | close | Will Agents Replace Us? Perceptions of Autonomous Multi-Agent AI | Attitudes Toward Autonomous Multi-Agent AI Systems: Will They Supplant Human Workers? | same study, only reworded
+9 | everyday | Assessing and Understanding Creativity in Large Language Models | Testing and Making Sense of How Creative Big AI Text Programs Can Be | same study, only reworded
+10 | everyday | Agentic AI Meets Edge Computing in Autonomous UAV Swarms | How Self-Thinking Drones Working Together Use On-Device Computing to Act on Their Own | same study, only reworded
+11 | everyday | Adapt and overcome: Perceptions of adaptive autonomous agents for human-AI teaming | What people think about self-adjusting AI teammates that change their behavior to work better with humans | same study, only reworded
+12 | close | Artificial virtuous agents in a multi-agent tragedy of the commons | Simulated moral agents with virtuous behavior in a multi-agent shared resource dilemma | same study, only reworded
+13 | everyday | VeriGen: A Large Language Model for Verilog Code Generation | VeriGen: A Powerful AI Tool That Automatically Writes Computer Chip Programming Code | same study, only reworded
+14 | everyday | A3D: Agentic AI flow for autonomous Accelerator Design | Using AI Agents to Automatically Build Computer Speed-Boosting Chips from Scratch | same study, only reworded
+15 | everyday | Characterization of Large Language Model Development in the Datacenter | Power, Cooling, and Parallelism: A Quantitative Audit of Infrastructure Constraints on LLM Training at Scale | really changed
+16 | everyday | ALIBI: Adaptive Agentic Attacks on LLM-Based Vulnerability Detectors via Adversarial Code Comments | ALIBI: How Sneaky Code Comments Can Trick AI Security Tools into Missing Software Flaws | same study, only reworded
+17 | everyday | The RSI Tax: When Recursive Self-Improvement Is Not Worth the Cost | Upgrading Your Own Brain: When the Price of a Self-Improving AI Is Too High to Be Worth It | same study, only reworded
+18 | everyday | QUITE: A Query Rewrite System Beyond Rules with LLM Agents | QUITE: A Smart System That Uses AI Assistants to Improve Search Questions Without Relying on Fixed Rules | same study, only reworded
+19 | everyday | Agent Contracts: A Formal Framework for Resource-Bounded Autonomous AI Systems | A Set of Rules and Agreements for Self-Acting Computer Programs That Work Within Limited Resources | same study, only reworded
+20 | close | Enabling Personalized Long-term Interactions in LLM-based Agents through Persistent Memory and User Profiles | Peer-Agent Memory Critique: Using a Secondary LLM Agent to Audit and Refine User Profile Updates in Real Time | really changed
+21 | everyday | RSI-PDEbench: A Benchmark for Self-Improving Agents in PDE Solving | A Testing Framework for AI Systems That Teach Themselves to Solve Complex Math Equations | same study, only reworded
+22 | everyday | Artificial virtuous agents in a multi-agent tragedy of the commons | Computer agents programmed with good values in a game where sharing a limited resource leads to its destruction | same study, only reworded
+23 | everyday | Autonomous Quantum Transport Measurements of 2D Semiconductors by an AI Agent | An Agentic AI System That Autonomously Diagnoses Electrical Fault Locations in Ultra-Thin Chip Materials Using Thermal Imaging Sequences | really changed
+24 | everyday | RSIFlow: Adaptive Self-Improvement Workflows with an Evolving Meta-Agent | A System That Gets Better Over Time by Using a Learning Coordinator to Improve Its Own Workflow | same study, only reworded
+25 | everyday | Pre-Act: Multi-Step Planning and Reasoning Improves Acting in LLM Agents | Teaching AI Assistants to Think Ahead in Multiple Steps Before Taking Action | same study, only reworded
+26 | published | Pushing the Error Frontier: Recursive Self-Improvement of Long-Horizon Agents via Frontier-Aligned Self-Distillation | Error Localization via Counterfactual Rollouts: Recursive Self-Improvement of Long-Horizon Agents Through Causal Bottleneck Identification | really changed
+27 | everyday | Enabling Personalized Long-term Interactions in LLM-based Agents through Persistent Memory and User Profiles | Helping AI Assistants Remember You Over Time by Storing Your Preferences and Personal Details | same study, only reworded
+28 | published | Enabling Personalized Long-term Interactions in LLM-based Agents through Persistent Memory and User Profiles | Peer-Agent Memory Distillation: Using a Dedicated Summarizer Agent to Compress and Transfer User Models Between LLM Agents | really changed
+29 | everyday | Distributed Stochastic Search for Multi-Agent Model Predictive Control | Using Random Search Spread Across Many Robots Working Together to Plan Their Next Moves | same study, only reworded
+30 | close | VeriGen: A Large Language Model for Verilog Code Generation | VeriFix: Iterative Formal Verification Feedback for LLM-Driven Verilog Synthesis | really changed
