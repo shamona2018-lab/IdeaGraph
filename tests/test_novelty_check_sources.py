@@ -114,3 +114,31 @@ def test_off_by_default(monkeypatch):
     import novelty_check
     monkeypatch.delenv("IDEAGRAPH_NOVELTY_CHECK", raising=False)
     assert novelty_check.enabled() is False
+
+
+def test_part_a_loop_keeps_a_rewrite_only_when_it_moves_away(monkeypatch):
+    import idea_cards
+    from benchmarks.planted import part_a
+    labels = iter([{"label": "known", "max_similarity": 0.9}, {"label": "new", "max_similarity": 0.3}])
+    monkeypatch.setattr(idea_cards, "search_idea", lambda *a, **k: ([{"title": "P"}], {"answered": ["openalex"]}))
+    monkeypatch.setattr(idea_cards, "check_novelty", lambda *a, **k: next(labels))
+    monkeypatch.setattr(idea_cards, "sharpen_idea", lambda idea, *a, **k: {"title": "Rewritten"})
+    row = part_a.today_loop("Old title", "t", object(), object())
+    assert row["first_label"] == "known" and row["sharpened"] and row["final_title"] == "Rewritten"
+    assert row["passed_as_new"]
+
+
+def test_capped_client_stops():
+    from benchmarks.planted import part_a
+
+    class R:
+        cost_usd = 1.0
+
+    class C:
+        def call(self, **kw):
+            return R()
+    c = part_a.CappedClient(C(), 1.5)
+    c.call()
+    c.call()
+    with pytest.raises(RuntimeError):
+        c.call()
