@@ -185,6 +185,21 @@ def search(query: str, limit: int = 10, before: Optional[str] = None,
     return _ok([w for w in works if w["title"]][:limit], (data.get("meta") or {}).get("count"))
 
 
+def title_word(word: str, limit: int = 50, before: Optional[str] = None) -> Dict[str, Any]:
+    """Papers with `word` in the title (route 1b). Runs even for a word the
+    index does not know; an answer with no papers is "ok" with 0 works."""
+    w = re.sub(r"[,|:\"]", " ", str(word or "")).strip()
+    if not w:
+        return _failed("empty word")
+    params: Dict[str, Any] = {"filter": _filters(before, ["title.search:" + w]),
+                              "per-page": max(1, min(_PAGE, int(limit))), "select": _SELECT}
+    data, why = fetch("openalex", OPENALEX, params)
+    if data is None:
+        return _failed(why)
+    found = [norm_openalex(r) for r in data.get("results") or []]
+    return _ok([x for x in found if x["title"]][:limit], (data.get("meta") or {}).get("count"))
+
+
 def works(ids: List[str]) -> Dict[str, Any]:
     """Works by OpenAlex id, 50 per request, input order kept."""
     clean = []

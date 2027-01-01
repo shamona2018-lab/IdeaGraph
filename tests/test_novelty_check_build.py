@@ -1,0 +1,178 @@
+"""Part B steps, with stand-in search, citing lists, embedder and judge."""
+import math
+
+import pytest
+
+from novelty_check import blank, embed, judge, routes, shape, text
+
+
+def _bow(texts):
+    vocab = sorted({w for t in texts for w in text.content(t)} | {"zz"})
+    out = []
+    for t in texts:
+        c = text.content(t)
+        v = [float(c.count(w)) for w in vocab] or [1.0]
+        n = math.sqrt(sum(x * x for x in v)) or 1.0
+        out.append([x / n for x in v])
+    return out
+
+
+@pytest.fixture(autouse=True)
+def _emb():
+    # one shared vocabulary per call is enough: scores() embeds the query with the titles
+    embed.set_embedder(_bow)
+    yield
+    embed.set_embedder(None)
+
+
+def W(i, title, refs=(), year=2024, abstract=""):
+    return {"id": f"W{i}", "title": title, "year": year, "date": f"{year}-01-01", "abstract": abstract,
+            "referenced_works": [f"W{r}" for r in refs], "doi": "", "cited_by_count": 50}
+
+
+# ── B1 / B2 ──────────────────────────────────────────────────────────────────
+
+def test_cut_keeps_only_words_that_changed():
+    c = text.cut_change("Memory agents for long-horizon web tasks", "Memory agents for long-horizon robot tasks")
+    assert c == {"left": ["web"], "came": ["robot"]}
+
+
+def test_shape_requires_exact_old_part():
+    i = shape.Idea(title="x", parent={"title": "LLM agents in classrooms"}, old_part="in schools", new_part="in labs")
+    assert "copied exactly" in shape.check_shape(i)
+
+
+def test_must_cite_drops_unknown_names_and_asks_again():
+    answers = iter(["Attention Is All You Need\nA Made Up Paper About Nothing Here\n",
+                    "Chain of Thought Prompting Elicits Reasoning\n"])
+    db = {"Attention Is All You Need": W(1, "Attention Is All You Need"),
+          "Chain of Thought Prompting Elicits Reasoning": W(2, "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models")}
+
+    def search(q, n, **k):
+        return {"status": "ok", "works": [db[q]] if q in db else [W(9, "Something else entirely different")]}
+    found, st = shape.name_must_cite("idea", lambda s, u: next(answers), search)
+    assert st == "ok" and [w["id"] for w in found] == ["W1", "W2"]
+
+
+def test_must_cite_failed_search_is_failed_not_missing():
+    found, st = shape.name_must_cite("idea", lambda s, u: "A B C D\nE F G H\n",
+                                     lambda q, n, **k: {"status": "failed", "works": []})
+    assert st == "failed" and found == []
+
+
+def test_same_thing_rejects():
+    i = shape.cut(shape.Idea(title="t", parent={"title": "p"}, old_part="pupils", new_part="students"))
+    assert shape.same_thing(i, lambda s, u: "YES") and i.rejected
+
+
+# ── B3 ───────────────────────────────────────────────────────────────────────
+
+def test_blank_search_passes_fails_and_short():
+    parent = {"id": "W5", "title": "Graph memory for tool-using language model agents"}
+    ok = lambda q, n, **k: {"status": "ok", "works": [W(5, parent["title"])]}
+    assert blank.blank_search(parent, ["graph"], search=ok)["passed"]
+    miss = lambda q, n, **k: {"status": "ok", "works": [W(6, "other")]}
+    assert "did not bring back" in blank.blank_search(parent, ["graph"], search=miss)["reason"]
+    short = blank.blank_search({"id": "W5", "title": "Graph memory agents"}, ["graph"], search=ok)
+    assert short["reason"] == "title too short for the blank search"
+
+
+# ── B4 ───────────────────────────────────────────────────────────────────────
+
+def _world():
+    top = [W(100 + i, f"agent memory paper {i}", refs=(1, 2, 3) if i < 5 else (1,)) for i in range(20)]
+    cites = {"W1": [W(200, "graph memory agents for web tasks"), W(201, "unrelated chemistry")],
+             "W2": [W(202, "memory agents benchmark")], "W3": [], "P": [W(300, "trainable graph memory for agents")],
+             "M": [W(301, "agents with memory")]}
+
+    def search(q, n, before=None, **k):
+        return {"status": "ok", "works": top[:n], "count": 20}
+
+    def citing(i, before=None, **k):
+        return {"status": "ok", "works": cites.get(i, []), "count": len(cites.get(i, []))}
+    return search, citing
+
+
+def test_routes_run_all_lists_and_sight_score():
+    search, citing = _world()
+    r = routes.run("trainable graph memory for agents", parent_id="P", must_cite_ids=["M"],
+                   search=search, citing=citing, title_word=lambda w, **k: {"status": "ok", "works": []}, rare=["graph"])
+    assert r.status == {"route1": "ok", "route1b": "ok", "listA": "ok", "listB": "ok", "listC": "ok"}
+    assert r.hubs[0] == "W1" and r.sight_score == 20
+    assert "W300" in {p["id"] for p in r.read()}
+
+
+def test_failed_route_is_failed_and_drop_removes_papers():
+    search, citing = _world()
+    bad = lambda i, before=None, **k: {"status": "failed", "works": [], "count": None}
+    r = routes.run("x memory", parent_id="P", must_cite_ids=[], search=search, citing=bad)
+    assert r.status["listA"] == "failed" and not r.ran_to_end()
+    r2 = routes.run("trainable graph memory for agents", parent_id="P", must_cite_ids=[], search=search,
+                    citing=citing, drop=lambda w: w["id"] == "W300")
+    assert "W300" not in {p["id"] for p in r2.read()}
+
+
+def test_big_papers_are_skipped():
+    search, _ = _world()
+    big = lambda i, before=None, **k: {"status": "skipped", "works": [], "count": 5000}
+    r = routes.run("x memory", parent_id="P", must_cite_ids=["M"], search=search, citing=big)
+    assert r.status["listA"] == "skipped" and r.ran_to_end()
+
+
+def test_readset_keeps_every_paper_above_the_cut():
+    ranked = [{"id": f"W{i}", "title": "t", "cos": 0.9 - i * 0.01} for i in range(30)]
+    kept, n = routes.keep(ranked, routes.Cuts(readset=0.75))
+    assert n == 16 and len(kept) == 16
+    kept2, _ = routes.keep(ranked, routes.Cuts(depth=0.95))
+    assert len(kept2) == 20
+
+
+# ── B5 ───────────────────────────────────────────────────────────────────────
+
+def _asker(q1, parts=None, **extra):
+    parts = parts or {}
+
+    def ask(system, user):
+        if "same study, a close study" in user:
+            return q1
+        for p, label in judge.PARTS:
+            if f"Look only at {label}" in user:
+                return parts.get(p, "SAME")
+        for k, v in extra.items():
+            if k in user:
+                return v
+        return "NONE"
+    return ask
+
+
+def test_two_questions_agree_means_taken():
+    v = judge.compare("idea", W(1, "paper"), _asker("SAME"))
+    assert v.outcome == "taken"
+
+
+def test_disagreement_is_cannot_tell():
+    v = judge.compare("idea", W(1, "paper"), _asker("SAME", {"method": "DIFFERENT"}))
+    assert v.outcome == "cannot tell" and "disagree" in v.reason
+
+
+def test_not_stated_does_not_count_as_different():
+    v = judge.compare("idea", W(1, "paper"), _asker("SAME", {"third": "NOT STATED"}))
+    assert v.outcome == "taken"
+
+
+def test_broader_study_needs_a_sentence_that_code_finds():
+    paper = W(1, "LLM tutors in schools", abstract="We test LLM tutors in 12 countries. In Syria, pass rates rose by 9%.")
+    ask = _asker("CLOSE", {"third": "DIFFERENT"}, **{"Copy, word for word": "in Syria",
+                                                      "reports a result for": "In Syria, pass rates rose by 9%."})
+    v = judge.compare("LLM tutors in Syria", paper, ask, df=text.doc_freq(["schools", "tutors"]))
+    assert v.outcome == "taken" and "Syria" in v.sentence
+    fake = _asker("CLOSE", {"third": "DIFFERENT"}, **{"Copy, word for word": "in Syria",
+                                                       "reports a result for": "In Syria, tutors were loved by all.",
+                                                       "include the idea's": "YES"})
+    v2 = judge.compare("LLM tutors in Syria", paper, fake)
+    assert v2.outcome == "cannot tell" and "broader study" in v2.reason
+
+
+def test_grade_from_the_change():
+    assert judge.grade(["web"], ["robot"], lambda s, u: "C") == ("third", "small change")
+    assert judge.grade(["accuracy"], ["cost"], lambda s, u: "D") == ("outcome", "one part new")
