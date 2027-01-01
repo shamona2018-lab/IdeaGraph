@@ -142,3 +142,12 @@ def test_capped_client_stops():
     c.call()
     with pytest.raises(RuntimeError):
         c.call()
+
+
+def test_remark_parse_and_wilson():
+    from benchmarks.planted import remark
+    assert remark.parse("SAME STUDY") == "same study"
+    assert remark.parse("really changed.") == "really changed"
+    assert remark.parse("CANNOT TELL") == "cannot tell"
+    lo, hi = remark.wilson(40, 50)
+    assert round(lo, 2) == 0.67 and round(hi, 2) == 0.89      # the brief's own example
