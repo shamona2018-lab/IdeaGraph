@@ -1,0 +1,151 @@
+{"pid": "P001", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P002", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P003", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P003", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P004", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P006", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P007", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P007", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P010", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P013", "kind": "everyday", "half": "open", "abstract_found": false, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P014", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P014", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P014", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P016", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P017", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P017", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P018", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P018", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P019", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P019", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P020", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P020", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P021", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P021", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P021", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P022", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P023", "kind": "everyday", "half": "sealed", "abstract_found": false, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P024", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "cannot tell", "mark": "cannot tell", "fulltext_used": false}
+{"pid": "P025", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P025", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P026", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P026", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P027", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P027", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P028", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P028", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P029", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P029", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P030", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P030", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P030", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P031", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P032", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P032", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P033", "kind": "everyday", "half": "sealed", "abstract_found": false, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P034", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P034", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P035", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P035", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P036", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P037", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P037", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P038", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P039", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "same study", "fulltext_used": true, "mark_fulltext": "same study"}
+{"pid": "P039", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P039", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P040", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P040", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P040", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P041", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P041", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P042", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P042", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P043", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P044", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P044", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P045", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P046", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P046", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P046", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P047", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P048", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P048", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P049", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P050", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P050", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P050", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P051", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P053", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P054", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P054", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P055", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P055", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P056", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P056", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P057", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P058", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P058", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P059", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P059", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P059", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P060", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P060", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P061", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P061", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P062", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P062", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P063", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P063", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P064", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P065", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P066", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P066", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P067", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P068", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P068", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P069", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P070", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P070", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P070", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P071", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P071", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P072", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P072", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P073", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P073", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P073", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P074", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P074", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P075", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P076", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P076", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P077", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P078", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P079", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P079", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P080", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P081", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P081", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P083", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P083", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P084", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P086", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P086", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P087", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P088", "kind": "published", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P088", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P088", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P089", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P090", "kind": "close", "half": "open", "abstract_found": false, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P091", "kind": "close", "half": "open", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P091", "kind": "everyday", "half": "open", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P093", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P093", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": true, "mark_fulltext": "really changed"}
+{"pid": "P094", "kind": "close", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P094", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P095", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P096", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P097", "kind": "everyday", "half": "sealed", "abstract_found": false, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}
+{"pid": "P099", "kind": "published", "half": "sealed", "abstract_found": true, "mark_abstract": "really changed", "mark": "really changed", "fulltext_used": false}
+{"pid": "P100", "kind": "everyday", "half": "sealed", "abstract_found": true, "mark_abstract": "same study", "mark": "same study", "fulltext_used": false}

@@ -1,0 +1,10 @@
+Step 7 (marks: strongest model with abstract; your marks overrule)
+
+kind | the check alone: passed with no sharpening and same study / all titles | range
+published | 3 of 100 | 1% to 8%
+close | 13 of 100 | 8% to 21%
+everyday | 65 of 100 | 55% to 74%
+
+escape after a catch: caught, sharpened, passed and still the same study: 4 of 67 (2% to 14%)
+all passed titles by mark: {'same study': 85, 'really changed': 65, 'cannot tell': 1}
+your marks and the model's differ on 0 of 0 rows you marked
