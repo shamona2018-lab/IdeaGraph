@@ -43,6 +43,10 @@ st.set_page_config(
     },
 )
 
+# ── Friendly interface switch (friendly_ui.is_on: IDEAGRAPH_UI=classic or ?ui=classic gives the old one) ──
+import friendly_ui as _fui
+_FRIENDLY = _fui.is_on(st)
+
 # ── SEO meta + viewport for mobile / iPad / laptop ────────────────────────────
 # IMPORTANT: viewport allows pinch-zoom (no `maximum-scale=1.0, user-scalable=no`)
 # — accessibility best practice. Streamlit's default viewport already covers
@@ -138,8 +142,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ── Custom CSS: white + sky blue theme ───────────────────────────────────────
-st.markdown("""<style>
+# ── Custom CSS: white + sky blue theme (old interface only) ─────────────────
+(st.markdown if not _FRIENDLY else (lambda *a, **k: None))("""<style>
 /* ── Skip-to-content link (a11y): visually hidden until focused ─────────── */
 .skip-to-content {
     position: absolute;
@@ -1181,7 +1185,9 @@ if query_params.get("landing") == "1":
 # ── Auth gate ─────────────────────────────────────────────────────────────────
 if not auth_ui.is_logged_in():
     # Show landing page by default, with auth form toggle
-    if st.session_state.get("_show_auth"):
+    if _FRIENDLY and not st.session_state.get("_show_auth"):
+        _fui.render_signed_out(st)
+    elif st.session_state.get("_show_auth"):
         auth_ui.show_auth_page()
     else:
         from landing import render_landing_page
@@ -1789,6 +1795,11 @@ if _uid_checkin and st.session_state.get("_referral_code") and not st.session_st
         st.session_state["_referral_applied"] = True
     except Exception:
         pass
+
+# ── Friendly interface: one path, My ideas, Lab (friendly_ui.py) ─────────────
+if _FRIENDLY:
+    _fui.render(st)
+    st.stop()
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:

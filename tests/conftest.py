@@ -11,6 +11,10 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+# Tests written for the old interface run it: the friendly interface
+# (friendly_ui.py) is the default in the app, and its own tests switch it on.
+os.environ.setdefault("IDEAGRAPH_UI", "classic")
+
 # Reset module-level singletons between tests so state doesn't leak.
 import pytest
 

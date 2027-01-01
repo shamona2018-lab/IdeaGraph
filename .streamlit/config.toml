@@ -26,10 +26,22 @@ disableWidgetStateDuplicationWarning = true   # open_tabs.py sets values again o
 gatherUsageStats = false
 
 [theme]
+# "Field notebook" look (friendly interface, chosen 2027-01-01). Set here in
+# Streamlit's own theme so updates keep it; friendly_ui.py adds only the stamp
+# and the slip. Text contrast on the background: 14.9:1; teal buttons 7.6:1.
 base = "light"
-primaryColor = "#0284c7"        # the brand blue; Streamlit's default red made primary buttons look like errors
+primaryColor = "#0F5E59"
+backgroundColor = "#FBFAF6"
+secondaryBackgroundColor = "#F1EEE6"
+textColor = "#1F2430"
+borderColor = "#DDD8CC"
+linkColor = "#0F5E59"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Source Serif 4:https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&display=swap"
+baseRadius = "8px"
+buttonRadius = "8px"
 
 # Streamlit 1.65 logs "Invalid color passed for textColor in theme.sidebar" in
 # the browser console on every render unless this is set explicitly.
 [theme.sidebar]
-textColor = "#31333f"           # Streamlit's default light-theme text color
+textColor = "#1F2430"
