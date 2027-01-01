@@ -75,7 +75,7 @@ def run(idea: shape.Idea, ask: Asker, ctx: Context, *, user_id: str = "", line: 
     if ctx.field_wording and field_ask:
         field_title = field_ask("You rewrite research titles in the words of their field. Reply with the title only.",
                                 f"Rewrite this title in the words of the field, same study:\n{idea.title}").strip() or None
-    rare = text.rare_words(idea.title, ctx.df, max(1, ctx.n_docs)) if ctx.rare_words else None
+    rare = text.rare_candidates(idea.title) if ctx.rare_words else None
     rr = routes.run(idea.title, parent_id=idea.parent.get("id") or None,
                     must_cite_ids=[w["id"] for w in idea.must_cite] if len(idea.must_cite) >= 2 else [],
                     cuts=ctx.cuts, before=ctx.before, drop=ctx.drop, field_title=field_title, rare=rare)

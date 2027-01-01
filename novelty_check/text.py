@@ -75,6 +75,15 @@ def rare_words(title: str, df: Counter, n_docs: int, max_share: float = 0.01) ->
     return out
 
 
+def rare_candidates(title: str) -> List[str]:
+    """Every distinct word of the title that route 1b looks up (not small words)."""
+    out: List[str] = []
+    for w in words(title):
+        if w.lower() not in SMALL and len(w) >= 3 and w.lower() not in (x.lower() for x in out):
+            out.append(w)
+    return out
+
+
 def rarest(text: str, df: Counter, k: int = 2) -> List[str]:
     c = list(dict.fromkeys(content(text)))
     return sorted(c, key=lambda w: (df.get(w, 0), w))[:k]

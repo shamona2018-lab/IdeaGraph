@@ -32,6 +32,7 @@ KEEP = 5
 KEEP_DEEP = 20
 HUBS = 3
 HUB_MIN = 3
+RARE_MAX = 50        # a word is rare when at most this many paper titles in the index hold it
 
 
 @dataclass
@@ -50,6 +51,7 @@ class RouteResult:
     sight_score: Optional[int] = None
     hubs: List[str] = field(default_factory=list)
     queries: List[str] = field(default_factory=list)
+    rare: List[str] = field(default_factory=list)
 
     def read(self) -> List[Dict[str, Any]]:
         """Every kept paper once, with the lists that kept it (for B5)."""
@@ -71,7 +73,7 @@ class RouteResult:
 
     def to_dict(self) -> Dict[str, Any]:
         return {"status": self.status, "sizes": self.sizes, "readset_size": self.readset_size,
-                "sight_score": self.sight_score, "hubs": self.hubs, "queries": self.queries,
+                "sight_score": self.sight_score, "hubs": self.hubs, "queries": self.queries, "rare": self.rare,
                 "kept": {k: [{"id": p["id"], "title": p["title"], "year": p.get("year"),
                               "cos": round(p.get("cos", 0.0), 4)} for p in v] for k, v in self.kept.items()}}
 
@@ -145,18 +147,25 @@ def run(title: str, *, parent_id: Optional[str], must_cite_ids: Sequence[str], c
     out.kept["route1"] = _rank(qs, first)[: TOP_SEARCH * len(qs)]
     out.sizes["route1"] = len(first)
 
-    # route 1b: rare words, every hit read
+    # route 1b: every word of the title is looked up in titles; a word held by at
+    # most RARE_MAX titles is rare (names, acronyms, coined terms) and every paper
+    # found with it is read. A word the index does not know is still searched.
     if rare is not None:
         hits: Dict[str, Dict[str, Any]] = {}
         st = "ok"
+        rare_found: List[str] = []
         for w in rare:
-            r = title_word(w, before=before)
+            r = title_word(w, limit=RARE_MAX, before=before)
             if r["status"] != "ok":
                 st = "failed"
                 continue
+            if (r.get("count") or 0) > RARE_MAX:
+                continue
+            rare_found.append(w)
             for p in r["works"]:
                 if not drop(p):
                     hits.setdefault(p["id"], p)
+        out.rare = rare_found
         out.status["route1b"] = st
         out.kept["route1b"] = _rank(qs, list(hits.values()))
         out.sizes["route1b"] = len(hits)

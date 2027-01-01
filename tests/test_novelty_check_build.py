@@ -96,10 +96,12 @@ def _world():
 def test_routes_run_all_lists_and_sight_score():
     search, citing = _world()
     r = routes.run("trainable graph memory for agents", parent_id="P", must_cite_ids=["M"],
-                   search=search, citing=citing, title_word=lambda w, **k: {"status": "ok", "works": []}, rare=["graph"])
+                   search=search, citing=citing, title_word=lambda w, **k: {"status": "ok", "works": [W(400, "GraphX names")] if w == "GraphX" else [W(401, "x")],
+                                                "count": 1 if w == "GraphX" else 9999}, rare=["GraphX", "memory"])
     assert r.status == {"route1": "ok", "route1b": "ok", "listA": "ok", "listB": "ok", "listC": "ok"}
     assert r.hubs[0] == "W1" and r.sight_score == 20
     assert "W300" in {p["id"] for p in r.read()}
+    assert r.rare == ["GraphX"] and "W400" in {p["id"] for p in r.read()} and "W401" not in {p["id"] for p in r.read()}
 
 
 def test_failed_route_is_failed_and_drop_removes_papers():
