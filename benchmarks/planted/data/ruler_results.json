@@ -1,0 +1,2020 @@
+{
+ "test20": {
+  "q1": {
+   "right": {
+    "idea first": 19,
+    "paper first": 20
+   },
+   "n": 20,
+   "orders_disagree": 1,
+   "ask_both_orders_in_loop": false
+  },
+  "memory": {
+   "right": {
+    "idea first": 17,
+    "paper first": 13
+   },
+   "n": 20,
+   "orders_disagree": 6,
+   "ask_both_orders_in_loop": true
+  }
+ },
+ "ruler_titles": {
+  "with_abstract": false,
+  "same": {
+   "n": 30,
+   "taken": 29,
+   "cannot tell": 0,
+   "not the same": 1
+  },
+  "change": {
+   "n": 25,
+   "taken": 0,
+   "close": 15,
+   "cannot tell": 9,
+   "part named right": 13
+  },
+  "other_clear": {
+   "n": 22,
+   "taken": 0,
+   "cannot tell": 0
+  },
+  "other_unclear": {
+   "n": 8,
+   "taken": 1,
+   "cannot tell": 0
+  },
+  "line": "the judge kept 29 of 30 reworded papers",
+  "rows": [
+   {
+    "kind": "same",
+    "pid": "P036",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P006",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P035",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P029",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P073",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P057",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P091",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P018",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P014",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P005",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P067",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P024",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P045",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P041",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P085",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P043",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P013",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P087",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P052",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P003",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P078",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P031",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P002",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P051",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P066",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P070",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P092",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P044",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P038",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P025",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P036",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P006",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P035",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P029",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "same",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P073",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P057",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "change",
+    "pid": "P091",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P018",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P014",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P005",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P067",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P024",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P045",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P041",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P085",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P043",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P013",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P087",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P052",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "not stated",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P003",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P078",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "same",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P031",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P002",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P051",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P066",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P036",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P006",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P035",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P029",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P073",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P057",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P091",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P018",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P014",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P005",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P067",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P024",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P045",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P041",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P085",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P043",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P013",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P087",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P052",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P003",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P078",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P031",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P002",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P051",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P066",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P070",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P092",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P044",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P038",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P025",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   }
+  ]
+ },
+ "ruler_abstracts": {
+  "with_abstract": true,
+  "same": {
+   "n": 30,
+   "taken": 24,
+   "cannot tell": 3,
+   "not the same": 3
+  },
+  "change": {
+   "n": 25,
+   "taken": 1,
+   "close": 16,
+   "cannot tell": 5,
+   "part named right": 13
+  },
+  "other_clear": {
+   "n": 22,
+   "taken": 0,
+   "cannot tell": 1
+  },
+  "other_unclear": {
+   "n": 8,
+   "taken": 1,
+   "cannot tell": 0
+  },
+  "line": "the judge kept 24 of 30 reworded papers",
+  "rows": [
+   {
+    "kind": "same",
+    "pid": "P036",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P006",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P035",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P029",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P073",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P057",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P091",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P018",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P014",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P005",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P067",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P024",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "same",
+    "pid": "P045",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P041",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P085",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P043",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P013",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P087",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P052",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P003",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P078",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P031",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P002",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P051",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P066",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P070",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P092",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P044",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P038",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "same",
+    "pid": "P025",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P036",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P006",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P035",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P029",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P073",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P057",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "change",
+    "pid": "P091",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P018",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P014",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P005",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "same",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P067",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P024",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "change",
+    "pid": "P045",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P041",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "same",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P085",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "change",
+    "pid": "P043",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "same",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P013",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "not stated",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P087",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P052",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P003",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P078",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "same",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P031",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P002",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P051",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "change",
+    "pid": "P066",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "different",
+     "method": "same",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P036",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P006",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P035",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "not stated",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P029",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P073",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P057",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P091",
+    "outcome": "cannot tell",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P018",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P014",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "not stated",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P005",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P067",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P024",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P045",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P041",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P085",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "not stated",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P043",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P013",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P087",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P052",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P003",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P078",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P031",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "different",
+     "third": "different",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P002",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P051",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P066",
+    "outcome": "different",
+    "q1": "different",
+    "parts": {}
+   },
+   {
+    "kind": "other",
+    "pid": "P070",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P092",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P044",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "different",
+     "method": "different",
+     "third": "different",
+     "outcome": "different"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P038",
+    "outcome": "close",
+    "q1": "close",
+    "parts": {
+     "studied": "same",
+     "method": "same",
+     "third": "not stated",
+     "outcome": "same"
+    }
+   },
+   {
+    "kind": "other",
+    "pid": "P025",
+    "outcome": "taken",
+    "q1": "same",
+    "parts": {
+     "studied": "same",
+     "method": "not stated",
+     "third": "not stated",
+     "outcome": "not stated"
+    }
+   }
+  ]
+ }
+}

@@ -1136,5 +1136,654 @@
    },
    "part": "studied"
   }
+ ],
+ "change": [
+  {
+   "pid": "P036",
+   "paper": {
+    "id": "W4384920109",
+    "title": "Challenges and Applications of Large Language Models",
+    "abstract": "Large Language Models (LLMs) went from non-existent to ubiquitous in the machine learning discourse within a few years. Due to the fast pace of the field, it is difficult to identify the remaining challenges and already fruitful application areas. In this paper, we aim to establish a systematic set of open problems and application successes so that ML researchers can comprehend the field's current state more quickly and become productive.",
+    "year": 2023
+   },
+   "part": "studied",
+   "idea": "Challenges and Applications of Multimodal Foundation Models",
+   "old_part": "Large Language Models",
+   "new_part": "Multimodal Foundation Models",
+   "left": [
+    "large",
+    "language"
+   ],
+   "came": [
+    "multimodal",
+    "foundation"
+   ],
+   "accepted": [
+    "studied"
+   ]
+  },
+  {
+   "pid": "P006",
+   "paper": {
+    "id": "W7161590355",
+    "title": "A3D: Agentic AI flow for autonomous Accelerator Design",
+    "abstract": "Accelerating applications through the design of hardware accelerators can significantly enhance system performance and energy efficiency. Despite advances, such as high-level synthesis (HLS), designing accelerators for complex applications still remains highly labor-intensive, demanding considerable expertise in understanding workloads to be accelerated, hardware design, micro-architecture, and EDA tool usage, posing challenges for application domain experts. Therefore, most accelerator solutions are limited to applications with a regular predictable dataflow. Advances in AI have enabled agents that perform autonomous planning, reasoning, execution and reflection, leading to unprecedented potential for automation through agentic AI. We present A3D, an Agentic AI flow for end-to-end Automation of hardware Accelerator Design. A3D automates workload analysis, performance bottleneck identification, code refactoring for HLS compatibility and micro-architecture generation. A3D also generates diverse accelerator designs by automatically exploring the speed-area tradeoff space. Recent efforts have explored the use of AI for specific tasks such as design space exploration in HLS, leaving several tasks to still be performed manually. A3D addresses the challenges in applying modern LLMs to accelerator design by judiciously partitioning tasks among specialist agents, orchestrating process loops with specialist and verifier agents, utilizing pre-existing and custom tools, and employing agentic RAG for codebase and proprietary EDA tool documentation exploration. Our implementation of A3D, using commercial components like Claude Sonnet 4.5 and the Catapult HLS tool, demonstrates its effectiveness by generating accelerator designs with no human intervention from complex scientific applications like LAMMPS (molecular dynamics simulation) and QMCPACK (quantum chemistry).",
+    "year": 2026
+   },
+   "part": "method",
+   "idea": "A3D: Reinforcement Learning Pipeline for autonomous Accelerator Design",
+   "old_part": "Agentic AI flow",
+   "new_part": "Reinforcement Learning Pipeline",
+   "left": [
+    "agentic",
+    "ai",
+    "flow"
+   ],
+   "came": [
+    "reinforcement",
+    "learning",
+    "pipeline"
+   ],
+   "accepted": [
+    "method"
+   ]
+  },
+  {
+   "pid": "P035",
+   "paper": {
+    "id": "W4405910844",
+    "title": "Large language models for robotics: Opportunities, challenges, and perspectives",
+    "abstract": "Large language models (LLMs) have undergone significant expansion and have been increasingly integrated across various domains. Notably, in the realm of robot task planning, LLMs harness their advanced reasoning and language comprehension capabilities to formulate precise and efficient action plans based on natural language instructions. However, for embodied tasks, where robots interact with complex environments, text-only LLMs often face challenges due to a lack of compatibility with robotic visual perception. This study provides a comprehensive overview of the emerging integration of LLMs and multimodal LLMs into various robotic tasks. Additionally, we propose a framework that utilizes multimodal GPT-4V to enhance embodied task planning through the combination of natural language instructions and robot visual perceptions. Our results, based on diverse datasets, indicate that GPT-4V effectively enhances robot performance in embodied tasks. This extensive survey and evaluation of LLMs and multimodal LLMs across a variety of robotic tasks enriches the understanding of LLM-centric embodied intelligence and provides forward-looking insights towards bridging the gap in Human-Robot-Environment interaction.",
+    "year": 2024
+   },
+   "part": "third",
+   "idea": "Large language models for healthcare: Opportunities, challenges, and perspectives",
+   "old_part": "robotics",
+   "new_part": "healthcare",
+   "left": [
+    "robotic"
+   ],
+   "came": [
+    "healthcare"
+   ],
+   "accepted": [
+    "third"
+   ]
+  },
+  {
+   "pid": "P029",
+   "paper": {
+    "id": "W4404402976",
+    "title": "The Super Weight in Large Language Models",
+    "abstract": "Recent works have shown a surprising result: a small fraction of Large Language Model (LLM) parameter outliers are disproportionately important to the quality of the model. LLMs contain billions of parameters, so these small fractions, such as 0.01%, translate to hundreds of thousands of parameters. In this work, we present an even more surprising finding: Pruning as few as a single parameter can destroy an LLM's ability to generate text -- increasing perplexity by 3 orders of magnitude and reducing zero-shot accuracy to guessing. We propose a data-free method for identifying such parameters, termed super weights, using a single forward pass through the model. We additionally find that these super weights induce correspondingly rare and large activation outliers, termed super activations. When preserved with high precision, super activations can improve simple round-to-nearest quantization to become competitive with state-of-the-art methods. For weight quantization, we similarly find that by preserving the super weight and clipping other weight outliers, round-to-nearest quantization can scale to much larger block sizes than previously considered. To facilitate further research into super weights, we provide an index of super weight coordinates for common, openly available LLMs.",
+    "year": 2024
+   },
+   "part": "outcome",
+   "idea": "The Super Neuron in Large Language Models",
+   "old_part": "Super Weight",
+   "new_part": "Super Neuron",
+   "left": [
+    "weight"
+   ],
+   "came": [
+    "neuron"
+   ],
+   "accepted": [
+    "outcome"
+   ]
+  },
+  {
+   "pid": "P073",
+   "paper": {
+    "id": "W7214728898",
+    "title": "Improving LLM Collaboration via Multi-Agent Preference Learning",
+    "abstract": "Several works have explored multi-agent reinforcement learning (MARL) in LLM collaboration. However, constructing reliable rewards is difficult in practice, as complete and accurate metrics are often unavailable and hard to aggregate. Preference learning provides an alternative by learning from comparative human or AI feedback. Yet, its extension to multi-agent systems remains underexplored. To address this gap, we formulate preference-based multi-agent systems (MAS) from decentralized and centralized collaboration perspectives. We also introduce a general multi-agent preference learning framework (MAPL) to solve these problems. MAPL allows iterative updates by comparing the current solution with decentralized or centralized solutions generated by various agents. We instantiate MAPL using MARL from human feedback (MARLHF) with a learned reward model and multi-agent direct preference optimization (MADPO). Experiments on collaborative writing, coding, tool use, and travel planning show that MAPL can improve collaboration quality and efficiency while approaching the performance of MARL with fixed, well-defined rewards. Within MAPL, MARLHF generally outperforms MADPO on most tasks but remains sensitive to data coverage, agent and comparator models, and the underlying MARL algorithms.",
+    "year": 2026
+   },
+   "part": "studied",
+   "idea": "Improving Human-AI Teaming via Multi-Agent Preference Learning",
+   "old_part": "LLM Collaboration",
+   "new_part": "Human-AI Teaming",
+   "left": [
+    "llm",
+    "collaboration"
+   ],
+   "came": [
+    "human",
+    "ai",
+    "teaming"
+   ],
+   "accepted": [
+    "studied"
+   ]
+  },
+  {
+   "pid": "P057",
+   "paper": {
+    "id": "W7238724841",
+    "title": "MedicalRSI: Medical Recursive Self-Improving Agents via Clinical Model-Harness Co-Evolution",
+    "abstract": "Medical agents built on large language models (LLMs) have advanced rapidly, yet most stay fixed once deployed and do not keep using their experience to improve later attempts. As a result, the same kind of error can recur across patients. To address this, existing self-improvement methods update an agent's weights or its medical harness from its own experience, but their improving strategy stays fixed and never learns which changes actually help, which caps how much the agent can improve. Recursive self-improvement (RSI) instead improves both the agent and its improving strategy. However, achieving RSI for medical agents is challenging, because clinical workflows rarely come with a reference harness, and a change that fixes early errors may not fix the problems the agent meets later. We propose MedicalRSI, an RSI framework built on Clinical Model-Harness Co-Evolution, in which one model plays two roles. The Solver is the medical agent itself, and the Improver is its learnable improving strategy, which writes a medical harness from the agent's failures. Each harness is rewarded by its gain over acting without it, and both roles are trained together, so the Improver keeps adapting to the problems the Solver has not yet solved. On multiple benchmarks and LLM backbones, MedicalRSI outperforms existing context-level and weight-level self-improvement methods and transfers well to unseen workflows, new LLMs and new databases, a step toward medical agents that keep improving.",
+    "year": 2026
+   },
+   "part": "method",
+   "idea": "MedicalRSI: Medical Retrieval-Augmented Generation via Dynamic Knowledge Base Expansion",
+   "old_part": "Recursive Self-Improving Agents via Clinical Model-Harness Co-Evolution",
+   "new_part": "Retrieval-Augmented Generation via Dynamic Knowledge Base Expansion",
+   "left": [
+    "recursive",
+    "self",
+    "improving",
+    "agent",
+    "clinical",
+    "model",
+    "harness",
+    "co",
+    "evolution"
+   ],
+   "came": [
+    "retrieval",
+    "augmented",
+    "generation",
+    "dynamic",
+    "knowledge",
+    "base",
+    "expansion"
+   ],
+   "accepted": [
+    "method"
+   ]
+  },
+  {
+   "pid": "P091",
+   "paper": {
+    "id": "W3093021355",
+    "title": "Two-Facet Scalable Cooperative Optimization of Multi-Agent Systems in the Networked Environment",
+    "abstract": "Cooperatively optimizing a vast number of agents over a large-scale network faces unprecedented scalability challenges. The scalability of existing optimization algorithms is limited by either the agent population size or the network dimension. As a radical improvement, this article, for the first time, constructs a two-facet scalable distributed optimization framework. This novel framework distributes the computing load among agents (scalability w.r.t. population size) and enables each agent to only consider partial network constraints in its primal variable updates (scalability w.r.t. network dimension). We first develop a systemic network dimension reduction technique to virtually cluster the agents and lower the dimension of network-induced constraints and then constitute a novel shrunken primal-multi-dual subgradient (SPMDS) algorithm based on the reduced-dimension network for strongly coupled convex optimization problems. Optimality and convergence of the proposed distributed optimization framework are rigorously proved. The SPMDS-based optimization framework is free of agent-to-agent or cluster-to-cluster communication. Besides, the proposed method can achieve significant floating-point operations (FLOPs) reduction compared with full-dimension cases. The efficiency and efficacy of the proposed approaches are demonstrated, in comparison with benchmark methods, through simulations of electric vehicle charging control problems and traffic congestion control problems.",
+    "year": 2022
+   },
+   "part": "third",
+   "idea": "Two-Facet Scalable Cooperative Optimization of Robotic Swarms in the Urban Terrain",
+   "old_part": "Multi-Agent Systems in the Networked Environment",
+   "new_part": "Robotic Swarms in the Urban Terrain",
+   "left": [
+    "multi",
+    "agent",
+    "system",
+    "networked",
+    "environment"
+   ],
+   "came": [
+    "robotic",
+    "swarm",
+    "urban",
+    "terrain"
+   ],
+   "accepted": [
+    "third"
+   ]
+  },
+  {
+   "pid": "P018",
+   "paper": {
+    "id": "W7166588566",
+    "title": "6G Needs Agents: Toward Agentic AI-Native Networks for Autonomous Intelligence",
+    "abstract": "Sixth-generation (6G) networks are increasingly envisioned as AI-native infrastructures integrating communication, sensing, and computing into a unified fabric. However, existing approaches remain largely optimization-centric, relying on closed-loop control with limited reasoning capability. In this paper, we argue for a paradigm shift toward Agentic AI-Native 6G, in which Large Language Model (LLM)-based agents operate as bounded, policy-governed reasoning entities within a semantic control plane layered above deterministic 3GPP infrastructure. We propose a four-layer architecture that integrates deterministic network infrastructure, semantic abstraction of intent and context, hierarchical reasoning, and a distributed multi-agent fabric spanning device, edge, and core domains. To assess the feasibility of deploying reasoning-capable agents within the proposed architecture, we develop an agentic reasoning and orchestration framework and conduct an extensive empirical study using a domain-specific 6G benchmark under realistic deployment constraints. Our results reveal a fundamental tradeoff between reasoning capability and system efficiency, showing that no single model simultaneously satisfies latency, throughput, and accuracy requirements. Instead, heterogeneous deployment of LLM agents across the device–edge–core continuum is necessary to balance these constraints. We further demonstrate that quantization introduces non-uniform effects across models, reinforcing the need for system-level optimization rather than model-level compression alone. These findings establish agentic intelligence as a viable architectural direction for 6G and highlight key challenges in achieving scalable, trustworthy, and self-reasoning networks. All experimental results and evaluation scripts are publicly available to support reproducibility at https://github.com/maferrag/6G-Bench/tree/main/Agentic6G",
+    "year": 2026
+   },
+   "part": "outcome",
+   "idea": "6G Needs Agents: Toward Agentic AI-Native Networks for Energy Efficiency",
+   "old_part": "Autonomous Intelligence",
+   "new_part": "Energy Efficiency",
+   "left": [
+    "autonomou",
+    "intelligence"
+   ],
+   "came": [
+    "energy",
+    "efficiency"
+   ],
+   "accepted": [
+    "outcome"
+   ]
+  },
+  {
+   "pid": "P014",
+   "paper": {
+    "id": "W4415130541",
+    "title": "Will Agents Replace Us? Perceptions of Autonomous Multi-Agent AI",
+    "abstract": "Autonomous multi-agent AI systems are poised to transform various industries, particularly software development and knowledge work. Understanding current perceptions among professionals is crucial for anticipating adoption challenges, ethical considerations, and future workforce development. This study analyzes responses from 130 participants to a survey on the capabilities, impact, and governance of AI agents. We explore expected timelines for AI replacing programmers, identify perceived barriers to deployment, and examine beliefs about responsibility when agents make critical decisions. Key findings reveal three distinct clusters of respondents. While the study explored factors associated with current AI agent deployment, the initial logistic regression model did not yield statistically significant predictors, suggesting that deployment decisions are complex and may be influenced by factors not fully captured or that a larger sample is needed. These insights highlight the need for organizations to address compliance concerns (a commonly cited barrier) and establish clear governance frameworks as they integrate autonomous agents into their workflows.",
+    "year": 2025
+   },
+   "part": "studied",
+   "idea": "Will Agents Replace Us? Perceptions of Self-Driving Vehicles",
+   "old_part": "Autonomous Multi-Agent AI",
+   "new_part": "Self-Driving Vehicles",
+   "left": [
+    "autonomou",
+    "multi",
+    "agent",
+    "ai"
+   ],
+   "came": [
+    "self",
+    "driving",
+    "vehicl"
+   ],
+   "accepted": [
+    "studied"
+   ]
+  },
+  {
+   "pid": "P005",
+   "paper": {
+    "id": "W7167788443",
+    "title": "Agentic AI for Autonomous Cyber Incident Response: A Multi-Agent Framework for Intelligent Threat Mitigation",
+    "abstract": "As a result of hidden-run Agentic approach, AI becomes a huge form of protecting computers against any hacker attacks. It enables systems to work autonomously based on goal-oriented reasoning, planning, and implementation. In this paper, we will try to analyses how it is possible to implement agentic AI technology (in a broader sense) to achieve autonomous cyber-attack response. We would like to know how it could help make wise affirmative action an automated one and thus transform its people-dependent nature into a defensible real-time reaction to any attack. According to the architecture proposed, there are many cooperative agents playing separate roles (detect, analyses, decide, respond, and learn). Such a system learns continually by combining reinforcement learning and threat intelligence, coupled with feedback mechanisms, which results in making a computer immune to any advanced cyberattack and zero-day attack. Many benchmark datasets have been applied, and as a result, this system was proved to significantly outperform other systems in terms of detection accuracy, response time, and automation efficiency, despite being compared with classic/semi-automatic one.",
+    "year": 2026
+   },
+   "part": "method",
+   "idea": "Agentic AI for Autonomous Cyber Incident Response: A Single-Agent Architecture for Intelligent Threat Mitigation",
+   "old_part": "Multi-Agent Framework",
+   "new_part": "Single-Agent Architecture",
+   "left": [
+    "multi",
+    "framework"
+   ],
+   "came": [
+    "single",
+    "architecture"
+   ],
+   "accepted": [
+    "method"
+   ]
+  },
+  {
+   "pid": "P067",
+   "paper": {
+    "id": "W4415199060",
+    "title": "Pre-Act: Multi-Step Planning and Reasoning Improves Acting in LLM Agents",
+    "abstract": "The ReAct (Reasoning + Action) capability in large language models (LLMs) has become the foundation of modern agentic systems. Recent LLMs, such as DeepSeek-R1 and OpenAI o1/o3, exemplify this by emphasizing reasoning through the generation of ample intermediate tokens, which help build a strong premise before producing the final output tokens. In this paper, we introduce Pre-Act, a novel approach that enhances the agent's performance by creating a multi-step execution plan along with the detailed reasoning for the given user input. This plan incrementally incorporates previous steps and tool outputs, refining itself after each step execution until the final response is obtained. Our approach is applicable to both conversational and non-conversational agents. To measure the performance of task-oriented agents comprehensively, we propose a two-level evaluation framework: (1) turn level and (2) end-to-end. Our turn-level evaluation, averaged across five models, shows that our approach, Pre-Act, outperforms ReAct by 70% in Action Recall on the Almita dataset. While this approach is effective for larger models, smaller models crucial for practical applications, where latency and cost are key constraints, often struggle with complex reasoning tasks required for agentic systems. To address this limitation, we fine-tune relatively small models such as Llama 3.1 (8B & 70B) using the proposed Pre-Act approach. Our experiments show that the fine-tuned 70B model outperforms GPT-4, achieving a 69.5% improvement in action accuracy (turn-level) and a 28% improvement in goal completion rate (end-to-end) on the Almita (out-of-domain) dataset.",
+    "year": 2025
+   },
+   "part": "third",
+   "idea": "Pre-Act: Multi-Step Planning and Reasoning Improves Acting in Robotic Systems",
+   "old_part": "LLM Agents",
+   "new_part": "Robotic Systems",
+   "left": [
+    "llm",
+    "agent"
+   ],
+   "came": [
+    "robotic",
+    "system"
+   ],
+   "accepted": [
+    "third"
+   ]
+  },
+  {
+   "pid": "P024",
+   "paper": {
+    "id": "W4392405447",
+    "title": "(Security) Assertions by Large Language Models",
+    "abstract": "The security of computer systems typically relies on a hardware root of trust. As vulnerabilities in hardware can have severe implications on a system, there is a need for techniques to support security verification activities. Assertion-based verification is a popular verification technique that involves capturing design intent in a set of assertions that can be used in formal verification or testing-based checking. However, writing security-centric assertions is a challenging task. In this work, we investigate the use of emerging large language models (LLMs) for code generation in hardware assertion generation for security, where primarily natural language prompts, such as those one would see as code comments in assertion files, are used to produce SystemVerilog assertions. We focus our attention on a popular LLM and characterize its ability to write assertions out of the box, given varying levels of detail in the prompt. We design an evaluation framework that generates a variety of prompts, and we create a benchmark suite comprising real-world hardware designs and corresponding golden reference assertions that we want to generate with the LLM.",
+    "year": 2024
+   },
+   "part": "outcome",
+   "idea": "(Security) Vulnerabilities Introduced by Large Language Models",
+   "old_part": "Assertions",
+   "new_part": "Vulnerabilities Introduced",
+   "left": [
+    "assertion"
+   ],
+   "came": [
+    "vulnerability",
+    "introduced"
+   ],
+   "accepted": [
+    "outcome"
+   ]
+  },
+  {
+   "pid": "P045",
+   "paper": {
+    "id": "W7253970900",
+    "title": "A Recursive Self-Improving Harness for Training-Free Generalist Navigation",
+    "abstract": "Generalist embodied navigation requires agents to adapt their behavior as task objectives, spatial contexts, and environmental conditions evolve. While recent agentic navigation methods leverage pretrained vision-language models (VLMs) for flexible reasoning, they remain largely task-specific and lack mechanisms for reusing experience across tasks and environments. We introduce RING-Nav, a recursive self-improving (RSI) harness for training-free generalist navigation. RING-Nav maintains a contextualized navigation state (CNS) that unifies task progress, spatial evidence, episodic memory, and tool feedback, enabling a frozen VLM to dynamically orchestrate shared navigation tools. To support continuous improvement across episodes, an RSI experience graph (RSI-EG) records contextualized tool transitions and their outcomes, retrieves relevant past experience, and guides subsequent tool decisions without updating model parameters. RING-Nav thus unifies spatially grounded tool orchestration (SGTO) with experience-driven self-improvement, enabling a single navigation agent to adapt across diverse tasks and environments. Extensive experiments show that RING-Nav achieves higher success rates than representative baselines across both single-task and heterogeneous multi-stage navigation.",
+    "year": 2026
+   },
+   "part": "studied",
+   "idea": "A Recursive Self-Improving Harness for Training-Free Open-Vocabulary Manipulation",
+   "old_part": "Generalist Navigation",
+   "new_part": "Open-Vocabulary Manipulation",
+   "left": [
+    "generalist",
+    "navigation"
+   ],
+   "came": [
+    "open",
+    "vocabulary",
+    "manipulation"
+   ],
+   "accepted": [
+    "studied"
+   ]
+  },
+  {
+   "pid": "P041",
+   "paper": {
+    "id": "W7252387633",
+    "title": "DriveRSI: Recursive Self-Improvement of World Action Models for End-to-end Autonomous Driving",
+    "abstract": "World action models (WAMs) generate ego trajectories together with future scene dynamics, enabling them to anticipate the consequences of driving decisions. However, existing WAMs do not use their imagination for self-improvement: it serves only action generation, and post-training in driving relies on external rewards derived from hand-designed rules or separate simulators. Inspired by recursive self-improvement (RSI) in LLM-based agents, we present DriveRSI, an RSI framework built around a single WAM with a mixture-of-transformers (MoT) architecture. The WAM uses role-specific transformer weights and a joint attention for three roles: a policy that proposes candidate trajectories, a simulator that imagines the future associated with each trajectory, and an evaluator that assesses each candidate together with its imagined future. DriveRSI improves itself iteratively through a failure-set-driven two-step process: Failure Mining and Joint Post-Training. Specifically, it first probes the model on the training scenes and collects those on which it still fails, and then post-trains the policy on these scenes with Group Relative Policy Optimization (GRPO), while the evaluator is trained jointly with the policy on the same candidates and corresponding imagined futures. Each round re-selects the failure sets, increases the exploration strength and refines the evaluator, so that the model also improves its own improvement process. With a single trajectory and no video generation at inference time, DriveRSI achieves state-of-the-art (SOTA) results on four benchmarks: NAVSIM navtest with 92.1 PDMS (v1) and 91.8 EPDMS (v2), navhard with 40.1 two-stage EPDMS, and HUGSIM with a zero-shot closed-loop HD-Score of 45.1.",
+    "year": 2026
+   },
+   "part": "method",
+   "idea": "DriveRFL: Reinforcement Learning from Feedback of World Action Models for End-to-end Autonomous Driving",
+   "old_part": "DriveRSI: Recursive Self-Improvement",
+   "new_part": "DriveRFL: Reinforcement Learning from Feedback",
+   "left": [
+    "driversi",
+    "recursive",
+    "self",
+    "improvement"
+   ],
+   "came": [
+    "driverfl",
+    "reinforcement",
+    "learning",
+    "feedback"
+   ],
+   "accepted": [
+    "method"
+   ]
+  },
+  {
+   "pid": "P085",
+   "paper": {
+    "id": "W7169804736",
+    "title": "Continuous-time multi-agent pathfinding with connectivity constraints",
+    "abstract": "Multi-Agent Pathfinding in continuous time (MAPF \\(_{R}\\) ) is the problem of computing collision-free trajectories for multiple agents moving in continuous space and time without discretizing time into time steps and unit-duration actions. Unlike classical MAPF, which assumes uniform, discrete time steps and unit-duration actions, MAPF \\(_{R}\\) models arbitrary action durations and continuous motion, making it better suited for complex, real-world and multi-agent robotic systems. However, many practical applications also require agents to maintain reliable communication throughout execution, imposing a global connectivity constraint on their movements. The current state of the literature reveals that prior approaches are either constrained to discrete-time models that are unsuitable for complex real-world scenarios, or they completely omit the requirement of maintaining global connectivity. In this paper, we formalize this extended problem as CMAPF \\(_{R}\\) (MAPF \\(_{R}\\) with connectivity constraints), where agents must plan continuous-time trajectories that avoid collisions with each other while ensuring that their communication graph remains a single connected component. In response to this challenging variant, we propose a novel planning framework, called Connectivity-Constrained Continuous-Time Conflict-Based Search (C \\(^{3}\\) BS), that integrates Continuous-Time Conflict-Based Search (CCBS) with dynamic connectivity graph maintenance to generate global network connectivity-preserving trajectories for each agent. Our approach enforces connectivity constraints during path generation, ensuring that all agents remain within both the required communication range and maintain unobstructed line-of-sight throughout their trajectories. We evaluated the method on benchmark multi-agent scenarios with varying map structures, number of agents, communication ranges, connectivity types (including range-only, line-of-sight-only, and combined), and overall task complexity. The experiment results demonstrate that the framework achieves success rates exceeding 90% within feasible execution times even in large-scale multi-agent scenarios, depending on the specific constraint configurations. This means that our approach successfully produces feasible, collision-free, connectivity-preserving trajectories for even a large number of agents in cluttered environments with efficient computational performance. This capability enables robust and coordinated operation in domains requiring continuous communication, including complex and multi-agent systems such as robotic swarms, distributed surveillance networks, and disaster response missions.",
+    "year": 2026
+   },
+   "part": "third",
+   "idea": "Continuous-time single-robot pathfinding with connectivity constraints",
+   "old_part": "multi-agent",
+   "new_part": "single-robot",
+   "left": [
+    "multi",
+    "agent"
+   ],
+   "came": [
+    "single",
+    "robot"
+   ],
+   "accepted": [
+    "third"
+   ]
+  },
+  {
+   "pid": "P043",
+   "paper": {
+    "id": "W7248880528",
+    "title": "Constitutional Multi-Order Recursive Self-Improvement: Anytime-Valid Statistical Gating and Sandboxed Meta-Optimization",
+    "abstract": "Self-improving agent architectures modify their own prompts, search policies, or source code to raise task performance across iterations. Without an immutable statistical and structural boundary, multi-generation self-modification degrades through sequential multiple-testing inflation, proxy reward hacking under fixed-length output truncation, and silent capability regression. We present PESCO-RSI, a constitutional multi-order recursive self-improvement architecture separating an immutable SHA-256-pinned verification kernel (Ring 0) from mutable task policies (Order 1), evolutionary proposer archives and multi-file code-patch synthesizers (Order 2), and telemetry-driven meta-optimizers (Order 3). Candidate promotions are governed by a single-exposure holdout ledger, dual predictable Online Newton Step betting martingales, SAFFRON online FDR control, an asymmetric regression-to-rescue bound, and seven fail-closed kill-switches. In Lean 4 theorem proving, Order-1 evolution promotes five consecutive sealed generations (v34-v38) with zero anchor regressions. At Order 2, an archive with compositional AST predicate synthesis achieves 5/5 Ring 0 promotions on unseen cohorts at budget parity ($K=27$, $+0.1832$ mean utility gain, $0/48$ anchor regressions), while a hybrid two-tier router verifies multi-file Python patches in isolated detached worktrees. At Order 3, meta-optimizer evolution at outer-loop parity ($R_{\\mathrm{outer}}=3$) yields $+0.0054$ held-out gain with lower policy complexity ($5 \\to 4$), and verifier-grounded curriculum co-evolution lifts unseen algorithmic solve rate from $41.67\\%$ to $100.00\\%$ ($p = 4.4 \\times 10^{-5}$). On paired 4B language model traces ($n=64$), the control plane intercepts a $+14.06$ pp truncation illusion concealing a $-24.62$ pp completed-response drop.",
+    "year": 2026
+   },
+   "part": "outcome",
+   "idea": "Constitutional Multi-Order Recursive Self-Improvement: Bayesian Regret Minimization and Sandboxed Meta-Optimization",
+   "old_part": "Anytime-Valid Statistical Gating",
+   "new_part": "Bayesian Regret Minimization",
+   "left": [
+    "anytime",
+    "valid",
+    "statistical",
+    "gating"
+   ],
+   "came": [
+    "bayesian",
+    "regret",
+    "minimization"
+   ],
+   "accepted": [
+    "outcome"
+   ]
+  },
+  {
+   "pid": "P013",
+   "paper": {
+    "id": "W4293216819",
+    "title": "Adapt and overcome: Perceptions of adaptive autonomous agents for human-AI teaming",
+    "abstract": "",
+    "year": 2022
+   },
+   "part": "studied",
+   "idea": "Adapt and overcome: Perceptions of emotionally expressive robots for human-AI teaming",
+   "old_part": "adaptive autonomous agents",
+   "new_part": "emotionally expressive robots",
+   "left": [
+    "adaptive",
+    "autonomou",
+    "agent"
+   ],
+   "came": [
+    "emotionally",
+    "expressive",
+    "robot"
+   ],
+   "accepted": [
+    "studied"
+   ]
+  },
+  {
+   "pid": "P087",
+   "paper": {
+    "id": "W4416055510",
+    "title": "Distributed Stochastic Search for Multi-Agent Model Predictive Control",
+    "abstract": "Many real-world multi-agent systems exhibit nonlinear dynamics and complex inter-agent interactions. As these systems increase in scale, the main challenges arise from achieving scalability and handling nonconvexity. To address these challenges, this paper presents a distributed sampling-based optimization framework for multi-agent model predictive control (MPC). We first introduce stochastic search, a generalized sampling-based optimization method, as an effective approach to solving nonconvex MPC problems because of its exploration capabilities. Nevertheless, optimizing the multi-agent systems in a centralized fashion is not scalable as the computational complexity grows intractably as the number of agents increases. To achieve scalability, we formulate a distributed MPC problem and employ the alternating direction method of multipliers (ADMM) to leverage the distributed approach. In multi-robot navigation simulations, the proposed method shows a remarkable capability to navigate through nonconvex environments, outperforming a distributed optimization baseline using the interior point optimizer (IPOPT). In a 64-agent multi-car formation task with a challenging configuration, our method achieves 100% task completion with zero collisions, whereas distributed IPOPT fails to find a feasible solution.",
+    "year": 2025
+   },
+   "part": "method",
+   "idea": "Consensus-Based Gradient Descent for Multi-Agent Model Predictive Control",
+   "old_part": "Distributed Stochastic Search",
+   "new_part": "Consensus-Based Gradient Descent",
+   "left": [
+    "distributed",
+    "stochastic",
+    "search"
+   ],
+   "came": [
+    "consensu",
+    "based",
+    "gradient",
+    "descent"
+   ],
+   "accepted": [
+    "method"
+   ]
+  },
+  {
+   "pid": "P052",
+   "paper": {
+    "id": "W7252451235",
+    "title": "RSI-Drift: Do Recursively Self-Improving Agents Evolve in the Right Direction When the World Changes?",
+    "abstract": "Agents based on large language models (LLMs) have achieved strong results on long-horizon tasks, and recursive self-improvement goes further: agents refine not only their skills and experience but also the very mechanism that produces these improvements. Existing benchmarks, however, evaluate this ability in fixed environments, leaving a key question open: when the environment changes silently, does recursive self-improvement still move the agent in the right direction? We propose RSI-Drift, a unified framework and benchmark of 165 multi-round tasks across e-commerce, software deployment, and ML pipelines, in which an agent operates a simulated Web platform through its HTTP-style API while maintaining its own skills, notes, and improvement procedure. Every change is adapted from the real change history or documented API behavior of platforms such as Saleor, GitHub, and MLflow and verified to be solvable and discoverable. Running the same agent from a shared checkpoint in a world with the change and in one without it isolates the effect of the change, and a modular design lets environments, changes, and self-improvement strategies be extended independently. Experiments with eight proprietary and open-weight models show that agents are reliable while the environment holds still, but after a silent change, accuracy on the same work falls from 91-100% to 41-60% for proprietary models. The drop stems from not noticing the change rather than from inability: agents keep running their old skills and report more than 83% of their wrong results as done. Letting agents rewrite their own improvement procedure helps only some models, and none regains its accuracy in the unchanged environment. Code, dataset, and tutorial are available at: https://github.com/SAIL-Research-Lab/RSI-Drift",
+    "year": 2026
+   },
+   "part": "third",
+   "idea": "RSI-Drift: Do Evolutionary Algorithm Populations Evolve in the Right Direction When the World Changes?",
+   "old_part": "Recursively Self-Improving Agents",
+   "new_part": "Evolutionary Algorithm Populations",
+   "left": [
+    "recursively",
+    "self",
+    "improving",
+    "agent"
+   ],
+   "came": [
+    "evolutionary",
+    "algorithm",
+    "population"
+   ],
+   "accepted": [
+    "third"
+   ]
+  },
+  {
+   "pid": "P003",
+   "paper": {
+    "id": "W7128322572",
+    "title": "Agentic AI Meets Edge Computing in Autonomous UAV Swarms",
+    "abstract": "The integration of agentic AI, powered by large language models (LLMs) with autonomous reasoning, planning, and execution, into unmanned aerial vehicle (UAV) swarms opens new operational possibilities and brings the vision of the Internet of Drones closer to reality. However, infrastructure constraints, dynamic environments, and the computational demands of multi-agent coordination limit real-world deployment in high-risk scenarios such as wildfires and disaster response. This paper investigates the integration of LLM-based agentic AI and edge computing to realize scalable and resilient autonomy in UAV swarms. We first discuss three architectures for supporting UAV swarms - standalone, edge-enabled, and edge-cloud hybrid deployment - each optimized for varying autonomy and connectivity levels. Then, a use case for wildfire search and rescue (SAR) is designed to demonstrate the efficiency of the edge-enabled architecture, enabling high SAR coverage, reduced mission completion times, and a higher level of autonomy compared to traditional approaches. Finally, we highlight open challenges in integrating LLMs and edge computing for mission-critical UAV-swarm applications.",
+    "year": 2026
+   },
+   "part": "outcome",
+   "idea": "Agentic AI Meets Edge Computing in Distributed Robotic Ground Vehicles",
+   "old_part": "Autonomous UAV Swarms",
+   "new_part": "Distributed Robotic Ground Vehicles",
+   "left": [
+    "autonomou",
+    "uav",
+    "swarm"
+   ],
+   "came": [
+    "distributed",
+    "robotic",
+    "ground",
+    "vehicl"
+   ],
+   "accepted": [
+    "outcome"
+   ]
+  },
+  {
+   "pid": "P078",
+   "paper": {
+    "id": "W7241632294",
+    "title": "Automating Domain Model Generation and Refinements for LLM-Symbolic Planning via Semantic-Enriched Agentic Framework",
+    "abstract": "Symbolic planning is a solid AI research and application field, which relies on well-defined domain models typically represented in the PDDL planning domain definition language. Automatic construction of such domain models remains a challenging task. Recent advances in large language models (LLMs) have identified the importance of symbolic planning in LLM reasoning, and motivated LLM-symbolic planning as a means to generate PDDL domain models from natural language descriptions. However, due to the semantic ambiguity and the limited self-verification capabilities of current LLMs, existing approaches mainly depend on predefined predicate sets, ground-truth domain models, or human feedback, and may produce syntactically incorrect or semantically inconsistent domain models. To address these limitations, in this paper, we propose a semantic-enriched agentic framework LLM-DMGR to automate domain model generation and refinements for LLM-symbolic planning. Our framework first extracts structured semantic knowledge from concise descriptions of domain actions to enrich LLM-based domain model generation. It then performs action-level refinement to detect syntactic errors and semantic inconsistencies in an action-by-action manner. It further applies plan-level agentic refinement, where each LLM agent utilizes planner feedback to coordinate the refinement process via multi-agent collaboration. Experiments on ten planning domains demonstrate that our approach substantially improves problem-solving rate over representative baselines, highlighting its effectiveness in enhancing domain model generation and refinements, and LLM-based planning.",
+    "year": 2026
+   },
+   "part": "studied",
+   "idea": "Automating Reward Function Design and Adaptation for LLM-Symbolic Planning via Semantic-Enriched Agentic Framework",
+   "old_part": "Domain Model Generation and Refinements",
+   "new_part": "Reward Function Design and Adaptation",
+   "left": [
+    "domain",
+    "model",
+    "generation",
+    "refinement"
+   ],
+   "came": [
+    "reward",
+    "function",
+    "design",
+    "adaptation"
+   ],
+   "accepted": [
+    "studied"
+   ]
+  },
+  {
+   "pid": "P031",
+   "paper": {
+    "id": "W4408047557",
+    "title": "Finetuning Large Language Models for Vulnerability Detection",
+    "abstract": "This paper presents the results of finetuning large language models (LLMs) for the task of detecting vulnerabilities in Java source code. We leverage WizardCoder, a recent improvement of the state-of-the-art LLM StarCoder, and adapt it for vulnerability detection through further finetuning. To accelerate training, we modify WizardCoder’s training procedure, also we investigate optimal training regimes. For the imbalanced dataset with many more negative examples than positive, we also explore different techniques to improve classification performance. The finetuned WizardCoder model achieves improvement in ROC AUC and F1 measures on balanced and imbalanced vulnerability datasets over CodeBERT-like model, demonstrating the effectiveness of adapting pretrained LLMs for vulnerability detection in source code. The key contributions are finetuning the state-of-the-art code LLM, WizardCoder, increasing its training speed without the performance harm, optimizing the training procedure and regimes, handling class imbalance, and improving performance on difficult vulnerability detection datasets. This demonstrates the potential for transfer learning by finetuning large pretrained language models for specialized source code analysis tasks.",
+    "year": 2025
+   },
+   "part": "method",
+   "idea": "Prompt Engineering Large Language Models for Vulnerability Detection",
+   "old_part": "Finetuning",
+   "new_part": "Prompt Engineering",
+   "left": [
+    "finetuning"
+   ],
+   "came": [
+    "prompt",
+    "engineering"
+   ],
+   "accepted": [
+    "method"
+   ]
+  },
+  {
+   "pid": "P002",
+   "paper": {
+    "id": "W7168249476",
+    "title": "Autonomous AI and Agentic Testing Agents: A Multi-Agent Architecture for Self-Directed Software Quality Assurance",
+    "abstract": "Software testing has historically depended on scripted automation and human-crafted test oracles, both of which struggle to keep pace with continuously evolving user interfaces, microservice topologies and release cadences. This paper presents an architecture and workflow for Autonomous AI and Agentic Testing Agents, a class of systems in which large language model (LLM)-driven agents perceive an application under test, reason about test intent, generate and execute test cases, self-heal broken locators, triage defects and continuously learn from historical outcomes with minimal human supervision. We describe a layered, multi-agent architecture composed of perception, reasoning, execution, tool-integration and reporting layers and we present an end-to-end workflow that closes the loop between test generation, execution, root-cause analysis and memory-based learning. We further discuss an illustrative implementation using Python-and JavaScript-based agents integrated with common test frameworks and CI/CD pipelines, present representative code artifacts and report qualitative observations on test-authoring effort, self-healing effectiveness and flaky-test reduction drawn from a pilot deployment. The paper concludes with a discussion of open challenges -non-determinism oracle construction, explainability and trust -together with directions for future research on agentic quality assurance.",
+    "year": 2025
+   },
+   "part": "third",
+   "idea": "Autonomous AI and Agentic Testing Agents: A Multi-Agent Architecture for Self-Directed Cybersecurity Vulnerability Assessment",
+   "old_part": "Software Quality Assurance",
+   "new_part": "Cybersecurity Vulnerability Assessment",
+   "left": [
+    "software",
+    "quality",
+    "assurance"
+   ],
+   "came": [
+    "cybersecurity",
+    "vulnerability",
+    "assessment"
+   ],
+   "accepted": [
+    "third"
+   ]
+  },
+  {
+   "pid": "P051",
+   "paper": {
+    "id": "W7225984437",
+    "title": "RSI-PDEbench: A Benchmark for Self-Improving Agents in PDE Solving",
+    "abstract": "Identifying and solving partial differential equations (PDEs) from sampled solution data often requires substantial expert effort in equation discovery, coefficient estimation, and numerical solver configuration, especially under noise and distribution shifts. Can large language model (LLM) agents automate this workflow accurately and efficiently? To investigate this question, we introduce RSI-PDEbench, a benchmark of 1,001 cases spanning 42 equation templates, including both classical and fractional PDEs. It provides three evaluation settings: Full evaluates performance on noise-free solution data; Noisy tests robustness to Gaussian noise with an RMS equal to 50\\% of the clean-signal RMS; and Hard-OOD tests challenging out-of-distribution generalization to unseen equation templates and shifted coefficient ranges. We further introduce RSI-PDE, a recursively self-improving agent harness that shortlists candidate equations by residual loss, uses relative $L^2$ feedback to refine coefficients and numerical solvers, and applies a validation gate to policy and memory updates. We compare RSI-PDE with single-run baselines and native agent harnesses (Claude Code or Codex) across four frontier models. Across the three settings, RSI-PDE improves the pass rate averaged across the four models by 106.5--181.9\\% relative to single-run baselines and by 3.0--19.6\\% relative to native harnesses, while reducing total recorded model calls by 46.9\\% across the 12 model--setting pairs. These results highlight the potential of validated recursive self-improvement in LLM agents to advance scientific computing.",
+    "year": 2026
+   },
+   "part": "outcome",
+   "idea": "RSI-PDEbench: A Benchmark for Self-Improving Agents in Code Generation",
+   "old_part": "PDE Solving",
+   "new_part": "Code Generation",
+   "left": [
+    "pde",
+    "solving"
+   ],
+   "came": [
+    "code",
+    "generation"
+   ],
+   "accepted": [
+    "outcome"
+   ]
+  },
+  {
+   "pid": "P066",
+   "paper": {
+    "id": "W7171979022",
+    "title": "$Σ$-Mem: An Online Reliability Memory for LLM-based Multi-Agent Systems",
+    "abstract": "Memory is central to long-horizon LLM agents, yet existing memory systems primarily preserve interaction content rather than modeling which agents can be trusted and under what conditions. This limitation is particularly important in multi-agent systems, where a central model may be unable to directly verify plausible or correlated peer responses. We introduce $Σ$-Mem, an online reliability memory that records historical competence evidence for individual peers and peer relationship evidence across the peer set. Both forms of evidence are maintained as real symmetric states and updated from post-decision correctness feedback. By Weyl's inequality, the spectral change caused by each event-level update is bounded, enabling stable online adaptation without retraining the underlying models. $Σ$-Mem provides a general write-and-read interface: the same memory can be used for residual steering of a central model, response-free peer routing, or reliability-weighted voting. Across five Qwen-family models, $Σ$-Mem adapts to counterfactual reliability shifts and generalizes to unseen peers and task domains. Direct memory readouts also outperform majority voting and the best fixed peer over the full OOD evaluation set. Moreover, performance improves consistently as more correctness feedback becomes available, indicating that $Σ$-Mem progressively accumulates actionable reliability information. These results establish reliability memory as a reusable foundation for adaptive coordination in LLM-based multi-agent systems.",
+    "year": 2026
+   },
+   "part": "studied",
+   "idea": "$Σ$-Mem: An Online Reliability Memory for Human-Robot Collaboration Pipelines",
+   "old_part": "LLM-based Multi-Agent Systems",
+   "new_part": "Human-Robot Collaboration Pipelines",
+   "left": [
+    "llm",
+    "based",
+    "multi",
+    "agent",
+    "system"
+   ],
+   "came": [
+    "human",
+    "robot",
+    "collaboration",
+    "pipelin"
+   ],
+   "accepted": [
+    "studied"
+   ]
+  }
  ]
 }
