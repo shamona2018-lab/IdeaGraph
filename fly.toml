@@ -20,6 +20,9 @@ primary_region = "iad"
   STREAMLIT_BROWSER_GATHER_USAGE_STATS = "false"
   PORT = "8510"                      # must match http_service.internal_port
   IDEAGRAPH_RUNS_PER_HOUR = "30"     # per-user swarm/pipeline runs; 0 disables (not advised)
+  IDEAGRAPH_SERVER_RUNS_PER_DAY = "200"   # whole server, any 24 hours; caps what strangers can spend
+  IDEAGRAPH_SIGNUPS_PER_ADDRESS = "10"
+  ANTHROPIC_BASE_URL = "https://api.anthropic.com"   # a Claude key goes straight to Anthropic
 
 [http_service]
   internal_port = 8510

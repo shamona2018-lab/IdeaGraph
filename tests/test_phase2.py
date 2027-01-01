@@ -211,6 +211,7 @@ def test_panel_real_run_records_lineage_and_shows_map(stub_client, fresh_db):
 
 def test_panel_agent_engine_switch(monkeypatch):
     from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("IDEAGRAPH_SINGLE_USER", "1")   # experimental engines: owner install
     monkeypatch.setattr(ns, "_resolve_client", lambda c: None if c is ns._AUTOLOAD else c)
     at = AppTest.from_file(str(APP), default_timeout=300).run()
     at.radio(key="_swarm_preset").set_value("quick")

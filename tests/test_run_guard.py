@@ -60,6 +60,7 @@ def test_per_kind_override(monkeypatch):
 @pytest.mark.parametrize("value", ["0", "-1"])
 def test_zero_or_negative_disables(monkeypatch, value):
     monkeypatch.setenv("IDEAGRAPH_PIPELINE_RUNS_PER_HOUR", value)
+    monkeypatch.setenv("IDEAGRAPH_SERVER_RUNS_PER_DAY", "0")   # the whole-server ceiling is tested in test_prelaunch_guards
     for i in range(500):
         assert rg.check_run_allowed("pipeline", "a", now=float(i))[0]
 

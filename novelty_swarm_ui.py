@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import socket
 import threading
@@ -896,6 +897,22 @@ def result_is_for(ss: Any, topic: str) -> bool:
     return seed is None or norm(seed) == norm(topic) or norm(d.get("topic")) == norm(topic)
 
 
+def experimental_engines_allowed(user_id: Any, env: Optional[Dict[str, str]] = None) -> bool:
+    """The agent panel and the 1000-agent arena: on a one-person install
+    (IDEAGRAPH_SINGLE_USER=1) always; on a shared server only for the admins
+    in ADMIN_USER_IDS, or for everyone when IDEAGRAPH_EXPERIMENTAL_FOR_ALL=1."""
+    env = os.environ if env is None else env
+    if str(env.get("IDEAGRAPH_SINGLE_USER", "0")).strip() == "1":
+        return True
+    if str(env.get("IDEAGRAPH_EXPERIMENTAL_FOR_ALL", "0")).strip() == "1":
+        return True
+    try:
+        import billing
+        return user_id is not None and int(user_id) in billing._admin_ids(env)
+    except (TypeError, ValueError):
+        return False
+
+
 def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
                   autorun_demo: bool, allow_add: bool, autorun: bool, simple: bool) -> None:
     import contextlib
@@ -926,13 +943,19 @@ def _render_panel(st: Any, results: Dict[str, Any], ideas: List[Dict[str, Any]],
             lambda k: f"{PRESETS[k]['label']} — {PRESETS[k]['blurb']}"),
         key="_swarm_preset", **_preset_kw,
     )
-    engine_agents = st.toggle(
+    # The experimental engines can spend several dollars a run (the arena up to
+    # its own cap), so on a shared server only its owners see them.
+    owner_tools = experimental_engines_allowed(st.session_state.get("user_id"))
+    if not owner_tools:
+        st.session_state["_swarm_engine_agents"] = False
+        st.session_state["_swarm_engine_arena"] = False
+    engine_agents = owner_tools and st.toggle(
         "🧪 Agent panel with gap mining (experimental)", value=False, key="_swarm_engine_agents",
         help="Nine named agents instead of the twelve-operator swarm: a Gap Miner reads real papers for "
              "contradictions and untried combinations, four judges score each idea and an idea that "
              "splits them but looks new is kept, and losing ideas are kept as seeds. Not yet the "
              "default: it has not beaten the standard swarm in a fair test.")
-    engine_arena = st.toggle(
+    engine_arena = owner_tools and st.toggle(
         "🏟️ Arena: up to 1000 agents (experimental)", value=False, key="_swarm_engine_arena",
         help="Hundreds of small agents, each a different mix of a far field (ecology, game design, "
              "law…), a creative move (invert, revive, push to an extreme…) and a goal (bold, cheap, "

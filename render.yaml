@@ -23,9 +23,15 @@ services:
         value: "8510"
       - key: IDEAGRAPH_RUNS_PER_HOUR
         value: "30"
+      - key: IDEAGRAPH_SERVER_RUNS_PER_DAY   # whole server, any 24 hours: caps what strangers can spend
+        value: "200"
+      - key: IDEAGRAPH_SIGNUPS_PER_ADDRESS   # new accounts per address per hour
+        value: "10"
       - key: IDEAGRAPH_PROVIDER
-        value: deepseek
-      - key: DEEPSEEK_API_KEY
+        value: anthropic
+      - key: ANTHROPIC_BASE_URL              # without it a Claude key goes to a third-party proxy
+        value: https://api.anthropic.com
+      - key: ANTHROPIC_API_KEY
         sync: false
       - key: APP_BASE_URL
         sync: false

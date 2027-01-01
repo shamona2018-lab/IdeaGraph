@@ -17,6 +17,7 @@ Streamlit installed:
        IDEAGRAPH_RUNS_PER_HOUR=30            # default for every kind
        IDEAGRAPH_SWARM_RUNS_PER_HOUR=10      # per-kind override
        IDEAGRAPH_PIPELINE_RUNS_PER_HOUR=0    # 0 or negative = unlimited
+       IDEAGRAPH_SERVER_RUNS_PER_DAY=200     # whole server, any 24 hours
 
    State is in memory (per process). That is enough for a single-machine
    deployment; a restart forgets the counts, which only errs in the
@@ -95,6 +96,53 @@ def _prune(t: float) -> None:
             del _runs[k]
 
 
+# ── Whole-server ceiling ────────────────────────────────────────────────────
+# Per-user limits do not stop many new accounts from spending the operator's
+# AI key together. IDEAGRAPH_SERVER_RUNS_PER_DAY caps the real runs the whole
+# server starts in any 24 hours (0 or negative = no ceiling). Unset, a shared
+# server gets DEFAULT_SERVER_RUNS_PER_DAY; a one-person install
+# (IDEAGRAPH_SINGLE_USER=1) gets no ceiling.
+
+DAY_S = 86400.0
+DEFAULT_SERVER_RUNS_PER_DAY = 200
+_server_runs: Deque[float] = deque()
+
+
+def server_runs_per_day(env: Optional[Mapping[str, str]] = None) -> int:
+    """Effective whole-server daily ceiling; <= 0 means none."""
+    value = _env_int("IDEAGRAPH_SERVER_RUNS_PER_DAY", env)
+    if value is not None:
+        return value
+    single = str((os.environ if env is None else env).get("IDEAGRAPH_SINGLE_USER", "0")).strip() == "1"
+    return 0 if single else DEFAULT_SERVER_RUNS_PER_DAY
+
+
+def _server_day_allows(t: float) -> Tuple[bool, str]:
+    cap = server_runs_per_day()
+    if cap <= 0:
+        return True, ""
+    with _lock:
+        while _server_runs and _server_runs[0] <= t - DAY_S:
+            _server_runs.popleft()
+        if len(_server_runs) < cap:
+            return True, ""
+        wait_s = max(0.0, _server_runs[0] + DAY_S - t)
+    log.warning("Server-wide daily run ceiling reached (%d runs in 24h)", cap)
+    hours = max(1, int(math.ceil(wait_s / 3600.0)))
+    return False, ("IdeaGraph has reached today's limit of AI runs for everyone. "
+                   f"Please try again in about {hours} hour{'s' if hours != 1 else ''}.")
+
+
+def _server_day_record(t: float, locked: bool = False) -> None:
+    if server_runs_per_day() <= 0:
+        return
+    if locked:
+        _server_runs.append(t)
+        return
+    with _lock:
+        _server_runs.append(t)
+
+
 def refund_run(kind: str, key: str) -> None:
     """Give back the most recent run counted for (kind, key): for a run that
     was refused or failed before doing any LLM work."""
@@ -105,6 +153,8 @@ def refund_run(kind: str, key: str) -> None:
             q.pop()
             if not q:
                 del _runs[bucket_key]
+            if _server_runs:
+                _server_runs.pop()
 
 
 def check_run_allowed(kind: str, key: str, now: Optional[float] = None) -> Tuple[bool, str]:
@@ -113,16 +163,21 @@ def check_run_allowed(kind: str, key: str, now: Optional[float] = None) -> Tuple
     Returns (True, "") when the run may start (and counts it), or
     (False, friendly sentence) when the visitor has to wait.
     """
+    t = time.time() if now is None else float(now)
+    ok, why = _server_day_allows(t)
+    if not ok:
+        return False, why
     limit = runs_per_hour(kind)
     if limit <= 0:
+        _server_day_record(t)
         return True, ""
-    t = time.time() if now is None else float(now)
     bucket_key = ((kind or "").strip().lower(), str(key or "anonymous"))
     with _lock:
         _prune(t)
         q = _runs.setdefault(bucket_key, deque())
         if len(q) < limit:
             q.append(t)
+            _server_day_record(t, locked=True)
             return True, ""
         wait_s = max(0.0, q[0] + WINDOW_S - t)
     minutes = max(1, int(math.ceil(wait_s / 60.0)))
@@ -152,6 +207,7 @@ def reset() -> None:
     """Forget every recorded run (for tests and admin resets)."""
     with _lock:
         _runs.clear()
+        _server_runs.clear()
 
 
 # ── Error boundary ──────────────────────────────────────────────────────────
