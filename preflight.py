@@ -179,7 +179,26 @@ def check_local_server(env: Mapping[str, str], get: Any = None) -> Check:
                  "or set LOCAL_LLM_BASE_URL")
 
 
-def check_provider(env: Mapping[str, str]) -> List[Check]:
+ANTHROPIC_DIRECT = "https://api.anthropic.com"
+
+
+def check_anthropic_base_url(env: Mapping[str, str], production: bool = False) -> Check:
+    """Where a Claude key is sent. Unset, the app sends it to the third-party
+    proxy in claude_provider.DEFAULT_BASE_URL, not to Anthropic."""
+    try:
+        from claude_provider import DEFAULT_BASE_URL as default
+    except Exception:  # noqa: BLE001
+        default = ANTHROPIC_DIRECT
+    url = ((env.get("ANTHROPIC_BASE_URL") or "").strip() or default).rstrip("/")
+    if url == ANTHROPIC_DIRECT:
+        return Check("anthropic_url", PASS, "Claude key goes straight to api.anthropic.com")
+    return Check("anthropic_url", FAIL if production else WARN,
+                 f"Claude key is sent to {url}, not to Anthropic",
+                 "A key from console.anthropic.com is rejected there, and the key leaves your control.",
+                 f"Set ANTHROPIC_BASE_URL={ANTHROPIC_DIRECT} in .env (or the host's settings)")
+
+
+def check_provider(env: Mapping[str, str], production: bool = False) -> List[Check]:
     out: List[Check] = []
     provider = (env.get("IDEAGRAPH_PROVIDER") or "").strip().lower()
     defaulted = not provider
@@ -210,6 +229,8 @@ def check_provider(env: Mapping[str, str]) -> List[Check]:
                                  "Set IDEAGRAPH_PROVIDER explicitly so the choice is visible"))
             else:
                 out.append(Check("provider", PASS, label))
+    if provider in ("anthropic", "claude"):
+        out.append(check_anthropic_base_url(env, production))
     if not (env.get("IDEAGRAPH_MODEL") or "").strip():
         out.append(Check("model", WARN, "IDEAGRAPH_MODEL not set", "The provider default model will be used.",
                          "Set IDEAGRAPH_MODEL explicitly so runs are reproducible"))
@@ -446,7 +467,7 @@ def run_checks(production: bool = False, network: bool = False,
             env = dict(os.environ)
     checks: List[Check] = [check_python(), check_required_modules()]
     checks += check_optional_modules()
-    checks += check_provider(env)
+    checks += check_provider(env, production)
     checks.append(check_database(root))
     checks += check_writable(root)
     checks.append(check_public_url(env, production))

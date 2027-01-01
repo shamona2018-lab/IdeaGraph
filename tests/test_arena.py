@@ -228,6 +228,7 @@ def test_arena_toggle_runs_in_the_app_demo(monkeypatch):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setattr(novelty_swarm, "_resolve_client",
                         lambda c: None if c is novelty_swarm._AUTOLOAD else c)
+    monkeypatch.setenv("IDEAGRAPH_SINGLE_USER", "1")   # experimental engines: owner install
     at = AppTest.from_file(str(Path(__file__).resolve().parent / "_swarm_app.py"), default_timeout=300).run()
     at.toggle(key="_swarm_engine_arena").set_value(True)
     at.run()
