@@ -39,7 +39,9 @@ st.set_page_config(
             "contradictions, persona swap, corpus-anchored novelty, "
             "and more). Built for PhD students and research groups."
         ),
-        "Report a bug": "https://github.com/anthropics/claude-code/issues",
+        # Hidden (lab_hide.py, row 53): it pointed at another product's tracker.
+        **({} if __import__("lab_hide").on() else
+           {"Report a bug": "https://github.com/anthropics/claude-code/issues"}),
     },
 )
 
@@ -1858,8 +1860,9 @@ with st.sidebar:
     # ── User stats widget (streak, XP, level) ─────────────────────────────
     try:
         import engagement
+        import lab_hide as _hide
         _uid_side = st.session_state.get("user_id")
-        if _uid_side:
+        if _uid_side and not _hide.on():      # hidden: XP, quest, invite (lab_hide.py, row 18)
             stats = engagement.get_user_stats(_uid_side)
             level = stats.get("level", 1)
             xp = stats.get("xp", 0)
@@ -2502,8 +2505,9 @@ with st.sidebar:
     st.divider()
     try:
         import billing as _billing_mod
+        import lab_hide as _hide
         uid_sub = st.session_state.get("user_id")
-        if uid_sub:
+        if uid_sub and not _hide.on():        # hidden: plans stay in Manage account (lab_hide.py, row 20)
             _info = _billing_mod.get_plan(uid_sub)
             _plan = _info["_plan"]
             _used = int(_info.get("runs_this_month") or 0)
@@ -3132,8 +3136,9 @@ if results_ready:
     _drawn = ["Ideas"] + [n for n in tab_names if n != "Ideas"] if is_swarm else tab_names
     if _ui_lang == "ar":
         st.caption(_WS_NOTE)
-    tabs = make_tabs(_drawn, key="_result_tabs_swarm" if is_swarm else "_result_tabs", data=results, size=len(ideas),
-                     shown=[_tab_label(n, _ui_lang) for n in _drawn])
+    import lab_hide as _hide                  # row 46: Trends and Community are hidden
+    tabs = _hide.tabs(make_tabs, _drawn, key="_result_tabs_swarm" if is_swarm else "_result_tabs", hidden=_hide.RESULT_TABS_HIDDEN,
+                      data=results, size=len(ideas), shown=[_tab_label(n, _ui_lang) for n in _drawn])
     tabs = [tabs[_drawn.index(n)] for n in tab_names]
     tab_offset = 1 if is_v2 else 0
 
@@ -12199,7 +12204,9 @@ elif not st.session_state.running and not st.session_state.done:
     # ── Welcome banner ──────────────────────────────────────────────────────
     # (Skipped while the Start-here card or the quick brainstorm panel above
     # is showing, so a new user never sees two guides at once.)
-    _hub_guide_busy = _ob_flags["show_card"] or bool(st.session_state.get("_home_swarm_open"))
+    import lab_hide as _hide
+    # lab_hide.py, row 12: the welcome banner and the tutorial are hidden.
+    _hub_guide_busy = _ob_flags["show_card"] or bool(st.session_state.get("_home_swarm_open")) or _hide.on()
     if not _hub_guide_busy:
         st.markdown(
             f'<div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);'
@@ -12292,19 +12299,23 @@ elif not st.session_state.running and not st.session_state.done:
                 f'</div>'
             )
         _stats_html += '</div>'
-        st.markdown(_stats_html, unsafe_allow_html=True)
+        if not _hide.on():                    # hidden: game points (lab_hide.py, row 10)
+            st.markdown(_stats_html, unsafe_allow_html=True)
 
     # Before a first result most tabs below only say "Run a pipeline first":
     # they wait behind one switch, off by default. This is the last block of
     # the script, so stopping here leaves nothing else out.
-    if _uid_hub and not (_s_runs or _s_ideas or db.get_user_results(_uid_hub)) \
+    if _uid_hub and not _hide.on() and not (_s_runs or _s_ideas or db.get_user_results(_uid_hub)) \
             and not st.toggle(_i18n.t("extras", _ui_lang), key="_hub_extras"):
         st.stop()
 
     st.divider()
 
     # ── Home tabs: Daily Pick, Achievements, Feed, How it Works ───────────
-    hub_tabs = make_tabs([_i18n.tr(_n, _ui_lang) for _n in ("🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works")], key="_hub_tabs")
+    # lab_hide.py, row 11: only Blind Review, Collaborators and Mentor are drawn.
+    _hub_names = ("🌟 Daily Pick", "🧬 Mutation Lab", "🎯 Blind Review", "📜 Manifesto", "🎰 Roulette", "🔮 Prophecy", "🏅 Olympics", "🤝 Collaborators", "🏆 Achievements", "🧠 Mentor", "📣 Feed", "ℹ️ How it Works")
+    hub_tabs = _hide.tabs(make_tabs, _hub_names, key="_hub_tabs", hidden=_hide.HUB_TABS_HIDDEN,
+                          shown=[_i18n.tr(_n, _ui_lang) for _n in _hub_names])
 
     # ── Daily Pick Tab ────────────────────────────────────────────────────
     for _tab in open_tab(hub_tabs[0]):

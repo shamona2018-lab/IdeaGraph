@@ -150,3 +150,38 @@ def test_classic_stays_reachable(monkeypatch):
     at.run()
     assert not at.exception
     assert "What do you want to research?" not in [t.value for t in at.title]
+
+
+# ── REMOVE step: hidden, not deleted ─────────────────────────────────────────
+
+def test_lab_hide_is_on_by_default_and_env_brings_back(monkeypatch):
+    import lab_hide
+    monkeypatch.delenv("IDEAGRAPH_SHOW_HIDDEN", raising=False)
+    assert lab_hide.on()
+    monkeypatch.setenv("IDEAGRAPH_SHOW_HIDDEN", "1")
+    assert not lab_hide.on()
+
+
+def test_hidden_tab_never_opens():
+    from open_tabs import HIDDEN_TAB, open_tab
+    assert list(open_tab(HIDDEN_TAB)) == []
+
+
+def test_lab_hide_tabs_keeps_positions(monkeypatch):
+    import lab_hide
+    from open_tabs import HIDDEN_TAB
+    made = {}
+    mk = lambda labels, key, shown=None, **kw: made.setdefault("l", list(labels)) and [f"T:{x}" for x in labels]
+    monkeypatch.delenv("IDEAGRAPH_SHOW_HIDDEN", raising=False)
+    out = lab_hide.tabs(mk, ["A", "Trends", "B", "Community"], key="k", hidden=lab_hide.RESULT_TABS_HIDDEN)
+    assert made["l"] == ["A", "B"]
+    assert out == ["T:A", HIDDEN_TAB, "T:B", HIDDEN_TAB]
+    made.clear(); monkeypatch.setenv("IDEAGRAPH_SHOW_HIDDEN", "1")
+    assert lab_hide.tabs(mk, ["A", "Trends"], key="k", hidden=lab_hide.RESULT_TABS_HIDDEN) == ["T:A", "T:Trends"]
+
+
+def test_hub_keeps_three_research_tools():
+    import lab_hide
+    kept = {"🎯 Blind Review", "🤝 Collaborators", "🧠 Mentor"}
+    assert not (kept & lab_hide.HUB_TABS_HIDDEN)
+    assert len(lab_hide.HUB_TABS_HIDDEN) == 9

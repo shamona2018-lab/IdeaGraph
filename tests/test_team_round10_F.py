@@ -236,7 +236,7 @@ def test_arabic_sidebar_and_home_tabs(real_st, monkeypatch):
     for word in ("نتائجي", "بحث عن فجوات", "3 أفكار", "تجريبي", "افتح", "عرض المزيد"):
         assert word in text
     assert "[swarm" not in text and "My results" not in text and "Load" not in text
-    a = APP.index("hub_tabs = make_tabs(")
+    a = APP.index("_hub_names = (")       # hub labels (lab_hide.py hides 9 of them)
     names = [x.split('"')[0] for x in APP[a:APP.index("key=", a)].split('"')[1::2]]
     assert len(names) == 12 and all(i18n.tr(n, "ar") != n for n in names)
 

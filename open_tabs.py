@@ -84,8 +84,13 @@ def _memory(tab: Any) -> Optional[Dict[str, Any]]:
         tab_id, {"keys": set(), "sliders": set(), "values": {}, "away": False, "data": None, "busy": 0})
 
 
+HIDDEN_TAB = object()            # stands for a tab that lab_hide.py hides: never opened
+
+
 def open_tab(tab: Any) -> Iterator[Any]:
     """Yield once inside `tab` if it is open; yield nothing if it is closed."""
+    if tab is HIDDEN_TAB:
+        return
     mem = _memory(tab)
     if mem is None or getattr(tab, "open", None) is None:
         with tab:

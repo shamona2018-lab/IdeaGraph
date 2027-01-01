@@ -14,6 +14,8 @@ if str(_ROOT) not in sys.path:
 # Tests written for the old interface run it: the friendly interface
 # (friendly_ui.py) is the default in the app, and its own tests switch it on.
 os.environ.setdefault("IDEAGRAPH_UI", "classic")
+# ...and with the options lab_hide.py hides, so their own tests still run them.
+os.environ.setdefault("IDEAGRAPH_SHOW_HIDDEN", "1")
 
 # Reset module-level singletons between tests so state doesn't leak.
 import pytest
