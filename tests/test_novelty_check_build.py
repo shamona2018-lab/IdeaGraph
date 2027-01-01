@@ -176,3 +176,127 @@ def test_broader_study_needs_a_sentence_that_code_finds():
 def test_grade_from_the_change():
     assert judge.grade(["web"], ["robot"], lambda s, u: "C") == ("third", "small change")
     assert judge.grade(["accuracy"], ["cost"], lambda s, u: "D") == ("outcome", "one part new")
+
+
+# ── B6 - B13 ─────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    monkeypatch.setenv("IDEAGRAPH_NC_DB", str(tmp_path / "nc.sqlite"))
+
+
+def test_catch_memory_covers_the_whole_line(db):
+    from novelty_check import memory
+    memory.remember("gap-1", "first idea", W(7, "The catching paper"))
+    hit = memory.check("gap-1", "a later idea with another parent", lambda s, u: "YES")
+    assert hit["id"] == "W7"
+    assert memory.check("gap-2", "other line", lambda s, u: "YES") is None
+    assert memory.next_parent("gap-1")["id"] == "W7"
+
+
+def test_clopper_pearson_and_chance():
+    from novelty_check import stats
+    assert round(stats.cp_upper(0, 30), 3) == 0.095          # one-sided 95%
+    assert stats.cp_lower(0, 30) == 0.0
+    lo, hi = stats.wilson(40, 50)
+    assert round(lo, 2) == 0.67 and round(hi, 2) == 0.89
+    assert stats.chance(0, 0, 0.5) == 1.0
+    assert abs(stats.chance(10, 90, 0.05) - (15 / 95) * (0.05 / 0.95)) < 1e-12
+
+
+def test_overlap_estimate_needs_five_in_both():
+    from novelty_check import stats
+    assert stats.overlap_estimate(3, 3, 4) is None
+    total, miss = stats.overlap_estimate(10, 10, 10)
+    assert total == pytest.approx(21 * 21 / 11 - 1) and 0 <= miss < 1
+
+
+def test_learned_cuts_come_from_the_train_folds():
+    from novelty_check import controls
+    rows = []
+    for i in range(100):
+        own = 0.6 + (i % 10) * 0.03
+        rows.append({"pid": f"P{i}", "sight": i % 12, "judge_taken": True, "own_in_route1": False,
+                     "lists": {"listB": {"cos": sorted([own] + [0.5 - j * 0.001 for j in range(40)], reverse=True),
+                                         "own": own}}})
+    cuts, notes = controls.learn_cuts(rows)
+    assert cuts.readset is not None and 0.6 <= cuts.readset <= 0.64
+    seen = []
+    res = controls.score(rows, lambda r, c: seen.append(c) or "caught")
+    assert res.caught == 100 and res.enough() and len({id(c) for c in seen}) >= 1
+
+
+def test_label_new_needs_every_condition_and_prints_numbers():
+    from novelty_check import label
+    f = {"blank_passed": True, "must_cite_found": 3, "routes_ran": True, "sight_strong": True, "readset_size": 8,
+         "controls_enough": True, "chance": 0.03, "chance_low": 0.01, "chance_high": 0.08, "overlap_alarm": False,
+         "final_look": "ok", "ctrl_missed": 4, "ctrl_scored": 70, "ctrl_high": 0.12, "ruler_kept": 24, "ruler_n": 30,
+         "papers_read": 31, "grade": "one part new", "closest": {"title": "X", "year": 2025}, "others": 0,
+         "parent": {"title": "P"}, "sizes": {"listA": 40}}
+    assert label.decide(f)["label"] == "New"
+    txt = label.layout_new(f)
+    assert "Missed 4 of 70" in txt and "highest 8%" in txt and "kept 24 of 30 reworded papers" in txt
+    assert label.decide(dict(f, chance_high=0.2))["label"] == "Cannot tell"
+    assert label.decide(dict(f, sight_strong=False))["reasons"][0].startswith("weak sight")
+    assert label.decide(dict(f, taken_by={"title": "T"}))["label"] == "Taken"
+
+
+def test_records_are_never_deleted(db):
+    from novelty_check import record
+    record.save("k", "New", {"date": "2026-01-01"})
+    record.save("k", "Taken", {"date": "2026-06-01"}, reason="monthly job: overtaken")
+    h = record.history("k")
+    assert [x["label"] for x in h] == ["New", "Taken"] and h[1]["reason"].startswith("monthly")
+
+
+def test_monthly_sorts_missed_and_overtaken(db):
+    from novelty_check import monthly, record
+    record.save("a", "New", {"date": "2026-01-01"})
+    record.save("b", "New", {"date": "2026-01-01"})
+    found = iter([{"title": "old", "date": "2025-05-01"}, {"title": "new", "date": "2026-04-01"}])
+    out = monthly.run(lambda rec: next(found))
+    assert len(out["missed"]) == 1 and len(out["overtaken"]) == 1
+    assert record.current("a")["label"] == "Taken"
+    assert monthly.stale("2026-01-01", "2026-08-01") and not monthly.stale("2026-06-01", "2026-08-01")
+
+
+def test_seats_count_saved_users_and_redraw(db):
+    from novelty_check import seats
+    s = seats.seat("W1", ["web"], ["robots"])
+    seats.save(s, "u1")
+    assert seats.others(seats.seat("W1", ["web"], ["robot"]), "u2", None) == 1   # endings removed
+    draws = iter([seats.seat("W1", ["web"], ["robot"]), seats.seat("W1", ["web"], ["drone"])])
+    d = seats.draw(lambda k: next(draws), "u2", None)
+    assert d["free"] and d["redraws"] == 1 and d["seat"]["came"] == ["drone"]
+
+
+def test_gap_dropped_only_with_a_named_paper_and_proof_checked():
+    from novelty_check import gaps
+    later = W(50, "Agents that audit other agents", year=2025, abstract="We build agents that audit other agents in code review.")
+    gap = {"sentence": "No work has tested agents auditing other agents.", "paper_id": "W1", "year": 2024}
+    cit = lambda i, before=None, **k: {"status": "ok", "works": [later]}
+    srch = lambda q, n, before=None, **k: {"status": "ok", "works": []}
+    ask = lambda s, u: "YES" if "do the missing work" in u else "We build agents that audit other agents in code review."
+    r = gaps.check_gap(gap, ask, search=srch, citing=cit)
+    assert r["status"] == "filled" and r["paper"]["id"] == "W50" and r["proof"]
+    ask2 = lambda s, u: "YES" if "do the missing work" in u else "A sentence not in the abstract at all."
+    r2 = gaps.check_gap(gap, ask2, search=srch, citing=cit)
+    assert r2["status"] == "filled" and r2["note"] == "dropped without a proof sentence"
+    r3 = gaps.check_gap(gap, ask, search=srch, citing=cit, drop=lambda w: w["id"] == "W50")
+    assert r3["status"] == "open"
+    assert gaps.gap_miss_rate(14, 36)[0] == pytest.approx(15 / 37)
+    assert 0 < gaps.gap_chance(2, 0.405) < 0.31
+
+
+def test_whole_check_for_a_planted_title(db, monkeypatch):
+    from novelty_check import check, controls, label as lab, routes as rt, shape as sh
+    rr = rt.RouteResult(status={"route1": "ok", "listA": "not run", "listB": "ok", "listC": "ok"},
+                        kept={"route1": [dict(W(9, "The planted paper"), cos=0.9)]}, sight_score=9)
+    monkeypatch.setattr(rt, "run", lambda *a, **k: rr)
+    monkeypatch.setattr(sh, "name_must_cite", lambda *a, **k: ([W(1, "m1"), W(2, "m2")], "ok"))
+    ctx = check.Context(cuts=rt.Cuts(sight=5), controls=controls.TopicControls(caught=60, missed=3), not_found=40)
+    out = check.run(sh.Idea(title="A reworded planted title"), lambda s, u: "SAME", ctx, enter_at_b4=True)
+    assert out["label"] == "Taken" and out["catching"]["id"] == "W9" and out["catching_routes"] == ["route1"]
+    monkeypatch.setattr(lab, "final_look", lambda *a, **k: {"status": "ok", "taken_by": None})
+    out2 = check.run(sh.Idea(title="A reworded planted title"), lambda s, u: "DIFFERENT", ctx, enter_at_b4=True)
+    assert out2["label"] == "New" and "Missed 3 of 63" in out2["text"]
