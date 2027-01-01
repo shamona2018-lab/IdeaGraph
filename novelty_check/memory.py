@@ -36,12 +36,20 @@ def catchers(line: str) -> List[Dict[str, Any]]:
     return out
 
 
-def check(line: str, title: str, ask: Asker) -> Optional[Dict[str, Any]]:
-    """The catching paper this title is the same study as, or None."""
+def _same(title: str, p: Dict[str, Any], ask: Asker, paper_first: bool) -> bool:
+    a = f"Title: {title}"
+    b = f"Paper title: {p.get('title')}\nPaper abstract: {p.get('abstract') or 'not found'}"
+    body = (b + "\n\n" + a) if paper_first else (a + "\n\n" + b)
+    return choice(ask(SYSTEM, body + "\n\nIs this title the same study as the paper? Answer YES or NO."),
+                  ["YES", "NO"]) == "YES"
+
+
+def check(line: str, title: str, ask: Asker, both_orders: bool = True) -> Optional[Dict[str, Any]]:
+    """The catching paper this title is the same study as, or None.
+    Asked in both orders: the 20-pair test (2027-01-01) had the two orders
+    disagree on 6 of 20 pairs, so a disagreement counts as close (not the same)."""
     for p in catchers(line):
-        ans = ask(SYSTEM, f"Title: {title}\n\nPaper title: {p.get('title')}\nPaper abstract: {p.get('abstract') or 'not found'}"
-                          "\n\nIs this title the same study as the paper? Answer YES or NO.")
-        if choice(ans, ["YES", "NO"]) == "YES":
+        if _same(title, p, ask, False) and (not both_orders or _same(title, p, ask, True)):
             return p
     return None
 

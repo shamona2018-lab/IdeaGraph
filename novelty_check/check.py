@@ -31,7 +31,9 @@ class Context:
     seat_cut: Optional[float] = None
     gap_line: str = ""
     race: Optional[tuple] = None
-    with_abstract: bool = True
+    # The ruler (Sonnet 4.6, 2027-01-01) kept 29 of 30 reworded papers with titles
+    # alone and 24 of 30 with abstracts, so B5 uses titles alone (brief: B5).
+    with_abstract: bool = False
     rare_words: bool = True        # route 1b
     field_wording: bool = False    # off by default (Part C step 18, Part E step 7)
     before: Optional[str] = None
