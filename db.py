@@ -49,10 +49,11 @@ class _PersistentConn:
 
     Every other attribute delegates to the underlying sqlite3.Connection.
     """
-    __slots__ = ("_conn",)
+    __slots__ = ("_conn", "_db_path")
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: sqlite3.Connection, db_path: str = "") -> None:
         object.__setattr__(self, "_conn", conn)
+        object.__setattr__(self, "_db_path", db_path)
 
     def __getattr__(self, name):
         return getattr(object.__getattribute__(self, "_conn"), name)
@@ -110,7 +111,14 @@ def _get_conn() -> _PersistentConn:
     """
     wrapped = getattr(_conn_local, "wrapped", None)
     if wrapped is not None:
-        return wrapped
+        if object.__getattribute__(wrapped, "_db_path") == _DB_PATH:
+            return wrapped
+        # The database file moved (tests point _DB_PATH at a fresh file); a
+        # thread that kept its old connection would read the wrong database.
+        try:
+            object.__getattribute__(wrapped, "_conn").close()
+        except Exception:  # noqa: BLE001
+            pass
 
     raw = sqlite3.connect(_DB_PATH, check_same_thread=False, timeout=10.0)
     raw.row_factory = sqlite3.Row
@@ -121,7 +129,7 @@ def _get_conn() -> _PersistentConn:
     raw.execute("PRAGMA temp_store=MEMORY")
     raw.execute("PRAGMA foreign_keys=ON")
     raw.execute("PRAGMA busy_timeout=5000")    # auto-retry writer contention
-    wrapped = _PersistentConn(raw)
+    wrapped = _PersistentConn(raw, _DB_PATH)
     _conn_local.wrapped = wrapped
     return wrapped
 
