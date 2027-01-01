@@ -2062,8 +2062,9 @@ with st.sidebar:
                 options=_CLAUDE_MODELS,
                 index=_idx,
                 format_func=lambda m: _model_labels.get(m, m),
-                help="Pick the Claude model. Fable 5.1 is the most capable and gives the "
-                     "strongest ideas; Sonnet 4.6 costs about a third as much.",
+                help="Pick the Claude model. Fable 5.2 is the most capable and gives the "
+                     "strongest ideas; Opus 5.6 costs half as much; Sonnet 4.6 "
+                     "costs less still.",
                 disabled=st.session_state.running or _ai_locked,
                 key=f"claude_model_{provider_select}",
             )

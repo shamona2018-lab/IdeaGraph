@@ -12,8 +12,10 @@ Patterns ported from ChatApp's ClaudeArchitectService:
   * Token usage tracking (input, output, cache_read, cache_write)
 
 Models supported:
-  - claude-fable-5-1       (most capable, recommended top tier, $10/$50 per M tokens)
-  - claude-fable-5         (previous Fable release, $10/$50)
+  - claude-fable-5-2       (most capable, recommended top tier, $8/$40 per M tokens)
+  - claude-fable-5-1       (previous Fable release, $10/$50 per M tokens)
+  - claude-fable-5         (older Fable release, $10/$50)
+  - claude-opus-5-6        (current Opus, $4/$20 per M tokens)
   - claude-opus-4-7        (premium, $5/$25 per M tokens)
   - claude-sonnet-4-6      (balanced, $3/$15)
   - claude-haiku-4-5       (fast/cheap, $1/$5)
@@ -45,15 +47,17 @@ PROMPT_CACHING_BETA = "prompt-caching-2024-07-31"
 
 # Models that reject the `temperature` parameter with a 400 ("temperature is
 # deprecated for this model"); the request omits it for these.
-NO_TEMPERATURE_MODELS = {"claude-opus-4-7", "claude-fable-5", "claude-fable-5-1"}
+NO_TEMPERATURE_MODELS = {"claude-opus-4-7", "claude-opus-5-6", "claude-fable-5",
+                         "claude-fable-5-1", "claude-fable-5-2"}
 
-# Fable models always think, and thinking tokens count toward max_tokens.
+# Fable models and Opus 5.6 always think, and thinking tokens count toward max_tokens.
 # The per-call caps in this app were tuned for models that answer directly
 # (some are 300-1000 tokens), so on these models thinking alone could use the
 # whole cap and leave an empty answer. For them the request raises max_tokens
 # to a floor (a ceiling only: unused tokens cost nothing), sets the thinking
 # effort, and waits longer for the reply.
-ALWAYS_THINKING_MODELS = {"claude-fable-5", "claude-fable-5-1"}
+ALWAYS_THINKING_MODELS = {"claude-fable-5", "claude-fable-5-1", "claude-fable-5-2",
+                          "claude-opus-5-6"}
 THINKING_MIN_MAX_TOKENS = 16000
 THINKING_TIMEOUT_S = 600.0
 # low | medium | high | xhigh | max. Medium keeps cost and wait reasonable
@@ -61,11 +65,11 @@ THINKING_TIMEOUT_S = 600.0
 DEFAULT_THINKING_EFFORT = "medium"
 _EFFORT_LEVELS = {"low", "medium", "high", "xhigh", "max"}
 
-# Fable 5.1 can decline a request through its safety classifiers
+# Fable 5.1 / 5.2 and Opus 5.6 can decline a request through its safety classifiers
 # (stop_reason "refusal"). With this beta the API re-runs a declined request
 # on a fallback model inside the same call, so the user still gets an answer.
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-SERVER_FALLBACK_MODELS = {"claude-fable-5-1"}
+SERVER_FALLBACK_MODELS = {"claude-fable-5-1", "claude-fable-5-2", "claude-opus-5-6"}
 
 # JSON answers are useless when cut off, and Claude models write longer JSON
 # than the per-call caps were tuned for (a 900-token cap truncated most
@@ -84,8 +88,10 @@ TRANSIENT_STATUSES = {408, 425, 429, 500, 502, 503, 504}
 
 # Per-million-token pricing (USD) — kept in sync with config.COST_RATES.
 CLAUDE_PRICING = {
+    "claude-fable-5-2":  {"input":  8.0, "output": 40.0, "cache_read": 0.20, "cache_write": 10.00},
     "claude-fable-5-1":  {"input": 10.0, "output": 50.0, "cache_read": 0.25, "cache_write": 12.50},
     "claude-fable-5":    {"input": 10.0, "output": 50.0, "cache_read": 1.00, "cache_write": 12.50},
+    "claude-opus-5-6":   {"input":  4.0, "output": 20.0, "cache_read": 0.20, "cache_write":  5.00},
     "claude-opus-4-7":   {"input":  5.0, "output": 25.0, "cache_read": 0.50, "cache_write":  6.25},
     "claude-sonnet-4-6": {"input":  3.0, "output": 15.0, "cache_read": 0.30, "cache_write":  3.75},
     "claude-haiku-4-5":  {"input":  1.0, "output":  5.0, "cache_read": 0.10, "cache_write":  1.25},
@@ -93,22 +99,25 @@ CLAUDE_PRICING = {
 
 AVAILABLE_MODELS = list(CLAUDE_PRICING.keys())
 
-# Models a Fable 5.1 refusal can fall back to. Not offered in the model
+# Models a Fable / Opus 5.6 refusal can fall back to. Not offered in the model
 # picker; only used to price a reply that a fallback model served.
 _FALLBACK_PRICING = {
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.00},
     "claude-opus-5":   {"input": 5.0, "output": 25.0, "cache_read": 0.50, "cache_write": 6.25},
     "claude-opus-4-8": {"input": 5.0, "output": 25.0, "cache_read": 0.50, "cache_write": 6.25},
 }
 
 # Short labels for the model pickers in the app and the admin dashboard.
 CLAUDE_MODEL_LABELS = {
-    "claude-fable-5-1":  "Fable 5.1 (recommended) — Most capable ($10/$50 per M)",
-    "claude-fable-5":    "Fable 5 — Previous Fable ($10/$50 per M)",
+    "claude-fable-5-2":  "Fable 5.2 (recommended) — Most capable ($8/$40 per M)",
+    "claude-fable-5-1":  "Fable 5.1 — Previous Fable ($10/$50 per M)",
+    "claude-fable-5":    "Fable 5 — Older Fable ($10/$50 per M)",
+    "claude-opus-5-6":   "Opus 5.6 — Newest Opus ($4/$20 per M)",
     "claude-opus-4-7":   "Opus 4.7 — Premium ($5/$25 per M)",
     "claude-sonnet-4-6": "Sonnet 4.6 — Balanced ($3/$15)",
     "claude-haiku-4-5":  "Haiku 4.5 — Fast & Cheap ($1/$5)",
 }
-RECOMMENDED_MODEL = "claude-fable-5-1"
+RECOMMENDED_MODEL = "claude-fable-5-2"
 
 
 def thinking_effort() -> str:
